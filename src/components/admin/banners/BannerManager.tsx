@@ -6,17 +6,11 @@ import { BannerListItem, BannerRecord } from './BannerListItem';
 interface BannerManagerProps {
   isAddOpen?: boolean;
   onCloseAdd?: () => void;
-  onLogActivity?: (payload: {
-    action: 'deleted';
-    entity: 'banner';
-    record: BannerRecord;
-  }) => Promise<void> | void;
 }
 
 export const BannerManager: React.FC<BannerManagerProps> = ({
   isAddOpen = false,
   onCloseAdd = () => {},
-  onLogActivity,
 }) => {
   const [banners, setBanners] = useState<BannerRecord[]>([]);
   const [editingBanner, setEditingBanner] = useState<BannerRecord | null>(null);
@@ -45,14 +39,51 @@ export const BannerManager: React.FC<BannerManagerProps> = ({
     onCloseAdd();
   };
 
-  const handleDeleted = async (item: BannerRecord) => {
-    if (onLogActivity) {
-      await onLogActivity({
-        action: 'deleted',
-        entity: 'banner',
-        record: item,
-      });
-    }
+  const handleLogDeletedBanner = async (item: BannerRecord) => {
+    const { data: userData } = await supabase.auth.getUser();
+    const actorId = userData?.user?.id ?? null;
+
+    const summaryText = [
+      item.title ? `Title: ${item.title}` : '',
+      item.article_body || item.subtitle
+        ? `Text: ${item.article_body || item.subtitle}`
+        : '',
+      item.slot_key ? `Slot: ${item.slot_key}` : '',
+    ]
+      .filter(Boolean)
+      .join(' | ');
+
+    await supabase.from('audit_logs').insert([
+      {
+        action_type: 'DELETE_BANNER',
+        entity_type: 'banners',
+        performed_by: actorId,
+        user_id: actorId,
+        field_name: 'banner',
+        old_value: summaryText || item.id,
+        new_value: null,
+        metadata: {
+          id: item.id,
+          title: item.title,
+          content: item.article_body || item.subtitle || null,
+          slot_key: item.slot_key || 'top_below_header',
+          image_url: item.image_url || null,
+          video_url: item.video_url || null,
+          link_url: item.link_url || null,
+          cta_text: item.cta_text || null,
+        },
+        changes: {
+          deleted: {
+            old: {
+              id: item.id,
+              title: item.title,
+              content: item.article_body || item.subtitle || null,
+            },
+            new: null,
+          },
+        },
+      },
+    ]);
   };
 
   const isModalOpen = isAddOpen || Boolean(editingBanner);
@@ -124,7 +155,7 @@ export const BannerManager: React.FC<BannerManagerProps> = ({
                 item={item}
                 onChanged={fetchBanners}
                 onEdit={(target) => setEditingBanner(target)}
-                onDeleted={handleDeleted}
+                onDeleted={handleLogDeletedBanner}
               />
             ))}
           </div>
