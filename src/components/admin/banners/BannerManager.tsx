@@ -6,13 +6,20 @@ import { BannerListItem, BannerRecord } from './BannerListItem';
 interface BannerManagerProps {
   isAddOpen?: boolean;
   onCloseAdd?: () => void;
+  onLogActivity?: (payload: {
+    action: 'deleted';
+    entity: 'banner';
+    record: BannerRecord;
+  }) => Promise<void> | void;
 }
 
 export const BannerManager: React.FC<BannerManagerProps> = ({
   isAddOpen = false,
   onCloseAdd = () => {},
+  onLogActivity,
 }) => {
   const [banners, setBanners] = useState<BannerRecord[]>([]);
+  const [editingBanner, setEditingBanner] = useState<BannerRecord | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
 
   const fetchBanners = useCallback(async () => {
@@ -20,7 +27,7 @@ export const BannerManager: React.FC<BannerManagerProps> = ({
     const { data, error } = await supabase
       .from('banners')
       .select('*')
-      .order('sort_order', { ascending: true })
+      .order('sort_order', { ascending: true, nullsFirst: false })
       .order('created_at', { ascending: false });
 
     if (!error && data) {
@@ -32,6 +39,23 @@ export const BannerManager: React.FC<BannerManagerProps> = ({
   useEffect(() => {
     fetchBanners();
   }, [fetchBanners]);
+
+  const handleCloseModal = () => {
+    setEditingBanner(null);
+    onCloseAdd();
+  };
+
+  const handleDeleted = async (item: BannerRecord) => {
+    if (onLogActivity) {
+      await onLogActivity({
+        action: 'deleted',
+        entity: 'banner',
+        record: item,
+      });
+    }
+  };
+
+  const isModalOpen = isAddOpen || Boolean(editingBanner);
 
   return (
     <div
@@ -49,7 +73,7 @@ export const BannerManager: React.FC<BannerManagerProps> = ({
             display: 'flex',
             justifyContent: 'flex-end',
             alignItems: 'center',
-            marginBottom: '10px',
+            marginBottom: '12px',
           }}
         >
           <span
@@ -57,9 +81,9 @@ export const BannerManager: React.FC<BannerManagerProps> = ({
               fontSize: '11px',
               letterSpacing: '0.04em',
               color: '#a1a1aa',
-              backgroundColor: '#111113',
-              border: '1px solid #27272a',
-              padding: '3px 9px',
+              backgroundColor: '#111114',
+              border: '1px solid #222229',
+              padding: '4px 10px',
               borderRadius: '999px',
             }}
           >
@@ -68,22 +92,23 @@ export const BannerManager: React.FC<BannerManagerProps> = ({
         </div>
 
         <BannerPostModal
-          isOpen={isAddOpen}
-          onClose={onCloseAdd}
+          isOpen={isModalOpen}
+          editingItem={editingBanner}
+          onClose={handleCloseModal}
           onSaved={fetchBanners}
         />
 
         {loading ? (
-          <p style={{ color: '#71717a', fontSize: '13px', textAlign: 'center', margin: '16px 0' }}>
+          <p style={{ color: '#71717a', fontSize: '13px', textAlign: 'center', margin: '18px 0' }}>
             Loading...
           </p>
         ) : banners.length === 0 ? (
           <div
             style={{
-              backgroundColor: '#0d0d10',
-              border: '1px solid #222226',
-              borderRadius: '11px',
-              padding: '20px 12px',
+              backgroundColor: '#0e0e12',
+              border: '1px solid #1f1f25',
+              borderRadius: '14px',
+              padding: '22px 14px',
               textAlign: 'center',
               fontSize: '12px',
               color: '#71717a',
@@ -98,6 +123,8 @@ export const BannerManager: React.FC<BannerManagerProps> = ({
                 key={item.id}
                 item={item}
                 onChanged={fetchBanners}
+                onEdit={(target) => setEditingBanner(target)}
+                onDeleted={handleDeleted}
               />
             ))}
           </div>
