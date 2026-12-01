@@ -41,33 +41,6 @@ const toLocalInput = (iso?: string | null): string => {
   return new Date(d.getTime() - offset * 60000).toISOString().slice(0, 16);
 };
 
-const getEmbedUrl = (url: string): string | null => {
-  const trimmed = url.trim();
-  if (!trimmed) return null;
-
-  const ytMatch = trimmed.match(
-    /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/
-  );
-  if (ytMatch?.[1]) {
-    return `https://www.youtube.com/embed/${ytMatch[1]}`;
-  }
-
-  const vimeoMatch = trimmed.match(/vimeo\.com\/(?:video\/)?(\d+)/);
-  if (vimeoMatch?.[1]) {
-    return `https://player.vimeo.com/video/${vimeoMatch[1]}`;
-  }
-
-  if (
-    trimmed.includes('facebook.com') ||
-    trimmed.includes('fb.watch') ||
-    trimmed.includes('fb.gg')
-  ) {
-    return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(trimmed)}&show_text=false&width=560`;
-  }
-
-  return null;
-};
-
 interface BannerPostModalProps {
   isOpen: boolean;
   editingItem?: BannerRecord | null;
@@ -85,8 +58,6 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
   const [content, setContent] = useState<string>('');
   const [mediaFileUrl, setMediaFileUrl] = useState<string>('');
   const [mediaKind, setMediaKind] = useState<'image' | 'video' | ''>('');
-  const [externalVideoUrl, setExternalVideoUrl] = useState<string>('');
-  const [showVideoLink, setShowVideoLink] = useState<boolean>(false);
   const [showSchedule, setShowSchedule] = useState<boolean>(false);
   const [showStyle, setShowStyle] = useState<boolean>(false);
   const [showLink, setShowLink] = useState<boolean>(false);
@@ -106,27 +77,19 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
 
     if (editingItem) {
       const existingBody = editingItem.article_body || editingItem.subtitle || '';
-      const isEmbed = Boolean(getEmbedUrl(editingItem.video_url || ''));
 
       setTitle(editingItem.title || '');
       setContent(existingBody);
 
-      if (editingItem.video_url && !isEmbed) {
+      if (editingItem.video_url) {
         setMediaKind('video');
         setMediaFileUrl(editingItem.video_url);
-        setExternalVideoUrl('');
-      } else if (editingItem.video_url && isEmbed) {
-        setMediaKind('');
-        setMediaFileUrl('');
-        setExternalVideoUrl(editingItem.video_url);
       } else if (editingItem.image_url) {
         setMediaKind('image');
         setMediaFileUrl(editingItem.image_url);
-        setExternalVideoUrl('');
       } else {
         setMediaKind('');
         setMediaFileUrl('');
-        setExternalVideoUrl('');
       }
 
       setPublicId(editingItem.public_id || '');
@@ -135,7 +98,6 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
       setStartDate(toLocalInput(editingItem.start_date));
       setEndDate(toLocalInput(editingItem.end_date));
       setStylesForm({ ...INITIAL_STYLES, ...(editingItem.styles || {}) });
-      setShowVideoLink(Boolean(editingItem.video_url && isEmbed));
       setShowSchedule(Boolean(editingItem.start_date || editingItem.end_date));
       setShowLink(Boolean(editingItem.link_url));
       setShowButton(Boolean(editingItem.cta_text));
@@ -146,8 +108,6 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
       setContent('');
       setMediaFileUrl('');
       setMediaKind('');
-      setExternalVideoUrl('');
-      setShowVideoLink(false);
       setShowSchedule(false);
       setShowStyle(false);
       setShowLink(false);
@@ -163,8 +123,6 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
   }, [isOpen, editingItem]);
 
   if (!isOpen) return null;
-
-  const embedSrc = getEmbedUrl(externalVideoUrl);
 
   const handleFileUpload = async (file: File) => {
     if (!CLOUD_NAME) {
@@ -199,8 +157,6 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
       setMediaKind(kind);
       setMediaFileUrl(result.secure_url);
       setPublicId(result.public_id || '');
-      setExternalVideoUrl('');
-      setShowVideoLink(false);
     } catch (err: any) {
       setErrorMsg(err.message || 'আপলোড সমস্যা হয়েছে।');
     } finally {
@@ -213,9 +169,7 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
     setErrorMsg('');
     setSaving(true);
 
-    const trimmedVideoLink = externalVideoUrl.trim();
-    const resolvedVideoUrl =
-      mediaKind === 'video' ? mediaFileUrl || null : trimmedVideoLink || null;
+    const resolvedVideoUrl = mediaKind === 'video' ? mediaFileUrl || null : null;
     const resolvedImageUrl = mediaKind === 'image' ? mediaFileUrl || null : null;
     const resolvedType = resolvedImageUrl ? 'image' : 'article';
     const resolvedMediaType = resolvedImageUrl
@@ -456,14 +410,6 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
 
             <button
               type="button"
-              onClick={() => setShowVideoLink((v) => !v)}
-              style={chipBtnStyle(showVideoLink || Boolean(externalVideoUrl))}
-            >
-              Video URL
-            </button>
-
-            <button
-              type="button"
               onClick={() => setShowSchedule((v) => !v)}
               style={chipBtnStyle(showSchedule || Boolean(startDate || endDate))}
             >
@@ -493,23 +439,6 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
             >
               Button
             </button>
-          </div>
-
-          <div style={drawerStyle(showVideoLink, 64)}>
-            <div style={{ paddingTop: '2px' }}>
-              <input
-                type="url"
-                placeholder="YouTube, Facebook, Vimeo URL"
-                value={externalVideoUrl}
-                onChange={(e) => {
-                  setExternalVideoUrl(e.target.value);
-                  setMediaFileUrl('');
-                  setMediaKind('');
-                }}
-                className="underline-input"
-                style={underlineFieldStyle}
-              />
-            </div>
           </div>
 
           <div style={drawerStyle(showSchedule, 72)}>
@@ -626,8 +555,7 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
                 alt="Preview"
                 style={{
                   width: '100%',
-                  maxHeight: '185px',
-                  objectFit: 'cover',
+                  height: 'auto',
                   borderRadius: '10px',
                   display: 'block',
                   border: '1px solid #222228',
@@ -664,40 +592,13 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
               playsInline
               style={{
                 width: '100%',
-                maxHeight: '210px',
+                height: 'auto',
                 borderRadius: '10px',
                 display: 'block',
                 border: '1px solid #222228',
                 backgroundColor: '#000',
               }}
             />
-          )}
-
-          {!mediaFileUrl && embedSrc && (
-            <div
-              style={{
-                width: '100%',
-                aspectRatio: '16 / 9',
-                border: '1px solid #222228',
-                borderRadius: '10px',
-                overflow: 'hidden',
-                backgroundColor: '#000',
-              }}
-            >
-              <iframe
-                src={embedSrc}
-                title="Video preview"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                referrerPolicy="strict-origin-when-cross-origin"
-                allowFullScreen
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  border: 'none',
-                  display: 'block',
-                }}
-              />
-            </div>
           )}
 
           <div style={{ display: 'flex', gap: '8px', paddingTop: '4px' }}>
