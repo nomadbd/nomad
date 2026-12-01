@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { supabase } from '@/supabaseClient';
 import { BannerStyles } from './BannerSlot';
+import { BannerEditEntry, BannerRecord } from './BannerListItem';
 
 const CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string;
 const UPLOAD_PRESET =
@@ -32,12 +33,20 @@ const underlineFieldStyle: React.CSSProperties = {
   transition: 'border-color 0.2s ease',
 };
 
+const toLocalInput = (iso?: string | null): string => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const offset = d.getTimezoneOffset();
+  return new Date(d.getTime() - offset * 60000).toISOString().slice(0, 16);
+};
+
 const getEmbedUrl = (url: string): string | null => {
   const trimmed = url.trim();
   if (!trimmed) return null;
 
   const ytMatch = trimmed.match(
-    /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/
+    /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/
   );
   if (ytMatch?.[1]) {
     return `https://www.youtube.com/embed/${ytMatch[1]}`;
@@ -48,8 +57,12 @@ const getEmbedUrl = (url: string): string | null => {
     return `https://player.vimeo.com/video/${vimeoMatch[1]}`;
   }
 
-  if (trimmed.includes('facebook.com') || trimmed.includes('fb.watch')) {
-    return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(trimmed)}&show_text=false`;
+  if (
+    trimmed.includes('facebook.com') ||
+    trimmed.includes('fb.watch') ||
+    trimmed.includes('fb.gg')
+  ) {
+    return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(trimmed)}&show_text=false&width=560`;
   }
 
   return null;
@@ -57,12 +70,14 @@ const getEmbedUrl = (url: string): string | null => {
 
 interface BannerPostModalProps {
   isOpen: boolean;
+  editingItem?: BannerRecord | null;
   onClose: () => void;
   onSaved: () => void;
 }
 
 export const BannerPostModal: React.FC<BannerPostModalProps> = ({
   isOpen,
+  editingItem = null,
   onClose,
   onSaved,
 }) => {
@@ -85,6 +100,67 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
   const [uploading, setUploading] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    if (editingItem) {
+      const existingBody = editingItem.article_body || editingItem.subtitle || '';
+      const isEmbed = Boolean(getEmbedUrl(editingItem.video_url || ''));
+
+      setTitle(editingItem.title || '');
+      setContent(existingBody);
+
+      if (editingItem.video_url && !isEmbed) {
+        setMediaKind('video');
+        setMediaFileUrl(editingItem.video_url);
+        setExternalVideoUrl('');
+      } else if (editingItem.video_url && isEmbed) {
+        setMediaKind('');
+        setMediaFileUrl('');
+        setExternalVideoUrl(editingItem.video_url);
+      } else if (editingItem.image_url) {
+        setMediaKind('image');
+        setMediaFileUrl(editingItem.image_url);
+        setExternalVideoUrl('');
+      } else {
+        setMediaKind('');
+        setMediaFileUrl('');
+        setExternalVideoUrl('');
+      }
+
+      setPublicId(editingItem.public_id || '');
+      setLinkUrl(editingItem.link_url || '');
+      setCtaText(editingItem.cta_text || '');
+      setStartDate(toLocalInput(editingItem.start_date));
+      setEndDate(toLocalInput(editingItem.end_date));
+      setStylesForm({ ...INITIAL_STYLES, ...(editingItem.styles || {}) });
+      setShowVideoLink(Boolean(editingItem.video_url && isEmbed));
+      setShowSchedule(Boolean(editingItem.start_date || editingItem.end_date));
+      setShowLink(Boolean(editingItem.link_url));
+      setShowButton(Boolean(editingItem.cta_text));
+      setShowStyle(false);
+      setErrorMsg('');
+    } else {
+      setTitle('');
+      setContent('');
+      setMediaFileUrl('');
+      setMediaKind('');
+      setExternalVideoUrl('');
+      setShowVideoLink(false);
+      setShowSchedule(false);
+      setShowStyle(false);
+      setShowLink(false);
+      setShowButton(false);
+      setPublicId('');
+      setLinkUrl('');
+      setCtaText('');
+      setStartDate('');
+      setEndDate('');
+      setStylesForm(INITIAL_STYLES);
+      setErrorMsg('');
+    }
+  }, [isOpen, editingItem]);
 
   if (!isOpen) return null;
 
@@ -132,25 +208,6 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
     }
   };
 
-  const resetForm = () => {
-    setTitle('');
-    setContent('');
-    setMediaFileUrl('');
-    setMediaKind('');
-    setExternalVideoUrl('');
-    setShowVideoLink(false);
-    setShowSchedule(false);
-    setShowStyle(false);
-    setShowLink(false);
-    setShowButton(false);
-    setPublicId('');
-    setLinkUrl('');
-    setCtaText('');
-    setStartDate('');
-    setEndDate('');
-    setErrorMsg('');
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
@@ -166,35 +223,79 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
       : resolvedVideoUrl
       ? 'video'
       : 'text';
+    const finalTitle = title.trim() || content.trim().slice(0, 50) || 'Update';
+    const finalBody = content.trim() || null;
 
-    const payload: Record<string, any> = {
-      type: resolvedType,
-      media_type: resolvedMediaType,
-      title: title.trim() || content.trim().slice(0, 50) || 'Update',
-      subtitle: null,
-      article_body: content.trim() || null,
-      image_url: resolvedImageUrl,
-      video_url: resolvedVideoUrl,
-      public_id: publicId.trim() || null,
-      link_url: linkUrl.trim() || null,
-      cta_text: ctaText.trim() || null,
-      slot_key: 'top_below_header',
-      sort_order: null,
-      start_date: startDate ? new Date(startDate).toISOString() : null,
-      end_date: endDate ? new Date(endDate).toISOString() : null,
-      is_active: true,
-      styles: stylesForm,
-    };
+    if (editingItem) {
+      const prevHistory = Array.isArray(editingItem.edit_history)
+        ? editingItem.edit_history
+        : [];
+      const historyEntry: BannerEditEntry = {
+        edited_at: new Date().toISOString(),
+        title: editingItem.title,
+        body: editingItem.article_body ?? editingItem.subtitle ?? null,
+        link_url: editingItem.link_url ?? null,
+        cta_text: editingItem.cta_text ?? null,
+      };
 
-    const { error } = await supabase.from('banners').insert([payload]);
-    setSaving(false);
+      const updatePayload: Record<string, any> = {
+        type: resolvedType,
+        media_type: resolvedMediaType,
+        title: finalTitle,
+        subtitle: null,
+        article_body: finalBody,
+        image_url: resolvedImageUrl,
+        video_url: resolvedVideoUrl,
+        public_id: publicId.trim() || null,
+        link_url: linkUrl.trim() || null,
+        cta_text: ctaText.trim() || null,
+        start_date: startDate ? new Date(startDate).toISOString() : null,
+        end_date: endDate ? new Date(endDate).toISOString() : null,
+        styles: stylesForm,
+        edit_history: [...prevHistory, historyEntry],
+      };
 
-    if (error) {
-      setErrorMsg(error.message);
-      return;
+      const { error } = await supabase
+        .from('banners')
+        .update(updatePayload)
+        .eq('id', editingItem.id);
+
+      setSaving(false);
+
+      if (error) {
+        setErrorMsg(error.message);
+        return;
+      }
+    } else {
+      const insertPayload: Record<string, any> = {
+        type: resolvedType,
+        media_type: resolvedMediaType,
+        title: finalTitle,
+        subtitle: null,
+        article_body: finalBody,
+        image_url: resolvedImageUrl,
+        video_url: resolvedVideoUrl,
+        public_id: publicId.trim() || null,
+        link_url: linkUrl.trim() || null,
+        cta_text: ctaText.trim() || null,
+        slot_key: 'top_below_header',
+        sort_order: null,
+        start_date: startDate ? new Date(startDate).toISOString() : null,
+        end_date: endDate ? new Date(endDate).toISOString() : null,
+        is_active: true,
+        styles: stylesForm,
+        edit_history: [],
+      };
+
+      const { error } = await supabase.from('banners').insert([insertPayload]);
+      setSaving(false);
+
+      if (error) {
+        setErrorMsg(error.message);
+        return;
+      }
     }
 
-    resetForm();
     onSaved();
     onClose();
   };
@@ -525,7 +626,7 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
                 alt="Preview"
                 style={{
                   width: '100%',
-                  maxHeight: '175px',
+                  maxHeight: '185px',
                   objectFit: 'cover',
                   borderRadius: '10px',
                   display: 'block',
@@ -560,29 +661,43 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
             <video
               src={mediaFileUrl}
               controls
+              playsInline
               style={{
                 width: '100%',
-                maxHeight: '185px',
+                maxHeight: '210px',
                 borderRadius: '10px',
                 display: 'block',
                 border: '1px solid #222228',
+                backgroundColor: '#000',
               }}
             />
           )}
 
           {!mediaFileUrl && embedSrc && (
-            <iframe
-              src={embedSrc}
-              title="Video preview"
-              allowFullScreen
+            <div
               style={{
                 width: '100%',
-                height: '180px',
+                aspectRatio: '16 / 9',
                 border: '1px solid #222228',
                 borderRadius: '10px',
+                overflow: 'hidden',
                 backgroundColor: '#000',
               }}
-            />
+            >
+              <iframe
+                src={embedSrc}
+                title="Video preview"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  border: 'none',
+                  display: 'block',
+                }}
+              />
+            </div>
           )}
 
           <div style={{ display: 'flex', gap: '8px', paddingTop: '4px' }}>
@@ -598,7 +713,6 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
                 fontSize: '12.5px',
                 fontWeight: 500,
                 cursor: 'pointer',
-                transition: 'all 0.18s ease',
               }}
             >
               Cancel
@@ -617,10 +731,15 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
                 fontSize: '12.5px',
                 cursor: uploading || saving ? 'not-allowed' : 'pointer',
                 opacity: uploading || saving ? 0.6 : 1,
-                transition: 'opacity 0.18s ease, transform 0.12s ease',
               }}
             >
-              {saving ? 'Posting...' : 'Post'}
+              {saving
+                ? editingItem
+                  ? 'Updating...'
+                  : 'Posting...'
+                : editingItem
+                ? 'Save Changes'
+                : 'Post'}
             </button>
           </div>
         </form>
