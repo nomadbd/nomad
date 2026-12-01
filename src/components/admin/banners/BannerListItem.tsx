@@ -28,7 +28,7 @@ export interface BannerRecord {
   end_date?: string | null;
   created_at?: string | null;
   styles?: Record<string, any> | null;
-  edit_history?: BannerEditEntry[] | null;
+  edit_history?: BannerEditEntry[] | string | null;
 }
 
 const toInputDatetime = (iso?: string | null): string => {
@@ -53,32 +53,18 @@ const formatDateTime = (iso?: string | null): string => {
   });
 };
 
-const getVideoEmbedUrl = (url?: string | null): string | null => {
-  if (!url) return null;
-  const trimmed = url.trim();
-  if (!trimmed) return null;
-
-  const ytMatch = trimmed.match(
-    /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/
-  );
-  if (ytMatch?.[1]) {
-    return `https://www.youtube.com/embed/${ytMatch[1]}`;
+const parseEditHistory = (raw: unknown): BannerEditEntry[] => {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw as BannerEditEntry[];
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
   }
-
-  const vimeoMatch = trimmed.match(/vimeo\.com\/(?:video\/)?(\d+)/);
-  if (vimeoMatch?.[1]) {
-    return `https://player.vimeo.com/video/${vimeoMatch[1]}`;
-  }
-
-  if (
-    trimmed.includes('facebook.com') ||
-    trimmed.includes('fb.watch') ||
-    trimmed.includes('fb.gg')
-  ) {
-    return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(trimmed)}&show_text=false&width=560`;
-  }
-
-  return null;
+  return [];
 };
 
 interface BannerListItemProps {
@@ -104,8 +90,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
   const isActive = item.is_active ?? true;
   const isPinned = Number(item.sort_order) === 1;
   const bodyText = item.article_body || item.subtitle || '';
-  const embedSrc = getVideoEmbedUrl(item.video_url);
-  const historyList = Array.isArray(item.edit_history) ? item.edit_history : [];
+  const historyList = parseEditHistory(item.edit_history);
 
   const handleTogglePin = async () => {
     await supabase
@@ -244,47 +229,22 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
         )}
       </div>
 
-      {item.video_url &&
-        (embedSrc ? (
-          <div
-            style={{
-              width: '100%',
-              aspectRatio: '16 / 9',
-              borderRadius: '10px',
-              overflow: 'hidden',
-              border: '1px solid #222229',
-              backgroundColor: '#000',
-            }}
-          >
-            <iframe
-              src={embedSrc}
-              title={item.title || 'Video preview'}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              referrerPolicy="strict-origin-when-cross-origin"
-              allowFullScreen
-              style={{
-                width: '100%',
-                height: '100%',
-                border: 'none',
-                display: 'block',
-              }}
-            />
-          </div>
-        ) : (
-          <video
-            src={item.video_url}
-            controls
-            playsInline
-            style={{
-              width: '100%',
-              maxHeight: '220px',
-              borderRadius: '10px',
-              border: '1px solid #222229',
-              backgroundColor: '#000',
-              display: 'block',
-            }}
-          />
-        ))}
+      {item.video_url && (
+        <video
+          src={item.video_url}
+          controls
+          playsInline
+          preload="metadata"
+          style={{
+            width: '100%',
+            height: 'auto',
+            borderRadius: '10px',
+            border: '1px solid #222229',
+            backgroundColor: '#000',
+            display: 'block',
+          }}
+        />
+      )}
 
       {!item.video_url && item.image_url && (
         <img
@@ -292,8 +252,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
           alt={item.title}
           style={{
             width: '100%',
-            maxHeight: '210px',
-            objectFit: 'cover',
+            height: 'auto',
             borderRadius: '10px',
             border: '1px solid #222229',
             display: 'block',
