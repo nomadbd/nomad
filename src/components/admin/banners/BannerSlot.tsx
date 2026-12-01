@@ -48,38 +48,18 @@ const DEFAULT_STYLES: BannerStyles = {
   padding: '24px',
 };
 
-const optimizeCloudinaryUrl = (url: string): string => {
+const optimizeCloudinaryImage = (url: string): string => {
   if (!url || !url.includes('res.cloudinary.com') || !url.includes('/image/upload/')) {
     return url;
   }
   return url.replace('/image/upload/', '/image/upload/f_auto,q_auto/');
 };
 
-const getEmbedUrl = (url: string): string | null => {
-  const trimmed = url.trim();
-  if (!trimmed) return null;
-
-  const ytMatch = trimmed.match(
-    /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/
-  );
-  if (ytMatch?.[1]) {
-    return `https://www.youtube.com/embed/${ytMatch[1]}`;
+const optimizeCloudinaryVideo = (url: string): string => {
+  if (!url || !url.includes('res.cloudinary.com') || !url.includes('/video/upload/')) {
+    return url;
   }
-
-  const vimeoMatch = trimmed.match(/vimeo\.com\/(?:video\/)?(\d+)/);
-  if (vimeoMatch?.[1]) {
-    return `https://player.vimeo.com/video/${vimeoMatch[1]}`;
-  }
-
-  if (
-    trimmed.includes('facebook.com') ||
-    trimmed.includes('fb.watch') ||
-    trimmed.includes('fb.gg')
-  ) {
-    return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(trimmed)}&show_text=false&width=560`;
-  }
-
-  return null;
+  return url.replace('/video/upload/', '/video/upload/f_auto,q_auto/');
 };
 
 const arrangeBanners = (items: BannerItem[]): BannerItem[] => {
@@ -203,8 +183,8 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
       >
         {banners.map((item) => {
           const s = { ...DEFAULT_STYLES, ...(item.styles || {}) };
-          const imgSrc = item.image_url ? optimizeCloudinaryUrl(item.image_url) : '';
-          const embedSrc = item.video_url ? getEmbedUrl(item.video_url) : null;
+          const imgSrc = item.image_url ? optimizeCloudinaryImage(item.image_url) : '';
+          const vidSrc = item.video_url ? optimizeCloudinaryVideo(item.video_url) : '';
           const bodyText = item.article_body || item.subtitle || '';
           const showSeparateTitle =
             Boolean(item.title) &&
@@ -220,7 +200,7 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
                 boxSizing: 'border-box',
               }}
             >
-              {item.video_url ? (
+              {vidSrc ? (
                 <div
                   style={{
                     width: '100%',
@@ -229,43 +209,18 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
                     flexDirection: 'column',
                   }}
                 >
-                  {embedSrc ? (
-                    <div
-                      style={{
-                        width: '100%',
-                        aspectRatio: '16 / 9',
-                        maxHeight: '420px',
-                        backgroundColor: '#000',
-                        overflow: 'hidden',
-                      }}
-                    >
-                      <iframe
-                        src={embedSrc}
-                        title={item.title || 'Video'}
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                        referrerPolicy="strict-origin-when-cross-origin"
-                        allowFullScreen
-                        style={{
-                          width: '100%',
-                          height: '100%',
-                          border: 'none',
-                          display: 'block',
-                        }}
-                      />
-                    </div>
-                  ) : (
-                    <video
-                      src={item.video_url}
-                      controls
-                      playsInline
-                      style={{
-                        width: '100%',
-                        maxHeight: '420px',
-                        display: 'block',
-                        backgroundColor: '#000',
-                      }}
-                    />
-                  )}
+                  <video
+                    src={vidSrc}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    style={{
+                      width: '100%',
+                      height: 'auto',
+                      display: 'block',
+                      backgroundColor: '#000',
+                    }}
+                  />
                   {(showSeparateTitle || bodyText || (item.link_url && item.cta_text)) && (
                     <div style={{ padding: '16px 20px' }}>
                       {showSeparateTitle && (
@@ -321,8 +276,6 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
                     style={{
                       width: '100%',
                       height: 'auto',
-                      maxHeight: '480px',
-                      objectFit: 'cover',
                       display: 'block',
                     }}
                   />
