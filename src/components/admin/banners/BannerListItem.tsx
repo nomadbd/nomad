@@ -139,12 +139,13 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
   return (
     <article
       style={{
-        backgroundColor: '#0e0e12',
-        border: isPinned ? '1px solid #3f3f46' : '1px solid #1f1f25',
-        borderRadius: '14px',
-        padding: '14px',
+        backgroundColor: '#0b0b0e',
+        border: isPinned ? '1px solid #52525b' : '1px solid #1b1b20',
+        borderRadius: '16px',
+        padding: '16px',
         display: 'grid',
-        gap: '10px',
+        gap: '12px',
+        boxSizing: 'border-box',
       }}
     >
       <div
@@ -153,7 +154,6 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
           justifyContent: 'space-between',
           alignItems: 'center',
           gap: '8px',
-          flexWrap: 'wrap',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -161,10 +161,10 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
             style={{
               fontSize: '11px',
               fontWeight: 600,
-              padding: '2px 8px',
+              padding: '3px 9px',
               borderRadius: '999px',
               backgroundColor: isActive
-                ? 'rgba(74, 222, 128, 0.1)'
+                ? 'rgba(34, 197, 94, 0.12)'
                 : 'rgba(161, 161, 170, 0.12)',
               color: isActive ? '#4ade80' : '#a1a1aa',
             }}
@@ -177,10 +177,10 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
               style={{
                 fontSize: '11px',
                 fontWeight: 600,
-                padding: '2px 8px',
+                padding: '3px 9px',
                 borderRadius: '999px',
-                backgroundColor: 'rgba(250, 250, 250, 0.08)',
-                color: '#fafafa',
+                backgroundColor: '#fafafa',
+                color: '#09090b',
               }}
             >
               Pinned
@@ -196,12 +196,12 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
           type="button"
           onClick={handleTogglePin}
           style={{
-            padding: '4px 10px',
-            borderRadius: '7px',
-            border: isPinned ? '1px solid #fafafa' : '1px solid #26262d',
-            backgroundColor: isPinned ? '#fafafa' : '#141419',
-            color: isPinned ? '#09090b' : '#d4d4d8',
-            fontSize: '11px',
+            padding: '5px 12px',
+            borderRadius: '8px',
+            border: isPinned ? '1px solid #fafafa' : '1px solid #27272f',
+            backgroundColor: isPinned ? '#fafafa' : '#121216',
+            color: isPinned ? '#09090b' : '#e4e4e7',
+            fontSize: '11.5px',
             fontWeight: 600,
             cursor: 'pointer',
           }}
@@ -210,17 +210,25 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
         </button>
       </div>
 
-      <div>
-        <div style={{ fontSize: '15px', fontWeight: 600, color: '#fafafa', lineHeight: 1.35 }}>
+      <div style={{ display: 'grid', gap: '6px' }}>
+        <div
+          style={{
+            fontSize: '16px',
+            fontWeight: 600,
+            color: '#fafafa',
+            lineHeight: 1.35,
+            letterSpacing: '-0.01em',
+          }}
+        >
           {item.title}
         </div>
         {bodyText && (
           <p
             style={{
-              margin: '5px 0 0 0',
-              fontSize: '12.5px',
-              color: '#b4b4bc',
-              lineHeight: 1.5,
+              margin: 0,
+              fontSize: '13px',
+              color: '#a1a1aa',
+              lineHeight: 1.55,
               whiteSpace: 'pre-line',
             }}
           >
@@ -238,7 +246,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
           style={{
             width: '100%',
             height: 'auto',
-            borderRadius: '10px',
+            borderRadius: '12px',
             border: '1px solid #222229',
             backgroundColor: '#000',
             display: 'block',
@@ -253,7 +261,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
           style={{
             width: '100%',
             height: 'auto',
-            borderRadius: '10px',
+            borderRadius: '12px',
             border: '1px solid #222229',
             display: 'block',
           }}
@@ -263,21 +271,30 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
       {(item.link_url || item.cta_text || item.start_date || item.end_date) && (
         <div
           style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '8px 14px',
-            fontSize: '11px',
+            padding: '10px 12px',
+            borderRadius: '10px',
+            backgroundColor: '#101014',
+            border: '1px solid #1b1b21',
+            display: 'grid',
+            gap: '4px',
+            fontSize: '11.5px',
             color: '#8e8e99',
           }}
         >
           {(item.start_date || item.end_date) && (
-            <span>
-              Time: {formatDateTime(item.start_date)} → {formatDateTime(item.end_date)}
-            </span>
+            <div>
+              Schedule: {formatDateTime(item.start_date)} → {formatDateTime(item.end_date)}
+            </div>
           )}
-          {item.cta_text && <span>Button: {item.cta_text}</span>}
+          {item.cta_text && (
+            <div>
+              Button: <span style={{ color: '#d4d4d8' }}>{item.cta_text}</span>
+            </div>
+          )}
           {item.link_url && (
-            <span style={{ wordBreak: 'break-all' }}>Link: {item.link_url}</span>
+            <div style={{ wordBreak: 'break-all' }}>
+              Link: <span style={{ color: '#a1a1aa' }}>{item.link_url}</span>
+            </div>
           )}
         </div>
       )}
@@ -287,60 +304,67 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
           style={{
             display: 'grid',
             gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
-            gap: '8px',
-            padding: '10px',
-            borderRadius: '10px',
-            backgroundColor: '#131318',
-            border: '1px solid #23232b',
+            gap: '10px',
+            padding: '12px',
+            borderRadius: '12px',
+            backgroundColor: '#111116',
+            border: '1px solid #24242c',
           }}
         >
           <div>
-            <div style={{ fontSize: '10.5px', color: '#8e8e99', marginBottom: '4px' }}>Start</div>
+            <div style={{ fontSize: '11px', color: '#8e8e99', marginBottom: '4px' }}>Start</div>
             <input
               type="datetime-local"
               value={startVal}
               onChange={(e) => setStartVal(e.target.value)}
               style={{
                 width: '100%',
-                padding: '6px 8px',
-                borderRadius: '7px',
+                padding: '7px 9px',
+                borderRadius: '8px',
                 border: '1px solid #27272f',
-                backgroundColor: '#0c0c10',
+                backgroundColor: '#09090c',
                 color: '#f4f4f5',
-                fontSize: '11px',
+                fontSize: '11.5px',
                 boxSizing: 'border-box',
               }}
             />
           </div>
           <div>
-            <div style={{ fontSize: '10.5px', color: '#8e8e99', marginBottom: '4px' }}>End</div>
+            <div style={{ fontSize: '11px', color: '#8e8e99', marginBottom: '4px' }}>End</div>
             <input
               type="datetime-local"
               value={endVal}
               onChange={(e) => setEndVal(e.target.value)}
               style={{
                 width: '100%',
-                padding: '6px 8px',
-                borderRadius: '7px',
+                padding: '7px 9px',
+                borderRadius: '8px',
                 border: '1px solid #27272f',
-                backgroundColor: '#0c0c10',
+                backgroundColor: '#09090c',
                 color: '#f4f4f5',
-                fontSize: '11px',
+                fontSize: '11.5px',
                 boxSizing: 'border-box',
               }}
             />
           </div>
-          <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
+          <div
+            style={{
+              gridColumn: '1 / -1',
+              display: 'flex',
+              justifyContent: 'flex-end',
+              gap: '8px',
+            }}
+          >
             <button
               type="button"
               onClick={() => setEditingSchedule(false)}
               style={{
-                padding: '5px 10px',
-                borderRadius: '7px',
+                padding: '6px 12px',
+                borderRadius: '8px',
                 border: '1px solid #27272f',
                 backgroundColor: 'transparent',
                 color: '#a1a1aa',
-                fontSize: '11px',
+                fontSize: '11.5px',
                 cursor: 'pointer',
               }}
             >
@@ -351,13 +375,13 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
               disabled={saving}
               onClick={handleSaveSchedule}
               style={{
-                padding: '5px 11px',
-                borderRadius: '7px',
+                padding: '6px 13px',
+                borderRadius: '8px',
                 border: 'none',
                 backgroundColor: '#fafafa',
                 color: '#09090b',
                 fontWeight: 600,
-                fontSize: '11px',
+                fontSize: '11.5px',
                 cursor: 'pointer',
               }}
             >
@@ -370,19 +394,19 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
       {showHistory && (
         <div
           style={{
-            padding: '10px',
-            borderRadius: '10px',
-            backgroundColor: '#121217',
+            padding: '12px',
+            borderRadius: '12px',
+            backgroundColor: '#101015',
             border: '1px solid #222229',
             display: 'grid',
             gap: '8px',
           }}
         >
-          <div style={{ fontSize: '11px', fontWeight: 600, color: '#e4e4e7' }}>
+          <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#e4e4e7' }}>
             Edit History ({historyList.length})
           </div>
           {historyList.length === 0 ? (
-            <div style={{ fontSize: '11px', color: '#71717a' }}>No edits recorded yet.</div>
+            <div style={{ fontSize: '11.5px', color: '#71717a' }}>No edits recorded yet.</div>
           ) : (
             historyList
               .slice()
@@ -391,17 +415,17 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
                 <div
                   key={`${entry.edited_at}-${idx}`}
                   style={{
-                    padding: '8px',
-                    borderRadius: '8px',
-                    backgroundColor: '#0b0b0e',
-                    border: '1px solid #1d1d23',
-                    fontSize: '11px',
+                    padding: '9px 10px',
+                    borderRadius: '9px',
+                    backgroundColor: '#09090c',
+                    border: '1px solid #1b1b22',
+                    fontSize: '11.5px',
                     color: '#a1a1aa',
                     display: 'grid',
                     gap: '3px',
                   }}
                 >
-                  <div style={{ color: '#d4d4d8', fontWeight: 500 }}>
+                  <div style={{ color: '#e4e4e7', fontWeight: 500 }}>
                     {formatDateTime(entry.edited_at)}
                   </div>
                   <div>Title: {entry.title || '—'}</div>
@@ -422,39 +446,39 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          gap: '6px',
+          gap: '8px',
           flexWrap: 'wrap',
-          paddingTop: '10px',
-          borderTop: '1px solid #19191e',
+          paddingTop: '12px',
+          borderTop: '1px solid #17171c',
         }}
       >
         <button
           type="button"
           onClick={() => setShowHistory((v) => !v)}
           style={{
-            padding: '5px 9px',
-            borderRadius: '7px',
-            border: '1px solid #222229',
-            backgroundColor: showHistory ? '#1c1c24' : 'transparent',
-            color: '#a1a1aa',
-            fontSize: '11px',
+            padding: '6px 11px',
+            borderRadius: '8px',
+            border: '1px solid #23232b',
+            backgroundColor: showHistory ? '#1b1b22' : '#111115',
+            color: '#d4d4d8',
+            fontSize: '11.5px',
             cursor: 'pointer',
           }}
         >
           History ({historyList.length})
         </button>
 
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '7px', flexWrap: 'wrap' }}>
           <button
             type="button"
             onClick={() => onEdit(item)}
             style={{
-              padding: '5px 10px',
-              borderRadius: '7px',
-              border: '1px solid #2c2c35',
-              backgroundColor: '#16161c',
+              padding: '6px 12px',
+              borderRadius: '8px',
+              border: '1px solid #2c2c36',
+              backgroundColor: '#15151b',
               color: '#fafafa',
-              fontSize: '11px',
+              fontSize: '11.5px',
               fontWeight: 500,
               cursor: 'pointer',
             }}
@@ -465,12 +489,12 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
             type="button"
             onClick={() => setEditingSchedule((v) => !v)}
             style={{
-              padding: '5px 10px',
-              borderRadius: '7px',
-              border: '1px solid #26262e',
-              backgroundColor: '#131318',
+              padding: '6px 12px',
+              borderRadius: '8px',
+              border: '1px solid #25252e',
+              backgroundColor: '#121217',
               color: '#d4d4d8',
-              fontSize: '11px',
+              fontSize: '11.5px',
               cursor: 'pointer',
             }}
           >
@@ -480,12 +504,12 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
             type="button"
             onClick={handleToggleActive}
             style={{
-              padding: '5px 10px',
-              borderRadius: '7px',
-              border: '1px solid #26262e',
-              backgroundColor: '#131318',
+              padding: '6px 12px',
+              borderRadius: '8px',
+              border: '1px solid #25252e',
+              backgroundColor: '#121217',
               color: '#d4d4d8',
-              fontSize: '11px',
+              fontSize: '11.5px',
               cursor: 'pointer',
             }}
           >
@@ -496,12 +520,12 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
             disabled={deleting}
             onClick={handleDelete}
             style={{
-              padding: '5px 10px',
-              borderRadius: '7px',
+              padding: '6px 12px',
+              borderRadius: '8px',
               border: '1px solid #3f1d1d',
-              backgroundColor: '#1a0e0e',
+              backgroundColor: '#190d0d',
               color: '#f87171',
-              fontSize: '11px',
+              fontSize: '11.5px',
               cursor: deleting ? 'not-allowed' : 'pointer',
               opacity: deleting ? 0.6 : 1,
             }}
