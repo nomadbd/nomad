@@ -1,6 +1,14 @@
 import React, { useState } from 'react';
 import { supabase } from '../../../supabaseClient';
 
+export interface BannerEditEntry {
+  edited_at: string;
+  title: string;
+  body?: string | null;
+  link_url?: string | null;
+  cta_text?: string | null;
+}
+
 export interface BannerRecord {
   id: string;
   type?: 'image' | 'article';
@@ -10,6 +18,7 @@ export interface BannerRecord {
   article_body?: string | null;
   image_url?: string | null;
   video_url?: string | null;
+  public_id?: string | null;
   link_url?: string | null;
   cta_text?: string | null;
   sort_order?: number | null;
@@ -17,6 +26,8 @@ export interface BannerRecord {
   start_date?: string | null;
   end_date?: string | null;
   created_at?: string | null;
+  styles?: Record<string, any> | null;
+  edit_history?: BannerEditEntry[] | null;
 }
 
 const toInputDatetime = (iso?: string | null): string => {
@@ -41,21 +52,66 @@ const formatDateTime = (iso?: string | null): string => {
   });
 };
 
+const getVideoEmbedUrl = (url?: string | null): string | null => {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+
+  const ytMatch = trimmed.match(
+    /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/
+  );
+  if (ytMatch?.[1]) {
+    return `https://www.youtube.com/embed/${ytMatch[1]}`;
+  }
+
+  const vimeoMatch = trimmed.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+  if (vimeoMatch?.[1]) {
+    return `https://player.vimeo.com/video/${vimeoMatch[1]}`;
+  }
+
+  if (
+    trimmed.includes('facebook.com') ||
+    trimmed.includes('fb.watch') ||
+    trimmed.includes('fb.gg')
+  ) {
+    return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(trimmed)}&show_text=false&width=560`;
+  }
+
+  return null;
+};
+
 interface BannerListItemProps {
   item: BannerRecord;
   onChanged: () => void;
+  onEdit: (item: BannerRecord) => void;
+  onDeleted?: (item: BannerRecord) => Promise<void> | void;
 }
 
 export const BannerListItem: React.FC<BannerListItemProps> = ({
   item,
   onChanged,
+  onEdit,
+  onDeleted,
 }) => {
   const [editingSchedule, setEditingSchedule] = useState<boolean>(false);
+  const [showHistory, setShowHistory] = useState<boolean>(false);
   const [startVal, setStartVal] = useState<string>(toInputDatetime(item.start_date));
   const [endVal, setEndVal] = useState<string>(toInputDatetime(item.end_date));
   const [saving, setSaving] = useState<boolean>(false);
 
   const isActive = item.is_active ?? true;
+  const isPinned = Number(item.sort_order) === 1;
+  const bodyText = item.article_body || item.subtitle || '';
+  const embedSrc = getVideoEmbedUrl(item.video_url);
+  const historyList = Array.isArray(item.edit_history) ? item.edit_history : [];
+
+  const handleTogglePin = async () => {
+    await supabase
+      .from('banners')
+      .update({ sort_order: isPinned ? null : 1 })
+      .eq('id', item.id);
+    onChanged();
+  };
 
   const handleToggleActive = async () => {
     await supabase
@@ -80,6 +136,9 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
   };
 
   const handleDelete = async () => {
+    if (onDeleted) {
+      await onDeleted(item);
+    }
     await supabase.from('banners').delete().eq('id', item.id);
     onChanged();
   };
@@ -87,10 +146,12 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
   return (
     <article
       style={{
-        backgroundColor: '#0d0d10',
-        border: '1px solid #222226',
-        borderRadius: '11px',
-        padding: '11px 12px',
+        backgroundColor: '#0e0e12',
+        border: isPinned ? '1px solid #3f3f46' : '1px solid #1f1f25',
+        borderRadius: '14px',
+        padding: '14px',
+        display: 'grid',
+        gap: '10px',
       }}
     >
       <div
@@ -99,7 +160,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
           justifyContent: 'space-between',
           alignItems: 'center',
           gap: '8px',
-          marginBottom: '6px',
+          flexWrap: 'wrap',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -107,50 +168,113 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
             style={{
               fontSize: '11px',
               fontWeight: 600,
+              padding: '2px 8px',
+              borderRadius: '999px',
+              backgroundColor: isActive ? 'rgba(74, 222, 128, 0.1)' : 'rgba(161, 161, 170, 0.12)',
               color: isActive ? '#4ade80' : '#a1a1aa',
             }}
           >
             {isActive ? '● Active' : '○ Paused'}
           </span>
+
+          {isPinned && (
+            <span
+              style={{
+                fontSize: '11px',
+                fontWeight: 600,
+                padding: '2px 8px',
+                borderRadius: '999px',
+                backgroundColor: 'rgba(250, 250, 250, 0.08)',
+                color: '#fafafa',
+              }}
+            >
+              Pinned
+            </span>
+          )}
+
           <span style={{ fontSize: '11px', color: '#71717a' }}>
-            Posted: {formatDateTime(item.created_at)}
+            {formatDateTime(item.created_at)}
           </span>
         </div>
-        <span style={{ fontSize: '11px', color: '#71717a' }}>
-          #{item.sort_order ?? 0}
-        </span>
+
+        <button
+          type="button"
+          onClick={handleTogglePin}
+          style={{
+            padding: '4px 10px',
+            borderRadius: '7px',
+            border: isPinned ? '1px solid #fafafa' : '1px solid #26262d',
+            backgroundColor: isPinned ? '#fafafa' : '#141419',
+            color: isPinned ? '#09090b' : '#d4d4d8',
+            fontSize: '11px',
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          {isPinned ? 'Unpin' : 'Pin'}
+        </button>
       </div>
 
-      <div style={{ fontSize: '14px', fontWeight: 600, color: '#fafafa', marginBottom: '2px' }}>
-        {item.title}
+      <div>
+        <div style={{ fontSize: '15px', fontWeight: 600, color: '#fafafa', lineHeight: 1.35 }}>
+          {item.title}
+        </div>
+        {bodyText && (
+          <p
+            style={{
+              margin: '5px 0 0 0',
+              fontSize: '12.5px',
+              color: '#b4b4bc',
+              lineHeight: 1.5,
+              whiteSpace: 'pre-line',
+            }}
+          >
+            {bodyText}
+          </p>
+        )}
       </div>
-
-      {item.subtitle && (
-        <p style={{ margin: '0 0 5px 0', fontSize: '12px', color: '#a1a1aa', lineHeight: 1.45 }}>
-          {item.subtitle}
-        </p>
-      )}
-
-      {item.article_body && (
-        <p style={{ margin: '0 0 8px 0', fontSize: '12px', color: '#d4d4d8', lineHeight: 1.5, whiteSpace: 'pre-line' }}>
-          {item.article_body}
-        </p>
-      )}
 
       {item.video_url && (
-        <video
-          src={item.video_url}
-          controls
-          style={{
-            width: '100%',
-            maxHeight: '200px',
-            borderRadius: '8px',
-            border: '1px solid #222226',
-            marginTop: '4px',
-            marginBottom: '8px',
-            display: 'block',
-          }}
-        />
+        embedSrc ? (
+          <div
+            style={{
+              width: '100%',
+              aspectRatio: '16 / 9',
+              borderRadius: '10px',
+              overflow: 'hidden',
+              border: '1px solid #222229',
+              backgroundColor: '#000',
+            }}
+          >
+            <iframe
+              src={embedSrc}
+              title={item.title || 'Video preview'}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allowFullScreen
+              style={{
+                width: '100%',
+                height: '100%',
+                border: 'none',
+                display: 'block',
+              }}
+            />
+          </div>
+        ) : (
+          <video
+            src={item.video_url}
+            controls
+            playsInline
+            style={{
+              width: '100%',
+              maxHeight: '220px',
+              borderRadius: '10px',
+              border: '1px solid #222229',
+              backgroundColor: '#000',
+              display: 'block',
+            }}
+          />
+        )
       )}
 
       {!item.video_url && item.image_url && (
@@ -159,56 +283,61 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
           alt={item.title}
           style={{
             width: '100%',
-            maxHeight: '185px',
+            maxHeight: '210px',
             objectFit: 'cover',
-            borderRadius: '8px',
-            border: '1px solid #222226',
-            marginTop: '4px',
-            marginBottom: '8px',
+            borderRadius: '10px',
+            border: '1px solid #222229',
             display: 'block',
           }}
         />
       )}
 
-      <div
-        style={{
-          fontSize: '11px',
-          color: '#8e8e99',
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: '10px',
-          marginBottom: '8px',
-        }}
-      >
-        <span>Start: {formatDateTime(item.start_date)}</span>
-        <span>End: {formatDateTime(item.end_date)}</span>
-      </div>
+      {(item.link_url || item.cta_text || item.start_date || item.end_date) && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '8px 14px',
+            fontSize: '11px',
+            color: '#8e8e99',
+          }}
+        >
+          {(item.start_date || item.end_date) && (
+            <span>
+              Time: {formatDateTime(item.start_date)} → {formatDateTime(item.end_date)}
+            </span>
+          )}
+          {item.cta_text && <span>Button: {item.cta_text}</span>}
+          {item.link_url && (
+            <span style={{ wordBreak: 'break-all' }}>Link: {item.link_url}</span>
+          )}
+        </div>
+      )}
 
       {editingSchedule && (
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
+            gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
             gap: '8px',
-            padding: '8px',
-            borderRadius: '8px',
-            backgroundColor: '#111114',
-            border: '1px solid #222226',
-            marginBottom: '8px',
+            padding: '10px',
+            borderRadius: '10px',
+            backgroundColor: '#131318',
+            border: '1px solid #23232b',
           }}
         >
           <div>
-            <div style={{ fontSize: '10px', color: '#71717a', marginBottom: '3px' }}>Start</div>
+            <div style={{ fontSize: '10.5px', color: '#8e8e99', marginBottom: '4px' }}>Start</div>
             <input
               type="datetime-local"
               value={startVal}
               onChange={(e) => setStartVal(e.target.value)}
               style={{
                 width: '100%',
-                padding: '5px 7px',
-                borderRadius: '6px',
-                border: '1px solid #27272a',
-                backgroundColor: '#0d0d10',
+                padding: '6px 8px',
+                borderRadius: '7px',
+                border: '1px solid #27272f',
+                backgroundColor: '#0c0c10',
                 color: '#f4f4f5',
                 fontSize: '11px',
                 boxSizing: 'border-box',
@@ -216,17 +345,17 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
             />
           </div>
           <div>
-            <div style={{ fontSize: '10px', color: '#71717a', marginBottom: '3px' }}>End</div>
+            <div style={{ fontSize: '10.5px', color: '#8e8e99', marginBottom: '4px' }}>End</div>
             <input
               type="datetime-local"
               value={endVal}
               onChange={(e) => setEndVal(e.target.value)}
               style={{
                 width: '100%',
-                padding: '5px 7px',
-                borderRadius: '6px',
-                border: '1px solid #27272a',
-                backgroundColor: '#0d0d10',
+                padding: '6px 8px',
+                borderRadius: '7px',
+                border: '1px solid #27272f',
+                backgroundColor: '#0c0c10',
                 color: '#f4f4f5',
                 fontSize: '11px',
                 boxSizing: 'border-box',
@@ -238,9 +367,9 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
               type="button"
               onClick={() => setEditingSchedule(false)}
               style={{
-                padding: '4px 9px',
-                borderRadius: '6px',
-                border: '1px solid #27272a',
+                padding: '5px 10px',
+                borderRadius: '7px',
+                border: '1px solid #27272f',
                 backgroundColor: 'transparent',
                 color: '#a1a1aa',
                 fontSize: '11px',
@@ -254,8 +383,8 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
               disabled={saving}
               onClick={handleSaveSchedule}
               style={{
-                padding: '4px 10px',
-                borderRadius: '6px',
+                padding: '5px 11px',
+                borderRadius: '7px',
                 border: 'none',
                 backgroundColor: '#fafafa',
                 color: '#09090b',
@@ -270,60 +399,148 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
         </div>
       )}
 
+      {showHistory && (
+        <div
+          style={{
+            padding: '10px',
+            borderRadius: '10px',
+            backgroundColor: '#121217',
+            border: '1px solid #222229',
+            display: 'grid',
+            gap: '8px',
+          }}
+        >
+          <div style={{ fontSize: '11px', fontWeight: 600, color: '#e4e4e7' }}>
+            Edit History ({historyList.length})
+          </div>
+          {historyList.length === 0 ? (
+            <div style={{ fontSize: '11px', color: '#71717a' }}>No edits recorded yet.</div>
+          ) : (
+            historyList
+              .slice()
+              .reverse()
+              .map((entry, idx) => (
+                <div
+                  key={`${entry.edited_at}-${idx}`}
+                  style={{
+                    padding: '8px',
+                    borderRadius: '8px',
+                    backgroundColor: '#0b0b0e',
+                    border: '1px solid #1d1d23',
+                    fontSize: '11px',
+                    color: '#a1a1aa',
+                    display: 'grid',
+                    gap: '3px',
+                  }}
+                >
+                  <div style={{ color: '#d4d4d8', fontWeight: 500 }}>
+                    {formatDateTime(entry.edited_at)}
+                  </div>
+                  <div>Title: {entry.title || '—'}</div>
+                  {entry.body && (
+                    <div style={{ whiteSpace: 'pre-line' }}>Text: {entry.body}</div>
+                  )}
+                  {(entry.cta_text || entry.link_url) && (
+                    <div>
+                      {[entry.cta_text, entry.link_url].filter(Boolean).join(' • ')}
+                    </div>
+                  )}
+                </div>
+              ))
+          )}
+        </div>
+      )}
+
       <div
         style={{
           display: 'flex',
-          justifyContent: 'flex-end',
+          justifyContent: 'space-between',
+          alignItems: 'center',
           gap: '6px',
-          paddingTop: '8px',
-          borderTop: '1px solid #1a1a1e',
+          flexWrap: 'wrap',
+          paddingTop: '10px',
+          borderTop: '1px solid #19191e',
         }}
       >
         <button
           type="button"
-          onClick={() => setEditingSchedule((v) => !v)}
+          onClick={() => setShowHistory((v) => !v)}
           style={{
-            padding: '4px 10px',
-            borderRadius: '6px',
-            border: '1px solid #27272a',
-            backgroundColor: '#141417',
-            color: '#f4f4f5',
+            padding: '5px 9px',
+            borderRadius: '7px',
+            border: '1px solid #222229',
+            backgroundColor: showHistory ? '#1c1c24' : 'transparent',
+            color: '#a1a1aa',
             fontSize: '11px',
             cursor: 'pointer',
           }}
         >
-          Schedule
+          History ({historyList.length})
         </button>
-        <button
-          type="button"
-          onClick={handleToggleActive}
-          style={{
-            padding: '4px 10px',
-            borderRadius: '6px',
-            border: '1px solid #27272a',
-            backgroundColor: '#141417',
-            color: '#f4f4f5',
-            fontSize: '11px',
-            cursor: 'pointer',
-          }}
-        >
-          {isActive ? 'Disable' : 'Activate'}
-        </button>
-        <button
-          type="button"
-          onClick={handleDelete}
-          style={{
-            padding: '4px 10px',
-            borderRadius: '6px',
-            border: '1px solid #3f1d1d',
-            backgroundColor: '#1a0e0e',
-            color: '#f87171',
-            fontSize: '11px',
-            cursor: 'pointer',
-          }}
-        >
-          Delete
-        </button>
+
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => onEdit(item)}
+            style={{
+              padding: '5px 10px',
+              borderRadius: '7px',
+              border: '1px solid #2c2c35',
+              backgroundColor: '#16161c',
+              color: '#fafafa',
+              fontSize: '11px',
+              fontWeight: 500,
+              cursor: 'pointer',
+            }}
+          >
+            Edit
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditingSchedule((v) => !v)}
+            style={{
+              padding: '5px 10px',
+              borderRadius: '7px',
+              border: '1px solid #26262e',
+              backgroundColor: '#131318',
+              color: '#d4d4d8',
+              fontSize: '11px',
+              cursor: 'pointer',
+            }}
+          >
+            Schedule
+          </button>
+          <button
+            type="button"
+            onClick={handleToggleActive}
+            style={{
+              padding: '5px 10px',
+              borderRadius: '7px',
+              border: '1px solid #26262e',
+              backgroundColor: '#131318',
+              color: '#d4d4d8',
+              fontSize: '11px',
+              cursor: 'pointer',
+            }}
+          >
+            {isActive ? 'Disable' : 'Activate'}
+          </button>
+          <button
+            type="button"
+            onClick={handleDelete}
+            style={{
+              padding: '5px 10px',
+              borderRadius: '7px',
+              border: '1px solid #3f1d1d',
+              backgroundColor: '#1a0e0e',
+              color: '#f87171',
+              fontSize: '11px',
+              cursor: 'pointer',
+            }}
+          >
+            Delete
+          </button>
+        </div>
       </div>
     </article>
   );
