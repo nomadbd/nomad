@@ -21,6 +21,7 @@ export interface BannerRecord {
   public_id?: string | null;
   link_url?: string | null;
   cta_text?: string | null;
+  slot_key?: string | null;
   sort_order?: number | null;
   is_active?: boolean;
   start_date?: string | null;
@@ -98,6 +99,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
   const [startVal, setStartVal] = useState<string>(toInputDatetime(item.start_date));
   const [endVal, setEndVal] = useState<string>(toInputDatetime(item.end_date));
   const [saving, setSaving] = useState<boolean>(false);
+  const [deleting, setDeleting] = useState<boolean>(false);
 
   const isActive = item.is_active ?? true;
   const isPinned = Number(item.sort_order) === 1;
@@ -136,11 +138,17 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
   };
 
   const handleDelete = async () => {
-    if (onDeleted) {
-      await onDeleted(item);
+    if (deleting) return;
+    setDeleting(true);
+    try {
+      if (onDeleted) {
+        await onDeleted(item);
+      }
+      await supabase.from('banners').delete().eq('id', item.id);
+      onChanged();
+    } finally {
+      setDeleting(false);
     }
-    await supabase.from('banners').delete().eq('id', item.id);
-    onChanged();
   };
 
   return (
@@ -170,7 +178,9 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
               fontWeight: 600,
               padding: '2px 8px',
               borderRadius: '999px',
-              backgroundColor: isActive ? 'rgba(74, 222, 128, 0.1)' : 'rgba(161, 161, 170, 0.12)',
+              backgroundColor: isActive
+                ? 'rgba(74, 222, 128, 0.1)'
+                : 'rgba(161, 161, 170, 0.12)',
               color: isActive ? '#4ade80' : '#a1a1aa',
             }}
           >
@@ -234,8 +244,8 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
         )}
       </div>
 
-      {item.video_url && (
-        embedSrc ? (
+      {item.video_url &&
+        (embedSrc ? (
           <div
             style={{
               width: '100%',
@@ -274,8 +284,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
               display: 'block',
             }}
           />
-        )
-      )}
+        ))}
 
       {!item.video_url && item.image_url && (
         <img
@@ -441,9 +450,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
                     <div style={{ whiteSpace: 'pre-line' }}>Text: {entry.body}</div>
                   )}
                   {(entry.cta_text || entry.link_url) && (
-                    <div>
-                      {[entry.cta_text, entry.link_url].filter(Boolean).join(' • ')}
-                    </div>
+                    <div>{[entry.cta_text, entry.link_url].filter(Boolean).join(' • ')}</div>
                   )}
                 </div>
               ))
@@ -527,6 +534,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
           </button>
           <button
             type="button"
+            disabled={deleting}
             onClick={handleDelete}
             style={{
               padding: '5px 10px',
@@ -535,10 +543,11 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
               backgroundColor: '#1a0e0e',
               color: '#f87171',
               fontSize: '11px',
-              cursor: 'pointer',
+              cursor: deleting ? 'not-allowed' : 'pointer',
+              opacity: deleting ? 0.6 : 1,
             }}
           >
-            Delete
+            {deleting ? 'Deleting...' : 'Delete'}
           </button>
         </div>
       </div>
