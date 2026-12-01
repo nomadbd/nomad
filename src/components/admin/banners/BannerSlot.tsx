@@ -25,7 +25,7 @@ export interface BannerItem {
   cta_text?: string | null;
   slot_key: string;
   target_product_id?: string | null;
-  sort_order: number;
+  sort_order?: number | null;
   start_date?: string | null;
   end_date?: string | null;
   styles?: BannerStyles | null;
@@ -60,7 +60,7 @@ const getEmbedUrl = (url: string): string | null => {
   if (!trimmed) return null;
 
   const ytMatch = trimmed.match(
-    /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/
+    /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/
   );
   if (ytMatch?.[1]) {
     return `https://www.youtube.com/embed/${ytMatch[1]}`;
@@ -71,8 +71,12 @@ const getEmbedUrl = (url: string): string | null => {
     return `https://player.vimeo.com/video/${vimeoMatch[1]}`;
   }
 
-  if (trimmed.includes('facebook.com') || trimmed.includes('fb.watch')) {
-    return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(trimmed)}&show_text=false`;
+  if (
+    trimmed.includes('facebook.com') ||
+    trimmed.includes('fb.watch') ||
+    trimmed.includes('fb.gg')
+  ) {
+    return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(trimmed)}&show_text=false&width=560`;
   }
 
   return null;
@@ -226,18 +230,29 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
                   }}
                 >
                   {embedSrc ? (
-                    <iframe
-                      src={embedSrc}
-                      title={item.title || 'Video'}
-                      allowFullScreen
+                    <div
                       style={{
                         width: '100%',
-                        height: '280px',
-                        border: 'none',
-                        display: 'block',
+                        aspectRatio: '16 / 9',
+                        maxHeight: '420px',
                         backgroundColor: '#000',
+                        overflow: 'hidden',
                       }}
-                    />
+                    >
+                      <iframe
+                        src={embedSrc}
+                        title={item.title || 'Video'}
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        referrerPolicy="strict-origin-when-cross-origin"
+                        allowFullScreen
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          border: 'none',
+                          display: 'block',
+                        }}
+                      />
+                    </div>
                   ) : (
                     <video
                       src={item.video_url}
