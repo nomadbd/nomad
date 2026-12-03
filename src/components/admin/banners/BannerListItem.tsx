@@ -1,11 +1,18 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { supabase } from '../../../supabaseClient';
 import { EditIcon, PinIcon, HistoryIcon, CloseIcon } from '../../icons';
 
 export interface BannerEditEntry {
   edited_at: string;
-  title: string;
+  edited_by?: string | null;
+  editor_id?: string | null;
+  user_id?: string | null;
+  editor_name?: string | null;
+  editor_designation?: string | null;
+  title?: string | null;
   body?: string | null;
+  subtitle?: string | null;
+  article_body?: string | null;
   link_url?: string | null;
   cta_text?: string | null;
 }
@@ -28,8 +35,17 @@ export interface BannerRecord {
   start_date?: string | null;
   end_date?: string | null;
   created_at?: string | null;
+  updated_at?: string | null;
+  created_by?: string | null;
+  updated_by?: string | null;
   styles?: Record<string, any> | null;
   edit_history?: BannerEditEntry[] | string | null;
+}
+
+interface ProfileInfo {
+  id: string;
+  name?: string | null;
+  designation?: string | null;
 }
 
 const toInputDatetime = (iso?: string | null): string => {
@@ -68,6 +84,16 @@ const parseEditHistory = (raw: unknown): BannerEditEntry[] => {
   return [];
 };
 
+const summarizeEntry = (entry: BannerEditEntry): string => {
+  const parts: string[] = [];
+  if (entry.title) parts.push(entry.title);
+  const text = entry.body ?? entry.article_body ?? entry.subtitle;
+  if (text) parts.push(text);
+  if (entry.cta_text) parts.push(entry.cta_text);
+  if (entry.link_url) parts.push(entry.link_url);
+  return parts.join(' • ') || '—';
+};
+
 interface BannerListItemProps {
   item: BannerRecord;
   onChanged: () => void;
@@ -83,70 +109,95 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
 }) => {
   const [editingSchedule, setEditingSchedule] = useState<boolean>(false);
   const [showHistory, setShowHistory] = useState<boolean>(false);
+  const [localSortOrder, setLocalSortOrder] = useState<number | null | undefined>(
+    item.sort_order
+  );
+  const [localActive, setLocalActive] = useState<boolean>(item.is_active ?? true);
+  const [profilesMap, setProfilesMap] = useState<Record<string, ProfileInfo>>({});
   const [startVal, setStartVal] = useState<string>(toInputDatetime(item.start_date));
   const [endVal, setEndVal] = useState<string>(toInputDatetime(item.end_date));
   const [saving, setSaving] = useState<boolean>(false);
   const [deleting, setDeleting] = useState<boolean>(false);
 
-  const isActive = item.is_active ?? true;
-  const isPinned = Number(item.sort_order) === 1;
+  useEffect(() => {
+    setLocalSortOrder(item.sort_order);
+  }, [item.sort_order, item.id]);
+
+  useEffect(() => {
+    setLocalActive(item.is_active ?? true);
+  }, [item.is_active, item.id]);
+
+  const isPinned = Number(localSortOrder) === 1;
   const bodyText = item.article_body || item.subtitle || '';
   const historyList = parseEditHistory(item.edit_history);
 
-  // Build chronological nodes for topology diffing (previous snapshot -> next snapshot)
+  // Fetch profiles for editors in this item's history
+  useEffect(() => {
+    if (!showHistory) return;
+
+    const ids = new Set<string>();
+    historyList.forEach((e) => {
+      if (e.edited_by) ids.add(e.edited_by);
+      if (e.editor_id) ids.add(e.editor_id);
+      if (e.user_id) ids.add(e.user_id);
+    });
+    if (item.updated_by) ids.add(item.updated_by);
+    if (item.created_by) ids.add(item.created_by);
+
+    if (ids.size === 0) return;
+
+    let active = true;
+    supabase
+      .from('profiles')
+      .select('id, name, designation')
+      .in('id', Array.from(ids))
+      .then(({ data }) => {
+        if (!active || !data) return;
+        const next: Record<string, ProfileInfo> = {};
+        data.forEach((row: ProfileInfo) => {
+          next[row.id] = row;
+        });
+        setProfilesMap((prev) => ({ ...prev, ...next }));
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [showHistory, item.id, item.updated_by, item.created_by, historyList.length]);
+
+  // Sequence: Current -> Previous -> Older...
   const currentSnapshot: BannerEditEntry = {
-    edited_at: item.created_at || new Date().toISOString(),
+    edited_at: item.updated_at || item.created_at || new Date().toISOString(),
+    edited_by: item.updated_by || item.created_by || null,
     title: item.title || '',
     body: bodyText,
     cta_text: item.cta_text || '',
     link_url: item.link_url || '',
   };
 
-  const timelineNodes: Array<{
-    label: string;
-    entry: BannerEditEntry;
-    prevEntry: BannerEditEntry | null;
-    isCurrent: boolean;
-  }> = [];
+  const chainEntries: BannerEditEntry[] = [
+    currentSnapshot,
+    ...historyList.slice().reverse(),
+  ];
 
-  if (historyList.length > 0) {
-    historyList.forEach((entry, idx) => {
-      timelineNodes.push({
-        label: idx === 0 ? 'Initial' : `Edit #${idx}`,
-        entry,
-        prevEntry: idx > 0 ? historyList[idx - 1] : null,
-        isCurrent: false,
-      });
-    });
-    timelineNodes.push({
-      label: 'Current',
-      entry: currentSnapshot,
-      prevEntry: historyList[historyList.length - 1],
-      isCurrent: true,
-    });
-  } else {
-    timelineNodes.push({
-      label: 'Current',
-      entry: currentSnapshot,
-      prevEntry: null,
-      isCurrent: true,
-    });
-  }
+  const resolveEditor = (entry: BannerEditEntry) => {
+    const uid = entry.edited_by || entry.editor_id || entry.user_id || '';
+    const profile = uid ? profilesMap[uid] : undefined;
+    const name = entry.editor_name || profile?.name || '—';
+    const designation = entry.editor_designation || profile?.designation || '—';
+    return { name, designation };
+  };
 
   const handleTogglePin = async () => {
-    await supabase
-      .from('banners')
-      .update({ sort_order: isPinned ? null : 1 })
-      .eq('id', item.id);
-    onChanged();
+    const nextSort = isPinned ? null : 1;
+    setLocalSortOrder(nextSort);
+    await supabase.from('banners').update({ sort_order: nextSort }).eq('id', item.id);
   };
 
   const handleToggleActive = async () => {
-    await supabase
-      .from('banners')
-      .update({ is_active: !isActive })
-      .eq('id', item.id);
-    onChanged();
+    const nextActive = !localActive;
+    setLocalActive(nextActive);
+    await supabase.from('banners').update({ is_active: nextActive }).eq('id', item.id);
   };
 
   const handleSaveSchedule = async () => {
@@ -177,57 +228,6 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
     }
   };
 
-  const renderFieldDiff = (
-    fieldLabel: string,
-    oldVal: string | null | undefined,
-    newVal: string | null | undefined,
-    hasPrevious: boolean
-  ) => {
-    const prevStr = (oldVal || '').trim();
-    const currStr = (newVal || '').trim();
-    const changed = hasPrevious && prevStr !== currStr;
-
-    if (!currStr && !prevStr) return null;
-
-    return (
-      <div style={{ display: 'grid', gap: '2px', fontSize: '11.5px', lineHeight: 1.45 }}>
-        <span style={{ color: '#71717a', fontSize: '10.5px', fontWeight: 500 }}>
-          {fieldLabel}
-        </span>
-        {changed && prevStr && (
-          <div
-            style={{
-              color: '#fca5a5',
-              backgroundColor: 'rgba(248, 113, 113, 0.08)',
-              borderLeft: '2px solid #f87171',
-              padding: '3px 7px',
-              borderRadius: '4px',
-              wordBreak: 'break-word',
-              whiteSpace: 'pre-line',
-            }}
-          >
-            {prevStr}
-          </div>
-        )}
-        {currStr && (
-          <div
-            style={{
-              color: '#e4e4e7',
-              backgroundColor: changed ? 'rgba(228, 228, 231, 0.06)' : 'transparent',
-              borderLeft: changed ? '2px solid #d4d4d8' : '2px solid transparent',
-              padding: changed ? '3px 7px' : '1px 0',
-              borderRadius: '4px',
-              wordBreak: 'break-word',
-              whiteSpace: 'pre-line',
-            }}
-          >
-            {currStr}
-          </div>
-        )}
-      </div>
-    );
-  };
-
   return (
     <article
       style={{
@@ -241,7 +241,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
         minWidth: 0,
       }}
     >
-      {/* Top Action Bar: Timestamp left, EditIcon -> PinIcon -> HistoryIcon right */}
+      {/* Top Action Bar */}
       <div
         style={{
           display: 'flex',
@@ -250,16 +250,66 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
           gap: '8px',
         }}
       >
-        <span style={{ fontSize: '11.5px', color: '#71717a' }}>
-          {formatDateTime(item.created_at)}
-        </span>
+        {showHistory ? (
+          <span style={{ fontSize: '12px', fontWeight: 600, color: '#e4e4e7' }}>
+            History ({historyList.length})
+          </span>
+        ) : (
+          <span style={{ fontSize: '11.5px', color: '#71717a' }}>
+            {formatDateTime(item.created_at)}
+          </span>
+        )}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          {!showHistory && (
+            <>
+              <button
+                type="button"
+                onClick={() => onEdit(item)}
+                aria-label="Edit banner"
+                title="Edit"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: '4px',
+                  margin: 0,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#a1a1aa',
+                }}
+              >
+                <EditIcon size={15} color="currentColor" />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleTogglePin}
+                aria-label={isPinned ? 'Unpin banner' : 'Pin banner'}
+                title={isPinned ? 'Unpin' : 'Pin'}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: '4px',
+                  margin: 0,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: isPinned ? '#4ade80' : '#a1a1aa',
+                }}
+              >
+                <PinIcon size={15} color="currentColor" />
+              </button>
+            </>
+          )}
+
           <button
             type="button"
-            onClick={() => onEdit(item)}
-            aria-label="Edit banner"
-            title="Edit"
+            onClick={() => setShowHistory((v) => !v)}
+            aria-label={showHistory ? 'Close history' : 'Open history'}
+            title={showHistory ? 'Close' : `History (${historyList.length})`}
             style={{
               background: 'none',
               border: 'none',
@@ -272,224 +322,70 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
               color: '#a1a1aa',
             }}
           >
-            <EditIcon size={15} color="currentColor" />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleTogglePin}
-            aria-label={isPinned ? 'Unpin banner' : 'Pin banner'}
-            title={isPinned ? 'Unpin' : 'Pin'}
-            style={{
-              background: 'none',
-              border: 'none',
-              padding: '4px',
-              margin: 0,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: isPinned ? '#4ade80' : '#a1a1aa',
-            }}
-          >
-            <PinIcon size={15} color="currentColor" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowHistory((v) => !v)}
-            aria-label="Toggle edit history"
-            title={`History (${historyList.length})`}
-            style={{
-              background: 'none',
-              border: 'none',
-              padding: '4px',
-              margin: 0,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: showHistory ? '#e4e4e7' : '#a1a1aa',
-            }}
-          >
-            <HistoryIcon size={15} stroke="currentColor" />
+            {showHistory ? (
+              <CloseIcon size={15} color="currentColor" />
+            ) : (
+              <HistoryIcon size={15} stroke="currentColor" />
+            )}
           </button>
         </div>
       </div>
 
-      {/* Main Content Area: Topology History when open, or Main Post */}
+      {/* Main Area: Single-line chronological history chain or Main Post */}
       {showHistory ? (
         <div
           style={{
-            padding: '12px',
-            borderRadius: '12px',
-            backgroundColor: '#101015',
-            border: '1px solid #222229',
-            display: 'grid',
-            gap: '10px',
-            minWidth: 0,
+            overflowX: 'auto',
+            padding: '10px 4px',
+            WebkitOverflowScrolling: 'touch',
+            whiteSpace: 'nowrap',
           }}
         >
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-            }}
-          >
-            <span style={{ fontSize: '12px', fontWeight: 600, color: '#e4e4e7' }}>
-              Topology History ({historyList.length})
-            </span>
-            <button
-              type="button"
-              onClick={() => setShowHistory(false)}
-              aria-label="Close history"
-              title="Close"
-              style={{
-                background: 'none',
-                border: 'none',
-                padding: '2px',
-                margin: 0,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#a1a1aa',
-              }}
-            >
-              <CloseIcon size={15} color="currentColor" />
-            </button>
-          </div>
+          {chainEntries.map((entry, idx) => {
+            const { name, designation } = resolveEditor(entry);
+            const hasNext = idx < chainEntries.length - 1;
 
-          <div style={{ display: 'flex', gap: '8px', fontSize: '10.5px', color: '#a1a1aa' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              <span
-                style={{
-                  width: '8px',
-                  height: '8px',
-                  borderRadius: '50%',
-                  backgroundColor: '#fca5a5',
-                  display: 'inline-block',
-                }}
-              />
-              Previous
-            </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              <span
-                style={{
-                  width: '8px',
-                  height: '8px',
-                  borderRadius: '50%',
-                  backgroundColor: '#e4e4e7',
-                  display: 'inline-block',
-                }}
-              />
-              Active / Updated
-            </span>
-          </div>
+            return (
+              <React.Fragment key={`${entry.edited_at}-${idx}`}>
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    flexDirection: 'column',
+                    alignItems: 'flex-start',
+                    gap: '4px',
+                    verticalAlign: 'middle',
+                  }}
+                >
+                  <span style={{ fontSize: '10.5px', color: '#a1a1aa' }}>
+                    {formatDateTime(entry.edited_at)}
+                  </span>
 
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'stretch',
-              overflowX: 'auto',
-              paddingBottom: '6px',
-              WebkitOverflowScrolling: 'touch',
-            }}
-          >
-            {timelineNodes.map((node, idx) => {
-              const hasPrev = node.prevEntry !== null;
-              const isLast = idx === timelineNodes.length - 1;
+                  <span style={{ fontSize: '12px', color: '#e4e4e7' }}>
+                    {summarizeEntry(entry)}
+                  </span>
 
-              return (
-                <React.Fragment key={`${node.label}-${node.entry.edited_at}-${idx}`}>
-                  <div
+                  <span style={{ fontSize: '11px', color: '#d4d4d8' }}>{name}</span>
+                  <span style={{ fontSize: '10.5px', color: '#a1a1aa' }}>{designation}</span>
+                </div>
+
+                {hasNext && (
+                  <span
+                    aria-hidden="true"
                     style={{
-                      minWidth: '220px',
-                      maxWidth: '240px',
-                      flexShrink: 0,
-                      padding: '10px',
-                      borderRadius: '10px',
-                      backgroundColor: '#09090c',
-                      border: node.isCurrent
-                        ? '1px solid rgba(228, 228, 231, 0.35)'
-                        : '1px solid #1b1b22',
-                      display: 'grid',
-                      gap: '7px',
-                      alignContent: 'start',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      padding: '0 10px',
+                      fontSize: '13px',
+                      color: '#a1a1aa',
+                      verticalAlign: 'middle',
                     }}
                   >
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: '6px',
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontSize: '10.5px',
-                          fontWeight: 600,
-                          color: node.isCurrent ? '#e4e4e7' : '#a1a1aa',
-                        }}
-                      >
-                        {node.label}
-                      </span>
-                      <span style={{ fontSize: '10px', color: '#71717a' }}>
-                        {formatDateTime(node.entry.edited_at)}
-                      </span>
-                    </div>
-
-                    {renderFieldDiff(
-                      'Title',
-                      node.prevEntry?.title,
-                      node.entry.title,
-                      hasPrev
-                    )}
-                    {renderFieldDiff(
-                      'Body',
-                      node.prevEntry?.body,
-                      node.entry.body,
-                      hasPrev
-                    )}
-                    {renderFieldDiff(
-                      'Button',
-                      node.prevEntry?.cta_text,
-                      node.entry.cta_text,
-                      hasPrev
-                    )}
-                    {renderFieldDiff(
-                      'Link',
-                      node.prevEntry?.link_url,
-                      node.entry.link_url,
-                      hasPrev
-                    )}
-                  </div>
-
-                  {!isLast && (
-                    <div
-                      aria-hidden="true"
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        padding: '0 4px',
-                        flexShrink: 0,
-                      }}
-                    >
-                      <div
-                        style={{
-                          width: '14px',
-                          height: '2px',
-                          backgroundColor: '#3f3f46',
-                        }}
-                      />
-                    </div>
-                  )}
-                </React.Fragment>
-              );
-            })}
-          </div>
+                    &gt;
+                  </span>
+                )}
+              </React.Fragment>
+            );
+          })}
         </div>
       ) : (
         <>
@@ -674,7 +570,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
             </div>
           )}
 
-          {/* Bottom Controls: Hidden when history is open */}
+          {/* Bottom Controls */}
           <div
             style={{
               display: 'flex',
@@ -709,19 +605,19 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
                 style={{
                   padding: '6px 12px',
                   borderRadius: '8px',
-                  border: isActive
+                  border: localActive
                     ? '1px solid rgba(34, 197, 94, 0.35)'
                     : '1px solid #27272f',
-                  backgroundColor: isActive
+                  backgroundColor: localActive
                     ? 'rgba(34, 197, 94, 0.12)'
                     : '#121217',
-                  color: isActive ? '#4ade80' : '#a1a1aa',
+                  color: localActive ? '#4ade80' : '#a1a1aa',
                   fontSize: '11.5px',
                   fontWeight: 600,
                   cursor: 'pointer',
                 }}
               >
-                {isActive ? '● Active' : '○ Paused'}
+                {localActive ? '● Active' : '○ Paused'}
               </button>
             </div>
 
