@@ -131,7 +131,10 @@ export default function ProductList() {
         boxSizing: 'border-box',
       }}
     >
-      <BannerSlot slotKey="top_below_header" />
+      <div className="banner-slot-fullbleed">
+        <BannerSlot slotKey="top_below_header" />
+        <div className="banner-bottom-mask" aria-hidden="true" />
+      </div>
 
       {categories.map((category) => {
         const categoryProducts = products.filter(
@@ -231,6 +234,27 @@ export default function ProductList() {
       })}
 
       <style>{`
+        .banner-slot-fullbleed {
+          position: relative;
+          width: 100%;
+          margin-bottom: 18px;
+          background-color: #000;
+        }
+
+        .banner-bottom-mask {
+          position: relative;
+          width: 100%;
+          height: 36px;
+          margin-top: -36px;
+          background: linear-gradient(
+            to bottom,
+            rgba(0, 0, 0, 0) 0%,
+            rgba(0, 0, 0, 0.72) 65%,
+            #000000 100%
+          );
+          pointer-events: none;
+        }
+
         @keyframes swapFadeIn {
           from { opacity: 0; transform: translateY(1px); }
           to { opacity: 1; transform: translateY(0); }
@@ -246,6 +270,12 @@ export default function ProductList() {
         }
 
         @media (max-width: 767px) {
+          .banner-slot-fullbleed {
+            margin-left: calc(-50vw + 50%);
+            margin-right: calc(-50vw + 50%);
+            width: 100vw;
+          }
+
           .showroom-section {
             margin-left: calc(-50vw + 50%);
             margin-right: calc(-50vw + 50%);
