@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { supabase } from '../../../supabaseClient';
-import { PinIcon, HistoryIcon, EditIcon } from '../../icons';
+import { EditIcon, PinIcon, HistoryIcon, CloseIcon } from '../../icons';
 
 export interface BannerEditEntry {
   edited_at: string;
@@ -149,6 +149,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
         boxSizing: 'border-box',
       }}
     >
+      {/* Top Action Bar: Timestamp left, EditIcon -> PinIcon -> HistoryIcon right */}
       <div
         style={{
           display: 'flex',
@@ -157,155 +158,241 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
           gap: '8px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <span
+        <span style={{ fontSize: '11.5px', color: '#71717a' }}>
+          {formatDateTime(item.created_at)}
+        </span>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <button
+            type="button"
+            onClick={() => onEdit(item)}
+            aria-label="Edit banner"
+            title="Edit"
             style={{
-              fontSize: '11px',
-              fontWeight: 600,
-              padding: '3px 9px',
-              borderRadius: '999px',
-              backgroundColor: isActive
-                ? 'rgba(34, 197, 94, 0.12)'
-                : 'rgba(161, 161, 170, 0.12)',
-              color: isActive ? '#4ade80' : '#a1a1aa',
+              background: 'none',
+              border: 'none',
+              padding: '4px',
+              margin: 0,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#d4d4d8',
             }}
           >
-            {isActive ? '● Active' : '○ Paused'}
-          </span>
+            <EditIcon size={15} color="currentColor" />
+          </button>
 
-          {isPinned && (
-            <span
+          <button
+            type="button"
+            onClick={handleTogglePin}
+            aria-label={isPinned ? 'Unpin banner' : 'Pin banner'}
+            title={isPinned ? 'Unpin' : 'Pin'}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: '4px',
+              margin: 0,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: isPinned ? '#fafafa' : '#a1a1aa',
+            }}
+          >
+            <PinIcon size={15} color="currentColor" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowHistory((v) => !v)}
+            aria-label="Toggle edit history"
+            title={`History (${historyList.length})`}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: '4px',
+              margin: 0,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: showHistory ? '#fafafa' : '#a1a1aa',
+            }}
+          >
+            <HistoryIcon size={15} stroke="currentColor" />
+          </button>
+        </div>
+      </div>
+
+      {/* Main Content Area: Replaces with Edit History when open */}
+      {showHistory ? (
+        <div
+          style={{
+            padding: '12px',
+            borderRadius: '12px',
+            backgroundColor: '#101015',
+            border: '1px solid #222229',
+            display: 'grid',
+            gap: '8px',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
+          >
+            <span style={{ fontSize: '12px', fontWeight: 600, color: '#e4e4e7' }}>
+              Edit History ({historyList.length})
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowHistory(false)}
+              aria-label="Close history"
+              title="Close"
               style={{
-                fontSize: '11px',
-                fontWeight: 600,
-                padding: '3px 9px',
-                borderRadius: '999px',
-                backgroundColor: '#fafafa',
-                color: '#09090b',
+                background: 'none',
+                border: 'none',
+                padding: '2px',
+                margin: 0,
+                cursor: 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '4px',
+                justifyContent: 'center',
+                color: '#a1a1aa',
               }}
             >
-              <PinIcon size={11} color="#09090b" />
-              Pinned
-            </span>
-          )}
+              <CloseIcon size={15} color="currentColor" />
+            </button>
+          </div>
 
-          <span style={{ fontSize: '11px', color: '#71717a' }}>
-            {formatDateTime(item.created_at)}
-          </span>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleTogglePin}
-          style={{
-            padding: '5px 12px',
-            borderRadius: '8px',
-            border: isPinned ? '1px solid #fafafa' : '1px solid #27272f',
-            backgroundColor: isPinned ? '#fafafa' : '#121216',
-            color: isPinned ? '#09090b' : '#e4e4e7',
-            fontSize: '11.5px',
-            fontWeight: 600,
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '5px',
-          }}
-        >
-          <PinIcon size={12} color={isPinned ? '#09090b' : '#e4e4e7'} />
-          {isPinned ? 'Unpin' : 'Pin'}
-        </button>
-      </div>
-
-      <div style={{ display: 'grid', gap: '6px' }}>
-        <div
-          style={{
-            fontSize: '16px',
-            fontWeight: 600,
-            color: '#fafafa',
-            lineHeight: 1.35,
-            letterSpacing: '-0.01em',
-          }}
-        >
-          {item.title}
-        </div>
-        {bodyText && (
-          <p
-            style={{
-              margin: 0,
-              fontSize: '13px',
-              color: '#a1a1aa',
-              lineHeight: 1.55,
-              whiteSpace: 'pre-line',
-            }}
-          >
-            {bodyText}
-          </p>
-        )}
-      </div>
-
-      {item.video_url && (
-        <video
-          src={item.video_url}
-          controls
-          playsInline
-          preload="metadata"
-          style={{
-            width: '100%',
-            height: 'auto',
-            borderRadius: '12px',
-            border: '1px solid #222229',
-            backgroundColor: '#000',
-            display: 'block',
-          }}
-        />
-      )}
-
-      {!item.video_url && item.image_url && (
-        <img
-          src={item.image_url}
-          alt={item.title}
-          style={{
-            width: '100%',
-            height: 'auto',
-            borderRadius: '12px',
-            border: '1px solid #222229',
-            display: 'block',
-          }}
-        />
-      )}
-
-      {(item.link_url || item.cta_text || item.start_date || item.end_date) && (
-        <div
-          style={{
-            padding: '10px 12px',
-            borderRadius: '10px',
-            backgroundColor: '#101014',
-            border: '1px solid #1b1b21',
-            display: 'grid',
-            gap: '4px',
-            fontSize: '11.5px',
-            color: '#8e8e99',
-          }}
-        >
-          {(item.start_date || item.end_date) && (
-            <div>
-              Schedule: {formatDateTime(item.start_date)} → {formatDateTime(item.end_date)}
-            </div>
-          )}
-          {item.cta_text && (
-            <div>
-              Button: <span style={{ color: '#d4d4d8' }}>{item.cta_text}</span>
-            </div>
-          )}
-          {item.link_url && (
-            <div style={{ wordBreak: 'break-all' }}>
-              Link: <span style={{ color: '#a1a1aa' }}>{item.link_url}</span>
-            </div>
+          {historyList.length === 0 ? (
+            <div style={{ fontSize: '12px', color: '#71717a' }}>No edits recorded yet.</div>
+          ) : (
+            historyList
+              .slice()
+              .reverse()
+              .map((entry, idx) => (
+                <div
+                  key={`${entry.edited_at}-${idx}`}
+                  style={{
+                    padding: '9px 10px',
+                    borderRadius: '9px',
+                    backgroundColor: '#09090c',
+                    border: '1px solid #1b1b22',
+                    fontSize: '11.5px',
+                    color: '#a1a1aa',
+                    display: 'grid',
+                    gap: '3px',
+                  }}
+                >
+                  <div style={{ color: '#e4e4e7', fontWeight: 500 }}>
+                    {formatDateTime(entry.edited_at)}
+                  </div>
+                  <div>Title: {entry.title || '—'}</div>
+                  {entry.body && (
+                    <div style={{ whiteSpace: 'pre-line' }}>Text: {entry.body}</div>
+                  )}
+                  {(entry.cta_text || entry.link_url) && (
+                    <div>{[entry.cta_text, entry.link_url].filter(Boolean).join(' • ')}</div>
+                  )}
+                </div>
+              ))
           )}
         </div>
+      ) : (
+        <>
+          <div style={{ display: 'grid', gap: '6px' }}>
+            <div
+              style={{
+                fontSize: '16px',
+                fontWeight: 600,
+                color: '#fafafa',
+                lineHeight: 1.35,
+                letterSpacing: '-0.01em',
+              }}
+            >
+              {item.title}
+            </div>
+            {bodyText && (
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: '13px',
+                  color: '#a1a1aa',
+                  lineHeight: 1.55,
+                  whiteSpace: 'pre-line',
+                }}
+              >
+                {bodyText}
+              </p>
+            )}
+          </div>
+
+          {item.video_url && (
+            <video
+              src={item.video_url}
+              controls
+              playsInline
+              preload="metadata"
+              style={{
+                width: '100%',
+                height: 'auto',
+                borderRadius: '12px',
+                border: '1px solid #222229',
+                backgroundColor: '#000',
+                display: 'block',
+              }}
+            />
+          )}
+
+          {!item.video_url && item.image_url && (
+            <img
+              src={item.image_url}
+              alt={item.title}
+              style={{
+                width: '100%',
+                height: 'auto',
+                borderRadius: '12px',
+                border: '1px solid #222229',
+                display: 'block',
+              }}
+            />
+          )}
+
+          {(item.link_url || item.cta_text || item.start_date || item.end_date) && (
+            <div
+              style={{
+                padding: '10px 12px',
+                borderRadius: '10px',
+                backgroundColor: '#101014',
+                border: '1px solid #1b1b21',
+                display: 'grid',
+                gap: '4px',
+                fontSize: '11.5px',
+                color: '#8e8e99',
+              }}
+            >
+              {(item.start_date || item.end_date) && (
+                <div>
+                  Schedule: {formatDateTime(item.start_date)} → {formatDateTime(item.end_date)}
+                </div>
+              )}
+              {item.cta_text && (
+                <div>
+                  Button: <span style={{ color: '#d4d4d8' }}>{item.cta_text}</span>
+                </div>
+              )}
+              {item.link_url && (
+                <div style={{ wordBreak: 'break-all' }}>
+                  Link: <span style={{ color: '#a1a1aa' }}>{item.link_url}</span>
+                </div>
+              )}
+            </div>
+          )}
+        </>
       )}
 
       {editingSchedule && (
@@ -400,56 +487,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
         </div>
       )}
 
-      {showHistory && (
-        <div
-          style={{
-            padding: '12px',
-            borderRadius: '12px',
-            backgroundColor: '#101015',
-            border: '1px solid #222229',
-            display: 'grid',
-            gap: '8px',
-          }}
-        >
-          <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#e4e4e7' }}>
-            Edit History ({historyList.length})
-          </div>
-          {historyList.length === 0 ? (
-            <div style={{ fontSize: '11.5px', color: '#71717a' }}>No edits recorded yet.</div>
-          ) : (
-            historyList
-              .slice()
-              .reverse()
-              .map((entry, idx) => (
-                <div
-                  key={`${entry.edited_at}-${idx}`}
-                  style={{
-                    padding: '9px 10px',
-                    borderRadius: '9px',
-                    backgroundColor: '#09090c',
-                    border: '1px solid #1b1b22',
-                    fontSize: '11.5px',
-                    color: '#a1a1aa',
-                    display: 'grid',
-                    gap: '3px',
-                  }}
-                >
-                  <div style={{ color: '#e4e4e7', fontWeight: 500 }}>
-                    {formatDateTime(entry.edited_at)}
-                  </div>
-                  <div>Title: {entry.title || '—'}</div>
-                  {entry.body && (
-                    <div style={{ whiteSpace: 'pre-line' }}>Text: {entry.body}</div>
-                  )}
-                  {(entry.cta_text || entry.link_url) && (
-                    <div>{[entry.cta_text, entry.link_url].filter(Boolean).join(' • ')}</div>
-                  )}
-                </div>
-              ))
-          )}
-        </div>
-      )}
-
+      {/* Bottom Controls: Schedule, Active/Paused single toggle button, Delete */}
       <div
         style={{
           display: 'flex',
@@ -461,47 +499,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
           borderTop: '1px solid #17171c',
         }}
       >
-        <button
-          type="button"
-          onClick={() => setShowHistory((v) => !v)}
-          style={{
-            padding: '6px 11px',
-            borderRadius: '8px',
-            border: '1px solid #23232b',
-            backgroundColor: showHistory ? '#1b1b22' : '#111115',
-            color: '#d4d4d8',
-            fontSize: '11.5px',
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '5px',
-          }}
-        >
-          <HistoryIcon size={12} stroke="#d4d4d8" />
-          History ({historyList.length})
-        </button>
-
         <div style={{ display: 'flex', gap: '7px', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            onClick={() => onEdit(item)}
-            style={{
-              padding: '6px 12px',
-              borderRadius: '8px',
-              border: '1px solid #2c2c36',
-              backgroundColor: '#15151b',
-              color: '#fafafa',
-              fontSize: '11.5px',
-              fontWeight: 500,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
-            }}
-          >
-            <EditIcon size={12} color="#fafafa" />
-            Edit
-          </button>
           <button
             type="button"
             onClick={() => setEditingSchedule((v) => !v)}
@@ -509,7 +507,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
               padding: '6px 12px',
               borderRadius: '8px',
               border: '1px solid #25252e',
-              backgroundColor: '#121217',
+              backgroundColor: editingSchedule ? '#1b1b22' : '#121217',
               color: '#d4d4d8',
               fontSize: '11.5px',
               cursor: 'pointer',
@@ -517,39 +515,46 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
           >
             Schedule
           </button>
+
           <button
             type="button"
             onClick={handleToggleActive}
             style={{
               padding: '6px 12px',
               borderRadius: '8px',
-              border: '1px solid #25252e',
-              backgroundColor: '#121217',
-              color: '#d4d4d8',
+              border: isActive
+                ? '1px solid rgba(34, 197, 94, 0.35)'
+                : '1px solid #27272f',
+              backgroundColor: isActive
+                ? 'rgba(34, 197, 94, 0.12)'
+                : '#121217',
+              color: isActive ? '#4ade80' : '#a1a1aa',
               fontSize: '11.5px',
+              fontWeight: 600,
               cursor: 'pointer',
             }}
           >
-            {isActive ? 'Disable' : 'Activate'}
-          </button>
-          <button
-            type="button"
-            disabled={deleting}
-            onClick={handleDelete}
-            style={{
-              padding: '6px 12px',
-              borderRadius: '8px',
-              border: '1px solid #3f1d1d',
-              backgroundColor: '#190d0d',
-              color: '#f87171',
-              fontSize: '11.5px',
-              cursor: deleting ? 'not-allowed' : 'pointer',
-              opacity: deleting ? 0.6 : 1,
-            }}
-          >
-            {deleting ? 'Deleting...' : 'Delete'}
+            {isActive ? '● Active' : '○ Paused'}
           </button>
         </div>
+
+        <button
+          type="button"
+          disabled={deleting}
+          onClick={handleDelete}
+          style={{
+            padding: '6px 12px',
+            borderRadius: '8px',
+            border: '1px solid #3f1d1d',
+            backgroundColor: '#190d0d',
+            color: '#f87171',
+            fontSize: '11.5px',
+            cursor: deleting ? 'not-allowed' : 'pointer',
+            opacity: deleting ? 0.6 : 1,
+          }}
+        >
+          {deleting ? 'Deleting...' : 'Delete'}
+        </button>
       </div>
     </article>
   );
