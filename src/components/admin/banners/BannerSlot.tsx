@@ -38,14 +38,14 @@ interface BannerSlotProps {
 }
 
 const DEFAULT_STYLES: BannerStyles = {
-  backgroundColor: '#1a1a1a',
+  backgroundColor: '#000000',
   titleColor: '#ffffff',
-  textColor: '#cccccc',
+  textColor: '#d4d4d8',
   titleFontSize: '1.5rem',
   textFontSize: '0.95rem',
   buttonBg: '#ffffff',
   buttonColor: '#000000',
-  padding: '24px',
+  padding: '28px 20px',
 };
 
 const optimizeCloudinaryImage = (url: string): string => {
@@ -157,6 +157,8 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
       style={{
         width: '100%',
         maxWidth: '100%',
+        margin: 0,
+        padding: 0,
         position: 'relative',
         overflow: 'hidden',
       }}
@@ -173,6 +175,7 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
         className="banner-slot-track"
         style={{
           display: 'flex',
+          alignItems: 'stretch',
           width: '100%',
           overflowX: 'auto',
           scrollSnapType: 'x mandatory',
@@ -196,191 +199,82 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
               style={{
                 flex: '0 0 100%',
                 width: '100%',
+                minHeight: '100%',
                 scrollSnapAlign: 'start',
                 boxSizing: 'border-box',
+                backgroundColor: s.backgroundColor,
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'center',
               }}
             >
-              {vidSrc ? (
+              {vidSrc && (
+                <video
+                  src={vidSrc}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  style={{
+                    width: '100%',
+                    height: 'auto',
+                    display: 'block',
+                  }}
+                />
+              )}
+
+              {imgSrc && (
+                <img
+                  src={imgSrc}
+                  alt={item.title || 'Banner'}
+                  style={{
+                    width: '100%',
+                    height: 'auto',
+                    display: 'block',
+                  }}
+                />
+              )}
+
+              {(showSeparateTitle || bodyText || (item.link_url && item.cta_text)) && (
                 <div
                   style={{
                     width: '100%',
-                    backgroundColor: s.backgroundColor,
-                    display: 'flex',
-                    flexDirection: 'column',
-                  }}
-                >
-                  <video
-                    src={vidSrc}
-                    controls
-                    playsInline
-                    preload="metadata"
-                    style={{
-                      width: '100%',
-                      height: 'auto',
-                      display: 'block',
-                      backgroundColor: '#000',
-                    }}
-                  />
-                  {(showSeparateTitle || bodyText || (item.link_url && item.cta_text)) && (
-                    <div style={{ padding: '16px 20px' }}>
-                      {showSeparateTitle && (
-                        <h2
-                          style={{
-                            color: s.titleColor,
-                            fontSize: s.titleFontSize,
-                            margin: 0,
-                          }}
-                        >
-                          {item.title}
-                        </h2>
-                      )}
-                      {bodyText && (
-                        <p
-                          style={{
-                            color: s.textColor,
-                            fontSize: s.textFontSize,
-                            margin: showSeparateTitle ? '6px 0 0' : 0,
-                            lineHeight: 1.5,
-                            whiteSpace: 'pre-line',
-                          }}
-                        >
-                          {bodyText}
-                        </p>
-                      )}
-                      {item.link_url && item.cta_text && (
-                        <a
-                          href={item.link_url}
-                          style={{
-                            display: 'inline-block',
-                            marginTop: '12px',
-                            padding: '8px 16px',
-                            borderRadius: '6px',
-                            textDecoration: 'none',
-                            fontWeight: 600,
-                            fontSize: '13px',
-                            backgroundColor: s.buttonBg,
-                            color: s.buttonColor,
-                          }}
-                        >
-                          {item.cta_text}
-                        </a>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ) : imgSrc ? (
-                <div style={{ width: '100%', position: 'relative' }}>
-                  <img
-                    src={imgSrc}
-                    alt={item.title || 'Banner'}
-                    style={{
-                      width: '100%',
-                      height: 'auto',
-                      display: 'block',
-                    }}
-                  />
-                  {(showSeparateTitle || bodyText || (item.link_url && item.cta_text)) && (
-                    <div
-                      style={{
-                        position: 'absolute',
-                        inset: 0,
-                        background: 'linear-gradient(to top, rgba(0,0,0,0.72), transparent)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'flex-end',
-                        padding: s.padding,
-                      }}
-                    >
-                      {showSeparateTitle && (
-                        <h2
-                          style={{
-                            color: s.titleColor,
-                            fontSize: s.titleFontSize,
-                            margin: 0,
-                          }}
-                        >
-                          {item.title}
-                        </h2>
-                      )}
-                      {bodyText && (
-                        <p
-                          style={{
-                            color: s.textColor,
-                            fontSize: s.textFontSize,
-                            margin: showSeparateTitle ? '6px 0 0' : 0,
-                            whiteSpace: 'pre-line',
-                          }}
-                        >
-                          {bodyText}
-                        </p>
-                      )}
-                      {item.link_url && item.cta_text && (
-                        <a
-                          href={item.link_url}
-                          style={{
-                            display: 'inline-block',
-                            marginTop: '12px',
-                            width: 'fit-content',
-                            padding: '9px 16px',
-                            borderRadius: '6px',
-                            textDecoration: 'none',
-                            fontWeight: 600,
-                            fontSize: '13px',
-                            backgroundColor: s.buttonBg,
-                            color: s.buttonColor,
-                          }}
-                        >
-                          {item.cta_text}
-                        </a>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: s.backgroundColor,
+                    boxSizing: 'border-box',
                     padding: s.padding,
-                    textAlign: 'center',
-                    minHeight: '140px',
                   }}
                 >
                   {showSeparateTitle && (
                     <h2
                       style={{
-                        fontSize: s.titleFontSize,
                         color: s.titleColor,
-                        margin: '0 0 8px',
+                        fontSize: s.titleFontSize,
+                        margin: 0,
                       }}
                     >
                       {item.title}
                     </h2>
                   )}
+
                   {bodyText && (
                     <p
                       style={{
-                        fontSize: s.textFontSize,
                         color: s.textColor,
-                        maxWidth: '720px',
-                        lineHeight: 1.6,
-                        margin: 0,
+                        fontSize: s.textFontSize,
+                        margin: showSeparateTitle ? '8px 0 0' : 0,
+                        lineHeight: 1.55,
                         whiteSpace: 'pre-line',
                       }}
                     >
                       {bodyText}
                     </p>
                   )}
+
                   {item.link_url && item.cta_text && (
                     <a
                       href={item.link_url}
                       style={{
                         display: 'inline-block',
                         marginTop: '14px',
-                        padding: '9px 18px',
+                        padding: '9px 16px',
                         borderRadius: '6px',
                         textDecoration: 'none',
                         fontWeight: 600,
