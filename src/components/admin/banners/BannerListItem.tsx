@@ -8,8 +8,10 @@ export interface BannerEditEntry {
   editor_id?: string | null;
   user_id?: string | null;
   performed_by?: string | null;
+  editor_email?: string | null;
   editor_name?: string | null;
   editor_designation?: string | null;
+  editor_avatar?: string | null;
   title?: string | null;
   body?: string | null;
   subtitle?: string | null;
@@ -49,6 +51,9 @@ interface ProfileInfo {
   id: string;
   name?: string | null;
   designation?: string | null;
+  avatar_url?: string | null;
+  role?: string | null;
+  email?: string | null;
 }
 
 const toInputDatetime = (iso?: string | null): string => {
@@ -108,6 +113,13 @@ const parseEditHistory = (raw: unknown): BannerEditEntry[] => {
   return [];
 };
 
+const getInitials = (name?: string | null): string => {
+  if (!name) return '?';
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
+  return `${parts[0].slice(0, 1)}${parts[parts.length - 1].slice(0, 1)}`.toUpperCase();
+};
+
 interface BannerListItemProps {
   item: BannerRecord;
   onChanged: () => void;
@@ -127,7 +139,10 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
     item.sort_order
   );
   const [localActive, setLocalActive] = useState<boolean>(item.is_active ?? true);
-  const [profilesMap, setProfilesMap] = useState<Record<string, ProfileInfo>>({});
+  const [profilesById, setProfilesById] = useState<Record<string, ProfileInfo>>({});
+  const [profilesByEmail, setProfilesByEmail] = useState<Record<string, ProfileInfo>>({});
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [currentUserEmail, setCurrentUserEmail] = useState<string | null>(null);
   const [startVal, setStartVal] = useState<string>(toInputDatetime(item.start_date));
   const [endVal, setEndVal] = useState<string>(toInputDatetime(item.end_date));
   const [saving, setSaving] = useState<boolean>(false);
@@ -148,31 +163,85 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
   useEffect(() => {
     if (!showHistory) return;
 
-    const ids = new Set<string>();
-    historyList.forEach((e) => {
-      if (e.edited_by) ids.add(e.edited_by);
-      if (e.editor_id) ids.add(e.editor_id);
-      if (e.user_id) ids.add(e.user_id);
-      if (e.performed_by) ids.add(e.performed_by);
-    });
-    if (item.updated_by) ids.add(item.updated_by);
-    if (item.created_by) ids.add(item.created_by);
-
-    if (ids.size === 0) return;
-
     let active = true;
-    supabase
-      .from('profiles')
-      .select('id, name, designation')
-      .in('id', Array.from(ids))
-      .then(({ data }) => {
-        if (!active || !data) return;
-        const next: Record<string, ProfileInfo> = {};
-        data.forEach((row: ProfileInfo) => {
-          next[row.id] = row;
-        });
-        setProfilesMap((prev) => ({ ...prev, ...next }));
+
+    const loadProfiles = async () => {
+      const ids = new Set<string>();
+      const emails = new Set<string>();
+
+      historyList.forEach((e) => {
+        if (e.edited_by) ids.add(String(e.edited_by));
+        if (e.editor_id) ids.add(String(e.editor_id));
+        if (e.user_id) ids.add(String(e.user_id));
+        if (e.performed_by) ids.add(String(e.performed_by));
+        if (e.editor_email) emails.add(String(e.editor_email).toLowerCase());
       });
+
+      if (item.updated_by) ids.add(String(item.updated_by));
+      if (item.created_by) ids.add(String(item.created_by));
+
+      const { data: authData } = await supabase.auth.getUser();
+      const authUid = authData?.user?.id || null;
+      const authEmail = authData?.user?.email ? authData.user.email.toLowerCase() : null;
+
+      if (active) {
+        if (authUid) {
+          setCurrentUserId(authUid);
+          ids.add(authUid);
+        }
+        if (authEmail) {
+          setCurrentUserEmail(authEmail);
+          emails.add(authEmail);
+        }
+      }
+
+      const mergeRows = (rows: ProfileInfo[]) => {
+        if (!active || !rows.length) return;
+        const nextIdMap: Record<string, ProfileInfo> = {};
+        const nextEmailMap: Record<string, ProfileInfo> = {};
+        rows.forEach((row) => {
+          if (row.id) nextIdMap[row.id] = row;
+          if (row.email) nextEmailMap[row.email.toLowerCase()] = row;
+        });
+        setProfilesById((prev) => ({ ...prev, ...nextIdMap }));
+        setProfilesByEmail((prev) => ({ ...prev, ...nextEmailMap }));
+      };
+
+      if (ids.size > 0) {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('id, name, designation, avatar_url, role, email')
+          .in('id', Array.from(ids));
+
+        if (!error && data && data.length > 0) {
+          mergeRows(data as ProfileInfo[]);
+          return;
+        }
+      }
+
+      if (emails.size > 0) {
+        const { data: emailRows, error: emailErr } = await supabase
+          .from('profiles')
+          .select('id, name, designation, avatar_url, role, email')
+          .in('email', Array.from(emails));
+
+        if (!emailErr && emailRows && emailRows.length > 0) {
+          mergeRows(emailRows as ProfileInfo[]);
+          return;
+        }
+      }
+
+      const { data: allRows } = await supabase
+        .from('profiles')
+        .select('id, name, designation, avatar_url, role, email')
+        .limit(100);
+
+      if (allRows && allRows.length > 0) {
+        mergeRows(allRows as ProfileInfo[]);
+      }
+    };
+
+    loadProfiles();
 
     return () => {
       active = false;
@@ -181,7 +250,8 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
 
   const currentSnapshot: BannerEditEntry = {
     edited_at: item.updated_at || item.created_at || new Date().toISOString(),
-    edited_by: item.updated_by || item.created_by || null,
+    edited_by: item.updated_by || item.created_by || currentUserId || null,
+    editor_email: currentUserEmail || null,
     title: item.title || '',
     body: bodyText,
     image_url: item.image_url || null,
@@ -198,11 +268,30 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
 
   const resolveEditor = (entry: BannerEditEntry) => {
     const uid =
-      entry.edited_by || entry.editor_id || entry.user_id || entry.performed_by || '';
-    const profile = uid ? profilesMap[uid] : undefined;
+      entry.edited_by ||
+      entry.editor_id ||
+      entry.user_id ||
+      entry.performed_by ||
+      item.updated_by ||
+      item.created_by ||
+      currentUserId ||
+      '';
+    const emailKey = (
+      entry.editor_email ||
+      currentUserEmail ||
+      ''
+    ).toLowerCase();
+
+    const profile =
+      (uid ? profilesById[uid] : undefined) ||
+      (emailKey ? profilesByEmail[emailKey] : undefined);
+
     const name = entry.editor_name || profile?.name || '—';
-    const designation = entry.editor_designation || profile?.designation || '—';
-    return { name, designation };
+    const designation =
+      entry.editor_designation || profile?.designation || profile?.role || '—';
+    const avatarUrl = entry.editor_avatar || profile?.avatar_url || null;
+
+    return { name, designation, avatarUrl };
   };
 
   const handleTogglePin = async () => {
@@ -370,7 +459,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
           }}
         >
           {chainEntries.map((entry, idx) => {
-            const { name, designation } = resolveEditor(entry);
+            const { name, designation, avatarUrl } = resolveEditor(entry);
             const entryText = (entry.body ?? entry.article_body ?? entry.subtitle ?? '').trim();
             const hasNext = idx < chainEntries.length - 1;
 
@@ -384,7 +473,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
                     gap: '6px',
                     flexShrink: 0,
                     maxWidth: '250px',
-                    minWidth: '170px',
+                    minWidth: '185px',
                     padding: '10px',
                     borderRadius: '10px',
                     backgroundColor: '#101015',
@@ -410,7 +499,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
                     style={{
                       display: 'flex',
                       flexDirection: 'column',
-                      gap: '5px',
+                      gap: '6px',
                       width: '100%',
                       fontSize: '11.5px',
                       lineHeight: 1.45,
@@ -437,16 +526,58 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
                     )}
 
                     {entry.image_url && (
-                      <div style={{ wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
-                        <span style={{ color: '#71717a', fontSize: '10px' }}>Image: </span>
-                        <span style={{ color: '#a1a1aa' }}>{entry.image_url}</span>
+                      <div
+                        style={{
+                          width: '100%',
+                          display: 'flex',
+                          justifyContent: 'center',
+                          backgroundColor: '#09090c',
+                          borderRadius: '8px',
+                          border: '1px solid #1e1e26',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <img
+                          src={entry.image_url}
+                          alt={entry.title || 'History image'}
+                          style={{
+                            maxWidth: '100%',
+                            width: 'auto',
+                            height: 'auto',
+                            maxHeight: '220px',
+                            objectFit: 'contain',
+                            display: 'block',
+                          }}
+                        />
                       </div>
                     )}
 
                     {entry.video_url && (
-                      <div style={{ wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
-                        <span style={{ color: '#71717a', fontSize: '10px' }}>Video: </span>
-                        <span style={{ color: '#a1a1aa' }}>{entry.video_url}</span>
+                      <div
+                        style={{
+                          width: '100%',
+                          display: 'flex',
+                          justifyContent: 'center',
+                          backgroundColor: '#000',
+                          borderRadius: '8px',
+                          border: '1px solid #1e1e26',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <video
+                          src={entry.video_url}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          style={{
+                            maxWidth: '100%',
+                            width: 'auto',
+                            height: 'auto',
+                            maxHeight: '220px',
+                            objectFit: 'contain',
+                            display: 'block',
+                          }}
+                        />
                       </div>
                     )}
 
@@ -465,39 +596,84 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
                     )}
                   </div>
 
-                  {/* Person info from profiles: Name & Designation */}
+                  {/* Person info from profiles: Avatar, Name & Designation */}
                   <div
                     style={{
                       display: 'flex',
-                      flexDirection: 'column',
-                      gap: '2px',
+                      alignItems: 'center',
+                      gap: '8px',
                       width: '100%',
                       borderTop: '1px solid #1b1b22',
                       paddingTop: '6px',
                       marginTop: '2px',
                     }}
                   >
-                    <span
+                    {avatarUrl ? (
+                      <img
+                        src={avatarUrl}
+                        alt={name}
+                        style={{
+                          width: '26px',
+                          height: '26px',
+                          borderRadius: '50%',
+                          objectFit: 'cover',
+                          border: '1px solid #27272f',
+                          flexShrink: 0,
+                          backgroundColor: '#09090c',
+                        }}
+                      />
+                    ) : (
+                      <div
+                        aria-hidden="true"
+                        style={{
+                          width: '26px',
+                          height: '26px',
+                          borderRadius: '50%',
+                          backgroundColor: '#18181f',
+                          border: '1px solid #27272f',
+                          color: '#d4d4d8',
+                          fontSize: '10px',
+                          fontWeight: 600,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {getInitials(name)}
+                      </div>
+                    )}
+
+                    <div
                       style={{
-                        fontSize: '11px',
-                        fontWeight: 600,
-                        color: '#e4e4e7',
-                        wordBreak: 'break-word',
-                        overflowWrap: 'anywhere',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '1px',
+                        minWidth: 0,
                       }}
                     >
-                      {name}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: '10.5px',
-                        color: '#a1a1aa',
-                        wordBreak: 'break-word',
-                        overflowWrap: 'anywhere',
-                      }}
-                    >
-                      {designation}
-                    </span>
+                      <span
+                        style={{
+                          fontSize: '11px',
+                          fontWeight: 600,
+                          color: '#e4e4e7',
+                          wordBreak: 'break-word',
+                          overflowWrap: 'anywhere',
+                        }}
+                      >
+                        {name}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: '10.5px',
+                          color: '#a1a1aa',
+                          wordBreak: 'break-word',
+                          overflowWrap: 'anywhere',
+                        }}
+                      >
+                        {designation}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
