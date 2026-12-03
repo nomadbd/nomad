@@ -45,7 +45,7 @@ const DEFAULT_STYLES: BannerStyles = {
   textFontSize: '0.95rem',
   buttonBg: '#ffffff',
   buttonColor: '#000000',
-  padding: '28px 20px',
+  padding: '24px 16px 36px',
 };
 
 const optimizeCloudinaryImage = (url: string): string => {
@@ -155,7 +155,7 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
       data-slot-key={slotKey}
       className={className}
       style={{
-        width: '100%',
+        width: '100vw',
         maxWidth: '100%',
         margin: 0,
         padding: 0,
@@ -202,6 +202,7 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
                 minHeight: '100%',
                 scrollSnapAlign: 'start',
                 boxSizing: 'border-box',
+                position: 'relative',
                 backgroundColor: s.backgroundColor,
                 display: 'flex',
                 flexDirection: 'column',
@@ -288,16 +289,39 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
                   )}
                 </div>
               )}
+
+              {/* Bottom vintage/mask blend into next section */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'relative',
+                  width: '100%',
+                  height: '28px',
+                  marginTop: '-28px',
+                  background: 'linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,0.85))',
+                  pointerEvents: 'none',
+                }}
+              />
             </div>
           );
         })}
       </div>
 
+      {/* Subtle bottom spacing before product section */}
+      <div
+        aria-hidden="true"
+        style={{
+          width: '100%',
+          height: '12px',
+          backgroundColor: '#000000',
+        }}
+      />
+
       {banners.length > 1 && (
         <div
           style={{
             position: 'absolute',
-            bottom: '10px',
+            bottom: '22px',
             left: '50%',
             transform: 'translateX(-50%)',
             display: 'flex',
