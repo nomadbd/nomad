@@ -13,6 +13,8 @@ export interface BannerEditEntry {
   body?: string | null;
   subtitle?: string | null;
   article_body?: string | null;
+  image_url?: string | null;
+  video_url?: string | null;
   link_url?: string | null;
   cta_text?: string | null;
 }
@@ -86,11 +88,13 @@ const parseEditHistory = (raw: unknown): BannerEditEntry[] => {
 
 const summarizeEntry = (entry: BannerEditEntry): string => {
   const parts: string[] = [];
-  if (entry.title) parts.push(entry.title);
-  const text = entry.body ?? entry.article_body ?? entry.subtitle;
+  if (entry.title) parts.push(entry.title.trim());
+  const text = (entry.body ?? entry.article_body ?? entry.subtitle ?? '').trim();
   if (text) parts.push(text);
-  if (entry.cta_text) parts.push(entry.cta_text);
-  if (entry.link_url) parts.push(entry.link_url);
+  if (entry.image_url) parts.push('[Image]');
+  if (entry.video_url) parts.push('[Video]');
+  if (entry.cta_text) parts.push(entry.cta_text.trim());
+  if (entry.link_url) parts.push(entry.link_url.trim());
   return parts.join(' • ') || '—';
 };
 
@@ -131,7 +135,6 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
   const bodyText = item.article_body || item.subtitle || '';
   const historyList = parseEditHistory(item.edit_history);
 
-  // Fetch profiles for editors in this item's history
   useEffect(() => {
     if (!showHistory) return;
 
@@ -165,12 +168,13 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
     };
   }, [showHistory, item.id, item.updated_by, item.created_by, historyList.length]);
 
-  // Sequence: Current -> Previous -> Older...
   const currentSnapshot: BannerEditEntry = {
     edited_at: item.updated_at || item.created_at || new Date().toISOString(),
     edited_by: item.updated_by || item.created_by || null,
     title: item.title || '',
     body: bodyText,
+    image_url: item.image_url || null,
+    video_url: item.video_url || null,
     cta_text: item.cta_text || '',
     link_url: item.link_url || '',
   };
@@ -239,6 +243,8 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
         gap: '12px',
         boxSizing: 'border-box',
         minWidth: 0,
+        maxWidth: '100%',
+        overflow: 'hidden',
       }}
     >
       {/* Top Action Bar */}
@@ -248,6 +254,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
           justifyContent: 'space-between',
           alignItems: 'center',
           gap: '8px',
+          minWidth: 0,
         }}
       >
         {showHistory ? (
@@ -255,12 +262,20 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
             History ({historyList.length})
           </span>
         ) : (
-          <span style={{ fontSize: '11.5px', color: '#71717a' }}>
+          <span
+            style={{
+              fontSize: '11.5px',
+              color: '#71717a',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
             {formatDateTime(item.created_at)}
           </span>
         )}
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
           {!showHistory && (
             <>
               <button
@@ -335,10 +350,13 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
       {showHistory ? (
         <div
           style={{
+            display: 'flex',
+            alignItems: 'flex-start',
             overflowX: 'auto',
             padding: '10px 4px',
             WebkitOverflowScrolling: 'touch',
-            whiteSpace: 'nowrap',
+            minWidth: 0,
+            maxWidth: '100%',
           }}
         >
           {chainEntries.map((entry, idx) => {
@@ -353,19 +371,47 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
                     flexDirection: 'column',
                     alignItems: 'flex-start',
                     gap: '4px',
-                    verticalAlign: 'middle',
+                    flexShrink: 0,
+                    maxWidth: '250px',
+                    minWidth: '140px',
                   }}
                 >
                   <span style={{ fontSize: '10.5px', color: '#a1a1aa' }}>
                     {formatDateTime(entry.edited_at)}
                   </span>
 
-                  <span style={{ fontSize: '12px', color: '#e4e4e7' }}>
+                  <span
+                    style={{
+                      fontSize: '12px',
+                      color: '#e4e4e7',
+                      lineHeight: 1.45,
+                      wordBreak: 'break-word',
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
                     {summarizeEntry(entry)}
                   </span>
 
-                  <span style={{ fontSize: '11px', color: '#d4d4d8' }}>{name}</span>
-                  <span style={{ fontSize: '10.5px', color: '#a1a1aa' }}>{designation}</span>
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      color: '#d4d4d8',
+                      wordBreak: 'break-word',
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
+                    {name}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: '10.5px',
+                      color: '#a1a1aa',
+                      wordBreak: 'break-word',
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
+                    {designation}
+                  </span>
                 </div>
 
                 {hasNext && (
@@ -374,10 +420,10 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
-                      padding: '0 10px',
+                      padding: '16px 10px 0',
                       fontSize: '13px',
                       color: '#a1a1aa',
-                      verticalAlign: 'middle',
+                      flexShrink: 0,
                     }}
                   >
                     &gt;
@@ -389,18 +435,22 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
         </div>
       ) : (
         <>
-          <div style={{ display: 'grid', gap: '6px' }}>
-            <div
-              style={{
-                fontSize: '16px',
-                fontWeight: 600,
-                color: '#fafafa',
-                lineHeight: 1.35,
-                letterSpacing: '-0.01em',
-              }}
-            >
-              {item.title}
-            </div>
+          <div style={{ display: 'grid', gap: '6px', minWidth: 0 }}>
+            {item.title && (
+              <div
+                style={{
+                  fontSize: '16px',
+                  fontWeight: 600,
+                  color: '#fafafa',
+                  lineHeight: 1.35,
+                  letterSpacing: '-0.01em',
+                  wordBreak: 'break-word',
+                  overflowWrap: 'anywhere',
+                }}
+              >
+                {item.title}
+              </div>
+            )}
             {bodyText && (
               <p
                 style={{
@@ -409,6 +459,8 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
                   color: '#a1a1aa',
                   lineHeight: 1.55,
                   whiteSpace: 'pre-line',
+                  wordBreak: 'break-word',
+                  overflowWrap: 'anywhere',
                 }}
               >
                 {bodyText}
@@ -416,35 +468,62 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
             )}
           </div>
 
-          {item.video_url && (
-            <video
-              src={item.video_url}
-              controls
-              playsInline
-              preload="metadata"
+          {item.image_url && (
+            <div
               style={{
                 width: '100%',
-                height: 'auto',
+                minWidth: 0,
+                display: 'flex',
+                justifyContent: 'center',
+                backgroundColor: '#09090c',
                 borderRadius: '12px',
                 border: '1px solid #222229',
-                backgroundColor: '#000',
-                display: 'block',
+                overflow: 'hidden',
               }}
-            />
+            >
+              <img
+                src={item.image_url}
+                alt={item.title || 'Banner image'}
+                style={{
+                  maxWidth: '100%',
+                  width: 'auto',
+                  height: 'auto',
+                  maxHeight: '420px',
+                  objectFit: 'contain',
+                  display: 'block',
+                }}
+              />
+            </div>
           )}
 
-          {!item.video_url && item.image_url && (
-            <img
-              src={item.image_url}
-              alt={item.title}
+          {item.video_url && (
+            <div
               style={{
                 width: '100%',
-                height: 'auto',
+                minWidth: 0,
+                display: 'flex',
+                justifyContent: 'center',
+                backgroundColor: '#000',
                 borderRadius: '12px',
                 border: '1px solid #222229',
-                display: 'block',
+                overflow: 'hidden',
               }}
-            />
+            >
+              <video
+                src={item.video_url}
+                controls
+                playsInline
+                preload="metadata"
+                style={{
+                  maxWidth: '100%',
+                  width: 'auto',
+                  height: 'auto',
+                  maxHeight: '420px',
+                  objectFit: 'contain',
+                  display: 'block',
+                }}
+              />
+            </div>
           )}
 
           {(item.link_url || item.cta_text || item.start_date || item.end_date) && (
@@ -458,20 +537,21 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
                 gap: '4px',
                 fontSize: '11.5px',
                 color: '#8e8e99',
+                minWidth: 0,
               }}
             >
               {(item.start_date || item.end_date) && (
-                <div>
+                <div style={{ wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
                   Schedule: {formatDateTime(item.start_date)} → {formatDateTime(item.end_date)}
                 </div>
               )}
               {item.cta_text && (
-                <div>
+                <div style={{ wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
                   Button: <span style={{ color: '#d4d4d8' }}>{item.cta_text}</span>
                 </div>
               )}
               {item.link_url && (
-                <div style={{ wordBreak: 'break-all' }}>
+                <div style={{ wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
                   Link: <span style={{ color: '#a1a1aa' }}>{item.link_url}</span>
                 </div>
               )}
@@ -482,15 +562,16 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
                 gap: '10px',
                 padding: '12px',
                 borderRadius: '12px',
                 backgroundColor: '#111116',
                 border: '1px solid #24242c',
+                minWidth: 0,
               }}
             >
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: '11px', color: '#8e8e99', marginBottom: '4px' }}>Start</div>
                 <input
                   type="datetime-local"
@@ -508,7 +589,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
                   }}
                 />
               </div>
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: '11px', color: '#8e8e99', marginBottom: '4px' }}>End</div>
                 <input
                   type="datetime-local"
