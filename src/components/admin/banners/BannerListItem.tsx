@@ -7,6 +7,7 @@ export interface BannerEditEntry {
   edited_by?: string | null;
   editor_id?: string | null;
   user_id?: string | null;
+  performed_by?: string | null;
   editor_name?: string | null;
   editor_designation?: string | null;
   title?: string | null;
@@ -59,6 +60,27 @@ const toInputDatetime = (iso?: string | null): string => {
   return local.toISOString().slice(0, 16);
 };
 
+const formatDateOnly = (iso?: string | null): string => {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString([], {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+};
+
+const formatTimeOnly = (iso?: string | null): string => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
 const formatDateTime = (iso?: string | null): string => {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -84,18 +106,6 @@ const parseEditHistory = (raw: unknown): BannerEditEntry[] => {
     }
   }
   return [];
-};
-
-const summarizeEntry = (entry: BannerEditEntry): string => {
-  const parts: string[] = [];
-  if (entry.title) parts.push(entry.title.trim());
-  const text = (entry.body ?? entry.article_body ?? entry.subtitle ?? '').trim();
-  if (text) parts.push(text);
-  if (entry.image_url) parts.push('[Image]');
-  if (entry.video_url) parts.push('[Video]');
-  if (entry.cta_text) parts.push(entry.cta_text.trim());
-  if (entry.link_url) parts.push(entry.link_url.trim());
-  return parts.join(' • ') || '—';
 };
 
 interface BannerListItemProps {
@@ -143,6 +153,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
       if (e.edited_by) ids.add(e.edited_by);
       if (e.editor_id) ids.add(e.editor_id);
       if (e.user_id) ids.add(e.user_id);
+      if (e.performed_by) ids.add(e.performed_by);
     });
     if (item.updated_by) ids.add(item.updated_by);
     if (item.created_by) ids.add(item.created_by);
@@ -179,13 +190,15 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
     link_url: item.link_url || '',
   };
 
+  // Chronological sequence: Current -> Previous -> Older...
   const chainEntries: BannerEditEntry[] = [
     currentSnapshot,
     ...historyList.slice().reverse(),
   ];
 
   const resolveEditor = (entry: BannerEditEntry) => {
-    const uid = entry.edited_by || entry.editor_id || entry.user_id || '';
+    const uid =
+      entry.edited_by || entry.editor_id || entry.user_id || entry.performed_by || '';
     const profile = uid ? profilesMap[uid] : undefined;
     const name = entry.editor_name || profile?.name || '—';
     const designation = entry.editor_designation || profile?.designation || '—';
@@ -252,7 +265,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
         style={{
           display: 'flex',
           justifyContent: 'space-between',
-          alignItems: 'center',
+          alignItems: 'flex-start',
           gap: '8px',
           minWidth: 0,
         }}
@@ -262,17 +275,14 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
             History ({historyList.length})
           </span>
         ) : (
-          <span
-            style={{
-              fontSize: '11.5px',
-              color: '#71717a',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {formatDateTime(item.created_at)}
-          </span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
+            <span style={{ fontSize: '11.5px', color: '#a1a1aa', lineHeight: 1.3 }}>
+              {formatDateOnly(item.created_at)}
+            </span>
+            <span style={{ fontSize: '11px', color: '#71717a', lineHeight: 1.3 }}>
+              {formatTimeOnly(item.created_at)}
+            </span>
+          </div>
         )}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
@@ -346,7 +356,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
         </div>
       </div>
 
-      {/* Main Area: Single-line chronological history chain or Main Post */}
+      {/* Main Area: Horizontal chronological history chain or Main Post */}
       {showHistory ? (
         <div
           style={{
@@ -361,6 +371,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
         >
           {chainEntries.map((entry, idx) => {
             const { name, designation } = resolveEditor(entry);
+            const entryText = (entry.body ?? entry.article_body ?? entry.subtitle ?? '').trim();
             const hasNext = idx < chainEntries.length - 1;
 
             return (
@@ -370,48 +381,124 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
                     display: 'inline-flex',
                     flexDirection: 'column',
                     alignItems: 'flex-start',
-                    gap: '4px',
+                    gap: '6px',
                     flexShrink: 0,
                     maxWidth: '250px',
-                    minWidth: '140px',
+                    minWidth: '170px',
+                    padding: '10px',
+                    borderRadius: '10px',
+                    backgroundColor: '#101015',
+                    border: '1px solid #1e1e26',
                   }}
                 >
-                  <span style={{ fontSize: '10.5px', color: '#a1a1aa' }}>
-                    {formatDateTime(entry.edited_at)}
-                  </span>
-
-                  <span
-                    style={{
-                      fontSize: '12px',
-                      color: '#e4e4e7',
-                      lineHeight: 1.45,
-                      wordBreak: 'break-word',
-                      overflowWrap: 'anywhere',
-                    }}
-                  >
-                    {summarizeEntry(entry)}
-                  </span>
-
-                  <span
-                    style={{
-                      fontSize: '11px',
-                      color: '#d4d4d8',
-                      wordBreak: 'break-word',
-                      overflowWrap: 'anywhere',
-                    }}
-                  >
-                    {name}
-                  </span>
-                  <span
+                  {/* Header line: Date & Time */}
+                  <div
                     style={{
                       fontSize: '10.5px',
                       color: '#a1a1aa',
-                      wordBreak: 'break-word',
-                      overflowWrap: 'anywhere',
+                      lineHeight: 1.35,
+                      width: '100%',
+                      borderBottom: '1px solid #1b1b22',
+                      paddingBottom: '4px',
                     }}
                   >
-                    {designation}
-                  </span>
+                    {formatDateTime(entry.edited_at)}
+                  </div>
+
+                  {/* Stacked structured fields inside this edit step */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '5px',
+                      width: '100%',
+                      fontSize: '11.5px',
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    {entry.title && (
+                      <div style={{ wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+                        <span style={{ color: '#71717a', fontSize: '10px' }}>Title: </span>
+                        <span style={{ color: '#e4e4e7', fontWeight: 500 }}>{entry.title}</span>
+                      </div>
+                    )}
+
+                    {entryText && (
+                      <div
+                        style={{
+                          whiteSpace: 'pre-line',
+                          wordBreak: 'break-word',
+                          overflowWrap: 'anywhere',
+                        }}
+                      >
+                        <span style={{ color: '#71717a', fontSize: '10px' }}>Text: </span>
+                        <span style={{ color: '#d4d4d8' }}>{entryText}</span>
+                      </div>
+                    )}
+
+                    {entry.image_url && (
+                      <div style={{ wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+                        <span style={{ color: '#71717a', fontSize: '10px' }}>Image: </span>
+                        <span style={{ color: '#a1a1aa' }}>{entry.image_url}</span>
+                      </div>
+                    )}
+
+                    {entry.video_url && (
+                      <div style={{ wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+                        <span style={{ color: '#71717a', fontSize: '10px' }}>Video: </span>
+                        <span style={{ color: '#a1a1aa' }}>{entry.video_url}</span>
+                      </div>
+                    )}
+
+                    {entry.cta_text && (
+                      <div style={{ wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+                        <span style={{ color: '#71717a', fontSize: '10px' }}>Button: </span>
+                        <span style={{ color: '#d4d4d8' }}>{entry.cta_text}</span>
+                      </div>
+                    )}
+
+                    {entry.link_url && (
+                      <div style={{ wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+                        <span style={{ color: '#71717a', fontSize: '10px' }}>Link: </span>
+                        <span style={{ color: '#a1a1aa' }}>{entry.link_url}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Person info from profiles: Name & Designation */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '2px',
+                      width: '100%',
+                      borderTop: '1px solid #1b1b22',
+                      paddingTop: '6px',
+                      marginTop: '2px',
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        color: '#e4e4e7',
+                        wordBreak: 'break-word',
+                        overflowWrap: 'anywhere',
+                      }}
+                    >
+                      {name}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '10.5px',
+                        color: '#a1a1aa',
+                        wordBreak: 'break-word',
+                        overflowWrap: 'anywhere',
+                      }}
+                    >
+                      {designation}
+                    </span>
+                  </div>
                 </div>
 
                 {hasNext && (
@@ -420,8 +507,8 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
-                      padding: '16px 10px 0',
-                      fontSize: '13px',
+                      padding: '44px 10px 0',
+                      fontSize: '14px',
                       color: '#a1a1aa',
                       flexShrink: 0,
                     }}
