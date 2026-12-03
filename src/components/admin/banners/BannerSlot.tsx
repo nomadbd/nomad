@@ -35,6 +35,7 @@ interface BannerSlotProps {
   slotKey: string;
   productId?: string;
   className?: string;
+  onReady?: () => void;
 }
 
 const DEFAULT_STYLES: BannerStyles = {
@@ -80,46 +81,82 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
   slotKey,
   productId,
   className = '',
+  onReady,
 }) => {
   const [banners, setBanners] = useState<BannerItem[]>([]);
   const [activeIndex, setActiveIndex] = useState<number>(0);
   const trackRef = useRef<HTMLDivElement | null>(null);
+  const readyNotifiedRef = useRef<boolean>(false);
+
+  const notifyReadyOnce = () => {
+    if (!readyNotifiedRef.current) {
+      readyNotifiedRef.current = true;
+      onReady?.();
+    }
+  };
 
   useEffect(() => {
     let isMounted = true;
+    readyNotifiedRef.current = false;
 
     const loadBanners = async () => {
-      let query = supabase
-        .from('banners')
-        .select('*')
-        .eq('slot_key', slotKey)
-        .eq('is_active', true);
+      try {
+        let query = supabase
+          .from('banners')
+          .select('*')
+          .eq('slot_key', slotKey)
+          .eq('is_active', true);
 
-      if (productId) {
-        query = query.eq('target_product_id', productId);
+        if (productId) {
+          query = query.eq('target_product_id', productId);
+        }
+
+        const { data, error } = await query;
+
+        if (!isMounted) return;
+
+        if (error || !data || data.length === 0) {
+          setBanners([]);
+          notifyReadyOnce();
+          return;
+        }
+
+        const now = Date.now();
+        const validItems = (data as BannerItem[]).filter((item) => {
+          if (item.start_date) {
+            const start = new Date(item.start_date).getTime();
+            if (!Number.isNaN(start) && start > now) return false;
+          }
+          if (item.end_date) {
+            const end = new Date(item.end_date).getTime();
+            if (!Number.isNaN(end) && end < now) return false;
+          }
+          return true;
+        });
+
+        if (validItems.length === 0) {
+          setBanners([]);
+          notifyReadyOnce();
+          return;
+        }
+
+        const arranged = arrangeBanners(validItems);
+        setBanners(arranged);
+        setActiveIndex(0);
+
+        const firstItem = arranged[0];
+        const hasFirstImg = Boolean(firstItem?.image_url);
+        const hasFirstVid = Boolean(firstItem?.video_url);
+
+        if (!hasFirstImg && !hasFirstVid) {
+          notifyReadyOnce();
+        }
+      } catch {
+        if (isMounted) {
+          setBanners([]);
+          notifyReadyOnce();
+        }
       }
-
-      const { data, error } = await query;
-
-      if (!isMounted || error || !data || data.length === 0) return;
-
-      const now = Date.now();
-      const validItems = (data as BannerItem[]).filter((item) => {
-        if (item.start_date) {
-          const start = new Date(item.start_date).getTime();
-          if (!Number.isNaN(start) && start > now) return false;
-        }
-        if (item.end_date) {
-          const end = new Date(item.end_date).getTime();
-          if (!Number.isNaN(end) && end < now) return false;
-        }
-        return true;
-      });
-
-      if (validItems.length === 0) return;
-
-      setBanners(arrangeBanners(validItems));
-      setActiveIndex(0);
     };
 
     loadBanners();
@@ -130,6 +167,14 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
   }, [slotKey, productId]);
 
   if (banners.length === 0) return null;
+
+  const firstBanner = banners[0];
+  const firstImgSrc = firstBanner?.image_url
+    ? optimizeCloudinaryImage(firstBanner.image_url)
+    : '';
+  const firstVidSrc = firstBanner?.video_url
+    ? optimizeCloudinaryVideo(firstBanner.video_url)
+    : '';
 
   const handleScroll = () => {
     const el = trackRef.current;
@@ -184,7 +229,7 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
           msOverflowStyle: 'none',
         }}
       >
-        {banners.map((item) => {
+        {banners.map((item, index) => {
           const s = { ...DEFAULT_STYLES, ...(item.styles || {}) };
           const imgSrc = item.image_url ? optimizeCloudinaryImage(item.image_url) : '';
           const vidSrc = item.video_url ? optimizeCloudinaryVideo(item.video_url) : '';
@@ -192,6 +237,8 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
           const showSeparateTitle =
             Boolean(item.title) &&
             (!bodyText || (bodyText !== item.title && !bodyText.startsWith(item.title)));
+
+          const isFirstSlide = index === 0;
 
           return (
             <div
@@ -215,6 +262,8 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
                   controls
                   playsInline
                   preload="metadata"
+                  onLoadedMetadata={isFirstSlide ? notifyReadyOnce : undefined}
+                  onError={isFirstSlide ? notifyReadyOnce : undefined}
                   style={{
                     width: '100%',
                     height: 'auto',
@@ -227,6 +276,8 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
                 <img
                   src={imgSrc}
                   alt={item.title || 'Banner'}
+                  onLoad={isFirstSlide ? notifyReadyOnce : undefined}
+                  onError={isFirstSlide ? notifyReadyOnce : undefined}
                   style={{
                     width: '100%',
                     height: 'auto',
