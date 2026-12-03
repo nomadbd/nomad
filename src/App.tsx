@@ -192,7 +192,7 @@ const AppContent: React.FC<AppContentProps> = ({
               path="/"
               element={
                 <>
-                  <main style={{ padding: '32px' }}>
+                  <main style={{ padding: 0, width: '100%' }}>
                     <ProductList />
                   </main>
                 </>
