@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { supabase } from '../../../supabaseClient';
+import { PinIcon, HistoryIcon, EditIcon } from '../../icons';
 
 export interface BannerEditEntry {
   edited_at: string;
@@ -181,8 +182,12 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
                 borderRadius: '999px',
                 backgroundColor: '#fafafa',
                 color: '#09090b',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
               }}
             >
+              <PinIcon size={11} color="#09090b" />
               Pinned
             </span>
           )}
@@ -204,8 +209,12 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
             fontSize: '11.5px',
             fontWeight: 600,
             cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '5px',
           }}
         >
+          <PinIcon size={12} color={isPinned ? '#09090b' : '#e4e4e7'} />
           {isPinned ? 'Unpin' : 'Pin'}
         </button>
       </div>
@@ -463,8 +472,12 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
             color: '#d4d4d8',
             fontSize: '11.5px',
             cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '5px',
           }}
         >
+          <HistoryIcon size={12} stroke="#d4d4d8" />
           History ({historyList.length})
         </button>
 
@@ -481,8 +494,12 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
               fontSize: '11.5px',
               fontWeight: 500,
               cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
             }}
           >
+            <EditIcon size={12} color="#fafafa" />
             Edit
           </button>
           <button
