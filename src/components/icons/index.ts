@@ -22,3 +22,4 @@ export * from './VisibilityIcon';
 export * from './GroupIcon';
 export * from './ChevronDownIcon';
 export * from './StockIcon';
+export * from './PinIcon';
