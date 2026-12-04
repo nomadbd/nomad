@@ -138,6 +138,8 @@ export default function ProductList() {
     }
   }, [productsReady, bannerSettled, products]);
 
+  const isCatalogVisible = productsReady && bannerSettled;
+
   return (
     <div
       style={{
@@ -146,7 +148,7 @@ export default function ProductList() {
         boxSizing: 'border-box',
       }}
     >
-      {/* Banner yields space without a banner skeleton box; fades in smoothly once ready */}
+      {/* Skeleton-free banner slot; fades in smoothly once ready */}
       <div className="banner-slot-fullbleed">
         <BannerSlot
           slotKey="top_below_header"
@@ -155,103 +157,114 @@ export default function ProductList() {
         <div className="banner-bottom-mask" aria-hidden="true" />
       </div>
 
-      {productsReady &&
-        categories.map((category) => {
-          const categoryProducts = products.filter(
-            (item) => item.category === category
-          );
-          const isExpanded = !!expandedCategories[category];
+      <div
+        className="catalog-smooth-reveal"
+        style={{
+          opacity: isCatalogVisible ? 1 : 0,
+          transform: isCatalogVisible ? 'translateY(0)' : 'translateY(8px)',
+          pointerEvents: isCatalogVisible ? 'auto' : 'none',
+          transition:
+            'opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
+        }}
+      >
+        {productsReady &&
+          categories.map((category) => {
+            const categoryProducts = products.filter(
+              (item) => item.category === category
+            );
+            const isExpanded = !!expandedCategories[category];
 
-          return (
-            <div
-              key={category}
-              className="showroom-section"
-              style={{ marginBottom: '25px' }}
-            >
+            return (
               <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '0 15px 12px 15px',
-                  borderBottom: '1px solid #141414',
-                }}
+                key={category}
+                className="showroom-section"
+                style={{ marginBottom: '25px' }}
               >
-                <h3
+                <div
                   style={{
-                    margin: 0,
-                    fontSize: '13px',
-                    letterSpacing: '3px',
-                    color: '#b3b3b3',
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  {category}
-                </h3>
-
-                <button
-                  onClick={() =>
-                    setExpandedCategories((previous) => ({
-                      ...previous,
-                      [category]: !isExpanded,
-                    }))
-                  }
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: '#fff',
-                    fontSize: '11px',
-                    letterSpacing: '2px',
-                    cursor: 'pointer',
-                    opacity: 0.7,
                     display: 'flex',
-                    padding: 0,
+                    justifyContent: 'space-between',
                     alignItems: 'center',
-                    width: '85px',
-                    justifyContent: 'flex-end',
+                    padding: '0 15px 12px 15px',
+                    borderBottom: '1px solid #141414',
                   }}
                 >
-                  <span>SEE&nbsp;</span>
-                  <span
+                  <h3
                     style={{
-                      display: 'inline-block',
-                      width: '35px',
-                      textAlign: 'left',
+                      margin: 0,
+                      fontSize: '13px',
+                      letterSpacing: '3px',
+                      color: '#b3b3b3',
+                      textTransform: 'uppercase',
                     }}
                   >
-                    {isExpanded ? 'LESS' : 'MORE'}
-                  </span>
-                </button>
-              </div>
+                    {category}
+                  </h3>
 
-              <div
-                className="showroom-row-container"
-                style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  flexWrap: isExpanded ? 'wrap' : 'nowrap',
-                  width: '100%',
-                  scrollSnapType: 'x mandatory',
-                  overflowX: 'auto',
-                  scrollBehavior: 'smooth',
-                }}
-              >
-                {categoryProducts.map((product) => (
-                  <div
-                    key={product.id}
+                  <button
+                    onClick={() =>
+                      setExpandedCategories((previous) => ({
+                        ...previous,
+                        [category]: !isExpanded,
+                      }))
+                    }
                     style={{
+                      background: 'none',
+                      border: 'none',
+                      color: '#fff',
+                      fontSize: '11px',
+                      letterSpacing: '2px',
+                      cursor: 'pointer',
+                      opacity: 0.7,
                       display: 'flex',
-                      flexDirection: 'column',
-                      flexShrink: 0,
+                      padding: 0,
+                      alignItems: 'center',
+                      width: '85px',
+                      justifyContent: 'flex-end',
                     }}
                   >
-                    <ProductCard product={product} />
-                  </div>
-                ))}
+                    <span>SEE&nbsp;</span>
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        width: '35px',
+                        textAlign: 'left',
+                      }}
+                    >
+                      {isExpanded ? 'LESS' : 'MORE'}
+                    </span>
+                  </button>
+                </div>
+
+                <div
+                  className="showroom-row-container"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    flexWrap: isExpanded ? 'wrap' : 'nowrap',
+                    width: '100%',
+                    scrollSnapType: 'x mandatory',
+                    overflowX: 'auto',
+                    scrollBehavior: 'smooth',
+                  }}
+                >
+                  {categoryProducts.map((product) => (
+                    <div
+                      key={product.id}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <ProductCard product={product} />
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+      </div>
 
       <style>{`
         .banner-slot-fullbleed {
