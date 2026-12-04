@@ -25,7 +25,6 @@ import CartOverlay from './components/shop/cart/CartOverlay';
 import AuthOverlay from './components/auth/AuthOverlay';
 import AuthForm from './components/auth/AuthForm';
 import ReminderLoading from './components/ui/ReminderLoading';
-import { GlobalSkeleton } from './components/ui/GlobalSkeleton';
 
 const AmbassadorJoin = lazy(
   () => import('./components/ambassador/join/AmbassadorJoin')
@@ -94,7 +93,18 @@ const AppContent: React.FC<AppContentProps> = ({
       return <ReminderLoading label="" />;
     }
 
-    return <GlobalSkeleton />;
+    return (
+      <div
+        aria-hidden="true"
+        style={{
+          width: '100%',
+          minHeight: '100%',
+          backgroundColor: '#000',
+          opacity: 0,
+          transition: 'opacity 0.35s ease',
+        }}
+      />
+    );
   };
 
   const headerProps = {
@@ -131,7 +141,9 @@ const AppContent: React.FC<AppContentProps> = ({
               bottom: 0,
               zIndex: 999,
               backgroundColor: '#000',
+              opacity: 0.9,
               overflowY: 'auto',
+              transition: 'opacity 0.35s ease',
             }}
           >
             {renderLoader()}
@@ -159,14 +171,20 @@ const AppContent: React.FC<AppContentProps> = ({
                   bottom: 0,
                   zIndex: 999,
                   backgroundColor: '#000',
+                  opacity: 0.9,
                   overflowY: 'auto',
+                  pointerEvents: isAdminRoute ? 'auto' : 'none',
+                  transition: 'opacity 0.35s ease',
                 }
               : {
                   position: 'fixed',
                   inset: 0,
                   zIndex: 100000,
                   backgroundColor: '#000',
+                  opacity: 0.9,
                   overflowY: 'auto',
+                  pointerEvents: isAdminRoute ? 'auto' : 'none',
+                  transition: 'opacity 0.35s ease',
                 }
           }
         >
@@ -182,8 +200,11 @@ const AppContent: React.FC<AppContentProps> = ({
           backgroundColor: '#000',
           color: '#fff',
           paddingTop: showHeader ? '70px' : 0,
-          visibility: hideHomeContent ? 'hidden' : 'visible',
+          opacity: hideHomeContent ? 0 : 1,
+          transform: hideHomeContent ? 'translateY(6px)' : 'translateY(0)',
           pointerEvents: hideHomeContent ? 'none' : 'auto',
+          transition:
+            'opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1), transform 0.4s cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       >
         <Suspense fallback={renderLoader()}>
