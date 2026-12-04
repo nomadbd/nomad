@@ -120,7 +120,8 @@ const ProductCard = ({ product }: { product: Product }) => {
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '8px',
-                  fontFamily: 'monospace',
+                  fontFamily:
+                    'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
                   fontSize: '12px',
                 }}
               >
