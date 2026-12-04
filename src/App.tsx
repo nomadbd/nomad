@@ -8,6 +8,7 @@ import {
   useNavigate,
 } from 'react-router-dom';
 
+import { supabase } from './supabaseClient';
 import { CartProvider } from './context/CartContext';
 import {
   LoadingProvider,
@@ -34,6 +35,20 @@ const AmbassadorPortal = lazy(
   () => import('./components/ambassador/portal/AmbassadorPortal')
 );
 
+export function toCategorySlug(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+interface CategorySummary {
+  name: string;
+  slug: string;
+  count: number;
+}
+
 interface AppContentProps {
   session: any;
   sessionLoading: boolean;
@@ -45,6 +60,8 @@ interface AppContentProps {
   setIsAuthOpen: React.Dispatch<React.SetStateAction<boolean>>;
   isCheckingOut: boolean;
   setIsCheckingOut: React.Dispatch<React.SetStateAction<boolean>>;
+  categories: CategorySummary[];
+  categoriesLoaded: boolean;
 }
 
 const AppContent: React.FC<AppContentProps> = ({
@@ -58,17 +75,28 @@ const AppContent: React.FC<AppContentProps> = ({
   setIsAuthOpen,
   isCheckingOut,
   setIsCheckingOut,
+  categories,
+  categoriesLoaded,
 }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { isPageLoading } = useGlobalLoading();
+
+  const pathSegments = location.pathname.split('/').filter(Boolean);
+  const firstSegment = pathSegments[0] ? decodeURIComponent(pathSegments[0]) : '';
+  const firstSegmentSlug = firstSegment ? toCategorySlug(firstSegment) : '';
+
+  const matchedCategory =
+    pathSegments.length === 1 && firstSegmentSlug
+      ? categories.find((cat) => cat.slug === firstSegmentSlug)
+      : undefined;
 
   const isAdminRoute = location.pathname.startsWith('/admin');
   const isProfileRoute =
     location.pathname === '/profile' ||
     location.pathname.startsWith('/profile/');
   const isHomeRoute = location.pathname === '/';
-  const isCategoryRoute = location.pathname.startsWith('/category/');
+  const isCategoryRoute = Boolean(matchedCategory);
   const showHeader = !isAdminRoute && !isProfileRoute;
 
   const hasHeaderBelowWhichLoaderShouldStart =
@@ -125,9 +153,16 @@ const AppContent: React.FC<AppContentProps> = ({
     isProfileActive: isProfileRoute,
     isCheckingOut,
     onCheckoutBack: () => setIsCheckingOut(false),
+    categories: categories.map(({ name, slug, count }) => ({
+      name,
+      slug,
+      count,
+    })),
+    activeCategoryName: matchedCategory?.name,
+    activeCategoryCount: matchedCategory?.count,
   };
 
-  if (sessionLoading) {
+  if (sessionLoading || (!categoriesLoaded && pathSegments.length === 1)) {
     if ((isHomeRoute || isCategoryRoute) && showHeader) {
       return (
         <>
@@ -157,6 +192,18 @@ const AppContent: React.FC<AppContentProps> = ({
   }
 
   const hideCatalogContent = (isHomeRoute || isCategoryRoute) && isPageLoading;
+
+  const renderSingleSegmentRoute = () => {
+    if (matchedCategory) {
+      return (
+        <main style={{ padding: 0, width: '100%' }}>
+          <ProductList categorySlug={matchedCategory.slug} />
+        </main>
+      );
+    }
+
+    return <AmbassadorPortal />;
+  };
 
   return (
     <>
@@ -245,11 +292,6 @@ const AppContent: React.FC<AppContentProps> = ({
             />
 
             <Route
-              path="/:slug"
-              element={<AmbassadorPortal />}
-            />
-
-            <Route
               path="/admin"
               element={
                 session ? (
@@ -266,12 +308,24 @@ const AppContent: React.FC<AppContentProps> = ({
             />
 
             <Route
+              path="/:slug"
+              element={renderSingleSegmentRoute()}
+            />
+
+            <Route
               path="*"
               element={<Navigate to="/" replace />}
             />
           </Routes>
         </Suspense>
       </div>
+
+      <SearchOverlay
+        isOpen={isSearchOpen}
+        onClose={handleCloseSearch}
+        searchQuery={searchQuery}
+        activeCategory={matchedCategory?.name}
+      />
     </>
   );
 };
@@ -283,11 +337,55 @@ const App: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const [categories, setCategories] = useState<CategorySummary[]>([]);
+  const [categoriesLoaded, setCategoriesLoaded] = useState(false);
 
-  const handleCloseSearch = () => {
-    setIsSearchOpen(false);
-    setSearchQuery('');
-  };
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadCategories = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('products')
+          .select('category')
+          .in('status', ['active', 'sold_out']);
+
+        if (error) throw error;
+
+        if (isMounted && data) {
+          const map = new Map<string, CategorySummary>();
+
+          for (const row of data) {
+            const rawName = typeof row.category === 'string' ? row.category.trim() : '';
+            if (!rawName) continue;
+            const slug = toCategorySlug(rawName);
+            if (!slug) continue;
+
+            const existing = map.get(slug);
+            if (existing) {
+              existing.count += 1;
+            } else {
+              map.set(slug, { name: rawName, slug, count: 1 });
+            }
+          }
+
+          setCategories(Array.from(map.values()));
+        }
+      } catch (err) {
+        console.error('Error loading categories:', err);
+      } finally {
+        if (isMounted) {
+          setCategoriesLoaded(true);
+        }
+      }
+    };
+
+    loadCategories();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   return (
     <LoadingProvider>
@@ -304,18 +402,14 @@ const App: React.FC = () => {
             setIsAuthOpen={setIsAuthOpen}
             isCheckingOut={isCheckingOut}
             setIsCheckingOut={setIsCheckingOut}
+            categories={categories}
+            categoriesLoaded={categoriesLoaded}
           />
 
           <CartOverlay
             session={session}
             isCheckingOut={isCheckingOut}
             setIsCheckingOut={setIsCheckingOut}
-          />
-
-          <SearchOverlay
-            isOpen={isSearchOpen}
-            onClose={handleCloseSearch}
-            searchQuery={searchQuery}
           />
 
           <AuthOverlay
