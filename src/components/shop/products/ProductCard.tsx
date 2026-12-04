@@ -15,6 +15,10 @@ const ProductCard = ({ product }: { product: Product }) => {
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
+        opacity: 1,
+        transform: 'translateY(0)',
+        transition:
+          'opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1), transform 0.4s cubic-bezier(0.22, 1, 0.36, 1)',
       }}
     >
       <ProductGallery
@@ -56,6 +60,8 @@ const ProductCard = ({ product }: { product: Product }) => {
                   color: '#fff',
                   margin: 0,
                   lineHeight: '1.4',
+                  opacity: 1,
+                  transition: 'opacity 0.3s ease',
                 }}
               >
                 {displayedText}
@@ -76,7 +82,9 @@ const ProductCard = ({ product }: { product: Product }) => {
             ) : (
               <div
                 style={{
-                  animation: 'swapFadeIn 0.3s ease-in-out',
+                  opacity: 1,
+                  transform: 'translateY(0)',
+                  animation: 'swapFadeIn 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
               >
                 <p
