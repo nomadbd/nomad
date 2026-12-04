@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/supabaseClient';
 
 export interface BannerStyles {
@@ -89,17 +89,20 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
   const trackRef = useRef<HTMLDivElement | null>(null);
   const readyNotifiedRef = useRef<boolean>(false);
 
-  const finishBannerReady = (hasActive: boolean) => {
-    if (!readyNotifiedRef.current) {
-      readyNotifiedRef.current = true;
-      onReady?.(hasActive);
-    }
-    if (hasActive) {
-      requestAnimationFrame(() => {
-        setRevealed(true);
-      });
-    }
-  };
+  const finishBannerReady = useCallback(
+    (hasActive: boolean) => {
+      if (!readyNotifiedRef.current) {
+        readyNotifiedRef.current = true;
+        onReady?.(hasActive);
+      }
+      if (hasActive) {
+        requestAnimationFrame(() => {
+          setRevealed(true);
+        });
+      }
+    },
+    [onReady]
+  );
 
   useEffect(() => {
     let isMounted = true;
@@ -171,7 +174,7 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [slotKey, productId]);
+  }, [slotKey, productId, finishBannerReady]);
 
   if (banners.length === 0) return null;
 
@@ -205,9 +208,11 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
         padding: 0,
         position: 'relative',
         overflow: 'hidden',
+        backgroundColor: '#000000',
         opacity: revealed ? 1 : 0,
         transform: revealed ? 'translateY(0)' : 'translateY(6px)',
-        transition: 'opacity 0.45s ease, transform 0.45s ease',
+        transition:
+          'opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
       }}
     >
       <style>{`
