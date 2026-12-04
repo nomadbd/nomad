@@ -4,13 +4,7 @@ import ProductActionRow from './ProductActionRow';
 import { Product } from './productTypes';
 
 const ProductCard = ({ product }: { product: Product }) => {
-  const [isDescExpanded, setIsDescExpanded] = useState(false);
-
-  const characterLimit = 75;
-  const isLongText = product.description.length > characterLimit;
-  const displayedText = isLongText
-    ? product.description.slice(0, characterLimit) + '...'
-    : product.description;
+  const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
 
   const specKeys = [
     'FIT',
@@ -39,7 +33,8 @@ const ProductCard = ({ product }: { product: Product }) => {
   };
 
   const detailsVal = getVal('DETAILS');
-  const hasSpecs = detailKeys.length > 0;
+  const hasAnyDetailContent =
+    specKeys.some((key) => Boolean(getVal(key))) || Boolean(detailsVal);
 
   return (
     <div
@@ -80,153 +75,126 @@ const ProductCard = ({ product }: { product: Product }) => {
           {product.name}
         </h3>
 
-        <div style={{ margin: '0' }}>
+        <p
+          style={{
+            fontSize: '13px',
+            color: '#fff',
+            margin: 0,
+            lineHeight: '1.4',
+          }}
+        >
+          {product.description}
+          {hasAnyDetailContent && !isDetailsExpanded && (
+            <span
+              onClick={() => setIsDetailsExpanded(true)}
+              style={{
+                fontSize: '12px',
+                color: '#aaa',
+                cursor: 'pointer',
+                marginLeft: '6px',
+                fontWeight: '500',
+                display: 'inline',
+              }}
+            >
+              see more
+            </span>
+          )}
+        </p>
+
+        {hasAnyDetailContent && (
           <div
             style={{
               display: 'grid',
-              gridTemplateRows: !isDescExpanded ? '1fr' : '0fr',
-              opacity: !isDescExpanded ? 1 : 0,
+              gridTemplateRows: isDetailsExpanded ? '1fr' : '0fr',
+              opacity: isDetailsExpanded ? 1 : 0,
               transition:
-                'grid-template-rows 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease',
+                'grid-template-rows 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease',
             }}
           >
             <div style={{ overflow: 'hidden' }}>
-              <p
+              <div
                 style={{
-                  fontSize: '13px',
-                  color: '#fff',
-                  margin: 0,
-                  lineHeight: '1.4',
+                  borderTop: '1px solid #1a1a1a',
+                  marginTop: '12px',
+                  paddingTop: '12px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px',
+                  fontFamily: 'monospace',
+                  fontSize: '12px',
                 }}
               >
-                {displayedText}
-                {isLongText && (
-                  <span
-                    onClick={() => setIsDescExpanded(true)}
-                    style={{
-                      fontSize: '12px',
-                      color: '#aaa',
-                      cursor: 'pointer',
-                      marginLeft: '6px',
-                      fontWeight: '500',
-                      display: 'inline',
-                    }}
-                  >
-                    see more
-                  </span>
-                )}
-              </p>
-            </div>
-          </div>
+                {specKeys.map((key) => {
+                  const val = getVal(key);
+                  if (!val) return null;
 
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateRows: isDescExpanded ? '1fr' : '0fr',
-              opacity: isDescExpanded ? 1 : 0,
-              transition:
-                'grid-template-rows 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease',
-            }}
-          >
-            <div style={{ overflow: 'hidden' }}>
-              <div style={{ paddingTop: '2px' }}>
-                <p
-                  style={{
-                    fontSize: '13px',
-                    color: '#fff',
-                    margin: 0,
-                    lineHeight: '1.4',
-                  }}
-                >
-                  {product.description}
-                </p>
-
-                {hasSpecs && (
-                  <div
-                    style={{
-                      borderTop: '1px solid #1a1a1a',
-                      marginTop: '12px',
-                      paddingTop: '12px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '8px',
-                      fontFamily: 'monospace',
-                      fontSize: '12px',
-                    }}
-                  >
-                    {specKeys.map((key) => {
-                      const val = getVal(key);
-                      if (!val) return null;
-
-                      return (
-                        <div
-                          key={key}
-                          style={{
-                            display: 'flex',
-                            justifyContent: 'flex-start',
-                            alignItems: 'flex-start',
-                          }}
-                        >
-                          <span
-                            style={{
-                              color: '#fff',
-                              width: '95px',
-                              flexShrink: 0,
-                              textTransform: 'uppercase',
-                              letterSpacing: '0.5px',
-                            }}
-                          >
-                            {key}
-                          </span>
-                          <span
-                            style={{
-                              color: '#555',
-                              marginRight: '10px',
-                              flexShrink: 0,
-                            }}
-                          >
-                            :
-                          </span>
-                          <span
-                            style={{
-                              color: '#fff',
-                              fontWeight: '400',
-                              flex: 1,
-                              overflowWrap: 'break-word',
-                              wordBreak: 'break-word',
-                              lineHeight: '1.4',
-                            }}
-                          >
-                            {String(val)}
-                          </span>
-                        </div>
-                      );
-                    })}
-
-                    {detailsVal && (
-                      <div
+                  return (
+                    <div
+                      key={key}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'flex-start',
+                        alignItems: 'flex-start',
+                      }}
+                    >
+                      <span
                         style={{
-                          marginTop: '4px',
+                          color: '#fff',
+                          width: '95px',
+                          flexShrink: 0,
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.5px',
+                        }}
+                      >
+                        {key}
+                      </span>
+                      <span
+                        style={{
+                          color: '#555',
+                          marginRight: '10px',
+                          flexShrink: 0,
+                        }}
+                      >
+                        :
+                      </span>
+                      <span
+                        style={{
                           color: '#fff',
                           fontWeight: '400',
+                          flex: 1,
                           overflowWrap: 'break-word',
                           wordBreak: 'break-word',
                           lineHeight: '1.4',
                         }}
                       >
-                        {String(detailsVal)}
-                      </div>
-                    )}
+                        {String(val)}
+                      </span>
+                    </div>
+                  );
+                })}
+
+                {detailsVal && (
+                  <div
+                    style={{
+                      marginTop: '4px',
+                      color: '#fff',
+                      fontWeight: '400',
+                      overflowWrap: 'break-word',
+                      wordBreak: 'break-word',
+                      lineHeight: '1.4',
+                    }}
+                  >
+                    {String(detailsVal)}
                   </div>
                 )}
 
                 <span
-                  onClick={() => setIsDescExpanded(false)}
+                  onClick={() => setIsDetailsExpanded(false)}
                   style={{
                     fontSize: '11px',
                     color: '#aaa',
                     cursor: 'pointer',
-                    marginTop: '12px',
+                    marginTop: '4px',
                     display: 'inline-block',
                     letterSpacing: '0.5px',
                   }}
@@ -236,7 +204,7 @@ const ProductCard = ({ product }: { product: Product }) => {
               </div>
             </div>
           </div>
-        </div>
+        )}
 
         <ProductActionRow product={product} />
       </div>
