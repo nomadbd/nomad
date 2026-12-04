@@ -68,20 +68,21 @@ const AppContent: React.FC<AppContentProps> = ({
     location.pathname === '/profile' ||
     location.pathname.startsWith('/profile/');
   const isHomeRoute = location.pathname === '/';
+  const isCategoryRoute = location.pathname.startsWith('/category/');
   const showHeader = !isAdminRoute && !isProfileRoute;
 
   const hasHeaderBelowWhichLoaderShouldStart =
-    isHomeRoute || isProfileRoute;
+    isHomeRoute || isCategoryRoute || isProfileRoute;
 
   useEffect(() => {
-    if (isHomeRoute && isPageLoading) {
+    if ((isHomeRoute || isCategoryRoute) && isPageLoading) {
       window.scrollTo({
         top: 0,
         left: 0,
         behavior: 'auto',
       });
     }
-  }, [isHomeRoute, isPageLoading]);
+  }, [isHomeRoute, isCategoryRoute, isPageLoading]);
 
   const handleCloseSearch = () => {
     setIsSearchOpen(false);
@@ -127,7 +128,7 @@ const AppContent: React.FC<AppContentProps> = ({
   };
 
   if (sessionLoading) {
-    if (isHomeRoute && showHeader) {
+    if ((isHomeRoute || isCategoryRoute) && showHeader) {
       return (
         <>
           <Header {...headerProps} />
@@ -155,7 +156,7 @@ const AppContent: React.FC<AppContentProps> = ({
     return renderLoader();
   }
 
-  const hideHomeContent = isHomeRoute && isPageLoading;
+  const hideCatalogContent = (isHomeRoute || isCategoryRoute) && isPageLoading;
 
   return (
     <>
@@ -200,9 +201,9 @@ const AppContent: React.FC<AppContentProps> = ({
           backgroundColor: '#000',
           color: '#fff',
           paddingTop: showHeader ? '70px' : 0,
-          opacity: hideHomeContent ? 0 : 1,
-          transform: hideHomeContent ? 'translateY(6px)' : 'translateY(0)',
-          pointerEvents: hideHomeContent ? 'none' : 'auto',
+          opacity: hideCatalogContent ? 0 : 1,
+          transform: hideCatalogContent ? 'translateY(6px)' : 'translateY(0)',
+          pointerEvents: hideCatalogContent ? 'none' : 'auto',
           transition:
             'opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1), transform 0.4s cubic-bezier(0.22, 1, 0.36, 1)',
         }}
@@ -212,11 +213,18 @@ const AppContent: React.FC<AppContentProps> = ({
             <Route
               path="/"
               element={
-                <>
-                  <main style={{ padding: 0, width: '100%' }}>
-                    <ProductList />
-                  </main>
-                </>
+                <main style={{ padding: 0, width: '100%' }}>
+                  <ProductList />
+                </main>
+              }
+            />
+
+            <Route
+              path="/category/:categoryName"
+              element={
+                <main style={{ padding: 0, width: '100%' }}>
+                  <ProductList />
+                </main>
               }
             />
 
