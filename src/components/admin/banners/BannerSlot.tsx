@@ -35,7 +35,7 @@ interface BannerSlotProps {
   slotKey: string;
   productId?: string;
   className?: string;
-  onReady?: () => void;
+  onReady?: (hasActiveBanner: boolean) => void;
 }
 
 const DEFAULT_STYLES: BannerStyles = {
@@ -85,19 +85,26 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
 }) => {
   const [banners, setBanners] = useState<BannerItem[]>([]);
   const [activeIndex, setActiveIndex] = useState<number>(0);
+  const [revealed, setRevealed] = useState<boolean>(false);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const readyNotifiedRef = useRef<boolean>(false);
 
-  const notifyReadyOnce = () => {
+  const finishBannerReady = (hasActive: boolean) => {
     if (!readyNotifiedRef.current) {
       readyNotifiedRef.current = true;
-      onReady?.();
+      onReady?.(hasActive);
+    }
+    if (hasActive) {
+      requestAnimationFrame(() => {
+        setRevealed(true);
+      });
     }
   };
 
   useEffect(() => {
     let isMounted = true;
     readyNotifiedRef.current = false;
+    setRevealed(false);
 
     const loadBanners = async () => {
       try {
@@ -117,7 +124,7 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
 
         if (error || !data || data.length === 0) {
           setBanners([]);
-          notifyReadyOnce();
+          finishBannerReady(false);
           return;
         }
 
@@ -136,7 +143,7 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
 
         if (validItems.length === 0) {
           setBanners([]);
-          notifyReadyOnce();
+          finishBannerReady(false);
           return;
         }
 
@@ -149,12 +156,12 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
         const hasFirstVid = Boolean(firstItem?.video_url);
 
         if (!hasFirstImg && !hasFirstVid) {
-          notifyReadyOnce();
+          finishBannerReady(true);
         }
       } catch {
         if (isMounted) {
           setBanners([]);
-          notifyReadyOnce();
+          finishBannerReady(false);
         }
       }
     };
@@ -167,14 +174,6 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
   }, [slotKey, productId]);
 
   if (banners.length === 0) return null;
-
-  const firstBanner = banners[0];
-  const firstImgSrc = firstBanner?.image_url
-    ? optimizeCloudinaryImage(firstBanner.image_url)
-    : '';
-  const firstVidSrc = firstBanner?.video_url
-    ? optimizeCloudinaryVideo(firstBanner.video_url)
-    : '';
 
   const handleScroll = () => {
     const el = trackRef.current;
@@ -206,6 +205,9 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
         padding: 0,
         position: 'relative',
         overflow: 'hidden',
+        opacity: revealed ? 1 : 0,
+        transform: revealed ? 'translateY(0)' : 'translateY(6px)',
+        transition: 'opacity 0.45s ease, transform 0.45s ease',
       }}
     >
       <style>{`
@@ -262,8 +264,8 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
                   controls
                   playsInline
                   preload="metadata"
-                  onLoadedMetadata={isFirstSlide ? notifyReadyOnce : undefined}
-                  onError={isFirstSlide ? notifyReadyOnce : undefined}
+                  onLoadedMetadata={isFirstSlide ? () => finishBannerReady(true) : undefined}
+                  onError={isFirstSlide ? () => finishBannerReady(true) : undefined}
                   style={{
                     width: '100%',
                     height: 'auto',
@@ -276,8 +278,8 @@ export const BannerSlot: React.FC<BannerSlotProps> = ({
                 <img
                   src={imgSrc}
                   alt={item.title || 'Banner'}
-                  onLoad={isFirstSlide ? notifyReadyOnce : undefined}
-                  onError={isFirstSlide ? notifyReadyOnce : undefined}
+                  onLoad={isFirstSlide ? () => finishBannerReady(true) : undefined}
+                  onError={isFirstSlide ? () => finishBannerReady(true) : undefined}
                   style={{
                     width: '100%',
                     height: 'auto',
