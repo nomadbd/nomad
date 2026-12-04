@@ -1,12 +1,17 @@
 import { useEffect, useLayoutEffect, useState, useRef, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '@/supabaseClient';
+import { toCategorySlug } from '@/App';
 import { useGlobalLoading } from '@/context/LoadingContext';
 import { BannerSlot } from '@/components/admin/banners/BannerSlot';
 import { Product } from './productTypes';
 import ProductCard from './ProductCard';
 
-export default function ProductList() {
+interface ProductListProps {
+  categorySlug?: string;
+}
+
+export default function ProductList({ categorySlug }: ProductListProps) {
   const { categoryName } = useParams<{ categoryName?: string }>();
   const navigate = useNavigate();
 
@@ -18,11 +23,13 @@ export default function ProductList() {
 
   const { setIsPageLoading } = useGlobalLoading();
 
-  const activeCategoryParam = categoryName
-    ? decodeURIComponent(categoryName)
+  const activeCategorySlug = categorySlug
+    ? toCategorySlug(categorySlug)
+    : categoryName
+    ? toCategorySlug(decodeURIComponent(categoryName))
     : undefined;
 
-  const isCategoryPage = Boolean(activeCategoryParam);
+  const isCategoryPage = Boolean(activeCategorySlug);
 
   const startPageLoading = () => {
     if (loadingTokenRef.current !== null) return;
@@ -102,7 +109,7 @@ export default function ProductList() {
       window.clearTimeout(fallbackTimer);
       stopPageLoading();
     };
-  }, [stopPageLoading, isCategoryPage]);
+  }, [stopPageLoading, isCategoryPage, activeCategorySlug]);
 
   useEffect(() => {
     if (productsReady && bannerSettled) {
@@ -134,15 +141,13 @@ export default function ProductList() {
 
   const isCatalogVisible = productsReady && bannerSettled;
 
-  const matchedCategory = activeCategoryParam
-    ? categories.find(
-        (cat) => cat.toLowerCase() === activeCategoryParam.toLowerCase()
-      ) || activeCategoryParam
+  const matchedCategory = activeCategorySlug
+    ? categories.find((cat) => toCategorySlug(cat) === activeCategorySlug) ||
+      activeCategorySlug
     : undefined;
 
-  const visibleCategories = isCategoryPage && matchedCategory
-    ? [matchedCategory]
-    : categories;
+  const visibleCategories =
+    isCategoryPage && matchedCategory ? [matchedCategory] : categories;
 
   return (
     <div
@@ -178,10 +183,11 @@ export default function ProductList() {
             const categoryProducts = products.filter(
               (item) =>
                 item.category &&
-                item.category.toLowerCase() === category.toLowerCase()
+                toCategorySlug(item.category) === toCategorySlug(category)
             );
             const showViewAllButton =
               !isCategoryPage && categoryProducts.length > 1;
+            const slug = toCategorySlug(category);
 
             return (
               <div
@@ -226,9 +232,7 @@ export default function ProductList() {
                     {showViewAllButton && (
                       <button
                         type="button"
-                        onClick={() =>
-                          navigate(`/category/${encodeURIComponent(category)}`)
-                        }
+                        onClick={() => navigate(`/${slug}`)}
                         style={{
                           background: 'none',
                           border: 'none',
