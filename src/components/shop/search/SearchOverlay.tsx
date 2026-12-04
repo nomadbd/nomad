@@ -6,6 +6,8 @@ import SearchProductCard from './SearchProductCard';
 
 interface ExtendedSearchOverlayProps extends SearchOverlayProps {
   activeCategory?: string;
+  searchInCategoryOnly?: boolean;
+  onResultsCountChange?: (count: number) => void;
 }
 
 export default function SearchOverlay({
@@ -13,23 +15,18 @@ export default function SearchOverlay({
   onClose,
   searchQuery,
   activeCategory,
+  searchInCategoryOnly = true,
+  onResultsCountChange,
 }: ExtendedSearchOverlayProps) {
   const [allProducts, setAllProducts] = useState<SearchProduct[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isRevealed, setIsRevealed] = useState(false);
-  const [searchInCategoryOnly, setSearchInCategoryOnly] = useState(
-    Boolean(activeCategory)
-  );
 
   const onCloseRef = useRef(onClose);
 
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
-
-  useEffect(() => {
-    setSearchInCategoryOnly(Boolean(activeCategory));
-  }, [activeCategory, isOpen]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -137,6 +134,14 @@ export default function SearchOverlay({
       .map((entry) => entry.product);
   }, [scopedProducts, searchQuery]);
 
+  useEffect(() => {
+    if (onResultsCountChange) {
+      onResultsCountChange(
+        searchQuery.trim().length > 0 && !isLoading ? rankedResults.length : 0
+      );
+    }
+  }, [rankedResults.length, searchQuery, isLoading, onResultsCountChange]);
+
   if (!isOpen) return null;
 
   const hasQuery = searchQuery.trim().length > 0;
@@ -168,59 +173,6 @@ export default function SearchOverlay({
           boxSizing: 'border-box',
         }}
       >
-        {activeCategory && (
-          <div
-            style={{
-              padding: '0 24px 14px 24px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              fontSize: '10px',
-              letterSpacing: '1.8px',
-              textTransform: 'uppercase',
-              fontFamily: 'monospace',
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => setSearchInCategoryOnly(true)}
-              style={{
-                background: 'none',
-                border: 'none',
-                padding: 0,
-                cursor: 'pointer',
-                color: searchInCategoryOnly ? '#fff' : '#666',
-                fontWeight: searchInCategoryOnly ? 700 : 400,
-                textTransform: 'uppercase',
-                letterSpacing: '1.8px',
-                fontSize: '10px',
-                fontFamily: 'monospace',
-              }}
-            >
-              IN {activeCategory}
-            </button>
-            <span style={{ color: '#444' }}>/</span>
-            <button
-              type="button"
-              onClick={() => setSearchInCategoryOnly(false)}
-              style={{
-                background: 'none',
-                border: 'none',
-                padding: 0,
-                cursor: 'pointer',
-                color: !searchInCategoryOnly ? '#fff' : '#666',
-                fontWeight: !searchInCategoryOnly ? 700 : 400,
-                textTransform: 'uppercase',
-                letterSpacing: '1.8px',
-                fontSize: '10px',
-                fontFamily: 'monospace',
-              }}
-            >
-              ALL STORE
-            </button>
-          </div>
-        )}
-
         {showResults && (
           <div
             style={{
@@ -230,20 +182,6 @@ export default function SearchOverlay({
                 'opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1), transform 0.4s cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           >
-            <div
-              style={{
-                padding: '0 24px 18px 24px',
-                fontSize: '10px',
-                letterSpacing: '2px',
-                color: '#666',
-                textTransform: 'uppercase',
-                fontFamily: 'monospace',
-              }}
-            >
-              {rankedResults.length}{' '}
-              {rankedResults.length === 1 ? 'Result' : 'Results'}
-            </div>
-
             <div className="search-results-container">
               {rankedResults.map((product) => (
                 <ProductCardWrapper key={product.id} product={product} />
