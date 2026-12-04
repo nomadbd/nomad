@@ -148,7 +148,6 @@ export default function ProductList() {
         boxSizing: 'border-box',
       }}
     >
-      {/* Skeleton-free banner slot; fades in smoothly once ready */}
       <div className="banner-slot-fullbleed">
         <BannerSlot
           slotKey="top_below_header"
@@ -173,6 +172,7 @@ export default function ProductList() {
               (item) => item.category === category
             );
             const isExpanded = !!expandedCategories[category];
+            const showActionButton = categoryProducts.length > 1;
 
             return (
               <div
@@ -193,59 +193,68 @@ export default function ProductList() {
                     style={{
                       margin: 0,
                       fontSize: '13px',
-                      letterSpacing: '3px',
+                      letterSpacing: '2.5px',
                       color: '#b3b3b3',
                       textTransform: 'uppercase',
-                    }}
-                  >
-                    {category}
-                  </h3>
-
-                  <button
-                    onClick={() =>
-                      setExpandedCategories((previous) => ({
-                        ...previous,
-                        [category]: !isExpanded,
-                      }))
-                    }
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: '#fff',
-                      fontSize: '11px',
-                      letterSpacing: '2px',
-                      cursor: 'pointer',
-                      opacity: 0.7,
                       display: 'flex',
-                      padding: 0,
                       alignItems: 'center',
-                      width: '85px',
-                      justifyContent: 'flex-end',
+                      gap: '8px',
                     }}
                   >
-                    <span>SEE&nbsp;</span>
+                    <span>{category}</span>
                     <span
                       style={{
-                        display: 'inline-block',
-                        width: '35px',
-                        textAlign: 'left',
+                        fontSize: '11px',
+                        color: '#777',
+                        letterSpacing: '1px',
                       }}
                     >
-                      {isExpanded ? 'LESS' : 'MORE'}
+                      ({categoryProducts.length})
                     </span>
-                  </button>
+                  </h3>
+
+                  {showActionButton && (
+                    <button
+                      onClick={() =>
+                        setExpandedCategories((previous) => ({
+                          ...previous,
+                          [category]: !isExpanded,
+                        }))
+                      }
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: '#fff',
+                        fontSize: '11px',
+                        letterSpacing: '2px',
+                        cursor: 'pointer',
+                        opacity: 0.75,
+                        display: 'inline-flex',
+                        padding: 0,
+                        alignItems: 'center',
+                        justifyContent: 'flex-end',
+                        textTransform: 'uppercase',
+                        transition: 'opacity 0.2s ease',
+                      }}
+                    >
+                      {isExpanded ? 'SHOW LESS' : 'VIEW ALL'}
+                    </button>
+                  )}
                 </div>
 
                 <div
-                  className="showroom-row-container"
+                  className={`showroom-row-container ${
+                    isExpanded ? 'is-expanded' : 'is-collapsed'
+                  }`}
                   style={{
                     display: 'flex',
                     alignItems: 'flex-start',
                     flexWrap: isExpanded ? 'wrap' : 'nowrap',
                     width: '100%',
-                    scrollSnapType: 'x mandatory',
-                    overflowX: 'auto',
+                    scrollSnapType: isExpanded ? 'none' : 'x mandatory',
+                    overflowX: isExpanded ? 'visible' : 'auto',
                     scrollBehavior: 'smooth',
+                    animation: 'swapFadeIn 0.3s ease',
                   }}
                 >
                   {categoryProducts.map((product) => (
@@ -289,7 +298,7 @@ export default function ProductList() {
         }
 
         @keyframes swapFadeIn {
-          from { opacity: 0; transform: translateY(1px); }
+          from { opacity: 0.4; transform: translateY(4px); }
           to { opacity: 1; transform: translateY(0); }
         }
 
