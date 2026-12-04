@@ -1,7 +1,20 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useCart } from '@/context/CartContext';
-import { SearchIcon, CartIcon, UserIcon, CloseIcon, BackIcon } from '@/components/icons';
+import {
+  SearchIcon,
+  CartIcon,
+  UserIcon,
+  CloseIcon,
+  BackIcon,
+  HomeIcon,
+  MenuIcon,
+} from '@/components/icons';
+
+interface CategoryItem {
+  name: string;
+  count: number;
+}
 
 interface HeaderProps {
   onSearchOpen: () => void;
@@ -14,6 +27,9 @@ interface HeaderProps {
   isProfileActive?: boolean;
   isCheckingOut?: boolean;
   onCheckoutBack?: () => void;
+  categories?: CategoryItem[];
+  activeCategoryName?: string;
+  activeCategoryCount?: number;
 }
 
 const Header: React.FC<HeaderProps> = ({
@@ -27,25 +43,59 @@ const Header: React.FC<HeaderProps> = ({
   isProfileActive = false,
   isCheckingOut = false,
   onCheckoutBack,
+  categories = [],
+  activeCategoryName,
+  activeCategoryCount,
 }) => {
   const [show, setShow] = useState(true);
+  const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
   const lastScrollY = useRef(0);
   const ignoreNextPopstate = useRef(false);
+  const categoryMenuRef = useRef<HTMLDivElement | null>(null);
   const { isCartOpen, setIsCartOpen, cartItems } = useCart();
   const location = useLocation();
+  const navigate = useNavigate();
 
+  const isAdminRoute = location.pathname.startsWith('/admin');
   const isOnProfileView =
     isProfileActive ||
     location.pathname === '/profile' ||
     location.pathname.startsWith('/profile/');
 
+  const pathMatch = location.pathname.match(/^\/category\/([^/]+)/);
+  const decodedRouteCategory = pathMatch
+    ? decodeURIComponent(pathMatch[1])
+    : undefined;
+  const isCategoryView = !isAdminRoute && !isOnProfileView && Boolean(decodedRouteCategory);
+  const currentCategory = activeCategoryName || decodedRouteCategory || '';
+
   const isOverlayActive = isSearchOpen || isCartOpen;
 
   useEffect(() => {
-    if (isOnProfileView) return;
+    setIsCategoryMenuOpen(false);
+  }, [location.pathname, isOverlayActive]);
+
+  useEffect(() => {
+    if (!isCategoryMenuOpen) return;
+
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (
+        categoryMenuRef.current &&
+        !categoryMenuRef.current.contains(event.target as Node)
+      ) {
+        setIsCategoryMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [isCategoryMenuOpen]);
+
+  useEffect(() => {
+    if (isAdminRoute || isOnProfileView) return;
 
     const handleScroll = () => {
-      if (isOverlayActive) {
+      if (isOverlayActive || isCategoryMenuOpen) {
         setShow(true);
         return;
       }
@@ -63,37 +113,40 @@ const Header: React.FC<HeaderProps> = ({
 
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
-  }, [isOverlayActive, isOnProfileView]);
+  }, [isOverlayActive, isCategoryMenuOpen, isOnProfileView, isAdminRoute]);
 
-  // কার্ট ও চেকআউট খোলার সাথে সাথে হিস্ট্রিতে স্টেট পুশ করা
   useEffect(() => {
-    if (isOnProfileView) return;
+    if (isAdminRoute || isOnProfileView) return;
     if (isCartOpen && !isCheckingOut) {
       window.history.pushState({ nomadOverlay: 'cart' }, '');
     }
-  }, [isCartOpen, isCheckingOut, isOnProfileView]);
+  }, [isCartOpen, isCheckingOut, isOnProfileView, isAdminRoute]);
 
   useEffect(() => {
-    if (isOnProfileView) return;
+    if (isAdminRoute || isOnProfileView) return;
     if (isCartOpen && isCheckingOut) {
       window.history.pushState({ nomadOverlay: 'checkout' }, '');
     }
-  }, [isCartOpen, isCheckingOut, isOnProfileView]);
+  }, [isCartOpen, isCheckingOut, isOnProfileView, isAdminRoute]);
 
   useEffect(() => {
-    if (isOnProfileView) return;
+    if (isAdminRoute || isOnProfileView) return;
     if (isSearchOpen) {
       window.history.pushState({ nomadOverlay: 'search' }, '');
     }
-  }, [isSearchOpen, isOnProfileView]);
+  }, [isSearchOpen, isOnProfileView, isAdminRoute]);
 
-  // ফোনের হার্ডওয়্যার ব্যাক বাটন বা ব্রাউজার ব্যাক চাপলে পর্যায়ক্রমে আগের ধাপে ফেরা
   useEffect(() => {
-    if (isOnProfileView) return;
+    if (isAdminRoute || isOnProfileView) return;
 
     const handlePopState = () => {
       if (ignoreNextPopstate.current) {
         ignoreNextPopstate.current = false;
+        return;
+      }
+
+      if (isCategoryMenuOpen) {
+        setIsCategoryMenuOpen(false);
         return;
       }
 
@@ -114,10 +167,19 @@ const Header: React.FC<HeaderProps> = ({
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [isCartOpen, isCheckingOut, isSearchOpen, onCheckoutBack, setIsCartOpen, onSearchClose, isOnProfileView]);
+  }, [
+    isCartOpen,
+    isCheckingOut,
+    isSearchOpen,
+    isCategoryMenuOpen,
+    onCheckoutBack,
+    setIsCartOpen,
+    onSearchClose,
+    isOnProfileView,
+    isAdminRoute,
+  ]);
 
-  // প্রোফাইল অংশে প্রবেশ করলে এই হেডার দেখাবে না, সরাসরি ProfileHeader কাজ করবে
-  if (isOnProfileView) {
+  if (isAdminRoute || isOnProfileView) {
     return null;
   }
 
@@ -214,6 +276,78 @@ const Header: React.FC<HeaderProps> = ({
       );
     }
 
+    if (isCategoryView) {
+      return (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            minWidth: 0,
+          }}
+        >
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate('/');
+            }}
+            aria-label="Home"
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#b3b3b3',
+              cursor: 'pointer',
+              padding: '2px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <HomeIcon stroke="#b3b3b3" size={20} />
+          </button>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'baseline',
+              gap: '6px',
+              overflow: 'hidden',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span
+              style={{
+                fontSize: '14px',
+                fontWeight: '700',
+                letterSpacing: '0.14em',
+                color: 'white',
+                textTransform: 'uppercase',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {currentCategory}
+            </span>
+            {typeof activeCategoryCount === 'number' && (
+              <span
+                style={{
+                  fontSize: '12px',
+                  fontWeight: '500',
+                  color: '#888',
+                  fontFamily: 'monospace',
+                  flexShrink: 0,
+                }}
+              >
+                ({activeCategoryCount})
+              </span>
+            )}
+          </div>
+        </div>
+      );
+    }
+
     return (
       <span
         style={{
@@ -232,6 +366,7 @@ const Header: React.FC<HeaderProps> = ({
 
   return (
     <header
+      ref={categoryMenuRef}
       style={{
         display: 'flex',
         justifyContent: 'space-between',
@@ -261,6 +396,7 @@ const Header: React.FC<HeaderProps> = ({
           alignItems: 'center',
           minHeight: '32px',
           flex: isSearchOpen ? 1 : 'initial',
+          minWidth: 0,
         }}
       >
         {renderLeftContent()}
@@ -307,7 +443,26 @@ const Header: React.FC<HeaderProps> = ({
           </button>
         </div>
       ) : (
-        <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '20px', alignItems: 'center', flexShrink: 0 }}>
+          {isCategoryView && categories.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setIsCategoryMenuOpen((prev) => !prev)}
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                padding: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              aria-label="Switch category"
+            >
+              <MenuIcon stroke={isCategoryMenuOpen ? 'white' : '#b3b3b3'} />
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onSearchOpen}
@@ -357,21 +512,76 @@ const Header: React.FC<HeaderProps> = ({
             )}
           </button>
 
-          <button
-            type="button"
-            onClick={onAuthOpen}
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              padding: 0,
-              display: 'block',
-              lineHeight: 0,
-            }}
-            aria-label="Profile"
-          >
-            <UserIcon stroke={isAuthOpen ? 'white' : '#b3b3b3'} />
-          </button>
+          {!isCategoryView && (
+            <button
+              type="button"
+              onClick={onAuthOpen}
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                padding: 0,
+                display: 'block',
+                lineHeight: 0,
+              }}
+              aria-label="Profile"
+            >
+              <UserIcon stroke={isAuthOpen ? 'white' : '#b3b3b3'} />
+            </button>
+          )}
+        </div>
+      )}
+
+      {isCategoryView && isCategoryMenuOpen && categories.length > 0 && (
+        <div
+          style={{
+            position: 'absolute',
+            top: '100%',
+            left: 0,
+            right: 0,
+            backgroundColor: '#0a0a0a',
+            borderBottom: '1px solid rgba(255, 255, 255, 0.12)',
+            padding: '10px 20px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+            zIndex: 1001,
+          }}
+        >
+          {categories.map((cat) => {
+            const isSelected =
+              cat.name.toLowerCase() === currentCategory.toLowerCase();
+            return (
+              <button
+                key={cat.name}
+                type="button"
+                onClick={() => {
+                  setIsCategoryMenuOpen(false);
+                  navigate(`/category/${encodeURIComponent(cat.name)}`);
+                }}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: '8px 0',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  color: isSelected ? '#ffffff' : '#b3b3b3',
+                  fontWeight: isSelected ? '700' : '400',
+                  fontSize: '12px',
+                  letterSpacing: '0.14em',
+                  textTransform: 'uppercase',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                }}
+              >
+                <span>{cat.name}</span>
+                <span style={{ fontFamily: 'monospace', color: '#777' }}>
+                  ({cat.count})
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
     </header>
