@@ -82,8 +82,15 @@ const AppContent: React.FC<AppContentProps> = ({
   const navigate = useNavigate();
   const { isPageLoading } = useGlobalLoading();
 
+  const [searchResultCount, setSearchResultCount] = useState<number>(0);
+  const [searchInCategoryOnly, setSearchInCategoryOnly] =
+    useState<boolean>(true);
+  const [isSearchTyping, setIsSearchTyping] = useState<boolean>(false);
+
   const pathSegments = location.pathname.split('/').filter(Boolean);
-  const firstSegment = pathSegments[0] ? decodeURIComponent(pathSegments[0]) : '';
+  const firstSegment = pathSegments[0]
+    ? decodeURIComponent(pathSegments[0])
+    : '';
   const firstSegmentSlug = firstSegment ? toCategorySlug(firstSegment) : '';
 
   const matchedCategory =
@@ -103,6 +110,29 @@ const AppContent: React.FC<AppContentProps> = ({
     isHomeRoute || isCategoryRoute || isProfileRoute;
 
   useEffect(() => {
+    setSearchInCategoryOnly(Boolean(matchedCategory));
+  }, [matchedCategory?.slug, isSearchOpen]);
+
+  useEffect(() => {
+    if (!isSearchOpen) {
+      setIsSearchTyping(false);
+      return;
+    }
+
+    if (!searchQuery.trim()) {
+      setIsSearchTyping(false);
+      return;
+    }
+
+    setIsSearchTyping(true);
+    const timer = window.setTimeout(() => {
+      setIsSearchTyping(false);
+    }, 450);
+
+    return () => window.clearTimeout(timer);
+  }, [searchQuery, isSearchOpen]);
+
+  useEffect(() => {
     if ((isHomeRoute || isCategoryRoute) && isPageLoading) {
       window.scrollTo({
         top: 0,
@@ -115,6 +145,8 @@ const AppContent: React.FC<AppContentProps> = ({
   const handleCloseSearch = () => {
     setIsSearchOpen(false);
     setSearchQuery('');
+    setSearchResultCount(0);
+    setIsSearchTyping(false);
   };
 
   const renderLoader = () => {
@@ -160,6 +192,10 @@ const AppContent: React.FC<AppContentProps> = ({
     })),
     activeCategoryName: matchedCategory?.name,
     activeCategoryCount: matchedCategory?.count,
+    searchResultCount,
+    searchInCategoryOnly,
+    onToggleSearchScope: () => setSearchInCategoryOnly((prev) => !prev),
+    isSearchTyping,
   };
 
   if (sessionLoading || (!categoriesLoaded && pathSegments.length === 1)) {
@@ -325,6 +361,8 @@ const AppContent: React.FC<AppContentProps> = ({
         onClose={handleCloseSearch}
         searchQuery={searchQuery}
         activeCategory={matchedCategory?.name}
+        searchInCategoryOnly={searchInCategoryOnly}
+        onResultsCountChange={setSearchResultCount}
       />
     </>
   );
@@ -356,7 +394,8 @@ const App: React.FC = () => {
           const map = new Map<string, CategorySummary>();
 
           for (const row of data) {
-            const rawName = typeof row.category === 'string' ? row.category.trim() : '';
+            const rawName =
+              typeof row.category === 'string' ? row.category.trim() : '';
             if (!rawName) continue;
             const slug = toCategorySlug(rawName);
             if (!slug) continue;
