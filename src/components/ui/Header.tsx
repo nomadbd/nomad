@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useCart } from '@/context/CartContext';
+import { toCategorySlug } from '@/App';
 import {
   SearchIcon,
   CartIcon,
@@ -13,6 +14,7 @@ import {
 
 interface CategoryItem {
   name: string;
+  slug?: string;
   count: number;
 }
 
@@ -63,11 +65,14 @@ const Header: React.FC<HeaderProps> = ({
     location.pathname.startsWith('/profile/');
 
   const pathMatch = location.pathname.match(/^\/category\/([^/]+)/);
-  const decodedRouteCategory = pathMatch
+  const decodedLegacyCategory = pathMatch
     ? decodeURIComponent(pathMatch[1])
     : undefined;
-  const isCategoryView = !isAdminRoute && !isOnProfileView && Boolean(decodedRouteCategory);
-  const currentCategory = activeCategoryName || decodedRouteCategory || '';
+  const isCategoryView =
+    !isAdminRoute &&
+    !isOnProfileView &&
+    Boolean(activeCategoryName || decodedLegacyCategory);
+  const currentCategory = activeCategoryName || decodedLegacyCategory || '';
 
   const isOverlayActive = isSearchOpen || isCartOpen;
 
@@ -549,15 +554,16 @@ const Header: React.FC<HeaderProps> = ({
           }}
         >
           {categories.map((cat) => {
+            const targetSlug = cat.slug || toCategorySlug(cat.name);
             const isSelected =
               cat.name.toLowerCase() === currentCategory.toLowerCase();
             return (
               <button
-                key={cat.name}
+                key={targetSlug}
                 type="button"
                 onClick={() => {
                   setIsCategoryMenuOpen(false);
-                  navigate(`/category/${encodeURIComponent(cat.name)}`);
+                  navigate(`/${targetSlug}`);
                 }}
                 style={{
                   background: 'none',
