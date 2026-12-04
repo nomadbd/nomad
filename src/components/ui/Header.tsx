@@ -32,6 +32,10 @@ interface HeaderProps {
   categories?: CategoryItem[];
   activeCategoryName?: string;
   activeCategoryCount?: number;
+  searchResultCount?: number;
+  searchInCategoryOnly?: boolean;
+  onToggleSearchScope?: () => void;
+  isSearchTyping?: boolean;
 }
 
 const Header: React.FC<HeaderProps> = ({
@@ -48,12 +52,17 @@ const Header: React.FC<HeaderProps> = ({
   categories = [],
   activeCategoryName,
   activeCategoryCount,
+  searchResultCount = 0,
+  searchInCategoryOnly = true,
+  onToggleSearchScope,
+  isSearchTyping = false,
 }) => {
   const [show, setShow] = useState(true);
   const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
   const lastScrollY = useRef(0);
   const ignoreNextPopstate = useRef(false);
   const categoryMenuRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const { isCartOpen, setIsCartOpen, cartItems } = useCart();
   const location = useLocation();
   const navigate = useNavigate();
@@ -75,6 +84,9 @@ const Header: React.FC<HeaderProps> = ({
   const currentCategory = activeCategoryName || decodedLegacyCategory || '';
 
   const isOverlayActive = isSearchOpen || isCartOpen;
+  const hasSearchText = searchQuery.trim().length > 0;
+  const showSettledSearchMeta =
+    isSearchOpen && hasSearchText && !isSearchTyping;
 
   useEffect(() => {
     setIsCategoryMenuOpen(false);
@@ -258,26 +270,69 @@ const Header: React.FC<HeaderProps> = ({
     }
 
     if (isSearchOpen) {
+      const placeholderText = isCategoryView
+        ? searchInCategoryOnly
+          ? `Search in ${currentCategory}...`
+          : 'Search all store...'
+        : 'Search...';
+
       return (
-        <input
-          type="text"
-          placeholder="Search..."
-          value={searchQuery}
-          onChange={(e) => onSearchQueryChange(e.target.value)}
-          autoFocus
+        <div
           style={{
+            display: 'flex',
+            alignItems: 'center',
             width: '100%',
-            background: 'transparent',
-            border: 'none',
-            outline: 'none',
-            color: 'white',
-            fontSize: '16px',
-            fontWeight: '500',
-            letterSpacing: '0.08em',
-            padding: 0,
-            margin: 0,
+            gap: '8px',
+            minWidth: 0,
           }}
-        />
+        >
+          <input
+            ref={searchInputRef}
+            type="text"
+            placeholder={placeholderText}
+            value={searchQuery}
+            onChange={(e) => onSearchQueryChange(e.target.value)}
+            autoFocus
+            style={{
+              flex: 1,
+              minWidth: 0,
+              background: 'transparent',
+              border: 'none',
+              outline: 'none',
+              color: 'white',
+              fontSize: '16px',
+              fontWeight: '500',
+              letterSpacing: '0.08em',
+              padding: 0,
+              margin: 0,
+            }}
+          />
+
+          <span
+            onClick={() => searchInputRef.current?.focus()}
+            style={{
+              fontSize: '11px',
+              fontFamily: 'monospace',
+              letterSpacing: '0.12em',
+              color: '#777',
+              textTransform: 'uppercase',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
+              opacity: showSettledSearchMeta ? 1 : 0,
+              transform: showSettledSearchMeta
+                ? 'translateY(0)'
+                : 'translateY(3px)',
+              maxWidth: showSettledSearchMeta ? '90px' : '0px',
+              overflow: 'hidden',
+              pointerEvents: showSettledSearchMeta ? 'auto' : 'none',
+              transition:
+                'opacity 0.28s ease, transform 0.28s ease, max-width 0.28s ease',
+            }}
+          >
+            {searchResultCount}{' '}
+            {searchResultCount === 1 ? 'RESULT' : 'RESULTS'}
+          </span>
+        </div>
       );
     }
 
@@ -369,6 +424,12 @@ const Header: React.FC<HeaderProps> = ({
     );
   };
 
+  const showCategoryScopeButton =
+    isSearchOpen &&
+    isCategoryView &&
+    Boolean(onToggleSearchScope) &&
+    (!hasSearchText || !isSearchTyping);
+
   return (
     <header
       ref={categoryMenuRef}
@@ -408,7 +469,47 @@ const Header: React.FC<HeaderProps> = ({
       </div>
 
       {isOverlayActive ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexShrink: 0 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            flexShrink: 0,
+          }}
+        >
+          {isSearchOpen && isCategoryView && onToggleSearchScope && (
+            <button
+              type="button"
+              onClick={onToggleSearchScope}
+              aria-label="Toggle search scope"
+              style={{
+                background: 'none',
+                border: '1px solid rgba(255, 255, 255, 0.18)',
+                borderRadius: '2px',
+                color: '#d4d4d4',
+                cursor: 'pointer',
+                padding: showCategoryScopeButton ? '4px 8px' : '4px 0px',
+                fontSize: '10px',
+                fontFamily: 'monospace',
+                letterSpacing: '0.12em',
+                textTransform: 'uppercase',
+                whiteSpace: 'nowrap',
+                opacity: showCategoryScopeButton ? 1 : 0,
+                transform: showCategoryScopeButton
+                  ? 'scale(1)'
+                  : 'scale(0.92)',
+                maxWidth: showCategoryScopeButton ? '110px' : '0px',
+                borderWidth: showCategoryScopeButton ? '1px' : '0px',
+                overflow: 'hidden',
+                pointerEvents: showCategoryScopeButton ? 'auto' : 'none',
+                transition:
+                  'opacity 0.28s ease, transform 0.28s ease, max-width 0.28s ease, padding 0.28s ease',
+              }}
+            >
+              {searchInCategoryOnly ? 'ALL STORE' : `IN ${currentCategory}`}
+            </button>
+          )}
+
           {isCartOpen && isCheckingOut && (
             <button
               type="button"
@@ -448,7 +549,14 @@ const Header: React.FC<HeaderProps> = ({
           </button>
         </div>
       ) : (
-        <div style={{ display: 'flex', gap: '20px', alignItems: 'center', flexShrink: 0 }}>
+        <div
+          style={{
+            display: 'flex',
+            gap: '20px',
+            alignItems: 'center',
+            flexShrink: 0,
+          }}
+        >
           {isCategoryView && categories.length > 0 && (
             <button
               type="button"
@@ -471,7 +579,12 @@ const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onSearchOpen}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+            style={{
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              padding: 0,
+            }}
             aria-label="Search"
           >
             <SearchIcon stroke={isSearchOpen ? 'white' : '#b3b3b3'} />
