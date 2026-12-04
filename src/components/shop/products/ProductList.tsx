@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState, useRef, useCallback } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '@/supabaseClient';
 import { useGlobalLoading } from '@/context/LoadingContext';
 import { BannerSlot } from '@/components/admin/banners/BannerSlot';
@@ -6,31 +7,35 @@ import { Product } from './productTypes';
 import ProductCard from './ProductCard';
 
 export default function ProductList() {
+  const { categoryName } = useParams<{ categoryName?: string }>();
+  const navigate = useNavigate();
+
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [productsReady, setProductsReady] = useState<boolean>(false);
   const [bannerSettled, setBannerSettled] = useState<boolean>(false);
-  const [expandedCategories, setExpandedCategories] = useState<
-    Record<string, boolean>
-  >({});
   const loadingTokenRef = useRef<number | null>(null);
 
   const { setIsPageLoading } = useGlobalLoading();
 
+  const activeCategoryParam = categoryName
+    ? decodeURIComponent(categoryName)
+    : undefined;
+
+  const isCategoryPage = Boolean(activeCategoryParam);
+
   const startPageLoading = () => {
     if (loadingTokenRef.current !== null) return;
-    const token = setIsPageLoading(true, { view: 'home' });
+    const token = setIsPageLoading(true, {
+      view: isCategoryPage ? 'category' : 'home',
+    });
     loadingTokenRef.current = token;
   };
 
   const stopPageLoading = useCallback(() => {
     if (loadingTokenRef.current === null) return;
 
-    setIsPageLoading(
-      false,
-      undefined,
-      loadingTokenRef.current
-    );
+    setIsPageLoading(false, undefined, loadingTokenRef.current);
     loadingTokenRef.current = null;
   }, [setIsPageLoading]);
 
@@ -68,12 +73,14 @@ export default function ProductList() {
         if (error) throw error;
 
         if (data && isMounted) {
-          const shuffledProducts = [...data].sort(
-            () => Math.random() - 0.5
-          );
+          const shuffledProducts = [...data].sort(() => Math.random() - 0.5);
 
           const uniqueCategories = Array.from(
-            new Set(shuffledProducts.map((item) => item.category))
+            new Set(
+              shuffledProducts
+                .map((item) => item.category)
+                .filter((cat): cat is string => Boolean(cat))
+            )
           ).sort(() => Math.random() - 0.5);
 
           setProducts(shuffledProducts as Product[]);
@@ -95,7 +102,7 @@ export default function ProductList() {
       window.clearTimeout(fallbackTimer);
       stopPageLoading();
     };
-  }, [stopPageLoading]);
+  }, [stopPageLoading, isCategoryPage]);
 
   useEffect(() => {
     if (productsReady && bannerSettled) {
@@ -109,21 +116,8 @@ export default function ProductList() {
       const targetId = params.get('p') || params.get('product');
 
       if (targetId) {
-        const targetProduct = products.find(
-          (item) => String(item.id) === String(targetId)
-        );
-
-        if (targetProduct && targetProduct.category) {
-          setExpandedCategories((previous) => ({
-            ...previous,
-            [targetProduct.category]: true,
-          }));
-        }
-
         const scrollTimer = window.setTimeout(() => {
-          const element = document.getElementById(
-            `product-${targetId}`
-          );
+          const element = document.getElementById(`product-${targetId}`);
 
           if (element) {
             element.scrollIntoView({
@@ -140,6 +134,16 @@ export default function ProductList() {
 
   const isCatalogVisible = productsReady && bannerSettled;
 
+  const matchedCategory = activeCategoryParam
+    ? categories.find(
+        (cat) => cat.toLowerCase() === activeCategoryParam.toLowerCase()
+      ) || activeCategoryParam
+    : undefined;
+
+  const visibleCategories = isCategoryPage && matchedCategory
+    ? [matchedCategory]
+    : categories;
+
   return (
     <div
       style={{
@@ -148,13 +152,15 @@ export default function ProductList() {
         boxSizing: 'border-box',
       }}
     >
-      <div className="banner-slot-fullbleed">
-        <BannerSlot
-          slotKey="top_below_header"
-          onReady={handleBannerReady}
-        />
-        <div className="banner-bottom-mask" aria-hidden="true" />
-      </div>
+      {!isCategoryPage && (
+        <div className="banner-slot-fullbleed">
+          <BannerSlot
+            slotKey="top_below_header"
+            onReady={handleBannerReady}
+          />
+          <div className="banner-bottom-mask" aria-hidden="true" />
+        </div>
+      )}
 
       <div
         className="catalog-smooth-reveal"
@@ -162,17 +168,20 @@ export default function ProductList() {
           opacity: isCatalogVisible ? 1 : 0,
           transform: isCatalogVisible ? 'translateY(0)' : 'translateY(8px)',
           pointerEvents: isCatalogVisible ? 'auto' : 'none',
+          paddingTop: isCategoryPage ? '18px' : 0,
           transition:
             'opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       >
         {productsReady &&
-          categories.map((category) => {
+          visibleCategories.map((category) => {
             const categoryProducts = products.filter(
-              (item) => item.category === category
+              (item) =>
+                item.category &&
+                item.category.toLowerCase() === category.toLowerCase()
             );
-            const isExpanded = !!expandedCategories[category];
-            const showActionButton = categoryProducts.length > 1;
+            const showViewAllButton =
+              !isCategoryPage && categoryProducts.length > 1;
 
             return (
               <div
@@ -180,79 +189,79 @@ export default function ProductList() {
                 className="showroom-section"
                 style={{ marginBottom: '25px' }}
               >
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    padding: '0 15px 12px 15px',
-                    borderBottom: '1px solid #141414',
-                  }}
-                >
-                  <h3
+                {!isCategoryPage && (
+                  <div
                     style={{
-                      margin: 0,
-                      fontSize: '13px',
-                      letterSpacing: '2.5px',
-                      color: '#b3b3b3',
-                      textTransform: 'uppercase',
                       display: 'flex',
+                      justifyContent: 'space-between',
                       alignItems: 'center',
-                      gap: '8px',
+                      padding: '0 15px 12px 15px',
+                      borderBottom: '1px solid #141414',
                     }}
                   >
-                    <span>{category}</span>
-                    <span
+                    <h3
                       style={{
-                        fontSize: '11px',
-                        color: '#777',
-                        letterSpacing: '1px',
-                      }}
-                    >
-                      ({categoryProducts.length})
-                    </span>
-                  </h3>
-
-                  {showActionButton && (
-                    <button
-                      onClick={() =>
-                        setExpandedCategories((previous) => ({
-                          ...previous,
-                          [category]: !isExpanded,
-                        }))
-                      }
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: '#fff',
-                        fontSize: '11px',
-                        letterSpacing: '2px',
-                        cursor: 'pointer',
-                        opacity: 0.75,
-                        display: 'inline-flex',
-                        padding: 0,
-                        alignItems: 'center',
-                        justifyContent: 'flex-end',
+                        margin: 0,
+                        fontSize: '13px',
+                        letterSpacing: '2.5px',
+                        color: '#b3b3b3',
                         textTransform: 'uppercase',
-                        transition: 'opacity 0.2s ease',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
                       }}
                     >
-                      {isExpanded ? 'SHOW LESS' : 'VIEW ALL'}
-                    </button>
-                  )}
-                </div>
+                      <span>{category}</span>
+                      <span
+                        style={{
+                          fontSize: '11px',
+                          color: '#777',
+                          letterSpacing: '1px',
+                        }}
+                      >
+                        ({categoryProducts.length})
+                      </span>
+                    </h3>
+
+                    {showViewAllButton && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          navigate(`/category/${encodeURIComponent(category)}`)
+                        }
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: '#fff',
+                          fontSize: '11px',
+                          letterSpacing: '2px',
+                          cursor: 'pointer',
+                          opacity: 0.75,
+                          display: 'inline-flex',
+                          padding: 0,
+                          alignItems: 'center',
+                          justifyContent: 'flex-end',
+                          textTransform: 'uppercase',
+                          transition: 'opacity 0.2s ease',
+                        }}
+                      >
+                        VIEW ALL
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 <div
                   className={`showroom-row-container ${
-                    isExpanded ? 'is-expanded' : 'is-collapsed'
+                    isCategoryPage ? 'is-expanded' : 'is-collapsed'
                   }`}
                   style={{
                     display: 'flex',
                     alignItems: 'flex-start',
-                    flexWrap: isExpanded ? 'wrap' : 'nowrap',
+                    flexWrap: isCategoryPage ? 'wrap' : 'nowrap',
                     width: '100%',
-                    scrollSnapType: isExpanded ? 'none' : 'x mandatory',
-                    overflowX: isExpanded ? 'visible' : 'auto',
+                    scrollSnapType: isCategoryPage ? 'none' : 'x mandatory',
+                    overflowX: isCategoryPage ? 'visible' : 'auto',
                     scrollBehavior: 'smooth',
                     animation: 'swapFadeIn 0.3s ease',
                   }}
