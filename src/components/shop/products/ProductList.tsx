@@ -9,7 +9,7 @@ export default function ProductList() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [productsReady, setProductsReady] = useState<boolean>(false);
-  const [bannerReady, setBannerReady] = useState<boolean>(false);
+  const [bannerSettled, setBannerSettled] = useState<boolean>(false);
   const [expandedCategories, setExpandedCategories] = useState<
     Record<string, boolean>
   >({});
@@ -35,20 +35,19 @@ export default function ProductList() {
   }, [setIsPageLoading]);
 
   const handleBannerReady = useCallback(() => {
-    setBannerReady(true);
+    setBannerSettled(true);
   }, []);
 
   useLayoutEffect(() => {
     let isMounted = true;
     setProductsReady(false);
-    setBannerReady(false);
+    setBannerSettled(false);
     startPageLoading();
 
-    // Safety fallback so loader never stays stuck if network is slow
     const fallbackTimer = window.setTimeout(() => {
       if (isMounted) {
         setProductsReady(true);
-        setBannerReady(true);
+        setBannerSettled(true);
       }
     }, 3500);
 
@@ -99,13 +98,13 @@ export default function ProductList() {
   }, [stopPageLoading]);
 
   useEffect(() => {
-    if (productsReady && bannerReady) {
+    if (productsReady && bannerSettled) {
       stopPageLoading();
     }
-  }, [productsReady, bannerReady, stopPageLoading]);
+  }, [productsReady, bannerSettled, stopPageLoading]);
 
   useEffect(() => {
-    if (productsReady && bannerReady && products.length > 0) {
+    if (productsReady && bannerSettled && products.length > 0) {
       const params = new URLSearchParams(window.location.search);
       const targetId = params.get('p') || params.get('product');
 
@@ -137,9 +136,7 @@ export default function ProductList() {
         return () => window.clearTimeout(scrollTimer);
       }
     }
-  }, [productsReady, bannerReady, products]);
-
-  const isAllReady = productsReady && bannerReady;
+  }, [productsReady, bannerSettled, products]);
 
   return (
     <div
@@ -147,10 +144,9 @@ export default function ProductList() {
         backgroundColor: '#000',
         width: '100%',
         boxSizing: 'border-box',
-        opacity: isAllReady ? 1 : 0,
-        transition: 'opacity 0.28s ease',
       }}
     >
+      {/* Banner yields space without a banner skeleton box; fades in smoothly once ready */}
       <div className="banner-slot-fullbleed">
         <BannerSlot
           slotKey="top_below_header"
