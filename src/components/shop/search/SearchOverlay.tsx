@@ -15,12 +15,28 @@ export default function SearchOverlay({
   const [isLoading, setIsLoading] =
     useState(false);
 
+  const [isRevealed, setIsRevealed] =
+    useState(false);
+
   const onCloseRef =
     useRef(onClose);
 
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setIsRevealed(false);
+      return;
+    }
+
+    const frame = requestAnimationFrame(() => {
+      setIsRevealed(true);
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -175,6 +191,11 @@ export default function SearchOverlay({
       .trim()
       .length > 0;
 
+  const showResults =
+    hasQuery &&
+    !isLoading &&
+    rankedResults.length > 0;
+
   return (
     <div
       style={{
@@ -186,7 +207,7 @@ export default function SearchOverlay({
         height:
           '100dvh',
         backgroundColor:
-          'black',
+          '#000',
         zIndex:
           900,
         boxSizing:
@@ -199,6 +220,9 @@ export default function SearchOverlay({
           '84px',
         paddingBottom:
           '40px',
+        opacity: isRevealed ? 1 : 0,
+        transition:
+          'opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
       }}
     >
       <div
@@ -211,58 +235,62 @@ export default function SearchOverlay({
             'border-box',
         }}
       >
-        {hasQuery &&
-          rankedResults
-            .length >
-            0 && (
-            <>
-              <div
-                style={{
-                  padding:
-                    '0 24px 18px 24px',
-                  fontSize:
-                    '10px',
-                  letterSpacing:
-                    '2px',
-                  color:
-                    '#666',
-                  textTransform:
-                    'uppercase',
-                  fontFamily:
-                    'monospace',
-                }}
-              >
-                {
-                  rankedResults
-                    .length
-                }{' '}
-                {
-                  rankedResults
-                    .length ===
-                  1
-                    ? 'Result'
-                    : 'Results'
-                }
-              </div>
+        {showResults && (
+          <div
+            style={{
+              opacity: 1,
+              transform: 'translateY(0)',
+              transition:
+                'opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1), transform 0.4s cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+          >
+            <div
+              style={{
+                padding:
+                  '0 24px 18px 24px',
+                fontSize:
+                  '10px',
+                letterSpacing:
+                  '2px',
+                color:
+                  '#666',
+                textTransform:
+                  'uppercase',
+                fontFamily:
+                  'monospace',
+              }}
+            >
+              {
+                rankedResults
+                  .length
+              }{' '}
+              {
+                rankedResults
+                  .length ===
+                1
+                  ? 'Result'
+                  : 'Results'
+              }
+            </div>
 
-              <div className="search-results-container">
-                {rankedResults.map(
-                  (
-                    product
-                  ) => (
-                    <ProductCardWrapper
-                      key={
-                        product.id
-                      }
-                      product={
-                        product
-                      }
-                    />
-                  )
-                )}
-              </div>
-            </>
-          )}
+            <div className="search-results-container">
+              {rankedResults.map(
+                (
+                  product
+                ) => (
+                  <ProductCardWrapper
+                    key={
+                      product.id
+                    }
+                    product={
+                      product
+                    }
+                  />
+                )
+              )}
+            </div>
+          </div>
+        )}
 
         {hasQuery &&
           !isLoading &&
@@ -281,6 +309,9 @@ export default function SearchOverlay({
                   '0 24px',
                 textTransform:
                   'uppercase',
+                transform: 'translateY(0)',
+                transition:
+                  'opacity 0.35s ease, transform 0.35s ease',
               }}
             >
               No products found matching "
