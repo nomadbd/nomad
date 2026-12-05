@@ -312,30 +312,24 @@ const Header: React.FC<HeaderProps> = ({
             }}
           />
 
-          <span
-            onClick={() => searchInputRef.current?.focus()}
-            style={{
-              fontSize: '10px',
-              fontFamily: 'monospace',
-              letterSpacing: '0.1em',
-              color: '#b8b8b8',
-              textTransform: 'uppercase',
-              whiteSpace: 'nowrap',
-              flexShrink: 0,
-              opacity: showScrolledCount ? 1 : 0,
-              transform: showScrolledCount
-                ? 'translateY(0)'
-                : 'translateY(3px)',
-              maxWidth: showScrolledCount ? '82px' : '0px',
-              overflow: 'hidden',
-              pointerEvents: showScrolledCount ? 'auto' : 'none',
-              transition:
-                'opacity 0.25s ease, transform 0.25s ease, max-width 0.25s ease',
-            }}
-          >
-            {searchResultCount}{' '}
-            {searchResultCount === 1 ? 'MATCH' : 'MATCHES'}
-          </span>
+          {showScrolledCount && (
+            <span
+              onClick={() => searchInputRef.current?.focus()}
+              style={{
+                fontSize: '10px',
+                fontFamily: 'monospace',
+                letterSpacing: '0.1em',
+                color: '#b8b8b8',
+                textTransform: 'uppercase',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+                animation: 'matchFadeIn 0.14s ease-out',
+              }}
+            >
+              {searchResultCount}{' '}
+              {searchResultCount === 1 ? 'MATCH' : 'MATCHES'}
+            </span>
+          )}
         </div>
       );
     }
@@ -698,6 +692,19 @@ const Header: React.FC<HeaderProps> = ({
           })}
         </div>
       )}
+
+      <style>{`
+        @keyframes matchFadeIn {
+          from {
+            opacity: 0;
+            transform: translateY(2px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+      `}</style>
     </header>
   );
 };
