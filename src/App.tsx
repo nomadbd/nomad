@@ -124,7 +124,12 @@ const AppContent: React.FC<AppContentProps> = ({
     const handleAnyScroll = () => {
       const container = document.getElementById('search-overlay-scroll');
       const scrollTop = container ? container.scrollTop : window.scrollY;
-      setIsSearchScrolled(scrollTop > 16);
+      setIsSearchScrolled(scrollTop > 0);
+      setSearchBlurSignal((prev) => prev + 1);
+    };
+
+    const handleTouchMove = () => {
+      setIsSearchScrolled(true);
       setSearchBlurSignal((prev) => prev + 1);
     };
 
@@ -133,12 +138,12 @@ const AppContent: React.FC<AppContentProps> = ({
       passive: true,
     });
     window.addEventListener('scroll', handleAnyScroll, { passive: true });
-    window.addEventListener('touchmove', handleAnyScroll, { passive: true });
+    window.addEventListener('touchmove', handleTouchMove, { passive: true });
 
     return () => {
       container?.removeEventListener('scroll', handleAnyScroll);
       window.removeEventListener('scroll', handleAnyScroll);
-      window.removeEventListener('touchmove', handleAnyScroll);
+      window.removeEventListener('touchmove', handleTouchMove);
     };
   }, [isSearchOpen]);
 
