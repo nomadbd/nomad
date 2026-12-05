@@ -134,21 +134,25 @@ export default function SearchOverlay({
       .map((entry) => entry.product);
   }, [scopedProducts, searchQuery]);
 
+  const trimmedQuery = searchQuery.trim();
+  const hasQuery = trimmedQuery.length > 0;
+
   useEffect(() => {
     if (onResultsCountChange) {
       onResultsCountChange(
-        searchQuery.trim().length > 0 && !isLoading ? rankedResults.length : 0
+        hasQuery && !isLoading ? rankedResults.length : 0
       );
     }
-  }, [rankedResults.length, searchQuery, isLoading, onResultsCountChange]);
+  }, [rankedResults.length, hasQuery, isLoading, onResultsCountChange]);
 
   if (!isOpen) return null;
 
-  const hasQuery = searchQuery.trim().length > 0;
   const showResults = hasQuery && !isLoading && rankedResults.length > 0;
+  const showEmptyState = hasQuery && !isLoading && rankedResults.length === 0;
 
   return (
     <div
+      id="search-overlay-scroll"
       style={{
         position: 'fixed',
         top: 0,
@@ -184,50 +188,56 @@ export default function SearchOverlay({
           >
             <div className="search-results-container">
               {rankedResults.map((product) => (
-                <ProductCardWrapper key={product.id} product={product} />
+                <SearchProductCard key={product.id} product={product} />
               ))}
             </div>
           </div>
         )}
 
-        {hasQuery && !isLoading && rankedResults.length === 0 && (
-          <p
+        {showEmptyState && (
+          <div
             style={{
-              fontSize: '11px',
-              letterSpacing: '2px',
-              opacity: 0.5,
-              padding: '0 24px',
-              textTransform: 'uppercase',
+              padding: '36px 24px 0',
+              maxWidth: '520px',
+              opacity: 1,
               transform: 'translateY(0)',
               transition: 'opacity 0.35s ease, transform 0.35s ease',
             }}
           >
-            No products found matching "{searchQuery}"
-          </p>
+            <div
+              style={{
+                fontSize: 'clamp(28px, 8vw, 44px)',
+                fontWeight: 900,
+                lineHeight: 0.96,
+                letterSpacing: '-0.02em',
+                color: '#404040',
+                textTransform: 'uppercase',
+                userSelect: 'none',
+              }}
+            >
+              <div>NO</div>
+              <div>PRODUCTS</div>
+              <div>FOUND</div>
+            </div>
+
+            <p
+              style={{
+                marginTop: '14px',
+                fontSize: '11px',
+                fontFamily: 'monospace',
+                letterSpacing: '0.14em',
+                color: '#666666',
+                textTransform: 'uppercase',
+                wordBreak: 'break-word',
+              }}
+            >
+              FOR "{trimmedQuery}"
+            </p>
+          </div>
         )}
       </div>
 
       <style>{`
-        @keyframes swapFadeIn {
-          from {
-            opacity: 0;
-            transform: translateY(1px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-
-        .variant-scroll-container::-webkit-scrollbar {
-          display: none;
-        }
-
-        .variant-scroll-container {
-          -ms-overflow-style: none;
-          scrollbar-width: none;
-        }
-
         @media (max-width: 767px) {
           .search-results-container {
             width: 100vw;
@@ -260,8 +270,4 @@ export default function SearchOverlay({
       `}</style>
     </div>
   );
-}
-
-function ProductCardWrapper({ product }: { product: SearchProduct }) {
-  return <SearchProductCard product={product} />;
 }
