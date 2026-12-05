@@ -309,7 +309,7 @@ const Header: React.FC<HeaderProps> = ({
               fontSize: '10px',
               fontFamily: 'monospace',
               letterSpacing: '0.1em',
-              color: '#888',
+              color: '#b8b8b8',
               textTransform: 'uppercase',
               whiteSpace: 'nowrap',
               flexShrink: 0,
@@ -474,10 +474,10 @@ const Header: React.FC<HeaderProps> = ({
               aria-label="Search all store"
               style={{
                 backgroundColor: isAllStoreActive
-                  ? 'rgba(255, 255, 255, 0.14)'
+                  ? 'rgba(255, 255, 255, 0.16)'
                   : 'transparent',
                 border: isAllStoreActive
-                  ? '1px solid rgba(255, 255, 255, 0.45)'
+                  ? '1px solid rgba(255, 255, 255, 0.5)'
                   : '1px solid rgba(255, 255, 255, 0.2)',
                 borderRadius: '999px',
                 color: isAllStoreActive ? '#ffffff' : '#a3a3a3',
@@ -490,14 +490,11 @@ const Header: React.FC<HeaderProps> = ({
                 whiteSpace: 'nowrap',
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '4px',
+                justifyContent: 'center',
                 transition: 'all 0.2s ease',
               }}
             >
-              <span>ALL</span>
-              {isAllStoreActive && (
-                <span style={{ fontSize: '10px', lineHeight: 1 }}>✓</span>
-              )}
+              ALL
             </button>
           )}
 
@@ -548,25 +545,6 @@ const Header: React.FC<HeaderProps> = ({
             flexShrink: 0,
           }}
         >
-          {isCategoryView && categories.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setIsCategoryMenuOpen((prev) => !prev)}
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                padding: 0,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-              aria-label="Switch category"
-            >
-              <MenuIcon stroke={isCategoryMenuOpen ? 'white' : '#b3b3b3'} />
-            </button>
-          )}
-
           <button
             type="button"
             onClick={onSearchOpen}
@@ -621,7 +599,24 @@ const Header: React.FC<HeaderProps> = ({
             )}
           </button>
 
-          {!isCategoryView && (
+          {isCategoryView && categories.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setIsCategoryMenuOpen((prev) => !prev)}
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                padding: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              aria-label="Switch category"
+            >
+              <MenuIcon stroke={isCategoryMenuOpen ? 'white' : '#b3b3b3'} />
+            </button>
+          ) : (
             <button
               type="button"
               onClick={onAuthOpen}
