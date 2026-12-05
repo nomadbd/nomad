@@ -509,7 +509,7 @@ const Header: React.FC<HeaderProps> = ({
               style={{
                 background: 'none',
                 border: 'none',
-                color: 'white',
+                color: '#b3b3b3',
                 cursor: 'pointer',
                 padding: '5px',
                 display: 'flex',
@@ -517,7 +517,7 @@ const Header: React.FC<HeaderProps> = ({
                 justifyContent: 'center',
               }}
             >
-              <BackIcon color="white" size={20} />
+              <BackIcon color="#b3b3b3" size={20} />
             </button>
           )}
 
@@ -528,7 +528,7 @@ const Header: React.FC<HeaderProps> = ({
             style={{
               background: 'none',
               border: 'none',
-              color: 'white',
+              color: '#b3b3b3',
               cursor: 'pointer',
               padding: '5px',
               display: 'flex',
@@ -536,7 +536,7 @@ const Header: React.FC<HeaderProps> = ({
               justifyContent: 'center',
             }}
           >
-            <CloseIcon color="white" size={20} />
+            <CloseIcon color="#b3b3b3" size={20} />
           </button>
         </div>
       ) : (
@@ -616,6 +616,7 @@ const Header: React.FC<HeaderProps> = ({
                 justifyContent: 'center',
               }}
               aria-label="Switch category"
+              aria-expanded={isCategoryMenuOpen}
             >
               <MenuIcon stroke={isCategoryMenuOpen ? 'white' : '#b3b3b3'} />
             </button>
@@ -639,20 +640,32 @@ const Header: React.FC<HeaderProps> = ({
         </div>
       )}
 
-      {isCategoryView && isCategoryMenuOpen && categories.length > 0 && (
+      {isCategoryView && categories.length > 0 && (
         <div
+          aria-hidden={!isCategoryMenuOpen}
           style={{
             position: 'absolute',
             top: '100%',
             left: 0,
             right: 0,
             backgroundColor: '#0a0a0a',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.12)',
-            padding: '10px 20px',
+            borderBottom: isCategoryMenuOpen
+              ? '1px solid rgba(255, 255, 255, 0.12)'
+              : '1px solid rgba(255, 255, 255, 0)',
+            padding: isCategoryMenuOpen ? '10px 20px' : '0px 20px',
             display: 'flex',
             flexDirection: 'column',
             gap: '6px',
             zIndex: 1001,
+            maxHeight: isCategoryMenuOpen ? '360px' : '0px',
+            opacity: isCategoryMenuOpen ? 1 : 0,
+            transform: isCategoryMenuOpen
+              ? 'translateY(0)'
+              : 'translateY(-10px)',
+            overflow: 'hidden',
+            pointerEvents: isCategoryMenuOpen ? 'auto' : 'none',
+            transition:
+              'max-height 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease, transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), padding 0.34s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.26s ease',
           }}
         >
           {categories.map((cat) => {
@@ -663,6 +676,7 @@ const Header: React.FC<HeaderProps> = ({
               <button
                 key={targetSlug}
                 type="button"
+                tabIndex={isCategoryMenuOpen ? 0 : -1}
                 onClick={() => {
                   setIsCategoryMenuOpen(false);
                   navigate(`/${targetSlug}`);
