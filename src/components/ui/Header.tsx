@@ -37,6 +37,7 @@ interface HeaderProps {
   onToggleSearchScope?: () => void;
   isSearchScrolled?: boolean;
   searchBlurSignal?: number;
+  onCategoryMenuHeightChange?: (height: number) => void;
 }
 
 const Header: React.FC<HeaderProps> = ({
@@ -58,12 +59,15 @@ const Header: React.FC<HeaderProps> = ({
   onToggleSearchScope,
   isSearchScrolled = false,
   searchBlurSignal = 0,
+  onCategoryMenuHeightChange,
 }) => {
   const [show, setShow] = useState(true);
   const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
+  const [measuredMenuHeight, setMeasuredMenuHeight] = useState(0);
   const lastScrollY = useRef(0);
   const ignoreNextPopstate = useRef(false);
   const categoryMenuRef = useRef<HTMLDivElement | null>(null);
+  const categoryMenuInnerRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const { isCartOpen, setIsCartOpen, cartItems } = useCart();
   const location = useLocation();
@@ -90,6 +94,40 @@ const Header: React.FC<HeaderProps> = ({
   const isAllStoreActive = !searchInCategoryOnly;
   const showScrolledCount =
     isSearchOpen && hasSearchText && isSearchScrolled;
+
+  useEffect(() => {
+    const innerEl = categoryMenuInnerRef.current;
+    if (!innerEl) {
+      setMeasuredMenuHeight(0);
+      return;
+    }
+
+    const updateHeight = () => {
+      setMeasuredMenuHeight(innerEl.scrollHeight);
+    };
+
+    updateHeight();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(updateHeight);
+      observer.observe(innerEl);
+      return () => observer.disconnect();
+    }
+  }, [categories.length, isCategoryView]);
+
+  useEffect(() => {
+    const activeOffset =
+      isCategoryMenuOpen && isCategoryView && categories.length > 0
+        ? measuredMenuHeight
+        : 0;
+    onCategoryMenuHeightChange?.(activeOffset);
+  }, [
+    isCategoryMenuOpen,
+    isCategoryView,
+    categories.length,
+    measuredMenuHeight,
+    onCategoryMenuHeightChange,
+  ]);
 
   useEffect(() => {
     if (!isSearchOpen || searchBlurSignal === 0) return;
@@ -427,85 +465,113 @@ const Header: React.FC<HeaderProps> = ({
       ref={categoryMenuRef}
       style={{
         display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        padding: '16px 20px',
+        flexDirection: 'column',
         backgroundColor: 'black',
         borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
         width: '100%',
         boxSizing: 'border-box',
         position: 'fixed',
-        top: show ? '0' : '-80px',
+        top: show ? '0' : '-160px',
         transition: 'top 0.3s ease',
         zIndex: 1000,
-        gap: '12px',
       }}
     >
       <div
-        onClick={() => {
-          if (isSearchOpen) return;
-          if (!isOverlayActive) {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }
-        }}
         style={{
-          cursor: isSearchOpen ? 'text' : 'pointer',
           display: 'flex',
+          justifyContent: 'space-between',
           alignItems: 'center',
-          minHeight: '32px',
-          flex: isSearchOpen ? 1 : 'initial',
-          minWidth: 0,
+          padding: '16px 20px',
+          minHeight: '70px',
+          boxSizing: 'border-box',
+          gap: '12px',
+          width: '100%',
         }}
       >
-        {renderLeftContent()}
-      </div>
-
-      {isOverlayActive ? (
         <div
+          onClick={() => {
+            if (isSearchOpen) return;
+            if (!isOverlayActive) {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+          }}
           style={{
+            cursor: isSearchOpen ? 'text' : 'pointer',
             display: 'flex',
             alignItems: 'center',
-            gap: '12px',
-            flexShrink: 0,
+            minHeight: '32px',
+            flex: isSearchOpen ? 1 : 'initial',
+            minWidth: 0,
           }}
         >
-          {isSearchOpen && isCategoryView && onToggleSearchScope && (
-            <button
-              type="button"
-              onClick={onToggleSearchScope}
-              aria-pressed={isAllStoreActive}
-              aria-label="Search all store"
-              style={{
-                backgroundColor: isAllStoreActive
-                  ? 'rgba(255, 255, 255, 0.16)'
-                  : 'transparent',
-                border: isAllStoreActive
-                  ? '1px solid rgba(255, 255, 255, 0.5)'
-                  : '1px solid rgba(255, 255, 255, 0.2)',
-                borderRadius: '999px',
-                color: isAllStoreActive ? '#ffffff' : '#a3a3a3',
-                cursor: 'pointer',
-                padding: '4px 10px',
-                fontSize: '10px',
-                fontFamily: 'monospace',
-                letterSpacing: '0.1em',
-                textTransform: 'uppercase',
-                whiteSpace: 'nowrap',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                transition: 'all 0.2s ease',
-              }}
-            >
-              ALL
-            </button>
-          )}
+          {renderLeftContent()}
+        </div>
 
-          {isCartOpen && isCheckingOut && (
+        {isOverlayActive ? (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              flexShrink: 0,
+            }}
+          >
+            {isSearchOpen && isCategoryView && onToggleSearchScope && (
+              <button
+                type="button"
+                onClick={onToggleSearchScope}
+                aria-pressed={isAllStoreActive}
+                aria-label="Search all store"
+                style={{
+                  backgroundColor: isAllStoreActive
+                    ? 'rgba(255, 255, 255, 0.16)'
+                    : 'transparent',
+                  border: isAllStoreActive
+                    ? '1px solid rgba(255, 255, 255, 0.5)'
+                    : '1px solid rgba(255, 255, 255, 0.2)',
+                  borderRadius: '999px',
+                  color: isAllStoreActive ? '#ffffff' : '#a3a3a3',
+                  cursor: 'pointer',
+                  padding: '4px 10px',
+                  fontSize: '10px',
+                  fontFamily: 'monospace',
+                  letterSpacing: '0.1em',
+                  textTransform: 'uppercase',
+                  whiteSpace: 'nowrap',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  transition: 'all 0.2s ease',
+                }}
+              >
+                ALL
+              </button>
+            )}
+
+            {isCartOpen && isCheckingOut && (
+              <button
+                type="button"
+                onClick={handleBackFromCheckout}
+                aria-label="Back to bag"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#b3b3b3',
+                  cursor: 'pointer',
+                  padding: '5px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <BackIcon color="#b3b3b3" size={20} />
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={handleBackFromCheckout}
-              aria-label="Back to bag"
+              onClick={handleCloseActiveOverlay}
+              aria-label="Close"
               style={{
                 background: 'none',
                 border: 'none',
@@ -517,113 +583,35 @@ const Header: React.FC<HeaderProps> = ({
                 justifyContent: 'center',
               }}
             >
-              <BackIcon color="#b3b3b3" size={20} />
+              <CloseIcon color="#b3b3b3" size={20} />
             </button>
-          )}
-
-          <button
-            type="button"
-            onClick={handleCloseActiveOverlay}
-            aria-label="Close"
+          </div>
+        ) : (
+          <div
             style={{
-              background: 'none',
-              border: 'none',
-              color: '#b3b3b3',
-              cursor: 'pointer',
-              padding: '5px',
               display: 'flex',
+              gap: '20px',
               alignItems: 'center',
-              justifyContent: 'center',
+              flexShrink: 0,
             }}
           >
-            <CloseIcon color="#b3b3b3" size={20} />
-          </button>
-        </div>
-      ) : (
-        <div
-          style={{
-            display: 'flex',
-            gap: '20px',
-            alignItems: 'center',
-            flexShrink: 0,
-          }}
-        >
-          <button
-            type="button"
-            onClick={onSearchOpen}
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              padding: 0,
-            }}
-            aria-label="Search"
-          >
-            <SearchIcon stroke={isSearchOpen ? 'white' : '#b3b3b3'} />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIsCartOpen(!isCartOpen)}
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              padding: 0,
-              display: 'block',
-              lineHeight: 0,
-              position: 'relative',
-            }}
-            aria-label="Cart"
-          >
-            <CartIcon stroke={isCartOpen ? 'white' : '#b3b3b3'} />
-
-            {cartItems.length > 0 && (
-              <span
-                style={{
-                  position: 'absolute',
-                  top: '-6px',
-                  right: '-6px',
-                  backgroundColor: 'white',
-                  color: 'black',
-                  borderRadius: '50%',
-                  width: '15px',
-                  height: '15px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '10px',
-                  fontWeight: 'bold',
-                  fontFamily: 'monospace',
-                }}
-              >
-                {cartItems.length}
-              </span>
-            )}
-          </button>
-
-          {isCategoryView && categories.length > 0 ? (
             <button
               type="button"
-              onClick={() => setIsCategoryMenuOpen((prev) => !prev)}
+              onClick={onSearchOpen}
               style={{
                 background: 'none',
                 border: 'none',
                 cursor: 'pointer',
                 padding: 0,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
               }}
-              aria-label="Switch category"
-              aria-expanded={isCategoryMenuOpen}
+              aria-label="Search"
             >
-              <MenuIcon stroke={isCategoryMenuOpen ? 'white' : '#b3b3b3'} />
+              <SearchIcon stroke={isSearchOpen ? 'white' : '#b3b3b3'} />
             </button>
-          ) : (
+
             <button
               type="button"
-              onClick={onAuthOpen}
+              onClick={() => setIsCartOpen(!isCartOpen)}
               style={{
                 background: 'none',
                 border: 'none',
@@ -631,79 +619,141 @@ const Header: React.FC<HeaderProps> = ({
                 padding: 0,
                 display: 'block',
                 lineHeight: 0,
+                position: 'relative',
               }}
-              aria-label="Profile"
+              aria-label="Cart"
             >
-              <UserIcon stroke={isAuthOpen ? 'white' : '#b3b3b3'} />
+              <CartIcon stroke={isCartOpen ? 'white' : '#b3b3b3'} />
+
+              {cartItems.length > 0 && (
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: '-6px',
+                    right: '-6px',
+                    backgroundColor: 'white',
+                    color: 'black',
+                    borderRadius: '50%',
+                    width: '15px',
+                    height: '15px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '10px',
+                    fontWeight: 'bold',
+                    fontFamily: 'monospace',
+                  }}
+                >
+                  {cartItems.length}
+                </span>
+              )}
             </button>
-          )}
-        </div>
-      )}
+
+            {isCategoryView && categories.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setIsCategoryMenuOpen((prev) => !prev)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  padding: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                aria-label="Switch category"
+                aria-expanded={isCategoryMenuOpen}
+              >
+                <MenuIcon stroke={isCategoryMenuOpen ? 'white' : '#b3b3b3'} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onAuthOpen}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  padding: 0,
+                  display: 'block',
+                  lineHeight: 0,
+                }}
+                aria-label="Profile"
+              >
+                <UserIcon stroke={isAuthOpen ? 'white' : '#b3b3b3'} />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
       {isCategoryView && categories.length > 0 && (
         <div
           aria-hidden={!isCategoryMenuOpen}
           style={{
-            position: 'absolute',
-            top: '100%',
-            left: 0,
-            right: 0,
-            backgroundColor: '#0a0a0a',
-            borderBottom: isCategoryMenuOpen
-              ? '1px solid rgba(255, 255, 255, 0.12)'
-              : '1px solid rgba(255, 255, 255, 0)',
-            padding: isCategoryMenuOpen ? '10px 20px' : '0px 20px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '6px',
-            zIndex: 1001,
-            maxHeight: isCategoryMenuOpen ? '360px' : '0px',
+            height: isCategoryMenuOpen ? `${measuredMenuHeight}px` : '0px',
             opacity: isCategoryMenuOpen ? 1 : 0,
             transform: isCategoryMenuOpen
               ? 'translateY(0)'
-              : 'translateY(-10px)',
+              : 'translateY(-6px)',
             overflow: 'hidden',
+            backgroundColor: '#0a0a0a',
+            borderTop: isCategoryMenuOpen
+              ? '1px solid rgba(255, 255, 255, 0.08)'
+              : '1px solid rgba(255, 255, 255, 0)',
             pointerEvents: isCategoryMenuOpen ? 'auto' : 'none',
             transition:
-              'max-height 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease, transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), padding 0.34s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.26s ease',
+              'height 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease',
           }}
         >
-          {categories.map((cat) => {
-            const targetSlug = cat.slug || toCategorySlug(cat.name);
-            const isSelected =
-              cat.name.toLowerCase() === currentCategory.toLowerCase();
-            return (
-              <button
-                key={targetSlug}
-                type="button"
-                tabIndex={isCategoryMenuOpen ? 0 : -1}
-                onClick={() => {
-                  setIsCategoryMenuOpen(false);
-                  navigate(`/${targetSlug}`);
-                }}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  padding: '8px 0',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  color: isSelected ? '#ffffff' : '#b3b3b3',
-                  fontWeight: isSelected ? '700' : '400',
-                  fontSize: '12px',
-                  letterSpacing: '0.14em',
-                  textTransform: 'uppercase',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                }}
-              >
-                <span>{cat.name}</span>
-                <span style={{ fontFamily: 'monospace', color: '#777' }}>
-                  ({cat.count})
-                </span>
-              </button>
-            );
-          })}
+          <div
+            ref={categoryMenuInnerRef}
+            style={{
+              padding: '10px 20px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px',
+              boxSizing: 'border-box',
+            }}
+          >
+            {categories.map((cat) => {
+              const targetSlug = cat.slug || toCategorySlug(cat.name);
+              const isSelected =
+                cat.name.toLowerCase() === currentCategory.toLowerCase();
+              return (
+                <button
+                  key={targetSlug}
+                  type="button"
+                  tabIndex={isCategoryMenuOpen ? 0 : -1}
+                  onClick={() => {
+                    setIsCategoryMenuOpen(false);
+                    navigate(`/${targetSlug}`);
+                  }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: '8px 0',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    color: isSelected ? '#ffffff' : '#b3b3b3',
+                    fontWeight: isSelected ? '700' : '400',
+                    fontSize: '12px',
+                    letterSpacing: '0.14em',
+                    textTransform: 'uppercase',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  <span>{cat.name}</span>
+                  <span style={{ fontFamily: 'monospace', color: '#777' }}>
+                    ({cat.count})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
