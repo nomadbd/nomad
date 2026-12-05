@@ -86,6 +86,7 @@ const AppContent: React.FC<AppContentProps> = ({
   const [searchInCategoryOnly, setSearchInCategoryOnly] =
     useState<boolean>(true);
   const [isSearchScrolled, setIsSearchScrolled] = useState<boolean>(false);
+  const [searchBlurSignal, setSearchBlurSignal] = useState<number>(0);
 
   const pathSegments = location.pathname.split('/').filter(Boolean);
   const firstSegment = pathSegments[0]
@@ -120,21 +121,24 @@ const AppContent: React.FC<AppContentProps> = ({
       return;
     }
 
-    const handleOverlayScroll = () => {
+    const handleAnyScroll = () => {
       const container = document.getElementById('search-overlay-scroll');
       const scrollTop = container ? container.scrollTop : window.scrollY;
       setIsSearchScrolled(scrollTop > 16);
+      setSearchBlurSignal((prev) => prev + 1);
     };
 
     const container = document.getElementById('search-overlay-scroll');
-    container?.addEventListener('scroll', handleOverlayScroll, {
+    container?.addEventListener('scroll', handleAnyScroll, {
       passive: true,
     });
-    window.addEventListener('scroll', handleOverlayScroll, { passive: true });
+    window.addEventListener('scroll', handleAnyScroll, { passive: true });
+    window.addEventListener('touchmove', handleAnyScroll, { passive: true });
 
     return () => {
-      container?.removeEventListener('scroll', handleOverlayScroll);
-      window.removeEventListener('scroll', handleOverlayScroll);
+      container?.removeEventListener('scroll', handleAnyScroll);
+      window.removeEventListener('scroll', handleAnyScroll);
+      window.removeEventListener('touchmove', handleAnyScroll);
     };
   }, [isSearchOpen]);
 
@@ -202,6 +206,7 @@ const AppContent: React.FC<AppContentProps> = ({
     searchInCategoryOnly,
     onToggleSearchScope: () => setSearchInCategoryOnly((prev) => !prev),
     isSearchScrolled,
+    searchBlurSignal,
   };
 
   if (sessionLoading || (!categoriesLoaded && pathSegments.length === 1)) {
