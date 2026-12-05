@@ -87,6 +87,7 @@ const AppContent: React.FC<AppContentProps> = ({
     useState<boolean>(true);
   const [isSearchScrolled, setIsSearchScrolled] = useState<boolean>(false);
   const [searchBlurSignal, setSearchBlurSignal] = useState<number>(0);
+  const [categoryMenuOffset, setCategoryMenuOffset] = useState<number>(0);
 
   const pathSegments = location.pathname.split('/').filter(Boolean);
   const firstSegment = pathSegments[0]
@@ -113,6 +114,7 @@ const AppContent: React.FC<AppContentProps> = ({
   useEffect(() => {
     setSearchInCategoryOnly(Boolean(matchedCategory));
     setIsSearchScrolled(false);
+    setCategoryMenuOffset(0);
   }, [matchedCategory?.slug, isSearchOpen]);
 
   useEffect(() => {
@@ -217,6 +219,7 @@ const AppContent: React.FC<AppContentProps> = ({
     onToggleSearchScope: () => setSearchInCategoryOnly((prev) => !prev),
     isSearchScrolled,
     searchBlurSignal,
+    onCategoryMenuHeightChange: setCategoryMenuOffset,
   };
 
   if (sessionLoading || (!categoriesLoaded && pathSegments.length === 1)) {
@@ -249,6 +252,7 @@ const AppContent: React.FC<AppContentProps> = ({
   }
 
   const hideCatalogContent = (isHomeRoute || isCategoryRoute) && isPageLoading;
+  const activeTopPadding = showHeader ? 70 + categoryMenuOffset : 0;
 
   const renderSingleSegmentRoute = () => {
     if (matchedCategory) {
@@ -270,7 +274,7 @@ const AppContent: React.FC<AppContentProps> = ({
             hasHeaderBelowWhichLoaderShouldStart
               ? {
                   position: 'fixed',
-                  top: '70px',
+                  top: `${70 + categoryMenuOffset}px`,
                   left: 0,
                   right: 0,
                   bottom: 0,
@@ -279,7 +283,8 @@ const AppContent: React.FC<AppContentProps> = ({
                   opacity: 0.9,
                   overflowY: 'auto',
                   pointerEvents: isAdminRoute ? 'auto' : 'none',
-                  transition: 'opacity 0.35s ease',
+                  transition:
+                    'top 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease',
                 }
               : {
                   position: 'fixed',
@@ -304,12 +309,12 @@ const AppContent: React.FC<AppContentProps> = ({
           minHeight: '100vh',
           backgroundColor: '#000',
           color: '#fff',
-          paddingTop: showHeader ? '70px' : 0,
+          paddingTop: `${activeTopPadding}px`,
           opacity: hideCatalogContent ? 0 : 1,
           transform: hideCatalogContent ? 'translateY(6px)' : 'translateY(0)',
           pointerEvents: hideCatalogContent ? 'none' : 'auto',
           transition:
-            'opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1), transform 0.4s cubic-bezier(0.22, 1, 0.36, 1)',
+            'padding-top 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1), transform 0.4s cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       >
         <Suspense fallback={renderLoader()}>
