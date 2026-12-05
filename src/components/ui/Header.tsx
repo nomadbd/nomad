@@ -36,6 +36,7 @@ interface HeaderProps {
   searchInCategoryOnly?: boolean;
   onToggleSearchScope?: () => void;
   isSearchScrolled?: boolean;
+  searchBlurSignal?: number;
 }
 
 const Header: React.FC<HeaderProps> = ({
@@ -56,6 +57,7 @@ const Header: React.FC<HeaderProps> = ({
   searchInCategoryOnly = true,
   onToggleSearchScope,
   isSearchScrolled = false,
+  searchBlurSignal = 0,
 }) => {
   const [show, setShow] = useState(true);
   const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
@@ -88,6 +90,13 @@ const Header: React.FC<HeaderProps> = ({
   const isAllStoreActive = !searchInCategoryOnly;
   const showScrolledCount =
     isSearchOpen && hasSearchText && isSearchScrolled;
+
+  useEffect(() => {
+    if (!isSearchOpen || searchBlurSignal === 0) return;
+    if (document.activeElement === searchInputRef.current) {
+      searchInputRef.current?.blur();
+    }
+  }, [searchBlurSignal, isSearchOpen]);
 
   useEffect(() => {
     setIsCategoryMenuOpen(false);
