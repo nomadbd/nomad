@@ -35,7 +35,7 @@ interface HeaderProps {
   searchResultCount?: number;
   searchInCategoryOnly?: boolean;
   onToggleSearchScope?: () => void;
-  isSearchTyping?: boolean;
+  isSearchScrolled?: boolean;
 }
 
 const Header: React.FC<HeaderProps> = ({
@@ -55,7 +55,7 @@ const Header: React.FC<HeaderProps> = ({
   searchResultCount = 0,
   searchInCategoryOnly = true,
   onToggleSearchScope,
-  isSearchTyping = false,
+  isSearchScrolled = false,
 }) => {
   const [show, setShow] = useState(true);
   const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
@@ -85,8 +85,9 @@ const Header: React.FC<HeaderProps> = ({
 
   const isOverlayActive = isSearchOpen || isCartOpen;
   const hasSearchText = searchQuery.trim().length > 0;
-  const showSettledSearchMeta =
-    isSearchOpen && hasSearchText && !isSearchTyping;
+  const isAllStoreActive = !searchInCategoryOnly;
+  const showScrolledCount =
+    isSearchOpen && hasSearchText && isSearchScrolled;
 
   useEffect(() => {
     setIsCategoryMenuOpen(false);
@@ -270,12 +271,6 @@ const Header: React.FC<HeaderProps> = ({
     }
 
     if (isSearchOpen) {
-      const placeholderText = isCategoryView
-        ? searchInCategoryOnly
-          ? `Search in ${currentCategory}...`
-          : 'Search all store...'
-        : 'Search...';
-
       return (
         <div
           style={{
@@ -289,7 +284,7 @@ const Header: React.FC<HeaderProps> = ({
           <input
             ref={searchInputRef}
             type="text"
-            placeholder={placeholderText}
+            placeholder="Search..."
             value={searchQuery}
             onChange={(e) => onSearchQueryChange(e.target.value)}
             autoFocus
@@ -311,26 +306,26 @@ const Header: React.FC<HeaderProps> = ({
           <span
             onClick={() => searchInputRef.current?.focus()}
             style={{
-              fontSize: '11px',
+              fontSize: '10px',
               fontFamily: 'monospace',
-              letterSpacing: '0.12em',
-              color: '#777',
+              letterSpacing: '0.1em',
+              color: '#888',
               textTransform: 'uppercase',
               whiteSpace: 'nowrap',
               flexShrink: 0,
-              opacity: showSettledSearchMeta ? 1 : 0,
-              transform: showSettledSearchMeta
+              opacity: showScrolledCount ? 1 : 0,
+              transform: showScrolledCount
                 ? 'translateY(0)'
                 : 'translateY(3px)',
-              maxWidth: showSettledSearchMeta ? '90px' : '0px',
+              maxWidth: showScrolledCount ? '82px' : '0px',
               overflow: 'hidden',
-              pointerEvents: showSettledSearchMeta ? 'auto' : 'none',
+              pointerEvents: showScrolledCount ? 'auto' : 'none',
               transition:
-                'opacity 0.28s ease, transform 0.28s ease, max-width 0.28s ease',
+                'opacity 0.25s ease, transform 0.25s ease, max-width 0.25s ease',
             }}
           >
             {searchResultCount}{' '}
-            {searchResultCount === 1 ? 'RESULT' : 'RESULTS'}
+            {searchResultCount === 1 ? 'MATCH' : 'MATCHES'}
           </span>
         </div>
       );
@@ -424,12 +419,6 @@ const Header: React.FC<HeaderProps> = ({
     );
   };
 
-  const showCategoryScopeButton =
-    isSearchOpen &&
-    isCategoryView &&
-    Boolean(onToggleSearchScope) &&
-    (!hasSearchText || !isSearchTyping);
-
   return (
     <header
       ref={categoryMenuRef}
@@ -481,32 +470,34 @@ const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onToggleSearchScope}
-              aria-label="Toggle search scope"
+              aria-pressed={isAllStoreActive}
+              aria-label="Search all store"
               style={{
-                background: 'none',
-                border: '1px solid rgba(255, 255, 255, 0.18)',
-                borderRadius: '2px',
-                color: '#d4d4d4',
+                backgroundColor: isAllStoreActive
+                  ? 'rgba(255, 255, 255, 0.14)'
+                  : 'transparent',
+                border: isAllStoreActive
+                  ? '1px solid rgba(255, 255, 255, 0.45)'
+                  : '1px solid rgba(255, 255, 255, 0.2)',
+                borderRadius: '999px',
+                color: isAllStoreActive ? '#ffffff' : '#a3a3a3',
                 cursor: 'pointer',
-                padding: showCategoryScopeButton ? '4px 8px' : '4px 0px',
+                padding: '4px 10px',
                 fontSize: '10px',
                 fontFamily: 'monospace',
-                letterSpacing: '0.12em',
+                letterSpacing: '0.1em',
                 textTransform: 'uppercase',
                 whiteSpace: 'nowrap',
-                opacity: showCategoryScopeButton ? 1 : 0,
-                transform: showCategoryScopeButton
-                  ? 'scale(1)'
-                  : 'scale(0.92)',
-                maxWidth: showCategoryScopeButton ? '110px' : '0px',
-                borderWidth: showCategoryScopeButton ? '1px' : '0px',
-                overflow: 'hidden',
-                pointerEvents: showCategoryScopeButton ? 'auto' : 'none',
-                transition:
-                  'opacity 0.28s ease, transform 0.28s ease, max-width 0.28s ease, padding 0.28s ease',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                transition: 'all 0.2s ease',
               }}
             >
-              {searchInCategoryOnly ? 'ALL STORE' : `IN ${currentCategory}`}
+              <span>ALL</span>
+              {isAllStoreActive && (
+                <span style={{ fontSize: '10px', lineHeight: 1 }}>✓</span>
+              )}
             </button>
           )}
 
