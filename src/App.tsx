@@ -85,7 +85,7 @@ const AppContent: React.FC<AppContentProps> = ({
   const [searchResultCount, setSearchResultCount] = useState<number>(0);
   const [searchInCategoryOnly, setSearchInCategoryOnly] =
     useState<boolean>(true);
-  const [isSearchTyping, setIsSearchTyping] = useState<boolean>(false);
+  const [isSearchScrolled, setIsSearchScrolled] = useState<boolean>(false);
 
   const pathSegments = location.pathname.split('/').filter(Boolean);
   const firstSegment = pathSegments[0]
@@ -111,26 +111,32 @@ const AppContent: React.FC<AppContentProps> = ({
 
   useEffect(() => {
     setSearchInCategoryOnly(Boolean(matchedCategory));
+    setIsSearchScrolled(false);
   }, [matchedCategory?.slug, isSearchOpen]);
 
   useEffect(() => {
     if (!isSearchOpen) {
-      setIsSearchTyping(false);
+      setIsSearchScrolled(false);
       return;
     }
 
-    if (!searchQuery.trim()) {
-      setIsSearchTyping(false);
-      return;
-    }
+    const handleOverlayScroll = () => {
+      const container = document.getElementById('search-overlay-scroll');
+      const scrollTop = container ? container.scrollTop : window.scrollY;
+      setIsSearchScrolled(scrollTop > 16);
+    };
 
-    setIsSearchTyping(true);
-    const timer = window.setTimeout(() => {
-      setIsSearchTyping(false);
-    }, 450);
+    const container = document.getElementById('search-overlay-scroll');
+    container?.addEventListener('scroll', handleOverlayScroll, {
+      passive: true,
+    });
+    window.addEventListener('scroll', handleOverlayScroll, { passive: true });
 
-    return () => window.clearTimeout(timer);
-  }, [searchQuery, isSearchOpen]);
+    return () => {
+      container?.removeEventListener('scroll', handleOverlayScroll);
+      window.removeEventListener('scroll', handleOverlayScroll);
+    };
+  }, [isSearchOpen]);
 
   useEffect(() => {
     if ((isHomeRoute || isCategoryRoute) && isPageLoading) {
@@ -146,7 +152,7 @@ const AppContent: React.FC<AppContentProps> = ({
     setIsSearchOpen(false);
     setSearchQuery('');
     setSearchResultCount(0);
-    setIsSearchTyping(false);
+    setIsSearchScrolled(false);
   };
 
   const renderLoader = () => {
@@ -195,7 +201,7 @@ const AppContent: React.FC<AppContentProps> = ({
     searchResultCount,
     searchInCategoryOnly,
     onToggleSearchScope: () => setSearchInCategoryOnly((prev) => !prev),
-    isSearchTyping,
+    isSearchScrolled,
   };
 
   if (sessionLoading || (!categoriesLoaded && pathSegments.length === 1)) {
