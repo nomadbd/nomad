@@ -157,6 +157,11 @@ const AppContent: React.FC<AppContentProps> = ({
     }
   }, [isHomeRoute, isCategoryRoute, isPageLoading]);
 
+  const handleSearchQueryUpdate = (value: string) => {
+    setSearchQuery(value);
+    setIsSearchScrolled(false);
+  };
+
   const handleCloseSearch = () => {
     setIsSearchOpen(false);
     setSearchQuery('');
@@ -187,7 +192,7 @@ const AppContent: React.FC<AppContentProps> = ({
     onSearchOpen: () => setIsSearchOpen(true),
     onSearchClose: handleCloseSearch,
     searchQuery,
-    onSearchQueryChange: setSearchQuery,
+    onSearchQueryChange: handleSearchQueryUpdate,
     onAuthOpen: () => {
       if (session) {
         navigate('/profile');
