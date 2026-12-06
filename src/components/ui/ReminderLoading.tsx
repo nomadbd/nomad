@@ -4,18 +4,15 @@ import { supabase } from '../../supabaseClient';
 interface Reminder {
   content: string;
   reference?: string;
-  category?: string;
 }
 
 interface ReminderLoadingProps {
   label?: string;
   position?: 'top' | 'center' | 'bottom';
-  category?: string;
 }
 
 export const ReminderLoading: React.FC<ReminderLoadingProps> = ({
   position = 'center',
-  category,
 }) => {
   const [reminder, setReminder] = useState<Reminder | null>(null);
   const [isFadingOut, setIsFadingOut] = useState<boolean>(false);
@@ -27,25 +24,15 @@ export const ReminderLoading: React.FC<ReminderLoadingProps> = ({
       try {
         const { data, error } = await supabase
           .from('reminders')
-          .select('content, reference, category')
+          .select('content, reference')
           .eq('is_active', true);
 
         if (!isMounted || error || !data || data.length === 0) {
           return;
         }
 
-        const normalizedCategory = category ? category.trim().toLowerCase() : '';
-        const matchingPool = normalizedCategory
-          ? data.filter(
-              (item) =>
-                typeof item.category === 'string' &&
-                item.category.trim().toLowerCase() === normalizedCategory
-            )
-          : [];
-
-        const pool = matchingPool.length > 0 ? matchingPool : data;
-        const randomIndex = Math.floor(Math.random() * pool.length);
-        setReminder(pool[randomIndex]);
+        const randomIndex = Math.floor(Math.random() * data.length);
+        setReminder(data[randomIndex]);
       } catch (err) {
         console.error('Error loading ethical reminder:', err);
       }
@@ -63,7 +50,7 @@ export const ReminderLoading: React.FC<ReminderLoadingProps> = ({
       isMounted = false;
       clearTimeout(fadeOutTimer);
     };
-  }, [category]);
+  }, []);
 
   const getJustifyContent = () => {
     if (position === 'top') return 'flex-start';
