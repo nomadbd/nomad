@@ -9,10 +9,12 @@ interface Reminder {
 interface ReminderLoadingProps {
   label?: string;
   position?: 'top' | 'center' | 'bottom';
+  durationMs?: number;
 }
 
 export const ReminderLoading: React.FC<ReminderLoadingProps> = ({
   position = 'center',
+  durationMs = 10000,
 }) => {
   const [reminder, setReminder] = useState<Reminder | null>(null);
   const [isFadingOut, setIsFadingOut] = useState<boolean>(false);
@@ -40,17 +42,20 @@ export const ReminderLoading: React.FC<ReminderLoadingProps> = ({
 
     fetchRandomReminder();
 
+    const safeDuration = Math.max(1000, durationMs);
+    const fadeDelay = Math.max(300, safeDuration - 600);
+
     const fadeOutTimer = setTimeout(() => {
       if (isMounted) {
         setIsFadingOut(true);
       }
-    }, 9400);
+    }, fadeDelay);
 
     return () => {
       isMounted = false;
       clearTimeout(fadeOutTimer);
     };
-  }, []);
+  }, [durationMs]);
 
   const getJustifyContent = () => {
     if (position === 'top') return 'flex-start';
