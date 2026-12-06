@@ -154,16 +154,18 @@
     width: 100% !important;
     max-width: 100% !important;
     position: fixed !important;
-    top: 60px;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    top: 60px !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
     z-index: 999;
     background-color: #060606;
     padding: 16px 16px 80px 16px !important;
     box-sizing: border-box;
     display: flex !important;
     flex-direction: column !important;
+    justify-content: flex-start !important;
+    align-items: stretch !important;
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch;
     opacity: 0;
@@ -190,7 +192,9 @@
   .sidebarStack {
     display: flex;
     flex-direction: column;
+    justify-content: flex-start;
     width: 100%;
+    flex-shrink: 0;
   }
 
   .nomadNav {
@@ -198,6 +202,7 @@
     flex-direction: column;
     gap: 4px;
     width: 100%;
+    flex-shrink: 0;
   }
 
   .nomadMain {
