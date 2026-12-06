@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Session } from '@supabase/supabase-js';
 import { supabase } from '../supabaseClient';
 
@@ -8,6 +8,9 @@ export const useSession = () => {
   const [session, setSession] = useState<Session | null>(null);
   const [role, setRole] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+
+  const currentUserIdRef = useRef<string | null>(null);
+  const hasInitializedRef = useRef<boolean>(false);
 
   const fetchUserRole = useCallback(async (userId: string): Promise<string | null> => {
     try {
@@ -31,22 +34,35 @@ export const useSession = () => {
   useEffect(() => {
     let isMounted = true;
 
-    const syncSessionAndRole = async (nextSession: Session | null) => {
+    const applySession = async (nextSession: Session | null, showLoader: boolean) => {
       if (!isMounted) return;
+
+      const nextUserId = nextSession?.user?.id ?? null;
+      const isSameUser = currentUserIdRef.current !== null && currentUserIdRef.current === nextUserId;
 
       setSession(nextSession);
 
-      if (!nextSession?.user?.id) {
+      if (!nextUserId) {
+        currentUserIdRef.current = null;
         setRole(null);
         setLoading(false);
+        hasInitializedRef.current = true;
         return;
       }
 
-      const resolvedRole = await fetchUserRole(nextSession.user.id);
+      if (showLoader && !isSameUser) {
+        setLoading(true);
+      }
+
+      const resolvedRole = await fetchUserRole(nextUserId);
       if (!isMounted) return;
 
-      setRole(resolvedRole);
+      currentUserIdRef.current = nextUserId;
+      if (resolvedRole !== null || !isSameUser) {
+        setRole(resolvedRole);
+      }
       setLoading(false);
+      hasInitializedRef.current = true;
     };
 
     const getInitialSession = async () => {
@@ -55,12 +71,14 @@ export const useSession = () => {
         const {
           data: { session: initialSession },
         } = await supabase.auth.getSession();
-        await syncSessionAndRole(initialSession);
+        await applySession(initialSession, true);
       } catch (error) {
         console.error('Error fetching session:', error);
         if (isMounted) {
+          currentUserIdRef.current = null;
           setRole(null);
           setLoading(false);
+          hasInitializedRef.current = true;
         }
       }
     };
@@ -69,9 +87,19 @@ export const useSession = () => {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setLoading(true);
-      void syncSessionAndRole(nextSession);
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!isMounted) return;
+
+      if (event === 'TOKEN_REFRESHED' && hasInitializedRef.current) {
+        setSession(nextSession);
+        return;
+      }
+
+      const nextUserId = nextSession?.user?.id ?? null;
+      const isSameUser = currentUserIdRef.current !== null && currentUserIdRef.current === nextUserId;
+      const shouldShowLoader = !hasInitializedRef.current || !isSameUser;
+
+      void applySession(nextSession, shouldShowLoader);
     });
 
     return () => {
