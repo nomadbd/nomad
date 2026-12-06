@@ -26,6 +26,9 @@ export default function Checkout({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [staffRestrictionNotice, setStaffRestrictionNotice] = useState<boolean>(false);
 
+  const [loggedInUserId, setLoggedInUserId] = useState<string | null>(null);
+  const [isEmailLocked, setIsEmailLocked] = useState<boolean>(false);
+
   const [selectedCountry, setSelectedCountry] = useState<CountryInfo>(ALL_COUNTRIES[0]);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [countrySearch, setCountrySearch] = useState('');
@@ -43,7 +46,7 @@ export default function Checkout({
     handleResize();
     window.addEventListener('resize', handleResize);
 
-    const fetchStoreSettings = async () => {
+    const fetchInitialData = async () => {
       try {
         const { data, error = null } = await supabase
           .from('store_settings')
@@ -57,9 +60,26 @@ export default function Checkout({
       } catch (err) {
         console.error("Settings fetch failed, using fallbacks:", err);
       }
+
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user?.id) {
+          setLoggedInUserId(user.id);
+          const accountEmail = user.email || '';
+          if (accountEmail) {
+            setFormData(prev => ({ ...prev, email: accountEmail }));
+            setIsEmailLocked(true);
+          }
+        } else {
+          setLoggedInUserId(null);
+          setIsEmailLocked(false);
+        }
+      } catch (err) {
+        console.error("Session fetch failed:", err);
+      }
     };
 
-    fetchStoreSettings();
+    fetchInitialData();
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
@@ -101,17 +121,19 @@ export default function Checkout({
     }
 
     const cleanEmail = formData.email.trim();
+    const normalizedEmail = cleanEmail.toLowerCase();
     const fullPhone = phoneCheck.fullPhone;
 
     setLoading(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
+      const activeUserId = user?.id || loggedInUserId || null;
 
-      if (user?.id) {
+      if (activeUserId) {
         const { data: profileData } = await supabase
           .from('profiles')
           .select('role')
-          .eq('id', user.id)
+          .eq('id', activeUserId)
           .single();
 
         const normalizedRole = profileData?.role
@@ -123,12 +145,38 @@ export default function Checkout({
           setLoading(false);
           return;
         }
+      } else {
+        const { data: existingProfiles } = await supabase
+          .from('profiles')
+          .select('id, email, role')
+          .ilike('email', normalizedEmail)
+          .limit(1);
+
+        const matchedProfile = existingProfiles && existingProfiles.length > 0
+          ? existingProfiles[0]
+          : null;
+
+        if (matchedProfile) {
+          const matchedRole = matchedProfile.role
+            ? String(matchedProfile.role).toUpperCase().trim()
+            : '';
+
+          if (STAFF_ROLES.includes(matchedRole)) {
+            setStaffRestrictionNotice(true);
+            setLoading(false);
+            return;
+          }
+
+          setErrorMessage('AN ACCOUNT ALREADY EXISTS WITH THIS EMAIL ADDRESS. PLEASE SIGN IN TO YOUR ACCOUNT TO PLACE AN ORDER.');
+          setLoading(false);
+          return;
+        }
       }
 
       const { data: order, error: orderError } = await supabase
         .from('orders')
         .insert([{
-          user_id: user?.id || null,
+          user_id: activeUserId,
           customer_name: formData.name.trim(),
           customer_email: cleanEmail,
           customer_phone: fullPhone,
@@ -329,12 +377,17 @@ export default function Checkout({
             />
             <input
               className="nomad-checkout-field"
-              style={styles.input}
+              style={{
+                ...styles.input,
+                ...(isEmailLocked ? { opacity: 0.72, cursor: 'not-allowed' } : {}),
+              }}
               placeholder="EMAIL ADDRESS"
               required
               type="email"
+              readOnly={isEmailLocked}
               value={formData.email}
               onChange={(e) => {
+                if (isEmailLocked) return;
                 setFormData({ ...formData, email: e.target.value });
                 if (errorMessage) setErrorMessage(null);
               }}
