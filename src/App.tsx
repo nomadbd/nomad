@@ -25,7 +25,6 @@ import ProductList from './components/shop/products/ProductList';
 import CartOverlay from './components/shop/cart/CartOverlay';
 import AuthOverlay from './components/auth/AuthOverlay';
 import AuthForm from './components/auth/AuthForm';
-import ReminderLoading from './components/ui/ReminderLoading';
 
 const AmbassadorJoin = lazy(
   () => import('./components/ambassador/join/AmbassadorJoin')
@@ -174,10 +173,6 @@ const AppContent: React.FC<AppContentProps> = ({
   };
 
   const renderLoader = () => {
-    if (isAdminRoute) {
-      return <ReminderLoading label="" />;
-    }
-
     return (
       <div
         aria-hidden="true"
