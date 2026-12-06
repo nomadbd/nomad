@@ -175,28 +175,24 @@ export const AdminDashboard: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    const { body } = document;
+    if (typeof document === 'undefined') return;
+
+    const { body, documentElement } = document;
+    const prevBodyOverflow = body.style.overflow;
+    const prevHtmlOverflow = documentElement.style.overflow;
 
     if (menuOpen) {
-      const scrollY = window.scrollY;
-      body.style.position = 'fixed';
-      body.style.top = `-${scrollY}px`;
-      body.style.width = '100%';
       body.style.overflow = 'hidden';
-      body.dataset.savedScrollY = scrollY.toString();
+      documentElement.style.overflow = 'hidden';
     } else {
-      const savedScrollY = parseInt(body.dataset.savedScrollY || '0', 10);
-
-      const timer = setTimeout(() => {
-        body.style.position = '';
-        body.style.top = '';
-        body.style.width = '';
-        body.style.overflow = '';
-        window.scrollTo(0, savedScrollY);
-      }, 230);
-
-      return () => clearTimeout(timer);
+      body.style.overflow = prevBodyOverflow || '';
+      documentElement.style.overflow = prevHtmlOverflow || '';
     }
+
+    return () => {
+      body.style.overflow = prevBodyOverflow || '';
+      documentElement.style.overflow = prevHtmlOverflow || '';
+    };
   }, [menuOpen]);
 
   const fetchCurrentUserAndRole = async (): Promise<boolean> => {
