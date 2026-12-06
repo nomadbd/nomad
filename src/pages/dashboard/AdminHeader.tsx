@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { PlusIcon, SearchIcon, FilterIcon, MenuIcon, CloseIcon, SettingsIcon } from '../../components/icons';
 import type { TabType } from '../AdminDashboard';
 
@@ -60,7 +61,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
     }
   };
 
-  return (
+  const headerContent = (
     <header className={styles.nomadHeader}>
       {isSearchOpen ? (
         <div style={{ display: 'flex', alignItems: 'center', width: '100%', gap: '10px' }}>
@@ -184,4 +185,10 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
       )}
     </header>
   );
+
+  if (typeof document !== 'undefined' && document.body) {
+    return createPortal(headerContent, document.body);
+  }
+
+  return headerContent;
 };
