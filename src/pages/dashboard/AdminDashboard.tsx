@@ -78,7 +78,16 @@ export const AdminDashboard: React.FC = () => {
   const [showEntryReminder, setShowEntryReminder] = useState<boolean>(false);
   const [showTabReminder, setShowTabReminder] = useState<boolean>(false);
   const [tabReminderCategory, setTabReminderCategory] = useState<string>('');
+  const hadEntryReminderRef = useRef<boolean>(false);
   const initialTabCheckedRef = useRef<boolean>(false);
+
+  const markTabReminderSeen = (tab: TabType) => {
+    try {
+      sessionStorage.setItem(`${TAB_REMINDER_PREFIX}${tab}`, '1');
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const triggerTabReminderOnce = (tab: TabType) => {
     try {
@@ -214,6 +223,7 @@ export const AdminDashboard: React.FC = () => {
       shouldShowEntry = true;
     }
 
+    hadEntryReminderRef.current = shouldShowEntry;
     setShowEntryReminder(shouldShowEntry);
 
     const initDashboard = async () => {
@@ -251,7 +261,11 @@ export const AdminDashboard: React.FC = () => {
   useEffect(() => {
     if (!loading && hasAdminAccess && !initialTabCheckedRef.current) {
       initialTabCheckedRef.current = true;
-      triggerTabReminderOnce(activeTab);
+      if (hadEntryReminderRef.current) {
+        markTabReminderSeen(activeTab);
+      } else {
+        triggerTabReminderOnce(activeTab);
+      }
     }
   }, [loading, hasAdminAccess, activeTab]);
 
