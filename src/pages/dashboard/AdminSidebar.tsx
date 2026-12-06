@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import type { TabType } from '../AdminDashboard';
 
 interface AdminSidebarProps {
@@ -23,17 +23,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   onOpenProfile,
 }) => {
   const sidebarRef = useRef<HTMLElement | null>(null);
-  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 768 : false
-  );
-
-  useEffect(() => {
-    const handleResize = () => {
-      setIsDesktop(window.innerWidth >= 768);
-    };
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
 
   useEffect(() => {
     if (menuOpen && sidebarRef.current) {
@@ -56,34 +45,13 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { id: 'history', label: 'ACTIVITY LOGS' },
   ];
 
-  const isVisible = isDesktop || menuOpen;
-
   return (
     <aside
       ref={sidebarRef}
       className={`${styles.nomadSidebar} ${menuOpen ? styles.menuOpen : ''}`}
-      style={{
-        position: 'fixed',
-        top: '60px',
-        left: 0,
-        bottom: 0,
-        right: isDesktop ? 'auto' : 0,
-        width: isDesktop ? '220px' : '100%',
-        height: 'calc(100dvh - 60px)',
-        maxHeight: 'calc(100dvh - 60px)',
-        zIndex: isDesktop ? 100 : 999,
-        backgroundColor: '#060606',
-        borderRight: isDesktop ? '1px solid #1a1a1a' : 'none',
-        padding: isDesktop ? '16px 12px 40px 12px' : '16px 16px 80px 16px',
-        overflowY: 'auto',
-        overflowX: 'hidden',
-        WebkitOverflowScrolling: 'touch',
-        display: isVisible ? 'block' : 'none',
-        boxSizing: 'border-box',
-      }}
     >
-      <div className={styles.sidebarStack} style={{ width: '100%' }}>
-        <nav className={styles.nomadNav} data-nomad-nav style={{ width: '100%' }}>
+      <div className={styles.sidebarStack}>
+        <nav className={styles.nomadNav} data-nomad-nav>
           {tabs.map((tab) => (
             <button
               key={tab.id}
