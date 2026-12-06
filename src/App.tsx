@@ -51,6 +51,7 @@ interface CategorySummary {
 
 interface AppContentProps {
   session: any;
+  isStaff: boolean;
   sessionLoading: boolean;
   isSearchOpen: boolean;
   setIsSearchOpen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -66,6 +67,7 @@ interface AppContentProps {
 
 const AppContent: React.FC<AppContentProps> = ({
   session,
+  isStaff,
   sessionLoading,
   isSearchOpen,
   setIsSearchOpen,
@@ -197,7 +199,11 @@ const AppContent: React.FC<AppContentProps> = ({
     onSearchQueryChange: handleSearchQueryUpdate,
     onAuthOpen: () => {
       if (session) {
-        navigate('/profile');
+        if (isStaff) {
+          navigate('/admin');
+        } else {
+          navigate('/profile');
+        }
       } else {
         setIsAuthOpen(true);
       }
@@ -341,7 +347,11 @@ const AppContent: React.FC<AppContentProps> = ({
               path="/profile"
               element={
                 session ? (
-                  <ProfilePage />
+                  isStaff ? (
+                    <Navigate to="/admin" replace />
+                  ) : (
+                    <ProfilePage />
+                  )
                 ) : (
                   <Navigate to="/" replace />
                 )
@@ -357,7 +367,11 @@ const AppContent: React.FC<AppContentProps> = ({
               path="/admin"
               element={
                 session ? (
-                  <AdminDashboard />
+                  isStaff ? (
+                    <AdminDashboard />
+                  ) : (
+                    <Navigate to="/profile" replace />
+                  )
                 ) : (
                   <Navigate to="/" replace />
                 )
@@ -395,7 +409,7 @@ const AppContent: React.FC<AppContentProps> = ({
 };
 
 const App: React.FC = () => {
-  const { session, loading } = useSession();
+  const { session, isStaff, loading } = useSession();
 
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -458,6 +472,7 @@ const App: React.FC = () => {
         <Router>
           <AppContent
             session={session}
+            isStaff={isStaff}
             sessionLoading={loading}
             isSearchOpen={isSearchOpen}
             setIsSearchOpen={setIsSearchOpen}
