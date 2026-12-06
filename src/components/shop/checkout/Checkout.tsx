@@ -9,6 +9,8 @@ import CountryPickerModal from './CountryPickerModal';
 import OrderSuccessView from './OrderSuccessView';
 import OrderSummarySection from './OrderSummarySection';
 
+const STAFF_ROLES = ['SUPER_ADMIN', 'ADMIN', 'STAFF'];
+
 export default function Checkout({
   selectedItems,
   onSuccess,
@@ -22,6 +24,7 @@ export default function Checkout({
 
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [staffRestrictionNotice, setStaffRestrictionNotice] = useState<boolean>(false);
 
   const [selectedCountry, setSelectedCountry] = useState<CountryInfo>(ALL_COUNTRIES[0]);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
@@ -81,6 +84,7 @@ export default function Checkout({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+    setStaffRestrictionNotice(false);
 
     if (!formData.name.trim() || !formData.address.trim()) {
       return setErrorMessage('PLEASE FILL IN YOUR FULL NAME AND COMPLETE SHIPPING ADDRESS.');
@@ -102,6 +106,24 @@ export default function Checkout({
     setLoading(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
+
+      if (user?.id) {
+        const { data: profileData } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
+          .single();
+
+        const normalizedRole = profileData?.role
+          ? String(profileData.role).toUpperCase().trim()
+          : '';
+
+        if (STAFF_ROLES.includes(normalizedRole)) {
+          setStaffRestrictionNotice(true);
+          setLoading(false);
+          return;
+        }
+      }
 
       const { data: order, error: orderError } = await supabase
         .from('orders')
@@ -185,6 +207,95 @@ export default function Checkout({
           opacity: 1;
         }
       `}</style>
+
+      {staffRestrictionNotice && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 10000,
+            backgroundColor: 'rgba(0, 0, 0, 0.86)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '24px',
+            boxSizing: 'border-box',
+          }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '420px',
+              backgroundColor: '#0a0a0a',
+              border: '1px solid #262626',
+              padding: '32px 28px',
+              boxSizing: 'border-box',
+              textAlign: 'left',
+              color: '#ffffff',
+            }}
+          >
+            <div
+              style={{
+                fontSize: '10px',
+                letterSpacing: '2px',
+                color: '#888888',
+                textTransform: 'uppercase',
+                marginBottom: '12px',
+              }}
+            >
+              INTERNAL ACCESS POLICY
+            </div>
+
+            <div
+              style={{
+                fontSize: '15px',
+                fontWeight: 600,
+                letterSpacing: '1.2px',
+                textTransform: 'uppercase',
+                lineHeight: '1.5',
+                marginBottom: '14px',
+                color: '#ffffff',
+              }}
+            >
+              ORDER PLACEMENT RESTRICTED
+            </div>
+
+            <p
+              style={{
+                fontSize: '12px',
+                lineHeight: '1.8',
+                color: '#b3b3b3',
+                margin: '0 0 24px 0',
+                letterSpacing: '0.3px',
+              }}
+            >
+              Administrative and staff accounts are permitted to preview the store and test checkout flows, but cannot place live orders. To make a personal purchase, please sign in with a separate customer account.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => setStaffRestrictionNotice(false)}
+              style={{
+                width: '100%',
+                padding: '14px 20px',
+                backgroundColor: '#ffffff',
+                color: '#000000',
+                border: 'none',
+                fontSize: '11px',
+                fontWeight: 700,
+                letterSpacing: '2px',
+                textTransform: 'uppercase',
+                cursor: 'pointer',
+              }}
+            >
+              UNDERSTOOD
+            </button>
+          </div>
+        </div>
+      )}
 
       {isPickerOpen && (
         <CountryPickerModal
