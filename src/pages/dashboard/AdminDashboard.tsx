@@ -137,10 +137,8 @@ export const AdminDashboard: React.FC = () => {
 
   const reminderTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const shouldShowEntryRef = useRef<boolean>(initialShouldShowReminder);
-  const scrollToTopOnTabChangeRef = useRef<boolean>(false);
 
   const handleTabChange = (tab: TabType) => {
-    scrollToTopOnTabChangeRef.current = true;
     setActiveTab(tab);
     setMenuOpen(false);
     setIsSearchOpen(false);
@@ -169,7 +167,6 @@ export const AdminDashboard: React.FC = () => {
 
   useEffect(() => {
     const handlePopState = () => {
-      scrollToTopOnTabChangeRef.current = true;
       setActiveTab(getTabFromURL());
     };
 
@@ -187,23 +184,18 @@ export const AdminDashboard: React.FC = () => {
       body.style.width = '100%';
       body.style.overflow = 'hidden';
       body.dataset.savedScrollY = scrollY.toString();
-      return;
-    }
+    } else {
+      const savedScrollY = parseInt(body.dataset.savedScrollY || '0', 10);
 
-    const savedScrollY = parseInt(body.dataset.savedScrollY || '0', 10);
-    const shouldResetTop = scrollToTopOnTabChangeRef.current;
-    scrollToTopOnTabChangeRef.current = false;
+      const timer = setTimeout(() => {
+        body.style.position = '';
+        body.style.top = '';
+        body.style.width = '';
+        body.style.overflow = '';
+        window.scrollTo(0, savedScrollY);
+      }, 230);
 
-    body.style.position = '';
-    body.style.top = '';
-    body.style.width = '';
-    body.style.overflow = '';
-    delete body.dataset.savedScrollY;
-
-    if (shouldResetTop) {
-      window.scrollTo(0, 0);
-    } else if (savedScrollY > 0) {
-      window.scrollTo(0, savedScrollY);
+      return () => clearTimeout(timer);
     }
   }, [menuOpen]);
 
