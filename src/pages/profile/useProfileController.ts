@@ -10,10 +10,13 @@ import {
 import { useProfileAvatar } from './useProfileAvatar';
 import { useProfileSettings } from './useProfileSettings';
 
+const STAFF_ROLES = ['SUPER_ADMIN', 'ADMIN', 'STAFF'];
+
 export function useProfileController() {
   const navigate = useNavigate();
   const { setIsPageLoading } = useGlobalLoading();
   const pageLoadingTokenRef = useRef<number | null>(null);
+  const redirectingToAdminRef = useRef<boolean>(false);
 
   const initialView: ProfileViewType = (() => {
     const saved = localStorage.getItem(
@@ -68,6 +71,8 @@ export function useProfileController() {
 
   const startPageLoading = useCallback(
     (targetView: ProfileViewType, targetAmbassadorActive: boolean) => {
+      if (redirectingToAdminRef.current) return null;
+
       const token = setIsPageLoading(true, {
         view: resolveSkeletonViewForState(
           targetView,
@@ -96,6 +101,11 @@ export function useProfileController() {
   );
 
   useEffect(() => {
+    if (redirectingToAdminRef.current) {
+      stopPageLoading();
+      return;
+    }
+
     if (loading) {
       startPageLoading(view, resolvedAmbassadorMode);
     } else {
@@ -226,6 +236,25 @@ export function useProfileController() {
 
       setSession({ user });
 
+      const { data: prof } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', user.id)
+        .single();
+
+      const normalizedRole = prof?.role
+        ? String(prof.role).toUpperCase().trim()
+        : '';
+
+      const isStaff = STAFF_ROLES.includes(normalizedRole);
+
+      if (isStaff) {
+        redirectingToAdminRef.current = true;
+        stopPageLoading();
+        navigate('/admin', { replace: true });
+        return;
+      }
+
       const cleanEmail = (user.email || '').toLowerCase();
       const userInviteToken = user.user_metadata?.invite_token;
 
@@ -265,25 +294,6 @@ export function useProfileController() {
         });
       }
 
-      const { data: prof } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', user.id)
-        .single();
-
-      const normalizedRole = prof?.role
-        ? String(prof.role).toUpperCase().trim()
-        : '';
-
-      const isStaff = ['SUPER_ADMIN', 'ADMIN', 'STAFF'].includes(
-        normalizedRole
-      );
-
-      if (isStaff) {
-        navigate('/admin', { replace: true });
-        return;
-      }
-
       const fetchedAvatar = prof?.avatar_url || null;
 
       setProfile({
@@ -317,9 +327,11 @@ export function useProfileController() {
         }
       }
     } finally {
-      setLoading(false);
+      if (!redirectingToAdminRef.current) {
+        setLoading(false);
+      }
     }
-  }, [navigate]);
+  }, [navigate, stopPageLoading]);
 
   const settings = useProfileSettings({
     profile,
@@ -340,13 +352,13 @@ export function useProfileController() {
     settings.setSettingsFeedback(null);
     settings.setFieldErrors({});
 
-    if (loading) {
+    if (loading && !redirectingToAdminRef.current) {
       startPageLoading(newView, resolvedAmbassadorMode);
     }
   };
 
   const togglePortalMode = () => {
-    if (!isAmbassador) {
+    if (!isAmbassador || redirectingToAdminRef.current) {
       return;
     }
 
