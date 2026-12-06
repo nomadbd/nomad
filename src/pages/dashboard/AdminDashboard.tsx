@@ -132,6 +132,7 @@ export const AdminDashboard: React.FC = () => {
 
   const [loading, setLoading] = useState<boolean>(true);
   const [showEntryReminder, setShowEntryReminder] = useState<boolean>(initialShouldShowReminder);
+  const [reminderDurationMs, setReminderDurationMs] = useState<number>(DEFAULT_REMINDER_DURATION_MS);
   const [isProfileOpen, setIsProfileOpen] = useState<boolean>(false);
 
   const reminderTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -263,10 +264,12 @@ export const AdminDashboard: React.FC = () => {
       const startTime = Date.now();
       const [hasUser, durationMs] = await Promise.all([
         fetchCurrentUserAndRole(),
-        shouldShowEntry ? getReminderDurationMs() : Promise.resolve(0),
+        shouldShowEntry ? getReminderDurationMs() : Promise.resolve(DEFAULT_REMINDER_DURATION_MS),
       ]);
 
       if (!isMounted) return;
+
+      setReminderDurationMs(durationMs);
 
       if (!hasUser || !shouldShowEntry) {
         setShowEntryReminder(false);
@@ -305,7 +308,7 @@ export const AdminDashboard: React.FC = () => {
   }, [loading, hasAdminAccess, navigate]);
 
   if (loading) {
-    return showEntryReminder ? <ReminderLoading /> : null;
+    return showEntryReminder ? <ReminderLoading durationMs={reminderDurationMs} /> : null;
   }
 
   if (!hasAdminAccess) {
