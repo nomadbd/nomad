@@ -12,17 +12,6 @@ interface AdminSidebarProps {
   onOpenProfile: () => void;
 }
 
-interface DebugInfo {
-  winY: number;
-  htmlScroll: number;
-  bodyScroll: number;
-  sbScrollTop: number;
-  sbScrollHeight: number;
-  sbClientHeight: number;
-  sbRectTop: number;
-  navRectTop: number;
-}
-
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   styles,
   menuOpen,
@@ -34,35 +23,22 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   onOpenProfile,
 }) => {
   const sidebarRef = useRef<HTMLElement | null>(null);
-  const navRef = useRef<HTMLElement | null>(null);
-  const [debugInfo, setDebugInfo] = useState<DebugInfo | null>(null);
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : false
+  );
 
   useEffect(() => {
-    if (!menuOpen) return;
-
-    const readMetrics = () => {
-      const sb = sidebarRef.current;
-      const nav = navRef.current;
-      setDebugInfo({
-        winY: Math.round(window.scrollY),
-        htmlScroll: Math.round(document.documentElement.scrollTop),
-        bodyScroll: Math.round(document.body.scrollTop),
-        sbScrollTop: sb ? Math.round(sb.scrollTop) : -1,
-        sbScrollHeight: sb ? Math.round(sb.scrollHeight) : -1,
-        sbClientHeight: sb ? Math.round(sb.clientHeight) : -1,
-        sbRectTop: sb ? Math.round(sb.getBoundingClientRect().top) : -1,
-        navRectTop: nav ? Math.round(nav.getBoundingClientRect().top) : -1,
-      });
+    const handleResize = () => {
+      setIsDesktop(window.innerWidth >= 768);
     };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
-    readMetrics();
-    const t1 = setTimeout(readMetrics, 120);
-    const t2 = setTimeout(readMetrics, 400);
-
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-    };
+  useEffect(() => {
+    if (menuOpen && sidebarRef.current) {
+      sidebarRef.current.scrollTop = 0;
+    }
   }, [menuOpen]);
 
   const tabs: { id: TabType; label: string }[] = [
@@ -80,40 +56,34 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { id: 'history', label: 'ACTIVITY LOGS' },
   ];
 
+  const isVisible = isDesktop || menuOpen;
+
   return (
     <aside
       ref={sidebarRef}
       className={`${styles.nomadSidebar} ${menuOpen ? styles.menuOpen : ''}`}
+      style={{
+        position: 'fixed',
+        top: '60px',
+        left: 0,
+        bottom: 0,
+        right: isDesktop ? 'auto' : 0,
+        width: isDesktop ? '220px' : '100%',
+        height: 'calc(100dvh - 60px)',
+        maxHeight: 'calc(100dvh - 60px)',
+        zIndex: isDesktop ? 100 : 999,
+        backgroundColor: '#060606',
+        borderRight: isDesktop ? '1px solid #1a1a1a' : 'none',
+        padding: isDesktop ? '16px 12px 40px 12px' : '16px 16px 80px 16px',
+        overflowY: 'auto',
+        overflowX: 'hidden',
+        WebkitOverflowScrolling: 'touch',
+        display: isVisible ? 'block' : 'none',
+        boxSizing: 'border-box',
+      }}
     >
-      {menuOpen && debugInfo && (
-        <div
-          style={{
-            backgroundColor: '#1b1100',
-            border: '1px solid #f59e0b',
-            color: '#fde68a',
-            padding: '8px 10px',
-            marginBottom: '10px',
-            fontSize: '10px',
-            lineHeight: 1.45,
-            fontFamily: 'monospace',
-            borderRadius: '4px',
-            flexShrink: 0,
-          }}
-        >
-          <div>
-            winY: <b>{debugInfo.winY}</b> | html: <b>{debugInfo.htmlScroll}</b> | body: <b>{debugInfo.bodyScroll}</b>
-          </div>
-          <div>
-            sbScrollTop: <b>{debugInfo.sbScrollTop}</b> (h:{debugInfo.sbScrollHeight}/c:{debugInfo.sbClientHeight})
-          </div>
-          <div>
-            sbTop: <b>{debugInfo.sbRectTop}</b> | navTop: <b>{debugInfo.navRectTop}</b>
-          </div>
-        </div>
-      )}
-
-      <div className={styles.sidebarStack}>
-        <nav ref={navRef} className={styles.nomadNav} data-nomad-nav>
+      <div className={styles.sidebarStack} style={{ width: '100%' }}>
+        <nav className={styles.nomadNav} data-nomad-nav style={{ width: '100%' }}>
           {tabs.map((tab) => (
             <button
               key={tab.id}
