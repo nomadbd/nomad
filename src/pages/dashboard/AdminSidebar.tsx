@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import type { TabType } from '../AdminDashboard';
 
 interface AdminSidebarProps {
@@ -22,6 +22,14 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   userDesignation,
   onOpenProfile,
 }) => {
+  const sidebarRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (menuOpen && sidebarRef.current) {
+      sidebarRef.current.scrollTop = 0;
+    }
+  }, [menuOpen]);
+
   const tabs: { id: TabType; label: string }[] = [
     { id: 'overview', label: 'OVERVIEW' },
     { id: 'orders', label: 'ORDERS' },
@@ -38,7 +46,10 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   ];
 
   return (
-    <aside className={`${styles.nomadSidebar} ${menuOpen ? styles.menuOpen : ''}`}>
+    <aside
+      ref={sidebarRef}
+      className={`${styles.nomadSidebar} ${menuOpen ? styles.menuOpen : ''}`}
+    >
       <div className={styles.sidebarStack}>
         <nav className={styles.nomadNav} data-nomad-nav>
           {tabs.map((tab) => (
