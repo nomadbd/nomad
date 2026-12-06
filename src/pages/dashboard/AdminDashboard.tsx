@@ -117,24 +117,26 @@ export const AdminDashboard: React.FC = () => {
   useEffect(() => {
     const { body } = document;
 
-    if (!menuOpen) return;
+    if (menuOpen) {
+      const scrollY = window.scrollY;
+      body.style.position = 'fixed';
+      body.style.top = `-${scrollY}px`;
+      body.style.width = '100%';
+      body.style.overflow = 'hidden';
+      body.dataset.savedScrollY = scrollY.toString();
+    } else {
+      const savedScrollY = parseInt(body.dataset.savedScrollY || '0', 10);
 
-    const scrollY = window.scrollY;
-    body.classList.add('nomad-menu-lock');
-    body.dataset.savedScrollY = String(scrollY);
+      const timer = setTimeout(() => {
+        body.style.position = '';
+        body.style.top = '';
+        body.style.width = '';
+        body.style.overflow = '';
+        window.scrollTo(0, savedScrollY);
+      }, 230);
 
-    return () => {
-      body.classList.remove('nomad-menu-lock');
-
-      const savedScrollY = Number(body.dataset.savedScrollY || 0);
-      delete body.dataset.savedScrollY;
-
-      window.scrollTo({
-        top: savedScrollY,
-        left: 0,
-        behavior: 'auto',
-      });
-    };
+      return () => clearTimeout(timer);
+    }
   }, [menuOpen]);
 
   const fetchCurrentUserAndRole = async () => {
