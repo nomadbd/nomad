@@ -70,7 +70,6 @@
   background-color: #030303;
   box-sizing: border-box;
   overflow-x: hidden !important;
-  overscroll-behavior-y: auto;
 }
 
 .navBtn {
@@ -166,7 +165,6 @@
     display: flex !important;
     flex-direction: column !important;
     overflow-y: auto !important;
-    overscroll-behavior-y: contain;
     -webkit-overflow-scrolling: touch;
     opacity: 0;
     visibility: hidden;
@@ -240,7 +238,6 @@
     display: flex !important;
     flex-direction: column !important;
     overflow-y: auto !important;
-    overscroll-behavior-y: contain;
     background-color: #060606;
     box-sizing: border-box !important;
     padding: 16px 12px 40px 12px !important;
