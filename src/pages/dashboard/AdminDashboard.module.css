@@ -22,11 +22,11 @@
 }
 
 .nomadHeader {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 1000;
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  z-index: 1000 !important;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -138,7 +138,7 @@
 @media screen and (max-width: 767px) {
   .nomadHeader {
     padding: 0 16px;
-    position: fixed;
+    position: fixed !important;
   }
 
   .nomadLayout {
@@ -213,7 +213,7 @@
   .nomadHeader {
     padding: 0 20px;
     height: 60px;
-    position: fixed;
+    position: fixed !important;
   }
 
   .nomadLayout {
