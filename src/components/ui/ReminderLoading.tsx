@@ -4,31 +4,48 @@ import { supabase } from '../../supabaseClient';
 interface Reminder {
   content: string;
   reference?: string;
+  category?: string;
 }
 
 interface ReminderLoadingProps {
   label?: string;
   position?: 'top' | 'center' | 'bottom';
+  category?: string;
 }
 
-export const ReminderLoading: React.FC<ReminderLoadingProps> = ({ 
-  position = 'center' 
+export const ReminderLoading: React.FC<ReminderLoadingProps> = ({
+  position = 'center',
+  category,
 }) => {
   const [reminder, setReminder] = useState<Reminder | null>(null);
   const [isFadingOut, setIsFadingOut] = useState<boolean>(false);
 
   useEffect(() => {
+    let isMounted = true;
+
     const fetchRandomReminder = async () => {
       try {
         const { data, error } = await supabase
           .from('reminders')
-          .select('content, reference')
+          .select('content, reference, category')
           .eq('is_active', true);
 
-        if (!error && data && data.length > 0) {
-          const randomIndex = Math.floor(Math.random() * data.length);
-          setReminder(data[randomIndex]);
+        if (!isMounted || error || !data || data.length === 0) {
+          return;
         }
+
+        const normalizedCategory = category ? category.trim().toLowerCase() : '';
+        const matchingPool = normalizedCategory
+          ? data.filter(
+              (item) =>
+                typeof item.category === 'string' &&
+                item.category.trim().toLowerCase() === normalizedCategory
+            )
+          : [];
+
+        const pool = matchingPool.length > 0 ? matchingPool : data;
+        const randomIndex = Math.floor(Math.random() * pool.length);
+        setReminder(pool[randomIndex]);
       } catch (err) {
         console.error('Error loading ethical reminder:', err);
       }
@@ -37,11 +54,16 @@ export const ReminderLoading: React.FC<ReminderLoadingProps> = ({
     fetchRandomReminder();
 
     const fadeOutTimer = setTimeout(() => {
-      setIsFadingOut(true);
+      if (isMounted) {
+        setIsFadingOut(true);
+      }
     }, 9400);
 
-    return () => clearTimeout(fadeOutTimer);
-  }, []);
+    return () => {
+      isMounted = false;
+      clearTimeout(fadeOutTimer);
+    };
+  }, [category]);
 
   const getJustifyContent = () => {
     if (position === 'top') return 'flex-start';
@@ -49,33 +71,34 @@ export const ReminderLoading: React.FC<ReminderLoadingProps> = ({
     return 'center';
   };
 
-  // টেক্সটের শুরু বা শেষের কোটেশন স্বয়ংক্রিয়ভাবে ক্লিন করার লজিক
   const cleanContent = reminder?.content
     ? reminder.content.replace(/^["“”'‘’\s]+|["“”'‘’\s]+$/g, '')
     : '';
 
   return (
-    <div style={{
-      backgroundColor: '#0c0c0e', // চোখের প্রশান্তির জন্য সফট ডার্ক ব্যাকগ্রাউন্ড
-      color: '#f1f5f9',
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      width: '100vw',
-      height: '100vh',
-      zIndex: 99999,
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: getJustifyContent(),
-      padding: '40px 32px',
-      boxSizing: 'border-box',
-      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
-    }}>
+    <div
+      style={{
+        backgroundColor: '#0c0c0e',
+        color: '#f1f5f9',
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        width: '100vw',
+        height: '100vh',
+        zIndex: 99999,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: getJustifyContent(),
+        padding: '40px 32px',
+        boxSizing: 'border-box',
+        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+      }}
+    >
       {reminder && (
-        <div 
+        <div
           className={isFadingOut ? 'animate-fade-out' : 'animate-fade-in'}
           style={{
             maxWidth: '480px',
@@ -86,62 +109,67 @@ export const ReminderLoading: React.FC<ReminderLoadingProps> = ({
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'flex-start',
-            margin: '0 auto'
+            margin: '0 auto',
           }}
         >
-          {/* ওপরে বড় ধূসর ওপেনিং কোটেশন মার্ক */}
-          <div style={{
-            fontSize: '64px',
-            color: '#64748b',
-            fontFamily: 'Georgia, serif',
-            lineHeight: '0.5',
-            marginBottom: '12px',
-            userSelect: 'none',
-            pointerEvents: 'none',
-            alignSelf: 'flex-start'
-          }}>
+          <div
+            style={{
+              fontSize: '64px',
+              color: '#64748b',
+              fontFamily: 'Georgia, serif',
+              lineHeight: '0.5',
+              marginBottom: '12px',
+              userSelect: 'none',
+              pointerEvents: 'none',
+              alignSelf: 'flex-start',
+            }}
+          >
             “
           </div>
 
-          <p style={{
-            fontSize: '18px',
-            lineHeight: '1.8',
-            color: '#f8fafc',
-            margin: '0 0 20px 0',
-            fontWeight: 600,
-            letterSpacing: '0.3px',
-            textAlign: 'left',
-            width: '100%'
-          }}>
+          <p
+            style={{
+              fontSize: '18px',
+              lineHeight: '1.8',
+              color: '#f8fafc',
+              margin: '0 0 20px 0',
+              fontWeight: 600,
+              letterSpacing: '0.3px',
+              textAlign: 'left',
+              width: '100%',
+            }}
+          >
             {cleanContent}
           </p>
 
-          {/* নিচে বড় ধূসর ক্লোজিং কোটেশন মার্ক */}
-          <div style={{
-            fontSize: '64px',
-            color: '#64748b',
-            fontFamily: 'Georgia, serif',
-            lineHeight: '0.5',
-            marginTop: '4px',
-            marginBottom: '20px',
-            userSelect: 'none',
-            pointerEvents: 'none',
-            alignSelf: 'flex-end'
-          }}>
+          <div
+            style={{
+              fontSize: '64px',
+              color: '#64748b',
+              fontFamily: 'Georgia, serif',
+              lineHeight: '0.5',
+              marginTop: '4px',
+              marginBottom: '20px',
+              userSelect: 'none',
+              pointerEvents: 'none',
+              alignSelf: 'flex-end',
+            }}
+          >
             ”
           </div>
 
-          {/* রেফারেন্স ডান পাশে সোজাসুজি প্রদর্শনের জন্য */}
           {reminder.reference && (
-            <div style={{
-              fontSize: '12px',
-              color: '#94a3b8',
-              letterSpacing: '0.8px',
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              textAlign: 'right',
-              width: '100%'
-            }}>
+            <div
+              style={{
+                fontSize: '12px',
+                color: '#94a3b8',
+                letterSpacing: '0.8px',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                textAlign: 'right',
+                width: '100%',
+              }}
+            >
               {reminder.reference}
             </div>
           )}
