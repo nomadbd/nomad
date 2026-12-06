@@ -38,6 +38,7 @@ export type TabType =
   | 'history';
 
 const ENTRY_REMINDER_KEY = 'admin_entry_reminder_shown';
+const DURATION_STORAGE_KEY = 'admin_reminder_duration_seconds';
 const DEFAULT_REMINDER_DURATION_MS = 10000;
 let inMemoryReminderShown = false;
 
@@ -178,20 +179,21 @@ export const AdminDashboard: React.FC = () => {
   const getReminderDurationMs = async (): Promise<number> => {
     try {
       const { data, error } = await supabase
-        .from('store_settings')
-        .select('*')
-        .single();
+        .from('reminders')
+        .select('display_duration_seconds')
+        .limit(1)
+        .maybeSingle();
 
       if (!error && data) {
-        const rawSec =
-          data.reminder_duration_seconds ??
-          data.entry_reminder_seconds ??
-          data.reminder_seconds;
-
-        const numericSec = Number(rawSec);
+        const numericSec = Number(data.display_duration_seconds);
         if (!Number.isNaN(numericSec) && numericSec >= 1 && numericSec <= 120) {
           return numericSec * 1000;
         }
+      }
+
+      const localSaved = Number(localStorage.getItem(DURATION_STORAGE_KEY));
+      if (!Number.isNaN(localSaved) && localSaved >= 1 && localSaved <= 120) {
+        return localSaved * 1000;
       }
     } catch {
       // Fallback to default duration
