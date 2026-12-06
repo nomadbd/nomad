@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import styles from './AdminDashboard.module.css';
 import { supabase } from '@/supabaseClient';
 
@@ -36,7 +36,10 @@ export type TabType =
   | 'reminders'
   | 'history';
 
-const AdminDashboard: React.FC = () => {
+const ENTRY_REMINDER_KEY = 'admin_entry_reminder_shown';
+const TAB_REMINDER_PREFIX = 'admin_tab_reminder_shown_';
+
+export const AdminDashboard: React.FC = () => {
   const getTabFromURL = (): TabType => {
     if (typeof window === 'undefined') return 'overview';
     const params = new URLSearchParams(window.location.search);
@@ -72,6 +75,34 @@ const AdminDashboard: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [isProfileOpen, setIsProfileOpen] = useState<boolean>(false);
 
+  const [showEntryReminder, setShowEntryReminder] = useState<boolean>(false);
+  const [showTabReminder, setShowTabReminder] = useState<boolean>(false);
+  const [tabReminderCategory, setTabReminderCategory] = useState<string>('');
+  const initialTabCheckedRef = useRef<boolean>(false);
+
+  const triggerTabReminderOnce = (tab: TabType) => {
+    try {
+      const storageKey = `${TAB_REMINDER_PREFIX}${tab}`;
+      if (sessionStorage.getItem(storageKey)) {
+        return;
+      }
+
+      sessionStorage.setItem(storageKey, '1');
+      setTabReminderCategory(tab);
+      setShowTabReminder(true);
+
+      setTimeout(() => {
+        setShowTabReminder(false);
+      }, 10000);
+    } catch {
+      setTabReminderCategory(tab);
+      setShowTabReminder(true);
+      setTimeout(() => {
+        setShowTabReminder(false);
+      }, 10000);
+    }
+  };
+
   const handleTabChange = (tab: TabType) => {
     setActiveTab(tab);
     setMenuOpen(false);
@@ -86,6 +117,10 @@ const AdminDashboard: React.FC = () => {
     const newPath = `${window.location.pathname}?${searchParams.toString()}`;
 
     window.history.pushState({ path: newPath }, '', newPath);
+
+    if (!loading) {
+      triggerTabReminderOnce(tab);
+    }
   };
 
   const toggleMenu = () => {
@@ -101,12 +136,16 @@ const AdminDashboard: React.FC = () => {
 
   useEffect(() => {
     const handlePopState = () => {
-      setActiveTab(getTabFromURL());
+      const nextTab = getTabFromURL();
+      setActiveTab(nextTab);
+      if (!loading) {
+        triggerTabReminderOnce(nextTab);
+      }
     };
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
+  }, [loading]);
 
   useEffect(() => {
     const { body } = document;
@@ -164,17 +203,30 @@ const AdminDashboard: React.FC = () => {
 
   useEffect(() => {
     let isMounted = true;
+    let shouldShowEntry = false;
+
+    try {
+      shouldShowEntry = !sessionStorage.getItem(ENTRY_REMINDER_KEY);
+      if (shouldShowEntry) {
+        sessionStorage.setItem(ENTRY_REMINDER_KEY, '1');
+      }
+    } catch {
+      shouldShowEntry = true;
+    }
+
+    setShowEntryReminder(shouldShowEntry);
 
     const initDashboard = async () => {
       const startTime = Date.now();
       await fetchCurrentUserAndRole();
 
       const elapsedTime = Date.now() - startTime;
-      const minLoadingTime = 10000;
+      const minLoadingTime = shouldShowEntry ? 10000 : 0;
       const remainingTime = Math.max(0, minLoadingTime - elapsedTime);
 
       setTimeout(() => {
         if (isMounted) {
+          setShowEntryReminder(false);
           setLoading(false);
         }
       }, remainingTime);
@@ -196,12 +248,26 @@ const AdminDashboard: React.FC = () => {
     }
   }, [loading, hasAdminAccess]);
 
+  useEffect(() => {
+    if (!loading && hasAdminAccess && !initialTabCheckedRef.current) {
+      initialTabCheckedRef.current = true;
+      triggerTabReminderOnce(activeTab);
+    }
+  }, [loading, hasAdminAccess, activeTab]);
+
   if (loading) {
-    return <ReminderLoading />;
+    if (showEntryReminder) {
+      return <ReminderLoading />;
+    }
+    return null;
   }
 
   if (!hasAdminAccess) {
     return null;
+  }
+
+  if (showTabReminder) {
+    return <ReminderLoading category={tabReminderCategory} />;
   }
 
   const isChatOpen = activeTab === 'messages' && !!activeChat;
