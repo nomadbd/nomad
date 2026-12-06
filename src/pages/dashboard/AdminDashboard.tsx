@@ -38,9 +38,56 @@ export type TabType =
   | 'history';
 
 const ENTRY_REMINDER_KEY = 'admin_entry_reminder_shown';
+const ENTRY_REMINDER_WINDOW_TAG = '[ADMIN_ENTRY_REMINDER_SHOWN]';
 const DURATION_STORAGE_KEY = 'admin_reminder_duration_seconds';
 const DEFAULT_REMINDER_DURATION_MS = 10000;
 let inMemoryReminderShown = false;
+
+const hasShownReminderInSession = (): boolean => {
+  if (inMemoryReminderShown) return true;
+
+  try {
+    if (sessionStorage.getItem(ENTRY_REMINDER_KEY) === '1') {
+      inMemoryReminderShown = true;
+      return true;
+    }
+  } catch {
+    // Ignore sessionStorage errors
+  }
+
+  try {
+    if (typeof window !== 'undefined' && typeof window.name === 'string') {
+      if (window.name.includes(ENTRY_REMINDER_WINDOW_TAG)) {
+        inMemoryReminderShown = true;
+        return true;
+      }
+    }
+  } catch {
+    // Ignore window.name errors
+  }
+
+  return false;
+};
+
+const markReminderShownInSession = (): void => {
+  inMemoryReminderShown = true;
+
+  try {
+    sessionStorage.setItem(ENTRY_REMINDER_KEY, '1');
+  } catch {
+    // Ignore sessionStorage write errors
+  }
+
+  try {
+    if (typeof window !== 'undefined' && typeof window.name === 'string') {
+      if (!window.name.includes(ENTRY_REMINDER_WINDOW_TAG)) {
+        window.name = `${window.name}${ENTRY_REMINDER_WINDOW_TAG}`;
+      }
+    }
+  } catch {
+    // Ignore window.name write errors
+  }
+};
 
 export const AdminDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -77,11 +124,18 @@ export const AdminDashboard: React.FC = () => {
   const [userRole, setUserRole] = useState<string>('');
   const [userDesignation, setUserDesignation] = useState<string>('');
   const [profileData, setProfileData] = useState<any>(null);
+
+  const initialShouldShowReminder = !hasShownReminderInSession();
+  if (initialShouldShowReminder) {
+    markReminderShownInSession();
+  }
+
   const [loading, setLoading] = useState<boolean>(true);
-  const [showEntryReminder, setShowEntryReminder] = useState<boolean>(false);
+  const [showEntryReminder, setShowEntryReminder] = useState<boolean>(initialShouldShowReminder);
   const [isProfileOpen, setIsProfileOpen] = useState<boolean>(false);
 
   const reminderTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const shouldShowEntryRef = useRef<boolean>(initialShouldShowReminder);
 
   const handleTabChange = (tab: TabType) => {
     setActiveTab(tab);
@@ -203,30 +257,7 @@ export const AdminDashboard: React.FC = () => {
 
   useEffect(() => {
     let isMounted = true;
-    let hasShownInSession = inMemoryReminderShown;
-
-    try {
-      if (sessionStorage.getItem(ENTRY_REMINDER_KEY) === '1') {
-        hasShownInSession = true;
-        inMemoryReminderShown = true;
-      }
-    } catch {
-      // Ignore storage access errors
-    }
-
-    const shouldShowEntry = !hasShownInSession;
-
-    if (shouldShowEntry) {
-      inMemoryReminderShown = true;
-      try {
-        sessionStorage.setItem(ENTRY_REMINDER_KEY, '1');
-      } catch {
-        // Ignore storage write errors
-      }
-      setShowEntryReminder(true);
-    } else {
-      setShowEntryReminder(false);
-    }
+    const shouldShowEntry = shouldShowEntryRef.current;
 
     const initDashboard = async () => {
       const startTime = Date.now();
@@ -237,13 +268,7 @@ export const AdminDashboard: React.FC = () => {
 
       if (!isMounted) return;
 
-      if (!hasUser) {
-        setShowEntryReminder(false);
-        setLoading(false);
-        return;
-      }
-
-      if (!shouldShowEntry) {
+      if (!hasUser || !shouldShowEntry) {
         setShowEntryReminder(false);
         setLoading(false);
         return;
