@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styles from './AdminDashboard.module.css';
 import { supabase } from '@/supabaseClient';
@@ -38,6 +38,8 @@ export type TabType =
   | 'history';
 
 const ENTRY_REMINDER_KEY = 'admin_entry_reminder_shown';
+const DEFAULT_REMINDER_DURATION_MS = 10000;
+let inMemoryReminderShown = false;
 
 export const AdminDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -77,6 +79,8 @@ export const AdminDashboard: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [showEntryReminder, setShowEntryReminder] = useState<boolean>(false);
   const [isProfileOpen, setIsProfileOpen] = useState<boolean>(false);
+
+  const reminderTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleTabChange = (tab: TabType) => {
     setActiveTab(tab);
@@ -139,7 +143,7 @@ export const AdminDashboard: React.FC = () => {
     }
   }, [menuOpen]);
 
-  const fetchCurrentUserAndRole = async () => {
+  const fetchCurrentUserAndRole = async (): Promise<boolean> => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
 
@@ -160,38 +164,93 @@ export const AdminDashboard: React.FC = () => {
         } else {
           setProfileData({ email: user.email });
         }
+        return true;
       } else {
         navigate('/', { replace: true });
+        return false;
       }
     } catch (err) {
       console.error('Error fetching user profile:', err);
+      return false;
     }
+  };
+
+  const getReminderDurationMs = async (): Promise<number> => {
+    try {
+      const { data, error } = await supabase
+        .from('store_settings')
+        .select('*')
+        .single();
+
+      if (!error && data) {
+        const rawSec =
+          data.reminder_duration_seconds ??
+          data.entry_reminder_seconds ??
+          data.reminder_seconds;
+
+        const numericSec = Number(rawSec);
+        if (!Number.isNaN(numericSec) && numericSec >= 1 && numericSec <= 120) {
+          return numericSec * 1000;
+        }
+      }
+    } catch {
+      // Fallback to default duration
+    }
+    return DEFAULT_REMINDER_DURATION_MS;
   };
 
   useEffect(() => {
     let isMounted = true;
-    let shouldShowEntry = false;
+    let hasShownInSession = inMemoryReminderShown;
 
     try {
-      shouldShowEntry = !sessionStorage.getItem(ENTRY_REMINDER_KEY);
-      if (shouldShowEntry) {
-        sessionStorage.setItem(ENTRY_REMINDER_KEY, '1');
+      if (sessionStorage.getItem(ENTRY_REMINDER_KEY) === '1') {
+        hasShownInSession = true;
+        inMemoryReminderShown = true;
       }
     } catch {
-      shouldShowEntry = true;
+      // Ignore storage access errors
     }
 
-    setShowEntryReminder(shouldShowEntry);
+    const shouldShowEntry = !hasShownInSession;
+
+    if (shouldShowEntry) {
+      inMemoryReminderShown = true;
+      try {
+        sessionStorage.setItem(ENTRY_REMINDER_KEY, '1');
+      } catch {
+        // Ignore storage write errors
+      }
+      setShowEntryReminder(true);
+    } else {
+      setShowEntryReminder(false);
+    }
 
     const initDashboard = async () => {
       const startTime = Date.now();
-      await fetchCurrentUserAndRole();
+      const [hasUser, durationMs] = await Promise.all([
+        fetchCurrentUserAndRole(),
+        shouldShowEntry ? getReminderDurationMs() : Promise.resolve(0),
+      ]);
+
+      if (!isMounted) return;
+
+      if (!hasUser) {
+        setShowEntryReminder(false);
+        setLoading(false);
+        return;
+      }
+
+      if (!shouldShowEntry) {
+        setShowEntryReminder(false);
+        setLoading(false);
+        return;
+      }
 
       const elapsedTime = Date.now() - startTime;
-      const minLoadingTime = shouldShowEntry ? 10000 : 0;
-      const remainingTime = Math.max(0, minLoadingTime - elapsedTime);
+      const remainingTime = Math.max(0, durationMs - elapsedTime);
 
-      setTimeout(() => {
+      reminderTimerRef.current = setTimeout(() => {
         if (isMounted) {
           setShowEntryReminder(false);
           setLoading(false);
@@ -203,6 +262,9 @@ export const AdminDashboard: React.FC = () => {
 
     return () => {
       isMounted = false;
+      if (reminderTimerRef.current) {
+        clearTimeout(reminderTimerRef.current);
+      }
     };
   }, []);
 
