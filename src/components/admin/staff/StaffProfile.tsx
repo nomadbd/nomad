@@ -187,6 +187,34 @@ export default function StaffProfile({
     boxSizing: 'border-box',
   };
 
+  const detailItems = [
+    {
+      label: 'ROLE',
+      value: formatRole(profile?.role),
+      valueColor: '#e6e6e6',
+    },
+    {
+      label: 'EMAIL',
+      value: profile?.email || 'N/A',
+      valueColor: '#e6e6e6',
+    },
+    {
+      label: 'ACCOUNT CREATED',
+      value: formatDate(profile?.created_at),
+      valueColor: '#e6e6e6',
+    },
+    {
+      label: 'ROLE ASSIGNED',
+      value: formatDate(profile?.role_assigned_at || profile?.created_at),
+      valueColor: '#e6e6e6',
+    },
+    {
+      label: 'TIME CONNECTED',
+      value: calculateTenure(profile?.created_at),
+      valueColor: '#2ecc71',
+    },
+  ];
+
   return (
     <div
       style={{
@@ -213,13 +241,13 @@ export default function StaffProfile({
             color: '#ffffff',
             padding: '12px 16px',
             borderRadius: '8px',
-            border: '1px solid #262626',
             borderLeft: `4px solid ${toastBorderColor}`,
             fontSize: '12px',
             fontWeight: 500,
             boxShadow: '0 12px 30px rgba(0,0,0,0.75)',
             zIndex: 100005,
             maxWidth: '340px',
+            overflowWrap: 'anywhere',
           }}
         >
           {toast.message}
@@ -234,10 +262,9 @@ export default function StaffProfile({
           zIndex: 20,
           height: '60px',
           padding: '0 20px',
-          backgroundColor: 'rgba(8, 8, 8, 0.94)',
+          backgroundColor: 'rgba(5, 5, 5, 0.94)',
           backdropFilter: 'blur(12px)',
           WebkitBackdropFilter: 'blur(12px)',
-          borderBottom: '1px solid #1b1b1b',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -266,10 +293,8 @@ export default function StaffProfile({
               width: '36px',
               height: '36px',
               borderRadius: '50%',
-              backgroundColor: isSettingsOpen ? '#1e1e1e' : '#141414',
-              border: isSettingsOpen
-                ? '1px solid #444444'
-                : '1px solid #2a2a2a',
+              backgroundColor: isSettingsOpen ? '#181818' : 'transparent',
+              border: 'none',
               color: '#ffffff',
               display: 'flex',
               alignItems: 'center',
@@ -292,8 +317,8 @@ export default function StaffProfile({
               width: '36px',
               height: '36px',
               borderRadius: '50%',
-              backgroundColor: '#141414',
-              border: '1px solid #2a2a2a',
+              backgroundColor: 'transparent',
+              border: 'none',
               color: '#ffffff',
               display: 'flex',
               alignItems: 'center',
@@ -306,40 +331,39 @@ export default function StaffProfile({
         </div>
       </div>
 
-      {/* Main Profile Content */}
+      {/* Main Page Content (Borderless / Unlined Sheet Style) */}
       <div
         style={{
-          maxWidth: '520px',
+          maxWidth: '540px',
           margin: '0 auto',
-          padding: '28px 16px 48px 16px',
+          padding: '28px 20px 56px 20px',
+          boxSizing: 'border-box',
         }}
       >
-        {/* Profile Identity Section: Avatar on Left, Name & Designation Aligned on Right */}
+        {/* Avatar on Left, Name & Designation Aligned on Right */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             gap: '16px',
-            marginBottom: '24px',
-            padding: '6px 4px',
+            marginBottom: '36px',
+            minWidth: 0,
           }}
         >
           <div
             style={{
-              width: '84px',
-              height: '84px',
+              width: '80px',
+              height: '80px',
               borderRadius: '50%',
-              border: '2px solid #262626',
               backgroundColor: '#141414',
               overflow: 'hidden',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: '28px',
+              fontSize: '26px',
               fontWeight: 700,
               color: '#ffffff',
               flexShrink: 0,
-              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.65)',
             }}
           >
             {hasAvatar ? (
@@ -372,10 +396,12 @@ export default function StaffProfile({
               style={{
                 margin: 0,
                 fontSize: '20px',
+                lineHeight: 1.28,
                 fontWeight: 700,
                 color: '#ffffff',
                 letterSpacing: '-0.2px',
                 textAlign: 'left',
+                overflowWrap: 'anywhere',
                 wordBreak: 'break-word',
               }}
             >
@@ -385,11 +411,13 @@ export default function StaffProfile({
             {profile?.designation && (
               <p
                 style={{
-                  margin: '4px 0 0 0',
+                  margin: '5px 0 0 0',
                   fontSize: '13px',
+                  lineHeight: 1.45,
                   fontWeight: 500,
                   color: '#a3a3a3',
                   textAlign: 'left',
+                  overflowWrap: 'anywhere',
                   wordBreak: 'break-word',
                 }}
               >
@@ -399,20 +427,16 @@ export default function StaffProfile({
           </div>
         </div>
 
-        {/* Account Details Card (Field on top, Value below; includes Role & Email) */}
+        {/* Account Details Sequentially Without Borders or Cards */}
         <div
           style={{
             width: '100%',
-            backgroundColor: '#0d0d0d',
-            border: '1px solid #1e1e1e',
-            borderRadius: '12px',
-            padding: '20px',
             boxSizing: 'border-box',
           }}
         >
           <h3
             style={{
-              margin: '0 0 16px 0',
+              margin: '0 0 18px 0',
               fontSize: '12px',
               fontWeight: 700,
               letterSpacing: '1.2px',
@@ -424,177 +448,43 @@ export default function StaffProfile({
             ACCOUNT DETAILS
           </h3>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {/* Role */}
-            <div
-              style={{
-                padding: '12px 14px',
-                backgroundColor: '#070707',
-                border: '1px solid #181818',
-                borderRadius: '8px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '4px',
-              }}
-            >
-              <span
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            {detailItems.map((item) => (
+              <div
+                key={item.label}
                 style={{
-                  fontSize: '10px',
-                  color: '#777777',
-                  letterSpacing: '1px',
-                  fontWeight: 600,
-                  fontFamily: 'monospace, sans-serif',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '5px',
+                  minWidth: 0,
                 }}
               >
-                ROLE
-              </span>
-              <span
-                style={{
-                  fontSize: '13px',
-                  color: '#4ea8de',
-                  fontWeight: 600,
-                }}
-              >
-                {formatRole(profile?.role)}
-              </span>
-            </div>
-
-            {/* Email */}
-            <div
-              style={{
-                padding: '12px 14px',
-                backgroundColor: '#070707',
-                border: '1px solid #181818',
-                borderRadius: '8px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '4px',
-              }}
-            >
-              <span
-                style={{
-                  fontSize: '10px',
-                  color: '#777777',
-                  letterSpacing: '1px',
-                  fontWeight: 600,
-                  fontFamily: 'monospace, sans-serif',
-                }}
-              >
-                EMAIL
-              </span>
-              <span
-                style={{
-                  fontSize: '13px',
-                  color: '#e6e6e6',
-                  fontWeight: 500,
-                  wordBreak: 'break-word',
-                }}
-              >
-                {profile?.email || 'N/A'}
-              </span>
-            </div>
-
-            {/* Account Created */}
-            <div
-              style={{
-                padding: '12px 14px',
-                backgroundColor: '#070707',
-                border: '1px solid #181818',
-                borderRadius: '8px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '4px',
-              }}
-            >
-              <span
-                style={{
-                  fontSize: '10px',
-                  color: '#777777',
-                  letterSpacing: '1px',
-                  fontWeight: 600,
-                  fontFamily: 'monospace, sans-serif',
-                }}
-              >
-                ACCOUNT CREATED
-              </span>
-              <span
-                style={{
-                  fontSize: '13px',
-                  color: '#e6e6e6',
-                  fontWeight: 500,
-                }}
-              >
-                {formatDate(profile?.created_at)}
-              </span>
-            </div>
-
-            {/* Role Assigned */}
-            <div
-              style={{
-                padding: '12px 14px',
-                backgroundColor: '#070707',
-                border: '1px solid #181818',
-                borderRadius: '8px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '4px',
-              }}
-            >
-              <span
-                style={{
-                  fontSize: '10px',
-                  color: '#777777',
-                  letterSpacing: '1px',
-                  fontWeight: 600,
-                  fontFamily: 'monospace, sans-serif',
-                }}
-              >
-                ROLE ASSIGNED
-              </span>
-              <span
-                style={{
-                  fontSize: '13px',
-                  color: '#e6e6e6',
-                  fontWeight: 500,
-                }}
-              >
-                {formatDate(profile?.role_assigned_at || profile?.created_at)}
-              </span>
-            </div>
-
-            {/* Time Connected */}
-            <div
-              style={{
-                padding: '12px 14px',
-                backgroundColor: '#070707',
-                border: '1px solid #181818',
-                borderRadius: '8px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '4px',
-              }}
-            >
-              <span
-                style={{
-                  fontSize: '10px',
-                  color: '#777777',
-                  letterSpacing: '1px',
-                  fontWeight: 600,
-                  fontFamily: 'monospace, sans-serif',
-                }}
-              >
-                TIME CONNECTED
-              </span>
-              <span
-                style={{
-                  fontSize: '13px',
-                  color: '#2ecc71',
-                  fontWeight: 600,
-                }}
-              >
-                {calculateTenure(profile?.created_at)}
-              </span>
-            </div>
+                <span
+                  style={{
+                    fontSize: '10px',
+                    color: '#777777',
+                    letterSpacing: '1px',
+                    fontWeight: 600,
+                    fontFamily: 'monospace, sans-serif',
+                    overflowWrap: 'anywhere',
+                  }}
+                >
+                  {item.label}
+                </span>
+                <span
+                  style={{
+                    fontSize: '13px',
+                    lineHeight: 1.5,
+                    color: item.valueColor,
+                    fontWeight: 500,
+                    overflowWrap: 'anywhere',
+                    wordBreak: 'break-word',
+                  }}
+                >
+                  {item.value}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
       </div>
@@ -619,8 +509,7 @@ export default function StaffProfile({
               width: '100%',
               maxWidth: '380px',
               height: '100dvh',
-              backgroundColor: '#0c0c0c',
-              borderLeft: '1px solid #1f1f1f',
+              backgroundColor: '#0a0a0a',
               padding: '20px',
               boxSizing: 'border-box',
               display: 'flex',
@@ -638,7 +527,6 @@ export default function StaffProfile({
                   justifyContent: 'space-between',
                   paddingBottom: '14px',
                   marginBottom: '20px',
-                  borderBottom: '1px solid #1b1b1b',
                 }}
               >
                 <span
@@ -662,8 +550,8 @@ export default function StaffProfile({
                     width: '32px',
                     height: '32px',
                     borderRadius: '50%',
-                    backgroundColor: '#141414',
-                    border: '1px solid #282828',
+                    backgroundColor: 'transparent',
+                    border: 'none',
                     color: '#ffffff',
                     display: 'flex',
                     alignItems: 'center',
@@ -695,6 +583,7 @@ export default function StaffProfile({
                   fontSize: '12px',
                   color: '#777777',
                   lineHeight: 1.5,
+                  overflowWrap: 'anywhere',
                 }}
               >
                 Verify your current password before setting a new one.
@@ -760,7 +649,6 @@ export default function StaffProfile({
               style={{
                 paddingTop: '20px',
                 marginTop: '28px',
-                borderTop: '1px solid #1b1b1b',
               }}
             >
               <button
@@ -771,7 +659,7 @@ export default function StaffProfile({
                   padding: '12px',
                   borderRadius: '8px',
                   backgroundColor: 'rgba(255, 77, 77, 0.08)',
-                  border: '1px solid rgba(255, 77, 77, 0.28)',
+                  border: 'none',
                   color: '#ff5c5c',
                   fontSize: '11px',
                   fontWeight: 700,
