@@ -133,6 +133,7 @@ export const AdminDashboard: React.FC = () => {
 
   const reminderTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const shouldShowEntryRef = useRef<boolean>(initialShouldShowReminder);
+  const savedScrollYRef = useRef<number>(0);
 
   const handleTabChange = (tab: TabType) => {
     setActiveTab(tab);
@@ -171,23 +172,43 @@ export const AdminDashboard: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (typeof document === 'undefined') return;
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
 
+    const isMobile = window.innerWidth < 768;
     const { body, documentElement } = document;
-    const prevBodyOverflow = body.style.overflow;
-    const prevHtmlOverflow = documentElement.style.overflow;
 
-    if (menuOpen && window.innerWidth < 768) {
+    if (menuOpen && isMobile) {
+      savedScrollYRef.current = window.scrollY || window.pageYOffset || 0;
+      body.style.position = 'fixed';
+      body.style.top = `-${savedScrollYRef.current}px`;
+      body.style.left = '0';
+      body.style.right = '0';
+      body.style.width = '100%';
       body.style.overflow = 'hidden';
       documentElement.style.overflow = 'hidden';
     } else {
-      body.style.overflow = prevBodyOverflow || '';
-      documentElement.style.overflow = prevHtmlOverflow || '';
+      const restoreY = savedScrollYRef.current;
+      body.style.position = '';
+      body.style.top = '';
+      body.style.left = '';
+      body.style.right = '';
+      body.style.width = '';
+      body.style.overflow = '';
+      documentElement.style.overflow = '';
+      if (restoreY > 0) {
+        window.scrollTo(0, restoreY);
+        savedScrollYRef.current = 0;
+      }
     }
 
     return () => {
-      body.style.overflow = prevBodyOverflow || '';
-      documentElement.style.overflow = prevHtmlOverflow || '';
+      body.style.position = '';
+      body.style.top = '';
+      body.style.left = '';
+      body.style.right = '';
+      body.style.width = '';
+      body.style.overflow = '';
+      documentElement.style.overflow = '';
     };
   }, [menuOpen]);
 
