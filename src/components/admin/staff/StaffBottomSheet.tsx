@@ -433,6 +433,22 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
     }
   };
 
+  const minimalFieldStyle: React.CSSProperties = {
+    width: '100%',
+    backgroundColor: 'transparent',
+    border: 'none',
+    borderBottom: '1px solid #262626',
+    borderRadius: '0',
+    padding: '8px 0',
+    color: '#ffffff',
+    fontSize: '13px',
+    fontWeight: 600,
+    fontFamily: 'monospace, sans-serif',
+    outline: 'none',
+    boxSizing: 'border-box',
+    overflowWrap: 'anywhere',
+  };
+
   return (
     <>
       {toastMsg && (
@@ -470,7 +486,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
               <div style={{ fontSize: '13px', fontWeight: '800', color: '#ffffff', fontFamily: 'monospace', letterSpacing: '1px' }}>
                 SECURITY CONFIRMATION
               </div>
-              <div style={{ fontSize: '11px', color: '#a1a1aa', fontFamily: 'monospace', marginTop: '6px', lineHeight: '1.4' }}>
+              <div style={{ fontSize: '11px', color: '#a1a1aa', fontFamily: 'monospace', marginTop: '6px', lineHeight: '1.4', overflowWrap: 'anywhere' }}>
                 Type <span style={{ color: '#ef4444', fontWeight: 'bold' }}>CONFIRM</span> to process changes for <strong style={{ color: '#fff' }}>{staff.name}</strong>.
               </div>
             </div>
@@ -526,42 +542,40 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
           style={{
             width: '100%',
             maxWidth: '540px',
-            backgroundColor: '#09090b',
-            border: '1px solid #27272a',
-            borderBottom: 'none',
+            backgroundColor: '#050505',
+            borderTop: '1px solid #1f1f23',
             borderRadius: '20px 20px 0 0',
-            padding: currentView === 'activity_logs' ? '0' : '20px 20px 32px 20px',
+            padding: currentView === 'activity_logs' ? '0' : '24px 20px 44px 20px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '14px',
-            maxHeight: '85vh',
+            gap: '24px',
+            maxHeight: '88dvh',
             overflowY: 'auto',
             boxSizing: 'border-box',
           }}
         >
           {currentView === 'avatar_manage' ? (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', padding: '10px 0 10px 0', width: '100%' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '18px', padding: '8px 0', width: '100%' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
-                <span style={{ fontSize: '11px', fontWeight: 'bold', color: '#71717a', fontFamily: 'monospace', letterSpacing: '1px', textTransform: 'uppercase' }}>
+                <span style={{ fontSize: '11px', fontWeight: 700, color: '#a1a1aa', fontFamily: 'monospace', letterSpacing: '1.2px', textTransform: 'uppercase' }}>
                   MEDIA PREVIEW
                 </span>
                 <button
                   type="button"
                   onClick={() => setCurrentView('main')}
-                  style={{ backgroundColor: '#18181b', border: '1px solid #27272a', color: '#d4d4d8', borderRadius: '50%', width: '30px', height: '30px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                  style={{ backgroundColor: 'transparent', border: 'none', color: '#ffffff', width: '32px', height: '32px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
                 >
-                  <CloseIcon style={{ width: '12px', height: '12px' }} />
+                  <CloseIcon width={14} height={14} stroke="#ffffff" />
                 </button>
               </div>
 
               <div
                 style={{
-                  width: '130px',
-                  height: '130px',
+                  width: '124px',
+                  height: '124px',
                   borderRadius: '50%',
                   overflow: 'hidden',
-                  border: '2px solid #27272a',
-                  backgroundColor: '#121215',
+                  backgroundColor: '#141414',
                   flexShrink: 0,
                 }}
               >
@@ -569,7 +583,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                   <img
                     src={staff.avatar_url}
                     alt={staff.name}
-                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                   />
                 ) : (
                   <div
@@ -577,7 +591,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                       width: '100%',
                       height: '100%',
                       color: '#ffffff',
-                      fontSize: '36px',
+                      fontSize: '34px',
                       fontWeight: 'bold',
                       display: 'flex',
                       alignItems: 'center',
@@ -591,47 +605,45 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
               </div>
 
               {isSuperAdmin && (
-                <div style={{ width: '100%', maxWidth: '340px', display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '4px' }}>
-                  <textarea
-                    rows={2}
-                    value={avatarReason}
-                    onChange={(e) => setAvatarReason(e.target.value)}
-                    placeholder="Reason for photo change/deletion (Required)..."
-                    style={{
-                      width: '100%',
-                      backgroundColor: '#121215',
-                      border: '1px solid #27272a',
-                      borderRadius: '8px',
-                      padding: '8px 12px',
-                      color: '#a1a1aa',
-                      fontSize: '11px',
-                      fontFamily: 'monospace',
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                      resize: 'none',
-                      lineHeight: '1.4',
-                    }}
-                  />
+                <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <span style={{ fontSize: '10px', color: '#777777', fontFamily: 'monospace', letterSpacing: '1px', textTransform: 'uppercase' }}>
+                      REASON FOR CHANGE (REQUIRED)
+                    </span>
+                    <textarea
+                      rows={2}
+                      value={avatarReason}
+                      onChange={(e) => setAvatarReason(e.target.value)}
+                      placeholder="Enter reason for photo update or removal..."
+                      style={{
+                        ...minimalFieldStyle,
+                        fontWeight: 400,
+                        color: '#d4d4d8',
+                        resize: 'none',
+                        lineHeight: 1.45,
+                      }}
+                    />
+                  </div>
 
-                  <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
+                  <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
                     <button
                       type="button"
                       disabled={uploadingAvatar}
                       onClick={triggerSelectImage}
                       style={{
-                        backgroundColor: '#18181b',
-                        color: '#38bdf8',
-                        border: '1px solid #27272a',
-                        borderRadius: '20px',
-                        padding: '8px 22px',
+                        backgroundColor: '#ffffff',
+                        color: '#000000',
+                        border: 'none',
+                        borderRadius: '999px',
+                        padding: '9px 20px',
                         fontSize: '11px',
-                        fontWeight: '700',
+                        fontWeight: 700,
                         fontFamily: 'monospace',
                         cursor: 'pointer',
-                        letterSpacing: '0.8px',
+                        letterSpacing: '0.6px',
                       }}
                     >
-                      {uploadingAvatar ? 'UPLOADING...' : 'EDIT'}
+                      {uploadingAvatar ? 'UPLOADING...' : 'EDIT PHOTO'}
                     </button>
 
                     {staff.avatar_url && (
@@ -639,19 +651,18 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                         type="button"
                         onClick={triggerDeleteAvatar}
                         style={{
-                          backgroundColor: '#18181b',
+                          backgroundColor: 'transparent',
                           color: '#ef4444',
-                          border: '1px solid #27272a',
-                          borderRadius: '20px',
-                          padding: '8px 22px',
+                          border: 'none',
+                          padding: '9px 8px',
                           fontSize: '11px',
-                          fontWeight: '700',
+                          fontWeight: 700,
                           fontFamily: 'monospace',
                           cursor: 'pointer',
-                          letterSpacing: '0.8px',
+                          letterSpacing: '0.6px',
                         }}
                       >
-                        DELETE
+                        REMOVE PHOTO
                       </button>
                     )}
                   </div>
@@ -664,52 +675,45 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                 style={{
                   backgroundColor: 'transparent',
                   border: 'none',
-                  color: '#71717a',
-                  fontSize: '10px',
+                  color: '#777777',
+                  fontSize: '11px',
                   fontFamily: 'monospace',
                   cursor: 'pointer',
-                  marginTop: '2px',
+                  alignSelf: 'flex-start',
+                  padding: 0,
                 }}
               >
-                BACK TO PROFILE
+                ← BACK TO DETAILS
               </button>
             </div>
           ) : currentView === 'activity_logs' ? (
-            <div style={{ display: 'flex', flexDirection: 'column', height: '100%', padding: '20px', boxSizing: 'border-box' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', height: '100%', padding: '22px 20px 36px 20px', boxSizing: 'border-box', gap: '18px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <HistoryIcon style={{ width: '18px', height: '18px', color: '#38bdf8' }} />
-                  <span style={{ fontSize: '13px', fontWeight: 'bold', color: '#ffffff', fontFamily: 'monospace' }}>
-                    Activity & Audit Logs
+                  <HistoryIcon style={{ width: '16px', height: '16px', color: '#38bdf8' }} />
+                  <span style={{ fontSize: '12px', fontWeight: 700, color: '#ffffff', fontFamily: 'monospace', letterSpacing: '1px', textTransform: 'uppercase' }}>
+                    ACTIVITY & AUDIT LOGS
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setCurrentView('main')}
-                  style={{ backgroundColor: '#18181b', border: '1px solid #27272a', color: '#d4d4d8', borderRadius: '50%', width: '32px', height: '32px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                  style={{ backgroundColor: 'transparent', border: 'none', color: '#ffffff', width: '32px', height: '32px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
                 >
-                  <CloseIcon style={{ width: '14px', height: '14px' }} />
+                  <CloseIcon width={14} height={14} stroke="#ffffff" />
                 </button>
               </div>
 
               {loadingLogs ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {[1, 2, 3].map((n) => (
-                    <div key={n} style={{ backgroundColor: '#121215', border: '1px solid #27272a', borderRadius: '12px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px', opacity: 0.6 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <div style={{ width: '120px', height: '12px', backgroundColor: '#27272a', borderRadius: '4px' }} />
-                        <div style={{ width: '80px', height: '10px', backgroundColor: '#27272a', borderRadius: '4px' }} />
-                      </div>
-                      <div style={{ width: '180px', height: '12px', backgroundColor: '#27272a', borderRadius: '4px', marginTop: '4px' }} />
-                    </div>
-                  ))}
+                <div style={{ fontSize: '11px', color: '#71717a', padding: '24px 0', fontFamily: 'monospace' }}>
+                  LOADING AUDIT LOGS...
                 </div>
               ) : logs.length === 0 ? (
-                <div style={{ fontSize: '11px', color: '#71717a', textAlign: 'center', padding: '40px', fontFamily: 'monospace', backgroundColor: '#121215', border: '1px solid #27272a', borderRadius: '12px' }}>
+                <div style={{ fontSize: '11px', color: '#71717a', padding: '28px 0', fontFamily: 'monospace' }}>
                   No audit history found.
                 </div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', overflowY: 'auto', maxHeight: '55vh' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', overflowY: 'auto', maxHeight: '58dvh' }}>
                   {logs.map((log) => {
                     const fetchedAdmin = adminProfiles[log.performed_by];
                     const adminName = fetchedAdmin?.name || log.metadata?.admin_name || 'Admin User';
@@ -736,21 +740,22 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                     }
 
                     return (
-                      <div key={log.id} style={{ backgroundColor: '#121215', border: '1px solid #27272a', borderRadius: '12px', padding: '14px', fontSize: '11px', fontFamily: 'monospace', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', borderBottom: '1px solid #1a1a1e', paddingBottom: '4px' }}>
-                          <span style={{ color: '#71717a', fontSize: '10px' }}>
+                      <div key={log.id} style={{ borderBottom: '1px solid #18181b', paddingBottom: '16px', fontSize: '11px', fontFamily: 'monospace', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span style={{ color: '#777777', fontSize: '10px', textTransform: 'uppercase' }}>{log.action_type || 'UPDATE'}</span>
+                          <span style={{ color: '#777777', fontSize: '10px' }}>
                             {new Date(log.created_at).toLocaleString()}
                           </span>
                         </div>
 
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                           {changeItems.map((item, idx) => (
-                            <div key={idx} style={{ color: '#d4d4d8', fontSize: '12px', lineHeight: '1.4' }}>
-                              <span style={{ color: '#a1a1aa' }}>{item.label} : </span>
+                            <div key={idx} style={{ color: '#d4d4d8', fontSize: '12px', lineHeight: 1.45, overflowWrap: 'anywhere' }}>
+                              <span style={{ color: '#a1a1aa' }}>{item.label}: </span>
                               <span style={{ color: '#ef4444' }}>
                                 {item.oldVal.startsWith('http') ? '[Previous Image]' : item.oldVal}
                               </span>
-                              <span style={{ color: '#71717a', margin: '0 6px' }}>→</span>
+                              <span style={{ color: '#777777', margin: '0 6px' }}>→</span>
                               <span style={{ color: '#22c55e' }}>
                                 {item.newVal.startsWith('http') ? '[Image Updated]' : item.newVal}
                               </span>
@@ -759,21 +764,22 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                         </div>
 
                         {log.reason && (
-                          <div style={{ color: '#a1a1aa', fontSize: '11px', fontStyle: 'italic', backgroundColor: '#09090b', padding: '6px 10px', borderRadius: '6px', border: '1px solid #1f1f23', lineHeight: '1.4' }}>
-                            Reason: {log.reason}
+                          <div style={{ color: '#a1a1aa', fontSize: '11px', lineHeight: 1.45, overflowWrap: 'anywhere' }}>
+                            <span style={{ color: '#777777' }}>Reason: </span>
+                            {log.reason}
                           </div>
                         )}
 
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', borderTop: '1px solid #1f1f23', paddingTop: '8px', marginTop: '2px', color: '#a1a1aa' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', color: '#a1a1aa', overflowWrap: 'anywhere' }}>
                           <div style={{ fontSize: '11px' }}>
-                            <span style={{ color: '#71717a' }}>By: </span>
+                            <span style={{ color: '#777777' }}>By: </span>
                             <strong style={{ color: '#ffffff' }}>{adminName}</strong>
                           </div>
                           <div style={{ fontSize: '10px', color: '#38bdf8' }}>
                             {adminDesignation ? `${adminDesignation} • ${adminRole}` : adminRole}
                           </div>
                           {adminEmail && (
-                            <div style={{ fontSize: '10px', color: '#71717a' }}>
+                            <div style={{ fontSize: '10px', color: '#777777' }}>
                               {adminEmail}
                             </div>
                           )}
@@ -786,36 +792,37 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
             </div>
           ) : (
             <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: 0 }}>
+              {/* Header: Avatar Left + Name & Email Right + Close Button */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: 1, minWidth: 0 }}>
                   <div
                     onClick={() => setCurrentView('avatar_manage')}
                     style={{ cursor: 'pointer', flexShrink: 0 }}
-                    title="Click to view/edit image"
+                    title="Click to view or manage photo"
                   >
                     {staff.avatar_url ? (
                       <img
                         src={staff.avatar_url}
                         alt={staff.name}
-                        style={{ width: '42px', height: '42px', borderRadius: '50%', objectFit: 'cover', border: '1px solid #3f3f46' }}
+                        style={{ width: '56px', height: '56px', borderRadius: '50%', objectFit: 'cover', display: 'block' }}
                       />
                     ) : (
                       <div
-                        style={{ width: '42px', height: '42px', borderRadius: '50%', backgroundColor: '#18181b', border: '1px solid #3f3f46', color: '#f4f4f5', fontSize: '13px', fontWeight: 'bold', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'monospace' }}
+                        style={{ width: '56px', height: '56px', borderRadius: '50%', backgroundColor: '#141414', color: '#f4f4f5', fontSize: '15px', fontWeight: 'bold', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'monospace' }}
                       >
                         {getInitials(staff.name)}
                       </div>
                     )}
                   </div>
 
-                  <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
-                    <div style={{ fontSize: '15px', fontWeight: '700', color: '#ffffff', lineHeight: '1.2', wordBreak: 'break-word', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                      <span style={{ wordBreak: 'break-word' }}>{staff.name}</span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: '17px', fontWeight: 700, color: '#ffffff', lineHeight: 1.3, overflowWrap: 'anywhere', wordBreak: 'break-word', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span>{staff.name}</span>
                       {isSelf && (
-                        <span style={{ fontSize: '9px', backgroundColor: '#27272a', color: '#38bdf8', padding: '2px 6px', borderRadius: '4px', fontFamily: 'monospace', flexShrink: 0 }}>YOU</span>
+                        <span style={{ fontSize: '9px', color: '#38bdf8', fontFamily: 'monospace', letterSpacing: '0.8px' }}>YOU</span>
                       )}
                     </div>
-                    <div style={{ fontSize: '11px', color: '#a1a1aa', fontFamily: 'monospace', marginTop: '3px', wordBreak: 'break-all', overflowWrap: 'anywhere' }}>
+                    <div style={{ fontSize: '12px', color: '#a1a1aa', fontFamily: 'monospace', marginTop: '3px', lineHeight: 1.4, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
                       {staff.email}
                     </div>
                   </div>
@@ -824,200 +831,160 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  style={{ backgroundColor: '#18181b', border: '1px solid #27272a', color: '#d4d4d8', borderRadius: '50%', width: '32px', height: '32px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                  aria-label="Close staff configuration"
+                  style={{ backgroundColor: 'transparent', border: 'none', color: '#ffffff', width: '34px', height: '34px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
                 >
-                  <CloseIcon style={{ width: '14px', height: '14px' }} />
+                  <CloseIcon width={15} height={15} stroke="#ffffff" />
                 </button>
               </div>
 
-              <div style={{ backgroundColor: '#121215', border: '1px solid #27272a', borderRadius: '12px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              {/* Minimal Vertical Configuration Sheet (Boxless / Full-Width) */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '10px', fontWeight: 'bold', color: '#71717a', fontFamily: 'monospace', letterSpacing: '0.8px', textTransform: 'uppercase' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 700, color: '#e5e5e5', fontFamily: 'monospace', letterSpacing: '1.2px', textTransform: 'uppercase' }}>
                     CONFIGURATION
                   </span>
 
-                  <button
-                    type="button"
-                    onClick={triggerSaveDetails}
-                    disabled={isSaving || !hasChanges}
+                  {hasChanges && (
+                    <button
+                      type="button"
+                      onClick={triggerSaveDetails}
+                      disabled={isSaving}
+                      style={{
+                        backgroundColor: '#ffffff',
+                        color: '#000000',
+                        border: 'none',
+                        borderRadius: '999px',
+                        padding: '6px 16px',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        fontFamily: 'monospace',
+                        cursor: isSaving ? 'not-allowed' : 'pointer',
+                        letterSpacing: '0.6px',
+                      }}
+                    >
+                      {isSaving ? 'SAVING...' : 'SAVE'}
+                    </button>
+                  )}
+                </div>
+
+                {/* NAME */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+                  <span style={{ fontSize: '10px', color: '#777777', fontFamily: 'monospace', letterSpacing: '1px', textTransform: 'uppercase' }}>
+                    NAME
+                  </span>
+                  <input
+                    type="text"
+                    value={nameInput}
+                    onChange={(e) => setNameInput(e.target.value)}
+                    readOnly={!isSuperAdmin}
+                    placeholder={staff.name || 'Enter full name'}
                     style={{
-                      backgroundColor: '#ffffff',
-                      color: '#000000',
-                      border: 'none',
-                      borderRadius: '20px',
-                      padding: '4px 14px',
-                      fontSize: '10px',
-                      fontWeight: '700',
-                      fontFamily: 'monospace',
-                      cursor: isSaving ? 'not-allowed' : 'pointer',
-                      opacity: hasChanges ? 1 : 0,
-                      visibility: hasChanges ? 'visible' : 'hidden',
-                      transition: 'opacity 0.2s ease',
+                      ...minimalFieldStyle,
+                      color: isSuperAdmin ? '#ffffff' : '#777777',
                     }}
-                  >
-                    {isSaving ? 'SAVING...' : 'SAVE'}
-                  </button>
+                  />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <span style={{ fontSize: '9px', color: '#71717a', fontFamily: 'monospace', textTransform: 'uppercase' }}>Name</span>
-                    <input
-                      type="text"
-                      value={nameInput}
-                      onChange={(e) => setNameInput(e.target.value)}
-                      readOnly={!isSuperAdmin}
-                      placeholder={staff.name || 'e.g. Md Toha Ali'}
-                      style={{
-                        width: '100%',
-                        backgroundColor: 'transparent',
-                        border: 'none',
-                        borderBottom: '1px solid #3f3f46',
-                        borderRadius: '0',
-                        padding: '6px 0',
-                        color: isSuperAdmin ? '#ffffff' : '#71717a',
-                        fontSize: '13px',
-                        fontWeight: 'bold',
-                        fontFamily: 'monospace',
-                        outline: 'none',
-                        boxSizing: 'border-box',
-                      }}
-                    />
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <span style={{ fontSize: '9px', color: '#71717a', fontFamily: 'monospace', textTransform: 'uppercase' }}>Email</span>
-                    <input
-                      type="email"
-                      value={emailInput}
-                      onChange={(e) => setEmailInput(e.target.value)}
-                      readOnly={!isSuperAdmin}
-                      placeholder={staff.email || 'name@company.com'}
-                      style={{
-                        width: '100%',
-                        backgroundColor: 'transparent',
-                        border: 'none',
-                        borderBottom: '1px solid #3f3f46',
-                        borderRadius: '0',
-                        padding: '6px 0',
-                        color: isSuperAdmin ? '#ffffff' : '#71717a',
-                        fontSize: '13px',
-                        fontWeight: 'bold',
-                        fontFamily: 'monospace',
-                        outline: 'none',
-                        boxSizing: 'border-box',
-                      }}
-                    />
-                  </div>
+                {/* EMAIL */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+                  <span style={{ fontSize: '10px', color: '#777777', fontFamily: 'monospace', letterSpacing: '1px', textTransform: 'uppercase' }}>
+                    EMAIL
+                  </span>
+                  <input
+                    type="email"
+                    value={emailInput}
+                    onChange={(e) => setEmailInput(e.target.value)}
+                    readOnly={!isSuperAdmin}
+                    placeholder={staff.email || 'name@company.com'}
+                    style={{
+                      ...minimalFieldStyle,
+                      color: isSuperAdmin ? '#ffffff' : '#777777',
+                    }}
+                  />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <span style={{ fontSize: '9px', color: '#71717a', fontFamily: 'monospace', textTransform: 'uppercase' }}>Designation</span>
-                    <input
-                      type="text"
-                      value={designationInput}
-                      onChange={(e) => setDesignationInput(e.target.value)}
-                      placeholder={staff.designation || 'e.g. CEO'}
-                      style={{
-                        width: '100%',
-                        backgroundColor: 'transparent',
-                        border: 'none',
-                        borderBottom: '1px solid #3f3f46',
-                        borderRadius: '0',
-                        padding: '6px 0',
-                        color: '#ffffff',
-                        fontSize: '13px',
-                        fontWeight: 'bold',
-                        fontFamily: 'monospace',
-                        outline: 'none',
-                        boxSizing: 'border-box',
-                      }}
-                    />
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <span style={{ fontSize: '9px', color: '#71717a', fontFamily: 'monospace', textTransform: 'uppercase' }}>Role</span>
-                    <input
-                      type="text"
-                      value={roleInput}
-                      onChange={(e) => setRoleInput(e.target.value)}
-                      placeholder={staff.role || 'STAFF'}
-                      style={{
-                        width: '100%',
-                        backgroundColor: 'transparent',
-                        border: 'none',
-                        borderBottom: '1px solid #3f3f46',
-                        borderRadius: '0',
-                        padding: '6px 0',
-                        color: '#ffffff',
-                        fontSize: '13px',
-                        fontWeight: 'bold',
-                        fontFamily: 'monospace',
-                        outline: 'none',
-                        boxSizing: 'border-box',
-                      }}
-                    />
-                  </div>
+                {/* DESIGNATION */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+                  <span style={{ fontSize: '10px', color: '#777777', fontFamily: 'monospace', letterSpacing: '1px', textTransform: 'uppercase' }}>
+                    DESIGNATION
+                  </span>
+                  <input
+                    type="text"
+                    value={designationInput}
+                    onChange={(e) => setDesignationInput(e.target.value)}
+                    placeholder={staff.designation || 'e.g. CEO'}
+                    style={minimalFieldStyle}
+                  />
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '4px' }}>
+                {/* ROLE */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+                  <span style={{ fontSize: '10px', color: '#777777', fontFamily: 'monospace', letterSpacing: '1px', textTransform: 'uppercase' }}>
+                    ROLE
+                  </span>
+                  <input
+                    type="text"
+                    value={roleInput}
+                    onChange={(e) => setRoleInput(e.target.value)}
+                    placeholder={staff.role || 'STAFF'}
+                    style={minimalFieldStyle}
+                  />
+                </div>
+
+                {/* REASON FOR CHANGE */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+                  <span style={{ fontSize: '10px', color: '#777777', fontFamily: 'monospace', letterSpacing: '1px', textTransform: 'uppercase' }}>
+                    REASON FOR CHANGE (REQUIRED)
+                  </span>
                   <textarea
                     rows={2}
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
-                    placeholder="Reason for change (Required)..."
+                    placeholder="Write reason for updating details or access..."
                     style={{
-                      width: '100%',
-                      backgroundColor: 'transparent',
-                      border: 'none',
-                      borderBottom: '1px solid #27272a',
-                      borderRadius: '0',
-                      padding: '6px 0',
-                      color: '#a1a1aa',
-                      fontSize: '11px',
-                      fontFamily: 'monospace',
-                      outline: 'none',
-                      boxSizing: 'border-box',
+                      ...minimalFieldStyle,
+                      fontWeight: 400,
+                      color: '#d4d4d8',
                       resize: 'none',
-                      lineHeight: '1.4',
+                      lineHeight: 1.45,
                     }}
                   />
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setCurrentView('activity_logs');
-                  fetchAuditLogs();
-                }}
-                style={{ backgroundColor: '#121215', border: '1px solid #27272a', borderRadius: '12px', padding: '14px 16px', color: '#ffffff', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', textAlign: 'left' }}
-              >
-                <HistoryIcon style={{ width: '16px', height: '16px', color: '#38bdf8' }} />
-                <span style={{ fontWeight: '600', fontSize: '12px' }}>Activity & Audit Logs</span>
-              </button>
+              {/* Minimal Boxless Actions */}
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '18px', paddingTop: '4px' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCurrentView('activity_logs');
+                    fetchAuditLogs();
+                  }}
+                  style={{ backgroundColor: 'transparent', border: 'none', padding: 0, color: '#e5e5e5', fontSize: '13px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer', textAlign: 'left' }}
+                >
+                  <HistoryIcon style={{ width: '15px', height: '15px', color: '#38bdf8' }} />
+                  <span>Activity & Audit Logs</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={triggerToggleStatus}
-                disabled={isSaving}
-                style={{
-                  backgroundColor: '#121215',
-                  border: isActive ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid rgba(34, 197, 94, 0.3)',
-                  borderRadius: '12px',
-                  padding: '14px 16px',
-                  color: isActive ? '#ef4444' : '#22c55e',
-                  fontSize: '12px',
-                  fontWeight: '600',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: isSaving ? 'not-allowed' : 'pointer',
-                }}
-              >
-                {isActive ? 'Revoke Staff Access' : 'Activate Staff Access'}
-              </button>
+                <button
+                  type="button"
+                  onClick={triggerToggleStatus}
+                  disabled={isSaving}
+                  style={{
+                    backgroundColor: 'transparent',
+                    border: 'none',
+                    padding: 0,
+                    color: isActive ? '#ef4444' : '#22c55e',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    cursor: isSaving ? 'not-allowed' : 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  {isActive ? 'Revoke Staff Access' : 'Activate Staff Access'}
+                </button>
+              </div>
             </>
           )}
         </div>
