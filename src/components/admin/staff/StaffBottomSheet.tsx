@@ -33,6 +33,8 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
 }) => {
   const [currentView, setCurrentView] = useState<'main' | 'avatar_manage' | 'activity_logs'>('main');
 
+  const [nameInput, setNameInput] = useState<string>('');
+  const [emailInput, setEmailInput] = useState<string>('');
   const [designationInput, setDesignationInput] = useState<string>('');
   const [roleInput, setRoleInput] = useState<string>('');
   const [reason, setReason] = useState<string>('');
@@ -80,13 +82,21 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
   const isSuperAdmin = currentUserRole === 'ADMIN' || currentUserRole === 'SUPER_ADMIN';
   const isSelf = currentAdminId === staff.id;
 
+  const finalName = nameInput.trim() !== '' ? nameInput.trim() : (staff.name || '');
+  const finalEmail = emailInput.trim() !== '' ? emailInput.trim().toLowerCase() : (staff.email || '').toLowerCase();
   const finalDesignation = designationInput.trim() !== '' ? designationInput.trim() : (staff.designation || '');
   const finalRole = roleInput.trim() !== '' ? roleInput.toUpperCase().trim() : staff.role;
 
-  const hasChanges = (staff.designation || '') !== finalDesignation || staff.role !== finalRole;
+  const hasChanges =
+    (isSuperAdmin && (staff.name || '') !== finalName) ||
+    (isSuperAdmin && (staff.email || '').toLowerCase() !== finalEmail) ||
+    (staff.designation || '') !== finalDesignation ||
+    staff.role !== finalRole;
 
   useEffect(() => {
     setCurrentView('main');
+    setNameInput('');
+    setEmailInput('');
     setDesignationInput('');
     setRoleInput('');
     setReason('');
@@ -219,6 +229,27 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
   const triggerSaveDetails = () => {
     if (!hasChanges) return;
 
+    const isNameChanged = (staff.name || '') !== finalName;
+    const isEmailChanged = (staff.email || '').toLowerCase() !== finalEmail;
+
+    if ((isNameChanged || isEmailChanged) && !isSuperAdmin) {
+      setToastMsg({ text: 'Only authorized admins can change name or email.', type: 'error' });
+      return;
+    }
+
+    if (isNameChanged && !finalName) {
+      setToastMsg({ text: 'Staff name cannot be empty.', type: 'error' });
+      return;
+    }
+
+    if (isEmailChanged) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(finalEmail)) {
+        setToastMsg({ text: 'Please enter a valid email address.', type: 'error' });
+        return;
+      }
+    }
+
     if (!reason.trim()) {
       setToastMsg({ text: 'Please provide a reason for the change!', type: 'error' });
       return;
@@ -255,10 +286,31 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
 
     try {
       if (pendingAction === 'UPDATE_DETAILS') {
+        const isNameChanged = isSuperAdmin && (staff.name || '') !== finalName;
+        const isEmailChanged = isSuperAdmin && (staff.email || '').toLowerCase() !== finalEmail;
         const isDesignationChanged = (staff.designation || '') !== finalDesignation;
         const isRoleChanged = staff.role !== finalRole;
 
+        if (isEmailChanged) {
+          const { data: existingEmailProfile, error: checkError } = await supabase
+            .from('profiles')
+            .select('id')
+            .eq('email', finalEmail)
+            .neq('id', staff.id)
+            .maybeSingle();
+
+          if (checkError) throw checkError;
+
+          if (existingEmailProfile?.id) {
+            setToastMsg({ text: 'This email is already assigned to another account.', type: 'error' });
+            setIsSaving(false);
+            return;
+          }
+        }
+
         const updateData: any = { updated_at: now };
+        if (isNameChanged) updateData.name = finalName;
+        if (isEmailChanged) updateData.email = finalEmail;
         if (isDesignationChanged) updateData.designation = finalDesignation || null;
         if (isRoleChanged) {
           updateData.role = finalRole;
@@ -273,6 +325,20 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
         if (error) throw error;
 
         const changesObject: Record<string, { old: string; new: string }> = {};
+
+        if (isNameChanged) {
+          changesObject.Name = {
+            old: staff.name || 'None',
+            new: finalName,
+          };
+        }
+
+        if (isEmailChanged) {
+          changesObject.Email = {
+            old: staff.email || 'None',
+            new: finalEmail,
+          };
+        }
 
         if (isDesignationChanged) {
           changesObject.Designation = {
@@ -353,6 +419,8 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
       setShowConfirmModal(false);
       setPendingAction(null);
       setReason('');
+      setNameInput('');
+      setEmailInput('');
       setDesignationInput('');
       setRoleInput('');
       setConfirmText('');
@@ -789,6 +857,58 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                   >
                     {isSaving ? 'SAVING...' : 'SAVE'}
                   </button>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <span style={{ fontSize: '9px', color: '#71717a', fontFamily: 'monospace', textTransform: 'uppercase' }}>Name</span>
+                    <input
+                      type="text"
+                      value={nameInput}
+                      onChange={(e) => setNameInput(e.target.value)}
+                      readOnly={!isSuperAdmin}
+                      placeholder={staff.name || 'e.g. Md Toha Ali'}
+                      style={{
+                        width: '100%',
+                        backgroundColor: 'transparent',
+                        border: 'none',
+                        borderBottom: '1px solid #3f3f46',
+                        borderRadius: '0',
+                        padding: '6px 0',
+                        color: isSuperAdmin ? '#ffffff' : '#71717a',
+                        fontSize: '13px',
+                        fontWeight: 'bold',
+                        fontFamily: 'monospace',
+                        outline: 'none',
+                        boxSizing: 'border-box',
+                      }}
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <span style={{ fontSize: '9px', color: '#71717a', fontFamily: 'monospace', textTransform: 'uppercase' }}>Email</span>
+                    <input
+                      type="email"
+                      value={emailInput}
+                      onChange={(e) => setEmailInput(e.target.value)}
+                      readOnly={!isSuperAdmin}
+                      placeholder={staff.email || 'name@company.com'}
+                      style={{
+                        width: '100%',
+                        backgroundColor: 'transparent',
+                        border: 'none',
+                        borderBottom: '1px solid #3f3f46',
+                        borderRadius: '0',
+                        padding: '6px 0',
+                        color: isSuperAdmin ? '#ffffff' : '#71717a',
+                        fontSize: '13px',
+                        fontWeight: 'bold',
+                        fontFamily: 'monospace',
+                        outline: 'none',
+                        boxSizing: 'border-box',
+                      }}
+                    />
+                  </div>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
