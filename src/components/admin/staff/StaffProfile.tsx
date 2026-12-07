@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/supabaseClient';
-import { CloseIcon, SettingsIcon } from '@/components/icons';
+import { CloseIcon } from '@/components/icons';
 
 interface StaffProfileProps {
   isOpen: boolean;
@@ -14,7 +14,7 @@ export default function StaffProfile({
   onClose,
   profile,
 }: StaffProfileProps) {
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isPasswordExpanded, setIsPasswordExpanded] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -31,7 +31,7 @@ export default function StaffProfile({
 
   useEffect(() => {
     if (!isOpen) {
-      setIsSettingsOpen(false);
+      setIsPasswordExpanded(false);
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
@@ -42,16 +42,12 @@ export default function StaffProfile({
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (isSettingsOpen) {
-          setIsSettingsOpen(false);
-        } else {
-          onClose();
-        }
+        onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isSettingsOpen, onClose]);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -149,6 +145,7 @@ export default function StaffProfile({
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setIsPasswordExpanded(false);
     } catch (err: any) {
       showToast(err?.message || 'Failed to update password.', 'error');
     } finally {
@@ -173,23 +170,12 @@ export default function StaffProfile({
       ? '#ffbb00'
       : '#ff4d4d';
 
-  const headerTitleStyle: React.CSSProperties = {
-    fontSize: '13px',
-    fontWeight: 700,
-    lineHeight: '20px',
-    letterSpacing: '1.5px',
-    textTransform: 'uppercase',
-    color: '#ffffff',
-    fontFamily: 'monospace, sans-serif',
-    whiteSpace: 'nowrap',
-  };
-
   const underlineInputStyle: React.CSSProperties = {
     width: '100%',
-    padding: '12px 2px',
+    padding: '11px 0',
     backgroundColor: 'transparent',
     border: 'none',
-    borderBottom: '1px solid #2e2e2e',
+    borderBottom: '1px solid #262626',
     color: '#ffffff',
     fontSize: '13px',
     borderRadius: 0,
@@ -264,7 +250,7 @@ export default function StaffProfile({
         </div>
       )}
 
-      {/* Top Header */}
+      {/* Top Header: Only Staff Profile & Close Icon */}
       <div
         style={{
           position: 'sticky',
@@ -280,267 +266,269 @@ export default function StaffProfile({
           justifyContent: 'space-between',
         }}
       >
-        <span style={headerTitleStyle}>
-          {isSettingsOpen ? 'SETTINGS' : 'STAFF PROFILE'}
+        <span
+          style={{
+            fontSize: '13px',
+            fontWeight: 700,
+            lineHeight: '20px',
+            letterSpacing: '1.5px',
+            textTransform: 'uppercase',
+            color: '#ffffff',
+            fontFamily: 'monospace, sans-serif',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          STAFF PROFILE
         </span>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <button
-            type="button"
-            onClick={() => setIsSettingsOpen((prev) => !prev)}
-            aria-label="Settings"
-            title="Settings"
-            style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '50%',
-              backgroundColor: isSettingsOpen ? '#181818' : 'transparent',
-              border: 'none',
-              color: '#ffffff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-            }}
-          >
-            <SettingsIcon
-              width={16}
-              height={16}
-              stroke={isSettingsOpen ? '#ffffff' : '#bbbbbb'}
-            />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (isSettingsOpen) {
-                setIsSettingsOpen(false);
-              } else {
-                onClose();
-              }
-            }}
-            aria-label={isSettingsOpen ? 'Back to profile' : 'Close profile'}
-            style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '50%',
-              backgroundColor: 'transparent',
-              border: 'none',
-              color: '#ffffff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-            }}
-          >
-            <CloseIcon width={16} height={16} stroke="#ffffff" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close profile"
+          style={{
+            width: '36px',
+            height: '36px',
+            borderRadius: '50%',
+            backgroundColor: 'transparent',
+            border: 'none',
+            color: '#ffffff',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+          }}
+        >
+          <CloseIcon width={16} height={16} stroke="#ffffff" />
+        </button>
       </div>
 
-      {/* Main Page Content (Borderless / Unlined Sheet Style) */}
+      {/* Main Unlined Sheet Content */}
       <div
         style={{
           maxWidth: '540px',
           margin: '0 auto',
-          padding: '28px 20px 56px 20px',
+          padding: '28px 20px 64px 20px',
           boxSizing: 'border-box',
         }}
       >
-        {!isSettingsOpen ? (
-          <>
-            {/* Avatar on Left, Name & Designation Aligned on Right */}
-            <div
+        {/* Avatar on Left, Name & Designation on Right */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '16px',
+            marginBottom: '36px',
+            minWidth: 0,
+          }}
+        >
+          <div
+            style={{
+              width: '80px',
+              height: '80px',
+              borderRadius: '50%',
+              backgroundColor: '#141414',
+              overflow: 'hidden',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '26px',
+              fontWeight: 700,
+              color: '#ffffff',
+              flexShrink: 0,
+            }}
+          >
+            {hasAvatar ? (
+              <img
+                src={profile.avatar_url}
+                alt={displayName}
+                onError={() => setImgError(true)}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  display: 'block',
+                }}
+              />
+            ) : (
+              <span>{initialChar}</span>
+            )}
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'flex-start',
+              minWidth: 0,
+              flex: 1,
+            }}
+          >
+            <h2
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '16px',
-                marginBottom: '36px',
-                minWidth: 0,
+                margin: 0,
+                fontSize: '20px',
+                lineHeight: 1.28,
+                fontWeight: 700,
+                color: '#ffffff',
+                letterSpacing: '-0.2px',
+                textAlign: 'left',
+                overflowWrap: 'anywhere',
+                wordBreak: 'break-word',
               }}
             >
-              <div
+              {displayName}
+            </h2>
+
+            {profile?.designation && (
+              <p
                 style={{
-                  width: '80px',
-                  height: '80px',
-                  borderRadius: '50%',
-                  backgroundColor: '#141414',
-                  overflow: 'hidden',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '26px',
-                  fontWeight: 700,
-                  color: '#ffffff',
-                  flexShrink: 0,
+                  margin: '5px 0 0 0',
+                  fontSize: '13px',
+                  lineHeight: 1.45,
+                  fontWeight: 500,
+                  color: '#a3a3a3',
+                  textAlign: 'left',
+                  overflowWrap: 'anywhere',
+                  wordBreak: 'break-word',
                 }}
               >
-                {hasAvatar ? (
-                  <img
-                    src={profile.avatar_url}
-                    alt={displayName}
-                    onError={() => setImgError(true)}
-                    style={{
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'cover',
-                      display: 'block',
-                    }}
-                  />
-                ) : (
-                  <span>{initialChar}</span>
-                )}
-              </div>
+                {profile.designation}
+              </p>
+            )}
+          </div>
+        </div>
 
+        {/* Account Details Sequentially Without Borders or Cards */}
+        <div
+          style={{
+            width: '100%',
+            boxSizing: 'border-box',
+            marginBottom: '38px',
+          }}
+        >
+          <h3
+            style={{
+              margin: '0 0 18px 0',
+              fontSize: '12px',
+              fontWeight: 700,
+              letterSpacing: '1.2px',
+              textTransform: 'uppercase',
+              color: '#e5e5e5',
+              fontFamily: 'monospace, sans-serif',
+            }}
+          >
+            ACCOUNT DETAILS
+          </h3>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            {detailItems.map((item) => (
               <div
+                key={item.label}
                 style={{
                   display: 'flex',
                   flexDirection: 'column',
-                  alignItems: 'flex-start',
+                  gap: '5px',
                   minWidth: 0,
-                  flex: 1,
                 }}
               >
-                <h2
+                <span
                   style={{
-                    margin: 0,
-                    fontSize: '20px',
-                    lineHeight: 1.28,
-                    fontWeight: 700,
-                    color: '#ffffff',
-                    letterSpacing: '-0.2px',
-                    textAlign: 'left',
+                    fontSize: '10px',
+                    color: '#777777',
+                    letterSpacing: '1px',
+                    fontWeight: 600,
+                    fontFamily: 'monospace, sans-serif',
+                    overflowWrap: 'anywhere',
+                  }}
+                >
+                  {item.label}
+                </span>
+                <span
+                  style={{
+                    fontSize: '13px',
+                    lineHeight: 1.5,
+                    color: item.valueColor,
+                    fontWeight: 500,
                     overflowWrap: 'anywhere',
                     wordBreak: 'break-word',
                   }}
                 >
-                  {displayName}
-                </h2>
-
-                {profile?.designation && (
-                  <p
-                    style={{
-                      margin: '5px 0 0 0',
-                      fontSize: '13px',
-                      lineHeight: 1.45,
-                      fontWeight: 500,
-                      color: '#a3a3a3',
-                      textAlign: 'left',
-                      overflowWrap: 'anywhere',
-                      wordBreak: 'break-word',
-                    }}
-                  >
-                    {profile.designation}
-                  </p>
-                )}
+                  {item.value}
+                </span>
               </div>
-            </div>
+            ))}
+          </div>
+        </div>
 
-            {/* Account Details Sequentially Without Borders or Cards */}
-            <div
-              style={{
-                width: '100%',
-                boxSizing: 'border-box',
-              }}
-            >
-              <h3
-                style={{
-                  margin: '0 0 18px 0',
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  letterSpacing: '1.2px',
-                  textTransform: 'uppercase',
-                  color: '#e5e5e5',
-                  fontFamily: 'monospace, sans-serif',
-                }}
-              >
-                ACCOUNT DETAILS
-              </h3>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                {detailItems.map((item) => (
-                  <div
-                    key={item.label}
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '5px',
-                      minWidth: 0,
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontSize: '10px',
-                        color: '#777777',
-                        letterSpacing: '1px',
-                        fontWeight: 600,
-                        fontFamily: 'monospace, sans-serif',
-                        overflowWrap: 'anywhere',
-                      }}
-                    >
-                      {item.label}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: '13px',
-                        lineHeight: 1.5,
-                        color: item.valueColor,
-                        fontWeight: 500,
-                        overflowWrap: 'anywhere',
-                        wordBreak: 'break-word',
-                      }}
-                    >
-                      {item.value}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </>
-        ) : (
-          /* Settings View: Sequentially Arranged Like Profile (No Cards/Borders) */
+        {/* Boxless / Cardless Actions: Expandable Change Password + Sign Out */}
+        <div
+          style={{
+            width: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: '22px',
+            boxSizing: 'border-box',
+          }}
+        >
+          {/* Change Password Toggle & Expandable Form */}
           <div
             style={{
               width: '100%',
               display: 'flex',
               flexDirection: 'column',
-              gap: '32px',
-              boxSizing: 'border-box',
+              alignItems: 'flex-start',
             }}
           >
-            {/* Section 1: Password Change */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <button
+              type="button"
+              onClick={() => {
+                setIsPasswordExpanded((prev) => {
+                  const next = !prev;
+                  if (!next) {
+                    setCurrentPassword('');
+                    setNewPassword('');
+                    setConfirmPassword('');
+                  }
+                  return next;
+                });
+              }}
+              style={{
+                padding: 0,
+                backgroundColor: 'transparent',
+                border: 'none',
+                color: '#e5e5e5',
+                fontSize: '13px',
+                fontWeight: 600,
+                letterSpacing: '0.2px',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                textAlign: 'left',
+              }}
+            >
+              <span>Change Password</span>
               <span
                 style={{
-                  fontSize: '10px',
+                  fontSize: '11px',
                   color: '#777777',
-                  letterSpacing: '1px',
-                  fontWeight: 600,
                   fontFamily: 'monospace, sans-serif',
                 }}
               >
-                PASSWORD
+                {isPasswordExpanded ? '−' : '+'}
               </span>
+            </button>
 
-              <p
-                style={{
-                  margin: 0,
-                  fontSize: '13px',
-                  lineHeight: 1.5,
-                  color: '#a3a3a3',
-                  overflowWrap: 'anywhere',
-                }}
-              >
-                Enter your current password to verify before setting a new password.
-              </p>
-
+            {isPasswordExpanded && (
               <form
                 onSubmit={handlePasswordUpdate}
                 style={{
+                  width: '100%',
+                  marginTop: '14px',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '16px',
-                  marginTop: '4px',
+                  gap: '14px',
                 }}
               >
                 <input
@@ -570,67 +558,78 @@ export default function StaffProfile({
                   style={underlineInputStyle}
                 />
 
-                <button
-                  type="submit"
-                  disabled={loading}
+                <div
                   style={{
-                    marginTop: '8px',
-                    width: '100%',
-                    padding: '12px',
-                    backgroundColor: '#ffffff',
-                    color: '#000000',
-                    border: 'none',
-                    borderRadius: '8px',
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    letterSpacing: '1px',
-                    cursor: loading ? 'not-allowed' : 'pointer',
-                    opacity: loading ? 0.7 : 1,
-                    fontFamily: 'monospace, sans-serif',
+                    marginTop: '6px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '18px',
                   }}
                 >
-                  {loading ? 'VERIFYING & UPDATING...' : 'UPDATE PASSWORD'}
-                </button>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    style={{
+                      padding: '4px 0',
+                      backgroundColor: 'transparent',
+                      border: 'none',
+                      color: '#ffffff',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      letterSpacing: '1px',
+                      textTransform: 'uppercase',
+                      cursor: loading ? 'not-allowed' : 'pointer',
+                      opacity: loading ? 0.6 : 1,
+                      fontFamily: 'monospace, sans-serif',
+                    }}
+                  >
+                    {loading ? 'VERIFYING & UPDATING...' : 'UPDATE PASSWORD'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsPasswordExpanded(false);
+                      setCurrentPassword('');
+                      setNewPassword('');
+                      setConfirmPassword('');
+                    }}
+                    style={{
+                      padding: '4px 0',
+                      backgroundColor: 'transparent',
+                      border: 'none',
+                      color: '#777777',
+                      fontSize: '12px',
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
               </form>
-            </div>
-
-            {/* Section 2: Sign Out */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <span
-                style={{
-                  fontSize: '10px',
-                  color: '#777777',
-                  letterSpacing: '1px',
-                  fontWeight: 600,
-                  fontFamily: 'monospace, sans-serif',
-                }}
-              >
-                SESSION
-              </span>
-
-              <button
-                type="button"
-                onClick={handleSignOut}
-                style={{
-                  width: '100%',
-                  padding: '12px',
-                  borderRadius: '8px',
-                  backgroundColor: 'rgba(255, 77, 77, 0.08)',
-                  border: 'none',
-                  color: '#ff5c5c',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  letterSpacing: '1px',
-                  textTransform: 'uppercase',
-                  cursor: 'pointer',
-                  fontFamily: 'monospace, sans-serif',
-                }}
-              >
-                SIGN OUT
-              </button>
-            </div>
+            )}
           </div>
-        )}
+
+          {/* Sign Out (Boxless / Cardless) */}
+          <button
+            type="button"
+            onClick={handleSignOut}
+            style={{
+              padding: 0,
+              backgroundColor: 'transparent',
+              border: 'none',
+              color: '#ff5c5c',
+              fontSize: '13px',
+              fontWeight: 600,
+              letterSpacing: '0.2px',
+              cursor: 'pointer',
+              textAlign: 'left',
+            }}
+          >
+            Sign Out
+          </button>
+        </div>
       </div>
     </div>
   );
