@@ -22,11 +22,11 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   userDesignation,
   onOpenProfile,
 }) => {
-  const sidebarRef = useRef<HTMLElement | null>(null);
+  const navScrollRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (menuOpen && sidebarRef.current) {
-      sidebarRef.current.scrollTop = 0;
+    if (menuOpen && navScrollRef.current) {
+      navScrollRef.current.scrollTop = 0;
     }
   }, [menuOpen]);
 
@@ -47,38 +47,38 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 
   return (
     <aside
-      ref={sidebarRef}
       className={`${styles.nomadSidebar} ${menuOpen ? styles.menuOpen : ''}`}
     >
       <div className={styles.sidebarStack}>
-        <nav className={styles.nomadNav} data-nomad-nav>
+        <nav ref={navScrollRef} className={styles.nomadNav} data-nomad-nav>
           {tabs.map((tab) => (
             <button
               key={tab.id}
+              type="button"
               className={`${styles.navBtn} ${activeTab === tab.id ? styles.navBtnActive : ''}`}
               onClick={() => onTabChange(tab.id)}
             >
               {tab.label}
             </button>
           ))}
-
-          <div style={{ marginTop: '16px', borderTop: '1px solid #1a1a1a', paddingTop: '12px' }}>
-            <button
-              className={styles.navBtn}
-              onClick={onOpenProfile}
-              style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '2px' }}
-            >
-              <span style={{ color: '#ffffff', fontWeight: 'bold', fontSize: '11px', textTransform: 'uppercase' }}>
-                {userName || userEmail || 'PROFILE'}
-              </span>
-              {userDesignation && (
-                <span style={{ fontSize: '9px', color: '#888888', letterSpacing: '1px', textTransform: 'uppercase' }}>
-                  {userDesignation}
-                </span>
-              )}
-            </button>
-          </div>
         </nav>
+
+        <div className={styles.sidebarFooter}>
+          <button
+            type="button"
+            className={styles.profileBtn}
+            onClick={onOpenProfile}
+          >
+            <span className={styles.profileName}>
+              {userName || userEmail || 'PROFILE'}
+            </span>
+            {userDesignation && (
+              <span className={styles.profileDesignation}>
+                {userDesignation}
+              </span>
+            )}
+          </button>
+        </div>
       </div>
     </aside>
   );
