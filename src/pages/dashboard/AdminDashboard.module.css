@@ -1,7 +1,7 @@
-:global(*), :global(*::before), :global(*::after) { 
-  box-sizing: border-box !important; 
-  margin: 0; 
-  padding: 0; 
+:global(*), :global(*::before), :global(*::after) {
+  box-sizing: border-box !important;
+  margin: 0;
+  padding: 0;
 }
 
 :global(html) {
@@ -19,6 +19,15 @@
   overscroll-behavior-x: none;
   touch-action: pan-y;
   background-color: #030303;
+}
+
+.dashboardShell {
+  background-color: #030303;
+  color: #fff;
+  min-height: 100dvh;
+  font-family: monospace, sans-serif;
+  width: 100%;
+  max-width: 100%;
 }
 
 .nomadHeader {
@@ -51,6 +60,78 @@
   min-width: 0;
 }
 
+.headerTitle {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 2.5px;
+  margin: 0;
+  color: #fff;
+  text-transform: uppercase;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.searchRow {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 10px;
+}
+
+.searchBox {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  background-color: #0a0a0a;
+  border: 1px solid #2d2d2d;
+  border-radius: 25px;
+  padding: 2px 14px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.searchIconWrap {
+  display: flex;
+  align-items: center;
+  opacity: 0.5;
+  margin-right: 8px;
+}
+
+.searchInput {
+  width: 100%;
+  background-color: transparent;
+  border: none;
+  color: #ffffff;
+  padding: 7px 0;
+  font-size: 11px;
+  font-family: monospace, sans-serif;
+  letter-spacing: 1px;
+  outline: none;
+}
+
+.clearSearchBtn {
+  background: none;
+  border: none;
+  color: #777;
+  cursor: pointer;
+  font-size: 11px;
+  padding: 0 4px;
+}
+
+.closeSearchBtn {
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 .headerHidden {
   transform: translateY(-100%);
 }
@@ -60,7 +141,8 @@
   color: #ffffff;
   font-weight: bold;
   letter-spacing: 2px;
-  display: block;
+  display: flex;
+  align-items: center;
   flex-shrink: 1;
   min-width: 0;
 }
@@ -90,6 +172,7 @@
   transition: all 0.2s ease;
   width: 100%;
   max-width: 100%;
+  flex-shrink: 0;
 }
 
 .navBtnActive {
@@ -97,6 +180,51 @@
   color: #ffffff !important;
   border-left: 2px solid #ffffff !important;
   box-shadow: none !important;
+}
+
+.sidebarFooter {
+  margin-top: auto;
+  border-top: 1px solid #1a1a1a;
+  padding-top: 12px;
+  flex-shrink: 0;
+  background-color: #060606;
+}
+
+.profileBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 14px;
+  border: none !important;
+  border-left: 2px solid transparent !important;
+  font-weight: bold;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+  letter-spacing: 1px;
+  background: transparent;
+  color: #888888;
+  border-radius: 0 !important;
+  transition: all 0.2s ease;
+  width: 100%;
+  max-width: 100%;
+}
+
+.profileName {
+  color: #ffffff;
+  font-weight: bold;
+  font-size: 11px;
+  text-transform: uppercase;
+  word-break: break-word;
+}
+
+.profileDesignation {
+  font-size: 9px;
+  color: #888888;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  word-break: break-word;
 }
 
 .nomadActionBtn,
@@ -146,7 +274,7 @@
     flex-direction: column !important;
     width: 100% !important;
     max-width: 100% !important;
-    min-height: calc(100vh - 60px);
+    min-height: 100dvh;
     overflow-x: hidden !important;
   }
 
@@ -158,16 +286,14 @@
     left: 0 !important;
     right: 0 !important;
     bottom: 0 !important;
+    height: calc(100dvh - 60px) !important;
     z-index: 999;
     background-color: #060606;
-    padding: 16px 16px 80px 16px !important;
+    padding: 16px 16px 20px 16px !important;
     box-sizing: border-box;
     display: flex !important;
     flex-direction: column !important;
-    justify-content: flex-start !important;
-    align-items: stretch !important;
-    overflow-y: auto !important;
-    -webkit-overflow-scrolling: touch;
+    overflow: hidden !important;
     opacity: 0;
     visibility: hidden;
     transform: translate3d(-100%, 0, 0);
@@ -192,9 +318,9 @@
   .sidebarStack {
     display: flex;
     flex-direction: column;
-    justify-content: flex-start;
+    height: 100%;
+    min-height: 0;
     width: 100%;
-    flex-shrink: 0;
   }
 
   .nomadNav {
@@ -202,7 +328,11 @@
     flex-direction: column;
     gap: 4px;
     width: 100%;
-    flex-shrink: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 12px;
   }
 
   .nomadMain {
@@ -223,7 +353,7 @@
 
   .nomadLayout {
     display: flex !important;
-    min-height: calc(100vh - 60px);
+    min-height: 100dvh;
     width: 100%;
     max-width: 100%;
     overflow-x: hidden !important;
@@ -233,19 +363,19 @@
     width: 220px !important;
     min-width: 220px !important;
     max-width: 220px !important;
-    height: calc(100vh - 60px) !important;
+    height: calc(100dvh - 60px) !important;
     position: fixed !important;
-    top: 60px;
-    left: 0;
-    bottom: 0;
+    top: 60px !important;
+    left: 0 !important;
+    bottom: 0 !important;
     z-index: 100;
     border-right: 1px solid #1a1a1a;
     display: flex !important;
     flex-direction: column !important;
-    overflow-y: auto !important;
+    overflow: hidden !important;
     background-color: #060606;
     box-sizing: border-box !important;
-    padding: 16px 12px 40px 12px !important;
+    padding: 16px 12px 16px 12px !important;
     opacity: 1 !important;
     visibility: visible !important;
     transform: none !important;
@@ -259,6 +389,8 @@
   .sidebarStack {
     display: flex;
     flex-direction: column;
+    height: 100%;
+    min-height: 0;
     width: 100%;
   }
 
@@ -267,6 +399,10 @@
     flex-direction: column;
     gap: 4px;
     width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto !important;
+    padding-bottom: 12px;
   }
 
   .nomadMain {
@@ -275,7 +411,7 @@
     flex: 1 1 auto !important;
     max-width: none !important;
     padding: 84px 28px 24px 28px !important;
-    min-height: calc(100vh - 60px);
+    min-height: 100dvh;
     overflow-x: hidden !important;
     box-sizing: border-box;
   }
