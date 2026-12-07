@@ -52,7 +52,6 @@ const hasShownReminderInSession = (): boolean => {
       return true;
     }
   } catch {
-    // Ignore sessionStorage errors
   }
 
   try {
@@ -63,7 +62,6 @@ const hasShownReminderInSession = (): boolean => {
       }
     }
   } catch {
-    // Ignore window.name errors
   }
 
   return false;
@@ -75,7 +73,6 @@ const markReminderShownInSession = (): void => {
   try {
     sessionStorage.setItem(ENTRY_REMINDER_KEY, '1');
   } catch {
-    // Ignore sessionStorage write errors
   }
 
   try {
@@ -85,7 +82,6 @@ const markReminderShownInSession = (): void => {
       }
     }
   } catch {
-    // Ignore window.name write errors
   }
 };
 
@@ -181,7 +177,7 @@ export const AdminDashboard: React.FC = () => {
     const prevBodyOverflow = body.style.overflow;
     const prevHtmlOverflow = documentElement.style.overflow;
 
-    if (menuOpen) {
+    if (menuOpen && window.innerWidth < 768) {
       body.style.overflow = 'hidden';
       documentElement.style.overflow = 'hidden';
     } else {
@@ -247,7 +243,6 @@ export const AdminDashboard: React.FC = () => {
         return localSaved * 1000;
       }
     } catch {
-      // Fallback to default duration
     }
     return DEFAULT_REMINDER_DURATION_MS;
   };
@@ -314,16 +309,7 @@ export const AdminDashboard: React.FC = () => {
   const isChatOpen = activeTab === 'messages' && !!activeChat;
 
   return (
-    <div
-      style={{
-        backgroundColor: '#030303',
-        color: '#fff',
-        minHeight: '100dvh',
-        fontFamily: 'monospace, sans-serif',
-        width: '100%',
-        maxWidth: '100%',
-      }}
-    >
+    <div className={styles.dashboardShell}>
       {!isChatOpen && (
         <AdminHeader
           styles={styles}
