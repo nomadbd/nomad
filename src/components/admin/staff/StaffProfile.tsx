@@ -14,7 +14,7 @@ export default function StaffProfile({
   onClose,
   profile,
 }: StaffProfileProps) {
-  const [isPasswordDrawerOpen, setIsPasswordDrawerOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -31,7 +31,7 @@ export default function StaffProfile({
 
   useEffect(() => {
     if (!isOpen) {
-      setIsPasswordDrawerOpen(false);
+      setIsSettingsOpen(false);
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
@@ -42,8 +42,8 @@ export default function StaffProfile({
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (isPasswordDrawerOpen) {
-          setIsPasswordDrawerOpen(false);
+        if (isSettingsOpen) {
+          setIsSettingsOpen(false);
         } else {
           onClose();
         }
@@ -51,7 +51,7 @@ export default function StaffProfile({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isPasswordDrawerOpen, onClose]);
+  }, [isOpen, isSettingsOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -149,7 +149,7 @@ export default function StaffProfile({
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setIsPasswordDrawerOpen(false);
+      setIsSettingsOpen(false);
     } catch (err: any) {
       showToast(err?.message || 'Failed to update password.', 'error');
     } finally {
@@ -173,6 +173,19 @@ export default function StaffProfile({
       : toast?.type === 'warn'
       ? '#ffbb00'
       : '#ff4d4d';
+
+  const underlineInputStyle: React.CSSProperties = {
+    width: '100%',
+    padding: '12px 2px',
+    backgroundColor: 'transparent',
+    border: 'none',
+    borderBottom: '1px solid #2e2e2e',
+    color: '#ffffff',
+    fontSize: '13px',
+    borderRadius: 0,
+    outline: 'none',
+    boxSizing: 'border-box',
+  };
 
   return (
     <div
@@ -213,7 +226,7 @@ export default function StaffProfile({
         </div>
       )}
 
-      {/* Top Header: Only Staff profile & Actions (Settings + Close) */}
+      {/* Top Header */}
       <div
         style={{
           position: 'sticky',
@@ -246,15 +259,15 @@ export default function StaffProfile({
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <button
             type="button"
-            onClick={() => setIsPasswordDrawerOpen((prev) => !prev)}
-            aria-label="Password settings"
-            title="Password Settings"
+            onClick={() => setIsSettingsOpen((prev) => !prev)}
+            aria-label="Settings"
+            title="Settings"
             style={{
               width: '36px',
               height: '36px',
               borderRadius: '50%',
-              backgroundColor: isPasswordDrawerOpen ? '#1e1e1e' : '#141414',
-              border: isPasswordDrawerOpen
+              backgroundColor: isSettingsOpen ? '#1e1e1e' : '#141414',
+              border: isSettingsOpen
                 ? '1px solid #444444'
                 : '1px solid #2a2a2a',
               color: '#ffffff',
@@ -267,7 +280,7 @@ export default function StaffProfile({
             <SettingsIcon
               width={16}
               height={16}
-              stroke={isPasswordDrawerOpen ? '#ffffff' : '#bbbbbb'}
+              stroke={isSettingsOpen ? '#ffffff' : '#bbbbbb'}
             />
           </button>
 
@@ -293,32 +306,28 @@ export default function StaffProfile({
         </div>
       </div>
 
-      {/* Main Centered Profile Content (No Cover Photo) */}
+      {/* Main Profile Content */}
       <div
         style={{
           maxWidth: '520px',
           margin: '0 auto',
-          padding: '32px 16px 48px 16px',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
+          padding: '28px 16px 48px 16px',
         }}
       >
-        {/* Centered Avatar + Name + Designation */}
+        {/* Profile Identity Section: Avatar on Left, Name & Designation Aligned on Right */}
         <div
           style={{
             display: 'flex',
-            flexDirection: 'column',
             alignItems: 'center',
-            textAlign: 'center',
-            width: '100%',
-            marginBottom: '28px',
+            gap: '16px',
+            marginBottom: '24px',
+            padding: '6px 4px',
           }}
         >
           <div
             style={{
-              width: '112px',
-              height: '112px',
+              width: '84px',
+              height: '84px',
               borderRadius: '50%',
               border: '2px solid #262626',
               backgroundColor: '#141414',
@@ -326,11 +335,11 @@ export default function StaffProfile({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: '36px',
+              fontSize: '28px',
               fontWeight: 700,
               color: '#ffffff',
-              marginBottom: '14px',
-              boxShadow: '0 10px 28px rgba(0, 0, 0, 0.65)',
+              flexShrink: 0,
+              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.65)',
             }}
           >
             {hasAvatar ? (
@@ -350,71 +359,47 @@ export default function StaffProfile({
             )}
           </div>
 
-          <h2
-            style={{
-              margin: 0,
-              fontSize: '21px',
-              fontWeight: 700,
-              color: '#ffffff',
-              letterSpacing: '-0.2px',
-            }}
-          >
-            {displayName}
-          </h2>
-
-          {profile?.designation && (
-            <p
-              style={{
-                margin: '4px 0 0 0',
-                fontSize: '13px',
-                fontWeight: 500,
-                color: '#a3a3a3',
-              }}
-            >
-              {profile.designation}
-            </p>
-          )}
-
           <div
             style={{
-              marginTop: '10px',
               display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px',
-              flexWrap: 'wrap',
+              flexDirection: 'column',
+              alignItems: 'flex-start',
+              minWidth: 0,
+              flex: 1,
             }}
           >
-            <span
+            <h2
               style={{
-                backgroundColor: '#121c26',
-                color: '#4ea8de',
-                border: '1px solid #20364b',
-                fontSize: '10px',
+                margin: 0,
+                fontSize: '20px',
                 fontWeight: 700,
-                letterSpacing: '1px',
-                padding: '3px 10px',
-                borderRadius: '999px',
-                fontFamily: 'monospace, sans-serif',
+                color: '#ffffff',
+                letterSpacing: '-0.2px',
+                textAlign: 'left',
+                wordBreak: 'break-word',
               }}
             >
-              {formatRole(profile?.role)}
-            </span>
+              {displayName}
+            </h2>
 
-            {profile?.email && (
-              <span
+            {profile?.designation && (
+              <p
                 style={{
-                  fontSize: '12px',
-                  color: '#777777',
+                  margin: '4px 0 0 0',
+                  fontSize: '13px',
+                  fontWeight: 500,
+                  color: '#a3a3a3',
+                  textAlign: 'left',
+                  wordBreak: 'break-word',
                 }}
               >
-                {profile.email}
-              </span>
+                {profile.designation}
+              </p>
             )}
           </div>
         </div>
 
-        {/* Account Details Card (Ordered sequentially) */}
+        {/* Account Details Card (Field on top, Value below; includes Role & Email) */}
         <div
           style={{
             width: '100%',
@@ -422,7 +407,7 @@ export default function StaffProfile({
             border: '1px solid #1e1e1e',
             borderRadius: '12px',
             padding: '20px',
-            marginBottom: '18px',
+            boxSizing: 'border-box',
           }}
         >
           <h3
@@ -440,6 +425,7 @@ export default function StaffProfile({
           </h3>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {/* Role */}
             <div
               style={{
                 padding: '12px 14px',
@@ -447,9 +433,77 @@ export default function StaffProfile({
                 border: '1px solid #181818',
                 borderRadius: '8px',
                 display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '12px',
+                flexDirection: 'column',
+                gap: '4px',
+              }}
+            >
+              <span
+                style={{
+                  fontSize: '10px',
+                  color: '#777777',
+                  letterSpacing: '1px',
+                  fontWeight: 600,
+                  fontFamily: 'monospace, sans-serif',
+                }}
+              >
+                ROLE
+              </span>
+              <span
+                style={{
+                  fontSize: '13px',
+                  color: '#4ea8de',
+                  fontWeight: 600,
+                }}
+              >
+                {formatRole(profile?.role)}
+              </span>
+            </div>
+
+            {/* Email */}
+            <div
+              style={{
+                padding: '12px 14px',
+                backgroundColor: '#070707',
+                border: '1px solid #181818',
+                borderRadius: '8px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '4px',
+              }}
+            >
+              <span
+                style={{
+                  fontSize: '10px',
+                  color: '#777777',
+                  letterSpacing: '1px',
+                  fontWeight: 600,
+                  fontFamily: 'monospace, sans-serif',
+                }}
+              >
+                EMAIL
+              </span>
+              <span
+                style={{
+                  fontSize: '13px',
+                  color: '#e6e6e6',
+                  fontWeight: 500,
+                  wordBreak: 'break-word',
+                }}
+              >
+                {profile?.email || 'N/A'}
+              </span>
+            </div>
+
+            {/* Account Created */}
+            <div
+              style={{
+                padding: '12px 14px',
+                backgroundColor: '#070707',
+                border: '1px solid #181818',
+                borderRadius: '8px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '4px',
               }}
             >
               <span
@@ -474,6 +528,7 @@ export default function StaffProfile({
               </span>
             </div>
 
+            {/* Role Assigned */}
             <div
               style={{
                 padding: '12px 14px',
@@ -481,9 +536,8 @@ export default function StaffProfile({
                 border: '1px solid #181818',
                 borderRadius: '8px',
                 display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '12px',
+                flexDirection: 'column',
+                gap: '4px',
               }}
             >
               <span
@@ -508,6 +562,7 @@ export default function StaffProfile({
               </span>
             </div>
 
+            {/* Time Connected */}
             <div
               style={{
                 padding: '12px 14px',
@@ -515,9 +570,8 @@ export default function StaffProfile({
                 border: '1px solid #181818',
                 borderRadius: '8px',
                 display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '12px',
+                flexDirection: 'column',
+                gap: '4px',
               }}
             >
               <span
@@ -543,32 +597,10 @@ export default function StaffProfile({
             </div>
           </div>
         </div>
-
-        {/* Sign Out Button */}
-        <button
-          type="button"
-          onClick={handleSignOut}
-          style={{
-            width: '100%',
-            padding: '12px',
-            borderRadius: '10px',
-            backgroundColor: 'rgba(255, 77, 77, 0.08)',
-            border: '1px solid rgba(255, 77, 77, 0.28)',
-            color: '#ff5c5c',
-            fontSize: '11px',
-            fontWeight: 700,
-            letterSpacing: '1px',
-            textTransform: 'uppercase',
-            cursor: 'pointer',
-            fontFamily: 'monospace, sans-serif',
-          }}
-        >
-          SIGN OUT
-        </button>
       </div>
 
-      {/* Password Drawer (Opened from Header SettingsIcon) */}
-      {isPasswordDrawerOpen && (
+      {/* Settings Drawer (Password Change with Underlined Inputs + Sign Out) */}
+      {isSettingsOpen && (
         <div
           style={{
             position: 'fixed',
@@ -579,7 +611,7 @@ export default function StaffProfile({
             backgroundColor: 'rgba(0, 0, 0, 0.65)',
             backdropFilter: 'blur(4px)',
           }}
-          onClick={() => setIsPasswordDrawerOpen(false)}
+          onClick={() => setIsSettingsOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -590,6 +622,7 @@ export default function StaffProfile({
               backgroundColor: '#0c0c0c',
               borderLeft: '1px solid #1f1f1f',
               padding: '20px',
+              boxSizing: 'border-box',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
@@ -604,7 +637,7 @@ export default function StaffProfile({
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   paddingBottom: '14px',
-                  marginBottom: '18px',
+                  marginBottom: '20px',
                   borderBottom: '1px solid #1b1b1b',
                 }}
               >
@@ -618,13 +651,13 @@ export default function StaffProfile({
                     fontFamily: 'monospace, sans-serif',
                   }}
                 >
-                  PASSWORD SETTINGS
+                  SETTINGS
                 </span>
 
                 <button
                   type="button"
-                  onClick={() => setIsPasswordDrawerOpen(false)}
-                  aria-label="Close password settings"
+                  onClick={() => setIsSettingsOpen(false)}
+                  aria-label="Close settings"
                   style={{
                     width: '32px',
                     height: '32px',
@@ -642,128 +675,67 @@ export default function StaffProfile({
                 </button>
               </div>
 
+              <h4
+                style={{
+                  margin: '0 0 6px 0',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  letterSpacing: '1px',
+                  textTransform: 'uppercase',
+                  color: '#cccccc',
+                  fontFamily: 'monospace, sans-serif',
+                }}
+              >
+                CHANGE PASSWORD
+              </h4>
+
               <p
                 style={{
                   margin: '0 0 18px 0',
                   fontSize: '12px',
-                  color: '#888888',
+                  color: '#777777',
                   lineHeight: 1.5,
                 }}
               >
-                Enter your current password to verify your identity before setting a new password.
+                Verify your current password before setting a new one.
               </p>
 
               <form
                 onSubmit={handlePasswordUpdate}
-                style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}
+                style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}
               >
-                <div>
-                  <label
-                    style={{
-                      fontSize: '10px',
-                      color: '#999',
-                      letterSpacing: '0.8px',
-                      display: 'block',
-                      marginBottom: '6px',
-                      fontWeight: 600,
-                      fontFamily: 'monospace, sans-serif',
-                    }}
-                  >
-                    CURRENT PASSWORD
-                  </label>
-                  <input
-                    type="password"
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    placeholder="Enter current password"
-                    autoComplete="current-password"
-                    style={{
-                      width: '100%',
-                      padding: '11px 12px',
-                      backgroundColor: '#070707',
-                      border: '1px solid #242424',
-                      color: '#ffffff',
-                      fontSize: '13px',
-                      borderRadius: '8px',
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                </div>
+                <input
+                  type="password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  placeholder="Enter your current password"
+                  autoComplete="current-password"
+                  style={underlineInputStyle}
+                />
 
-                <div>
-                  <label
-                    style={{
-                      fontSize: '10px',
-                      color: '#999',
-                      letterSpacing: '0.8px',
-                      display: 'block',
-                      marginBottom: '6px',
-                      fontWeight: 600,
-                      fontFamily: 'monospace, sans-serif',
-                    }}
-                  >
-                    NEW PASSWORD
-                  </label>
-                  <input
-                    type="password"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Enter new password (min 6 chars)"
-                    autoComplete="new-password"
-                    style={{
-                      width: '100%',
-                      padding: '11px 12px',
-                      backgroundColor: '#070707',
-                      border: '1px solid #242424',
-                      color: '#ffffff',
-                      fontSize: '13px',
-                      borderRadius: '8px',
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                </div>
+                <input
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Enter new password (min 6 chars)"
+                  autoComplete="new-password"
+                  style={underlineInputStyle}
+                />
 
-                <div>
-                  <label
-                    style={{
-                      fontSize: '10px',
-                      color: '#999',
-                      letterSpacing: '0.8px',
-                      display: 'block',
-                      marginBottom: '6px',
-                      fontWeight: 600,
-                      fontFamily: 'monospace, sans-serif',
-                    }}
-                  >
-                    CONFIRM NEW PASSWORD
-                  </label>
-                  <input
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Re-enter new password"
-                    autoComplete="new-password"
-                    style={{
-                      width: '100%',
-                      padding: '11px 12px',
-                      backgroundColor: '#070707',
-                      border: '1px solid #242424',
-                      color: '#ffffff',
-                      fontSize: '13px',
-                      borderRadius: '8px',
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                </div>
+                <input
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Confirm your new password"
+                  autoComplete="new-password"
+                  style={underlineInputStyle}
+                />
 
                 <button
                   type="submit"
                   disabled={loading}
                   style={{
-                    marginTop: '6px',
+                    marginTop: '10px',
                     width: '100%',
                     padding: '12px',
                     backgroundColor: '#ffffff',
@@ -781,6 +753,36 @@ export default function StaffProfile({
                   {loading ? 'VERIFYING & UPDATING...' : 'UPDATE PASSWORD'}
                 </button>
               </form>
+            </div>
+
+            {/* Sign Out at bottom of Settings Drawer */}
+            <div
+              style={{
+                paddingTop: '20px',
+                marginTop: '28px',
+                borderTop: '1px solid #1b1b1b',
+              }}
+            >
+              <button
+                type="button"
+                onClick={handleSignOut}
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  borderRadius: '8px',
+                  backgroundColor: 'rgba(255, 77, 77, 0.08)',
+                  border: '1px solid rgba(255, 77, 77, 0.28)',
+                  color: '#ff5c5c',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  letterSpacing: '1px',
+                  textTransform: 'uppercase',
+                  cursor: 'pointer',
+                  fontFamily: 'monospace, sans-serif',
+                }}
+              >
+                SIGN OUT
+              </button>
             </div>
           </div>
         </div>
