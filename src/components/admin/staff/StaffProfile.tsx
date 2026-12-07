@@ -19,9 +19,11 @@ export default function StaffProfile({
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [updatedSuccess, setUpdatedSuccess] = useState(false);
+  const [dotCount, setDotCount] = useState(1);
   const [imgError, setImgError] = useState(false);
-  const [toast, setToast] = useState<{
-    message: string;
+  const [inlineMessage, setInlineMessage] = useState<{
+    text: string;
     type: 'success' | 'error' | 'warn';
   } | null>(null);
 
@@ -35,6 +37,9 @@ export default function StaffProfile({
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setInlineMessage(null);
+      setUpdatedSuccess(false);
+      setLoading(false);
     }
   }, [isOpen]);
 
@@ -49,14 +54,24 @@ export default function StaffProfile({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  useEffect(() => {
+    if (!loading) {
+      setDotCount(1);
+      return;
+    }
+    const interval = setInterval(() => {
+      setDotCount((prev) => (prev >= 3 ? 1 : prev + 1));
+    }, 360);
+    return () => clearInterval(interval);
+  }, [loading]);
+
   if (!isOpen) return null;
 
-  const showToast = (
-    message: string,
-    type: 'success' | 'error' | 'warn' = 'success'
+  const setFeedback = (
+    text: string,
+    type: 'success' | 'error' | 'warn'
   ) => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 3500);
+    setInlineMessage({ text, type });
   };
 
   const formatDate = (dateString?: string) => {
@@ -92,35 +107,47 @@ export default function StaffProfile({
     return role.replace(/_/g, ' ').toUpperCase();
   };
 
+  const resetPasswordFormState = () => {
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setInlineMessage(null);
+    setUpdatedSuccess(false);
+  };
+
   const handlePasswordUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
+
+    setUpdatedSuccess(false);
 
     if (!currentPassword) {
-      showToast('Please enter your current password first.', 'warn');
+      setFeedback('Please enter your current password first.', 'warn');
       return;
     }
 
     if (!newPassword) {
-      showToast('Please enter a new password.', 'warn');
+      setFeedback('Please enter a new password.', 'warn');
       return;
     }
 
     if (newPassword.length < 6) {
-      showToast('New password must be at least 6 characters.', 'error');
+      setFeedback('New password must be at least 6 characters.', 'error');
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      showToast('New password and confirmation do not match.', 'error');
+      setFeedback('New password and confirmation do not match.', 'error');
       return;
     }
 
     const emailToVerify = profile?.email;
     if (!emailToVerify) {
-      showToast('Account email not found for verification.', 'error');
+      setFeedback('Account email not found for verification.', 'error');
       return;
     }
 
+    setInlineMessage(null);
     setLoading(true);
 
     try {
@@ -130,7 +157,7 @@ export default function StaffProfile({
       });
 
       if (reauthError) {
-        showToast('Current password is incorrect.', 'error');
+        setFeedback('Current password is incorrect.', 'error');
         setLoading(false);
         return;
       }
@@ -141,13 +168,19 @@ export default function StaffProfile({
 
       if (passError) throw passError;
 
-      showToast('Password updated successfully!', 'success');
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setIsPasswordExpanded(false);
+      setUpdatedSuccess(true);
+      setFeedback('Password updated successfully.', 'success');
+
+      setTimeout(() => {
+        setUpdatedSuccess(false);
+        setInlineMessage(null);
+        setIsPasswordExpanded(false);
+      }, 1500);
     } catch (err: any) {
-      showToast(err?.message || 'Failed to update password.', 'error');
+      setFeedback(err?.message || 'Failed to update password.', 'error');
     } finally {
       setLoading(false);
     }
@@ -163,12 +196,12 @@ export default function StaffProfile({
   const initialChar = displayName.charAt(0).toUpperCase() || 'U';
   const hasAvatar = Boolean(profile?.avatar_url) && !imgError;
 
-  const toastBorderColor =
-    toast?.type === 'success'
+  const feedbackColor =
+    inlineMessage?.type === 'success'
       ? '#2ecc71'
-      : toast?.type === 'warn'
+      : inlineMessage?.type === 'warn'
       ? '#ffbb00'
-      : '#ff4d4d';
+      : '#ff5c5c';
 
   const underlineInputStyle: React.CSSProperties = {
     width: '100%',
@@ -211,6 +244,12 @@ export default function StaffProfile({
     },
   ];
 
+  const buttonLabel = loading
+    ? '.'.repeat(dotCount)
+    : updatedSuccess
+    ? 'Updated'
+    : 'Update Password';
+
   return (
     <div
       style={{
@@ -226,31 +265,7 @@ export default function StaffProfile({
         fontFamily: 'sans-serif',
       }}
     >
-      {/* Toast Notification */}
-      {toast && (
-        <div
-          style={{
-            position: 'fixed',
-            top: '72px',
-            right: '18px',
-            backgroundColor: '#141414',
-            color: '#ffffff',
-            padding: '12px 16px',
-            borderRadius: '8px',
-            borderLeft: `4px solid ${toastBorderColor}`,
-            fontSize: '12px',
-            fontWeight: 500,
-            boxShadow: '0 12px 30px rgba(0,0,0,0.75)',
-            zIndex: 100005,
-            maxWidth: '340px',
-            overflowWrap: 'anywhere',
-          }}
-        >
-          {toast.message}
-        </div>
-      )}
-
-      {/* Top Header: Only Staff Profile & Close Icon */}
+      {/* Top Header */}
       <div
         style={{
           position: 'sticky',
@@ -460,7 +475,7 @@ export default function StaffProfile({
           </div>
         </div>
 
-        {/* Boxless / Cardless Actions: Expandable Change Password + Sign Out */}
+        {/* Boxless / Cardless Actions: Smooth Expandable Change Password + Sign Out */}
         <div
           style={{
             width: '100%',
@@ -471,7 +486,6 @@ export default function StaffProfile({
             boxSizing: 'border-box',
           }}
         >
-          {/* Change Password Toggle & Expandable Form */}
           <div
             style={{
               width: '100%',
@@ -486,9 +500,7 @@ export default function StaffProfile({
                 setIsPasswordExpanded((prev) => {
                   const next = !prev;
                   if (!next) {
-                    setCurrentPassword('');
-                    setNewPassword('');
-                    setConfirmPassword('');
+                    resetPasswordFormState();
                   }
                   return next;
                 });
@@ -502,113 +514,147 @@ export default function StaffProfile({
                 fontWeight: 600,
                 letterSpacing: '0.2px',
                 cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
                 textAlign: 'left',
               }}
             >
-              <span>Change Password</span>
-              <span
-                style={{
-                  fontSize: '11px',
-                  color: '#777777',
-                  fontFamily: 'monospace, sans-serif',
-                }}
-              >
-                {isPasswordExpanded ? '−' : '+'}
-              </span>
+              Change Password
             </button>
 
-            {isPasswordExpanded && (
-              <form
-                onSubmit={handlePasswordUpdate}
-                style={{
-                  width: '100%',
-                  marginTop: '14px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '14px',
-                }}
-              >
-                <input
-                  type="password"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="Enter your current password"
-                  autoComplete="current-password"
-                  style={underlineInputStyle}
-                />
-
-                <input
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Enter new password (min 6 chars)"
-                  autoComplete="new-password"
-                  style={underlineInputStyle}
-                />
-
-                <input
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Confirm your new password"
-                  autoComplete="new-password"
-                  style={underlineInputStyle}
-                />
-
-                <div
+            {/* Smooth Expandable Wrapper */}
+            <div
+              style={{
+                width: '100%',
+                display: 'grid',
+                gridTemplateRows: isPasswordExpanded ? '1fr' : '0fr',
+                opacity: isPasswordExpanded ? 1 : 0,
+                marginTop: isPasswordExpanded ? '14px' : '0px',
+                transition:
+                  'grid-template-rows 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease, margin-top 0.32s cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+            >
+              <div style={{ overflow: 'hidden' }}>
+                <form
+                  onSubmit={handlePasswordUpdate}
                   style={{
-                    marginTop: '6px',
+                    width: '100%',
                     display: 'flex',
-                    alignItems: 'center',
-                    gap: '18px',
+                    flexDirection: 'column',
+                    gap: '14px',
+                    paddingBottom: '4px',
                   }}
                 >
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    style={{
-                      padding: '4px 0',
-                      backgroundColor: 'transparent',
-                      border: 'none',
-                      color: '#ffffff',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                      letterSpacing: '1px',
-                      textTransform: 'uppercase',
-                      cursor: loading ? 'not-allowed' : 'pointer',
-                      opacity: loading ? 0.6 : 1,
-                      fontFamily: 'monospace, sans-serif',
+                  <input
+                    type="password"
+                    value={currentPassword}
+                    onChange={(e) => {
+                      setCurrentPassword(e.target.value);
+                      if (inlineMessage) setInlineMessage(null);
                     }}
-                  >
-                    {loading ? 'VERIFYING & UPDATING...' : 'UPDATE PASSWORD'}
-                  </button>
+                    placeholder="Enter your current password"
+                    autoComplete="current-password"
+                    style={underlineInputStyle}
+                  />
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsPasswordExpanded(false);
-                      setCurrentPassword('');
-                      setNewPassword('');
-                      setConfirmPassword('');
+                  <input
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => {
+                      setNewPassword(e.target.value);
+                      if (inlineMessage) setInlineMessage(null);
                     }}
+                    placeholder="Enter new password (min 6 chars)"
+                    autoComplete="new-password"
+                    style={underlineInputStyle}
+                  />
+
+                  <input
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      if (inlineMessage) setInlineMessage(null);
+                    }}
+                    placeholder="Confirm your new password"
+                    autoComplete="new-password"
+                    style={underlineInputStyle}
+                  />
+
+                  {/* Inline Feedback Right Near Input Section */}
+                  {inlineMessage && (
+                    <p
+                      style={{
+                        margin: '2px 0 0 0',
+                        fontSize: '12px',
+                        lineHeight: 1.45,
+                        color: feedbackColor,
+                        fontWeight: 500,
+                        overflowWrap: 'anywhere',
+                      }}
+                    >
+                      {inlineMessage.text}
+                    </p>
+                  )}
+
+                  <div
                     style={{
-                      padding: '4px 0',
-                      backgroundColor: 'transparent',
-                      border: 'none',
-                      color: '#777777',
-                      fontSize: '12px',
-                      fontWeight: 500,
-                      cursor: 'pointer',
+                      marginTop: '6px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '14px',
+                      flexWrap: 'wrap',
                     }}
                   >
-                    Cancel
-                  </button>
-                </div>
-              </form>
-            )}
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      style={{
+                        minWidth: '156px',
+                        height: '38px',
+                        padding: '0 22px',
+                        backgroundColor: updatedSuccess ? '#1a2e22' : '#ffffff',
+                        color: updatedSuccess ? '#2ecc71' : '#000000',
+                        border: 'none',
+                        borderRadius: '999px',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        letterSpacing: '0.4px',
+                        cursor: loading ? 'not-allowed' : 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        whiteSpace: 'nowrap',
+                        boxSizing: 'border-box',
+                        transition: 'background-color 0.2s ease, color 0.2s ease',
+                      }}
+                    >
+                      {buttonLabel}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsPasswordExpanded(false);
+                        resetPasswordFormState();
+                      }}
+                      style={{
+                        height: '38px',
+                        padding: '0 10px',
+                        backgroundColor: 'transparent',
+                        border: 'none',
+                        color: '#777777',
+                        fontSize: '12px',
+                        fontWeight: 500,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
           </div>
 
           {/* Sign Out (Boxless / Cardless) */}
