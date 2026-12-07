@@ -64,21 +64,9 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
   const headerContent = (
     <header className={styles.nomadHeader}>
       {isSearchOpen ? (
-        <div style={{ display: 'flex', alignItems: 'center', width: '100%', gap: '10px' }}>
-          <div
-            style={{
-              position: 'relative',
-              display: 'flex',
-              alignItems: 'center',
-              width: '100%',
-              backgroundColor: '#0a0a0a',
-              border: '1px solid #2d2d2d',
-              borderRadius: '25px',
-              padding: '2px 14px',
-              boxShadow: '0 4px 15px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.05)',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', opacity: 0.5, marginRight: '8px' }}>
+        <div className={styles.searchRow}>
+          <div className={styles.searchBox}>
+            <div className={styles.searchIconWrap}>
               <SearchIcon width={14} height={14} stroke="#888888" />
             </div>
             <input
@@ -87,48 +75,40 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               autoFocus
-              style={{
-                width: '100%',
-                backgroundColor: 'transparent',
-                border: 'none',
-                color: '#ffffff',
-                padding: '7px 0',
-                fontSize: '11px',
-                fontFamily: 'monospace, sans-serif',
-                letterSpacing: '1px',
-                outline: 'none',
-              }}
+              className={styles.searchInput}
             />
             {searchQuery && (
               <button
+                type="button"
                 onClick={() => onSearchChange('')}
-                style={{ background: 'none', border: 'none', color: '#777', cursor: 'pointer', fontSize: '11px', padding: '0 4px' }}
+                className={styles.clearSearchBtn}
               >
                 ✕
               </button>
             )}
           </div>
           <button
-            className={styles.nomadActionBtn}
+            type="button"
+            className={`${styles.nomadActionBtn} ${styles.closeSearchBtn}`}
             onClick={onCloseSearch}
-            style={{ borderRadius: '50%', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
           >
             <CloseIcon width={14} height={14} stroke="#ffffff" />
           </button>
         </div>
       ) : (
         <>
-          <div className={styles.nomadBrandLink} style={{ display: 'flex', alignItems: 'center' }}>
-            <h1 style={{ fontSize: '16px', fontWeight: '800', letterSpacing: '2.5px', margin: 0, color: '#fff', textTransform: 'uppercase' }}>
+          <div className={styles.nomadBrandLink}>
+            <h1 className={styles.headerTitle}>
               {getHeaderTitle()}
             </h1>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+          <div className={styles.headerActions}>
             {!menuOpen && (
               <>
                 {(activeTab === 'products' || activeTab === 'banners' || activeTab === 'ambassadors' || activeTab === 'messages' || activeTab === 'staff' || activeTab === 'reminders') && (
                   <button
+                    type="button"
                     className={`${styles.nomadActionBtn} ${isAddOpen ? styles.nomadActionBtnActive : ''}`}
                     onClick={onToggleAdd}
                     title="Add Item"
@@ -139,6 +119,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
 
                 {activeTab !== 'overview' && activeTab !== 'banners' && (
                   <button
+                    type="button"
                     className={`${styles.nomadActionBtn} ${isSearchOpen ? styles.nomadActionBtnActive : ''}`}
                     onClick={onToggleSearch}
                     title="Search"
@@ -149,6 +130,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
 
                 {activeTab !== 'reminders' && activeTab !== 'banners' && (
                   <button
+                    type="button"
                     className={`${styles.nomadActionBtn} ${isFilterOpen ? styles.nomadActionBtnActive : ''}`}
                     onClick={onToggleFilter}
                     title="Filter Panel"
@@ -159,6 +141,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
 
                 {activeTab === 'logistics' && (
                   <button
+                    type="button"
                     className={`${styles.nomadActionBtn} ${isLogisticsSettingsOpen ? styles.nomadActionBtnActive : ''}`}
                     onClick={onToggleLogisticsSettings}
                     title="Logistics Settings"
@@ -170,6 +153,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
             )}
 
             <button
+              type="button"
               className={`${styles.nomadMenuToggle} ${styles.nomadMenuToggleBtn} ${menuOpen ? styles.nomadMenuToggleBtnActive : ''}`}
               onClick={onToggleMenu}
               title="Toggle Navigation"
