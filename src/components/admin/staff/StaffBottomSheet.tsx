@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { CloseIcon, HistoryIcon } from '@/components/icons';
 import { supabase } from '@/supabaseClient';
 import { logAuditActivity } from '@/utils/auditLogger';
-import Toast from '@/components/ui/Toast';
 import ImageCropModal from '@/components/ui/ImageCropModal';
 import { uploadToCloudinary } from '@/cloudinary';
 
@@ -24,6 +23,12 @@ interface StaffBottomSheetProps {
   staff: StaffMember;
   onClose: () => void;
   onUpdateSuccess: () => void;
+}
+
+interface InlineFeedback {
+  text: string;
+  type: 'success' | 'error';
+  target: 'main' | 'avatar' | 'confirm';
 }
 
 const BASE_FONT =
@@ -63,10 +68,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
     >
   >({});
   const [loadingLogs, setLoadingLogs] = useState<boolean>(false);
-  const [toastMsg, setToastMsg] = useState<{
-    text: string;
-    type: 'success' | 'error';
-  } | null>(null);
+  const [feedback, setFeedback] = useState<InlineFeedback | null>(null);
 
   const [selectedImageSrc, setSelectedImageSrc] = useState<string | null>(null);
   const [isCropModalOpen, setIsCropModalOpen] = useState<boolean>(false);
@@ -126,7 +128,22 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
     setRoleInput('');
     setReason('');
     setAvatarReason('');
+    setFeedback(null);
   }, [staff]);
+
+  const showInlineFeedback = (
+    text: string,
+    type: 'success' | 'error',
+    target: 'main' | 'avatar' | 'confirm'
+  ) => {
+    setFeedback({ text, type, target });
+  };
+
+  const clearFeedbackFor = (target: 'main' | 'avatar' | 'confirm') => {
+    if (feedback?.target === target) {
+      setFeedback(null);
+    }
+  };
 
   const getInitials = (name: string) => {
     if (!name) return 'ST';
@@ -139,12 +156,14 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
 
   const triggerSelectImage = () => {
     if (!avatarReason.trim()) {
-      setToastMsg({
-        text: 'Please enter a reason before updating the photo.',
-        type: 'error',
-      });
+      showInlineFeedback(
+        'Please enter a reason before updating the photo.',
+        'error',
+        'avatar'
+      );
       return;
     }
+    clearFeedbackFor('avatar');
     fileInputRef.current?.click();
   };
 
@@ -191,19 +210,21 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
         },
       });
 
-      setToastMsg({
-        text: 'Profile image updated successfully.',
-        type: 'success',
-      });
       setAvatarReason('');
       setCurrentView('main');
+      showInlineFeedback(
+        'Profile image updated successfully.',
+        'success',
+        'main'
+      );
       if (onUpdateSuccess) onUpdateSuccess();
     } catch (err: any) {
       console.error('Avatar upload error:', err);
-      setToastMsg({
-        text: err.message || 'Failed to upload image.',
-        type: 'error',
-      });
+      showInlineFeedback(
+        err.message || 'Failed to upload image.',
+        'error',
+        'avatar'
+      );
     } finally {
       setUploadingAvatar(false);
       setSelectedImageSrc(null);
@@ -213,12 +234,14 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
 
   const triggerDeleteAvatar = () => {
     if (!avatarReason.trim()) {
-      setToastMsg({
-        text: 'Please enter a reason before deleting the photo.',
-        type: 'error',
-      });
+      showInlineFeedback(
+        'Please enter a reason before deleting the photo.',
+        'error',
+        'avatar'
+      );
       return;
     }
+    clearFeedbackFor('avatar');
     setPendingAction('DELETE_AVATAR');
     setConfirmText('');
     setShowConfirmModal(true);
@@ -279,45 +302,50 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
     const isEmailChanged = (staff.email || '').toLowerCase() !== finalEmail;
 
     if ((isNameChanged || isEmailChanged) && !isSuperAdmin) {
-      setToastMsg({
-        text: 'Only authorized admins can change name or email.',
-        type: 'error',
-      });
+      showInlineFeedback(
+        'Only authorized admins can change name or email.',
+        'error',
+        'main'
+      );
       return;
     }
 
     if (isNameChanged && !finalName) {
-      setToastMsg({ text: 'Staff name cannot be empty.', type: 'error' });
+      showInlineFeedback('Staff name cannot be empty.', 'error', 'main');
       return;
     }
 
     if (isEmailChanged) {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(finalEmail)) {
-        setToastMsg({
-          text: 'Please enter a valid email address.',
-          type: 'error',
-        });
+        showInlineFeedback(
+          'Please enter a valid email address.',
+          'error',
+          'main'
+        );
         return;
       }
     }
 
     if (!reason.trim()) {
-      setToastMsg({
-        text: 'Please provide a reason for the change.',
-        type: 'error',
-      });
+      showInlineFeedback(
+        'Please provide a reason for the change.',
+        'error',
+        'main'
+      );
       return;
     }
 
     if (!['STAFF', 'MANAGER', 'ADMIN'].includes(finalRole)) {
-      setToastMsg({
-        text: 'Invalid role. Use STAFF, MANAGER, or ADMIN.',
-        type: 'error',
-      });
+      showInlineFeedback(
+        'Invalid role. Use STAFF, MANAGER, or ADMIN.',
+        'error',
+        'main'
+      );
       return;
     }
 
+    clearFeedbackFor('main');
     setPendingAction('UPDATE_DETAILS');
     setConfirmText('');
     setShowConfirmModal(true);
@@ -325,12 +353,14 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
 
   const triggerToggleStatus = () => {
     if (!reason.trim()) {
-      setToastMsg({
-        text: 'Please provide a reason before changing status.',
-        type: 'error',
-      });
+      showInlineFeedback(
+        'Please provide a reason before changing status.',
+        'error',
+        'main'
+      );
       return;
     }
+    clearFeedbackFor('main');
     setPendingAction('TOGGLE_STATUS');
     setConfirmText('');
     setShowConfirmModal(true);
@@ -338,10 +368,11 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
 
   const executeAction = async () => {
     if (confirmText.toUpperCase().trim() !== 'CONFIRM') {
-      setToastMsg({
-        text: 'Please type "CONFIRM" correctly to proceed.',
-        type: 'error',
-      });
+      showInlineFeedback(
+        'Please type "CONFIRM" correctly to proceed.',
+        'error',
+        'confirm'
+      );
       return;
     }
 
@@ -368,10 +399,11 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
           if (checkError) throw checkError;
 
           if (existingEmailProfile?.id) {
-            setToastMsg({
-              text: 'This email is already assigned to another account.',
-              type: 'error',
-            });
+            showInlineFeedback(
+              'This email is already assigned to another account.',
+              'error',
+              'confirm'
+            );
             setIsSaving(false);
             return;
           }
@@ -432,10 +464,20 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
           changes: changesObject,
         });
 
-        setToastMsg({
-          text: 'Staff details updated successfully.',
-          type: 'success',
-        });
+        setShowConfirmModal(false);
+        setPendingAction(null);
+        setReason('');
+        setNameInput('');
+        setEmailInput('');
+        setDesignationInput('');
+        setRoleInput('');
+        setConfirmText('');
+        showInlineFeedback(
+          'Staff details updated successfully.',
+          'success',
+          'main'
+        );
+        if (onUpdateSuccess) onUpdateSuccess();
       } else if (pendingAction === 'TOGGLE_STATUS') {
         const nextStatus = isActive ? 'INACTIVE' : 'ACTIVE';
 
@@ -459,12 +501,18 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
           },
         });
 
-        setToastMsg({
-          text: `Staff access ${
+        setShowConfirmModal(false);
+        setPendingAction(null);
+        setReason('');
+        setConfirmText('');
+        showInlineFeedback(
+          `Staff access ${
             nextStatus === 'ACTIVE' ? 'activated' : 'revoked'
           } successfully.`,
-          type: 'success',
-        });
+          'success',
+          'main'
+        );
+        if (onUpdateSuccess) onUpdateSuccess();
       } else if (pendingAction === 'DELETE_AVATAR') {
         const { error } = await supabase
           .from('profiles')
@@ -486,26 +534,25 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
           },
         });
 
-        setToastMsg({
-          text: 'Profile image removed successfully.',
-          type: 'success',
-        });
+        setShowConfirmModal(false);
+        setPendingAction(null);
         setAvatarReason('');
+        setConfirmText('');
         setCurrentView('main');
+        showInlineFeedback(
+          'Profile image removed successfully.',
+          'success',
+          'main'
+        );
+        if (onUpdateSuccess) onUpdateSuccess();
       }
-
-      setShowConfirmModal(false);
-      setPendingAction(null);
-      setReason('');
-      setNameInput('');
-      setEmailInput('');
-      setDesignationInput('');
-      setRoleInput('');
-      setConfirmText('');
-      if (onUpdateSuccess) onUpdateSuccess();
     } catch (err: any) {
       console.error('Error executing action:', err.message);
-      setToastMsg({ text: err.message || 'Action failed.', type: 'error' });
+      showInlineFeedback(
+        err.message || 'Action failed.',
+        'error',
+        'confirm'
+      );
     } finally {
       setIsSaving(false);
     }
@@ -527,16 +574,25 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
     overflowWrap: 'anywhere',
   };
 
+  const renderInlineMessage = (target: 'main' | 'avatar' | 'confirm') => {
+    if (!feedback || feedback.target !== target) return null;
+    return (
+      <div
+        style={{
+          fontSize: '12px',
+          fontWeight: 500,
+          lineHeight: 1.45,
+          color: feedback.type === 'success' ? '#22c55e' : '#ef4444',
+          overflowWrap: 'anywhere',
+        }}
+      >
+        {feedback.text}
+      </div>
+    );
+  };
+
   return (
     <>
-      {toastMsg && (
-        <Toast
-          message={toastMsg.text}
-          type={toastMsg.type}
-          onClose={() => setToastMsg(null)}
-        />
-      )}
-
       <input
         type="file"
         ref={fileInputRef}
@@ -583,7 +639,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
               boxSizing: 'border-box',
               display: 'flex',
               flexDirection: 'column',
-              gap: '16px',
+              gap: '14px',
             }}
           >
             <div>
@@ -617,7 +673,10 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
             <input
               type="text"
               value={confirmText}
-              onChange={(e) => setConfirmText(e.target.value)}
+              onChange={(e) => {
+                setConfirmText(e.target.value);
+                clearFeedbackFor('confirm');
+              }}
               placeholder="CONFIRM"
               style={{
                 width: '100%',
@@ -634,7 +693,9 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
               }}
             />
 
-            <div style={{ display: 'flex', gap: '10px' }}>
+            {renderInlineMessage('confirm')}
+
+            <div style={{ display: 'flex', gap: '10px', marginTop: '2px' }}>
               <button
                 type="button"
                 onClick={executeAction}
@@ -664,6 +725,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                 onClick={() => {
                   setShowConfirmModal(false);
                   setPendingAction(null);
+                  clearFeedbackFor('confirm');
                 }}
                 style={{
                   flex: 1,
@@ -713,7 +775,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                 : '22px 20px 44px 20px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '24px',
+            gap: '22px',
             maxHeight: '88dvh',
             overflowY: 'auto',
             boxSizing: 'border-box',
@@ -726,7 +788,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                gap: '20px',
+                gap: '18px',
                 padding: '6px 0',
                 width: '100%',
               }}
@@ -750,7 +812,10 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                 </span>
                 <button
                   type="button"
-                  onClick={() => setCurrentView('main')}
+                  onClick={() => {
+                    clearFeedbackFor('avatar');
+                    setCurrentView('main');
+                  }}
                   aria-label="Close photo view"
                   style={{
                     backgroundColor: 'transparent',
@@ -814,13 +879,16 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                     width: '100%',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '16px',
+                    gap: '12px',
                   }}
                 >
                   <input
                     type="text"
                     value={avatarReason}
-                    onChange={(e) => setAvatarReason(e.target.value)}
+                    onChange={(e) => {
+                      setAvatarReason(e.target.value);
+                      clearFeedbackFor('avatar');
+                    }}
                     placeholder="Reason"
                     style={{
                       ...cleanInputStyle,
@@ -828,12 +896,15 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                     }}
                   />
 
+                  {renderInlineMessage('avatar')}
+
                   <div
                     style={{
                       display: 'flex',
                       gap: '14px',
                       alignItems: 'center',
                       flexWrap: 'wrap',
+                      marginTop: '4px',
                     }}
                   >
                     <button
@@ -1150,7 +1221,10 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                 }}
               >
                 <div
-                  onClick={() => setCurrentView('avatar_manage')}
+                  onClick={() => {
+                    clearFeedbackFor('avatar');
+                    setCurrentView('avatar_manage');
+                  }}
                   style={{ cursor: 'pointer', flexShrink: 0 }}
                   title="View or manage photo"
                 >
@@ -1214,7 +1288,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                 style={{
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '16px',
+                  gap: '14px',
                 }}
               >
                 <div
@@ -1260,7 +1334,10 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                 <input
                   type="text"
                   value={nameInput}
-                  onChange={(e) => setNameInput(e.target.value)}
+                  onChange={(e) => {
+                    setNameInput(e.target.value);
+                    clearFeedbackFor('main');
+                  }}
                   readOnly={!isSuperAdmin}
                   placeholder={staff.name || 'Name'}
                   style={{
@@ -1272,7 +1349,10 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                 <input
                   type="email"
                   value={emailInput}
-                  onChange={(e) => setEmailInput(e.target.value)}
+                  onChange={(e) => {
+                    setEmailInput(e.target.value);
+                    clearFeedbackFor('main');
+                  }}
                   readOnly={!isSuperAdmin}
                   placeholder={staff.email || 'Email'}
                   style={{
@@ -1284,7 +1364,10 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                 <input
                   type="text"
                   value={designationInput}
-                  onChange={(e) => setDesignationInput(e.target.value)}
+                  onChange={(e) => {
+                    setDesignationInput(e.target.value);
+                    clearFeedbackFor('main');
+                  }}
                   placeholder={staff.designation || 'Designation'}
                   style={cleanInputStyle}
                 />
@@ -1292,7 +1375,10 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                 <input
                   type="text"
                   value={roleInput}
-                  onChange={(e) => setRoleInput(e.target.value)}
+                  onChange={(e) => {
+                    setRoleInput(e.target.value);
+                    clearFeedbackFor('main');
+                  }}
                   placeholder={staff.role || 'Role'}
                   style={cleanInputStyle}
                 />
@@ -1300,13 +1386,18 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                 <input
                   type="text"
                   value={reason}
-                  onChange={(e) => setReason(e.target.value)}
+                  onChange={(e) => {
+                    setReason(e.target.value);
+                    clearFeedbackFor('main');
+                  }}
                   placeholder="Reason"
                   style={{
                     ...cleanInputStyle,
                     color: '#e5e5e5',
                   }}
                 />
+
+                {renderInlineMessage('main')}
               </div>
 
               {/* Minimal Boxless Actions */}
@@ -1316,12 +1407,13 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                   flexDirection: 'column',
                   alignItems: 'flex-start',
                   gap: '18px',
-                  paddingTop: '4px',
+                  paddingTop: '2px',
                 }}
               >
                 <button
                   type="button"
                   onClick={() => {
+                    clearFeedbackFor('main');
                     setCurrentView('activity_logs');
                     fetchAuditLogs();
                   }}
