@@ -192,58 +192,51 @@
   box-shadow: none !important;
 }
 
-.sidebarStack {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
+.sidebarDivider {
   width: 100%;
-  overflow: hidden;
-}
-
-.sidebarFooter {
-  margin-top: 8px;
-  border-top: 1px solid #1a1a1a;
-  padding-top: 10px;
+  height: 1px;
+  background-color: #1c1c1c;
+  margin: 10px 0;
   flex-shrink: 0;
-  background-color: #060606;
-  position: relative;
-  z-index: 2;
 }
 
-.profileBtn {
+.accountRowBtn {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
-  padding: 8px 14px;
+  gap: 3px;
+  padding: 10px 14px;
   border: none !important;
-  border-left: 2px solid transparent !important;
-  font-weight: bold;
-  font-size: 11px;
-  text-align: left;
+  background: transparent !important;
   cursor: pointer;
-  letter-spacing: 1px;
-  background: transparent;
-  color: #888888;
-  border-radius: 0 !important;
-  transition: color 0.2s ease, border-color 0.2s ease;
+  text-align: left;
   width: 100%;
   max-width: 100%;
+  flex-shrink: 0;
+  opacity: 0.9;
+  transition: opacity 0.2s ease;
 }
 
-.profileName {
-  color: #ffffff;
-  font-weight: bold;
-  font-size: 11px;
+.accountRowBtn:hover {
+  opacity: 1;
+}
+
+.accountName {
+  color: #d4d4d4;
+  font-family: sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
   text-transform: uppercase;
   word-break: break-word;
 }
 
-.profileDesignation {
+.accountDesignation {
+  color: #777777;
+  font-family: monospace, sans-serif;
   font-size: 9px;
-  color: #888888;
-  letter-spacing: 1px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
   text-transform: uppercase;
   word-break: break-word;
 }
@@ -314,11 +307,13 @@
     max-height: calc(100dvh - 60px) !important;
     z-index: 999 !important;
     background-color: #060606 !important;
-    padding: 14px 16px 14px 16px !important;
+    padding: 16px 16px 24px 16px !important;
     box-sizing: border-box;
     display: flex !important;
     flex-direction: column !important;
-    overflow: hidden !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
     opacity: 0;
     visibility: hidden;
     transform: translate3d(-100%, 0, 0);
@@ -345,12 +340,6 @@
     flex-direction: column;
     gap: 4px;
     width: 100%;
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto !important;
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior: contain;
-    padding-bottom: 8px;
   }
 
   .nomadMain {
@@ -394,10 +383,11 @@
     border-right: 1px solid #1a1a1a;
     display: flex !important;
     flex-direction: column !important;
-    overflow: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
     background-color: #060606 !important;
     box-sizing: border-box !important;
-    padding: 14px 12px 14px 12px !important;
+    padding: 16px 12px 24px 12px !important;
     opacity: 1 !important;
     visibility: visible !important;
     transform: none !important;
@@ -413,11 +403,6 @@
     flex-direction: column;
     gap: 4px;
     width: 100%;
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto !important;
-    overscroll-behavior: contain;
-    padding-bottom: 8px;
   }
 
   .nomadMain {
