@@ -133,7 +133,7 @@ export const AdminDashboard: React.FC = () => {
 
   const reminderTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const shouldShowEntryRef = useRef<boolean>(initialShouldShowReminder);
-  const savedScrollYRef = useRef<number>(0);
+  const mainScrollRef = useRef<HTMLElement | null>(null);
 
   const handleTabChange = (tab: TabType) => {
     setActiveTab(tab);
@@ -143,6 +143,10 @@ export const AdminDashboard: React.FC = () => {
     setIsLogisticsSettingsOpen(false);
     setSearchQuery('');
     setActiveChat(null);
+
+    if (mainScrollRef.current) {
+      mainScrollRef.current.scrollTop = 0;
+    }
 
     const searchParams = new URLSearchParams(window.location.search);
     searchParams.set('tab', tab);
@@ -170,47 +174,6 @@ export const AdminDashboard: React.FC = () => {
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
-
-  useEffect(() => {
-    if (typeof document === 'undefined' || typeof window === 'undefined') return;
-
-    const isMobile = window.innerWidth < 768;
-    const { body, documentElement } = document;
-
-    if (menuOpen && isMobile) {
-      savedScrollYRef.current = window.scrollY || window.pageYOffset || 0;
-      body.style.position = 'fixed';
-      body.style.top = `-${savedScrollYRef.current}px`;
-      body.style.left = '0';
-      body.style.right = '0';
-      body.style.width = '100%';
-      body.style.overflow = 'hidden';
-      documentElement.style.overflow = 'hidden';
-    } else {
-      const restoreY = savedScrollYRef.current;
-      body.style.position = '';
-      body.style.top = '';
-      body.style.left = '';
-      body.style.right = '';
-      body.style.width = '';
-      body.style.overflow = '';
-      documentElement.style.overflow = '';
-      if (restoreY > 0) {
-        window.scrollTo(0, restoreY);
-        savedScrollYRef.current = 0;
-      }
-    }
-
-    return () => {
-      body.style.position = '';
-      body.style.top = '';
-      body.style.left = '';
-      body.style.right = '';
-      body.style.width = '';
-      body.style.overflow = '';
-      documentElement.style.overflow = '';
-    };
-  }, [menuOpen]);
 
   const fetchCurrentUserAndRole = async (): Promise<boolean> => {
     try {
@@ -376,7 +339,7 @@ export const AdminDashboard: React.FC = () => {
           />
         )}
 
-        <main className={styles.nomadMain}>
+        <main ref={mainScrollRef} className={styles.nomadMain}>
           {activeTab === 'overview' && (
             <AdminOverview key="overview" userRole={userRole} showFilter={isFilterOpen} dateFormat="DD/MM/YYYY" />
           )}
