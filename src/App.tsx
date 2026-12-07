@@ -306,17 +306,28 @@ const AppContent: React.FC<AppContentProps> = ({
       {showHeader && <Header {...headerProps} />}
 
       <div
-        style={{
-          minHeight: '100vh',
-          backgroundColor: '#000',
-          color: '#fff',
-          paddingTop: `${activeTopPadding}px`,
-          opacity: hideCatalogContent ? 0 : 1,
-          transform: hideCatalogContent ? 'translateY(6px)' : 'translateY(0)',
-          pointerEvents: hideCatalogContent ? 'none' : 'auto',
-          transition:
-            'padding-top 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1), transform 0.4s cubic-bezier(0.22, 1, 0.36, 1)',
-        }}
+        style={
+          isAdminRoute
+            ? {
+                minHeight: '100dvh',
+                backgroundColor: '#030303',
+                color: '#fff',
+                paddingTop: 0,
+              }
+            : {
+                minHeight: '100vh',
+                backgroundColor: '#000',
+                color: '#fff',
+                paddingTop: `${activeTopPadding}px`,
+                opacity: hideCatalogContent ? 0 : 1,
+                transform: hideCatalogContent
+                  ? 'translateY(6px)'
+                  : 'translateY(0)',
+                pointerEvents: hideCatalogContent ? 'none' : 'auto',
+                transition:
+                  'padding-top 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1), transform 0.4s cubic-bezier(0.22, 1, 0.36, 1)',
+              }
+        }
       >
         <Suspense fallback={renderLoader()}>
           <Routes>
