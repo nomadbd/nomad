@@ -7,6 +7,7 @@
 :global(html) {
   width: 100% !important;
   max-width: 100% !important;
+  height: 100%;
   overflow-x: hidden !important;
   -webkit-text-size-adjust: 100% !important;
   text-size-adjust: 100% !important;
@@ -16,6 +17,7 @@
 :global(body) {
   width: 100% !important;
   max-width: 100% !important;
+  height: 100%;
   overscroll-behavior-x: none;
   touch-action: pan-y;
   background-color: #030303;
@@ -25,6 +27,7 @@
   background-color: #030303;
   color: #fff;
   height: 100dvh;
+  max-height: 100dvh;
   width: 100%;
   max-width: 100%;
   font-family: monospace, sans-serif;
@@ -157,6 +160,7 @@
   overflow-y: auto !important;
   overflow-x: hidden !important;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   min-height: 0;
 }
 
@@ -175,7 +179,7 @@
   background: transparent;
   color: #888888;
   border-radius: 0 !important;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, border-color 0.2s ease;
   width: 100%;
   max-width: 100%;
   flex-shrink: 0;
@@ -188,12 +192,23 @@
   box-shadow: none !important;
 }
 
+.sidebarStack {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
 .sidebarFooter {
-  margin-top: auto;
+  margin-top: 8px;
   border-top: 1px solid #1a1a1a;
-  padding-top: 12px;
+  padding-top: 10px;
   flex-shrink: 0;
   background-color: #060606;
+  position: relative;
+  z-index: 2;
 }
 
 .profileBtn {
@@ -201,7 +216,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding: 10px 14px;
+  padding: 8px 14px;
   border: none !important;
   border-left: 2px solid transparent !important;
   font-weight: bold;
@@ -212,7 +227,7 @@
   background: transparent;
   color: #888888;
   border-radius: 0 !important;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, border-color 0.2s ease;
   width: 100%;
   max-width: 100%;
 }
@@ -296,9 +311,10 @@
     right: 0 !important;
     bottom: 0 !important;
     height: calc(100dvh - 60px) !important;
+    max-height: calc(100dvh - 60px) !important;
     z-index: 999 !important;
     background-color: #060606 !important;
-    padding: 16px 16px 20px 16px !important;
+    padding: 14px 16px 14px 16px !important;
     box-sizing: border-box;
     display: flex !important;
     flex-direction: column !important;
@@ -306,9 +322,9 @@
     opacity: 0;
     visibility: hidden;
     transform: translate3d(-100%, 0, 0);
-    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-                opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-                visibility 0.3s ease;
+    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+                opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+                visibility 0.28s ease;
     pointer-events: none;
     will-change: transform, opacity;
   }
@@ -324,14 +340,6 @@
     display: flex !important;
   }
 
-  .sidebarStack {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    min-height: 0;
-    width: 100%;
-  }
-
   .nomadNav {
     display: flex !important;
     flex-direction: column;
@@ -341,7 +349,8 @@
     min-height: 0;
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch;
-    padding-bottom: 12px;
+    overscroll-behavior: contain;
+    padding-bottom: 8px;
   }
 
   .nomadMain {
@@ -376,6 +385,7 @@
     min-width: 220px !important;
     max-width: 220px !important;
     height: calc(100dvh - 60px) !important;
+    max-height: calc(100dvh - 60px) !important;
     position: fixed !important;
     top: 60px !important;
     left: 0 !important;
@@ -387,7 +397,7 @@
     overflow: hidden !important;
     background-color: #060606 !important;
     box-sizing: border-box !important;
-    padding: 16px 12px 16px 12px !important;
+    padding: 14px 12px 14px 12px !important;
     opacity: 1 !important;
     visibility: visible !important;
     transform: none !important;
@@ -398,14 +408,6 @@
     display: none !important;
   }
 
-  .sidebarStack {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    min-height: 0;
-    width: 100%;
-  }
-
   .nomadNav {
     display: flex !important;
     flex-direction: column;
@@ -414,7 +416,8 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto !important;
-    padding-bottom: 12px;
+    overscroll-behavior: contain;
+    padding-bottom: 8px;
   }
 
   .nomadMain {
