@@ -49,37 +49,35 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     <aside
       className={`${styles.nomadSidebar} ${menuOpen ? styles.menuOpen : ''}`}
     >
-      <div className={styles.sidebarStack}>
-        <nav ref={navScrollRef} className={styles.nomadNav} data-nomad-nav>
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              className={`${styles.navBtn} ${activeTab === tab.id ? styles.navBtnActive : ''}`}
-              onClick={() => onTabChange(tab.id)}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </nav>
-
-        <div className={styles.sidebarFooter}>
+      <nav ref={navScrollRef} className={styles.nomadNav} data-nomad-nav>
+        {tabs.map((tab) => (
           <button
+            key={tab.id}
             type="button"
-            className={styles.profileBtn}
-            onClick={onOpenProfile}
+            className={`${styles.navBtn} ${activeTab === tab.id ? styles.navBtnActive : ''}`}
+            onClick={() => onTabChange(tab.id)}
           >
-            <span className={styles.profileName}>
-              {userName || userEmail || 'PROFILE'}
-            </span>
-            {userDesignation && (
-              <span className={styles.profileDesignation}>
-                {userDesignation}
-              </span>
-            )}
+            {tab.label}
           </button>
-        </div>
-      </div>
+        ))}
+
+        <div className={styles.sidebarDivider} />
+
+        <button
+          type="button"
+          className={styles.accountRowBtn}
+          onClick={onOpenProfile}
+        >
+          <span className={styles.accountName}>
+            {userName || userEmail || 'PROFILE'}
+          </span>
+          {userDesignation && (
+            <span className={styles.accountDesignation}>
+              {userDesignation}
+            </span>
+          )}
+        </button>
+      </nav>
     </aside>
   );
 };
