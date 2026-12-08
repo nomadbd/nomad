@@ -18,8 +18,10 @@ import { useSession } from './hooks/useSession';
 
 import ProfilePage from './pages/profile/ProfilePage';
 import AdminDashboard from './pages/dashboard/AdminDashboard';
+import PolicyPage from './pages/policy/PolicyPage';
 
 import Header from './components/ui/Header';
+import Footer from './components/footer/Footer';
 import SearchOverlay from './components/shop/search/SearchOverlay';
 import ProductList from './components/shop/products/ProductList';
 import CartOverlay from './components/shop/cart/CartOverlay';
@@ -105,12 +107,18 @@ const AppContent: React.FC<AppContentProps> = ({
   const isProfileRoute =
     location.pathname === '/profile' ||
     location.pathname.startsWith('/profile/');
+  const isPolicyRoute = location.pathname.startsWith('/policy/');
   const isHomeRoute = location.pathname === '/';
   const isCategoryRoute = Boolean(matchedCategory);
   const showHeader = !isAdminRoute && !isProfileRoute;
+  const showFooter =
+    !isAdminRoute &&
+    !isProfileRoute &&
+    location.pathname !== '/update-password' &&
+    pathSegments[0] !== 'vip';
 
   const hasHeaderBelowWhichLoaderShouldStart =
-    isHomeRoute || isCategoryRoute || isProfileRoute;
+    isHomeRoute || isCategoryRoute || isProfileRoute || isPolicyRoute;
 
   useEffect(() => {
     setSearchInCategoryOnly(Boolean(matchedCategory));
@@ -350,6 +358,11 @@ const AppContent: React.FC<AppContentProps> = ({
             />
 
             <Route
+              path="/policy/:slug"
+              element={<PolicyPage />}
+            />
+
+            <Route
               path="/profile"
               element={
                 session ? (
@@ -400,6 +413,16 @@ const AppContent: React.FC<AppContentProps> = ({
             />
           </Routes>
         </Suspense>
+
+        {showFooter && (
+          <Footer
+            storeType={
+              pathSegments.length === 1 && !matchedCategory
+                ? 'ambassador'
+                : 'main'
+            }
+          />
+        )}
       </div>
 
       <SearchOverlay
