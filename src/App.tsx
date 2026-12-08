@@ -105,9 +105,10 @@ const AppContent: React.FC<AppContentProps> = ({
   const isProfileRoute =
     location.pathname === '/profile' ||
     location.pathname.startsWith('/profile/');
+  const isVipInviteRoute = location.pathname.startsWith('/vip/');
   const isHomeRoute = location.pathname === '/';
   const isCategoryRoute = Boolean(matchedCategory);
-  const showHeader = !isAdminRoute && !isProfileRoute;
+  const showHeader = !isAdminRoute && !isProfileRoute && !isVipInviteRoute;
 
   const hasHeaderBelowWhichLoaderShouldStart =
     isHomeRoute || isCategoryRoute || isProfileRoute;
