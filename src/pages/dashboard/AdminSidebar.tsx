@@ -42,6 +42,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { id: 'ambassadors', label: 'AMBASSADORS' },
     { id: 'staff', label: 'STAFF' },
     { id: 'customers', label: 'CUSTOMERS' },
+    { id: 'footer', label: 'FOOTER' },
     { id: 'history', label: 'ACTIVITY LOGS' },
   ];
 
