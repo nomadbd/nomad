@@ -18,6 +18,7 @@ import {
 import AdminReminders from '../../components/admin/reminders/AdminReminders';
 import { SendInvite, AmbassadorList } from '../../components/admin/ambassadors';
 import AdminActivityLog from '../../components/admin/history/AdminActivityLog';
+import AdminFooter from '../../components/admin/footer/AdminFooter';
 
 import { AdminHeader } from './AdminHeader';
 import { AdminSidebar } from './AdminSidebar';
@@ -35,7 +36,8 @@ export type TabType =
   | 'ambassadors'
   | 'staff'
   | 'reminders'
-  | 'history';
+  | 'history'
+  | 'footer';
 
 const ENTRY_REMINDER_KEY = 'admin_entry_reminder_shown';
 const ENTRY_REMINDER_WINDOW_TAG = '[ADMIN_ENTRY_REMINDER_SHOWN]';
@@ -94,7 +96,7 @@ export const AdminDashboard: React.FC = () => {
     const tab = params.get('tab') as TabType;
     const validTabs: TabType[] = [
       'overview', 'orders', 'products', 'banners', 'logistics', 'messages',
-      'notifications', 'customers', 'ambassadors', 'staff', 'reminders', 'history'
+      'notifications', 'customers', 'ambassadors', 'staff', 'reminders', 'history', 'footer'
     ];
     return validTabs.includes(tab) ? tab : 'overview';
   };
@@ -465,6 +467,9 @@ export const AdminDashboard: React.FC = () => {
               key="history"
               onBack={() => handleTabChange('overview')}
             />
+          )}
+          {activeTab === 'footer' && (
+            <AdminFooter key="footer" />
           )}
         </main>
       </div>
