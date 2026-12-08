@@ -40,6 +40,7 @@ export const Footer: React.FC<FooterProps> = ({ storeType = 'main' }) => {
   const [settings, setSettings] = useState<FooterSettings | null>(null);
   const [links, setLinks] = useState<FooterLink[]>([]);
   const [policies, setPolicies] = useState<PolicySummary[]>([]);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let isMounted = true;
@@ -81,7 +82,15 @@ export const Footer: React.FC<FooterProps> = ({ storeType = 'main' }) => {
     (item) => item.visibility === 'all' || item.visibility === storeType
   );
 
-  const groupedColumns = visibleLinks.reduce<Record<string, FooterLink[]>>(
+  const socialItems = visibleLinks.filter(
+    (item) => item.column_title.trim().toUpperCase() === 'SOCIAL'
+  );
+
+  const navItems = visibleLinks.filter(
+    (item) => item.column_title.trim().toUpperCase() !== 'SOCIAL'
+  );
+
+  const groupedColumns = navItems.reduce<Record<string, FooterLink[]>>(
     (acc, item) => {
       const key = (item.column_title || 'LINKS').trim().toUpperCase();
       if (!acc[key]) acc[key] = [];
@@ -90,6 +99,13 @@ export const Footer: React.FC<FooterProps> = ({ storeType = 'main' }) => {
     },
     {}
   );
+
+  const toggleGroup = (key: string) => {
+    setOpenGroups((prev) => ({
+      ...prev,
+      [key]: !prev[key],
+    }));
+  };
 
   const brandName = settings?.brand_name || 'NOMAD';
   const tagline = settings?.tagline || '';
@@ -103,6 +119,40 @@ export const Footer: React.FC<FooterProps> = ({ storeType = 'main' }) => {
     settings?.copyright_text || `© ${year} ${brandName}. ALL RIGHTS RESERVED.`
   ).replace('{YEAR}', year);
 
+  const renderAnchorOrLink = (
+    label: string,
+    targetUrl: string,
+    linkType: string,
+    openInNewTab: boolean,
+    styleObj: React.CSSProperties
+  ) => {
+    const isExternal =
+      linkType === 'external' || targetUrl.startsWith('http');
+
+    if (isExternal) {
+      return (
+        <a
+          href={targetUrl}
+          target={openInNewTab ? '_blank' : '_self'}
+          rel={openInNewTab ? 'noopener noreferrer' : undefined}
+          style={styleObj}
+        >
+          {label}
+        </a>
+      );
+    }
+
+    return (
+      <Link
+        to={targetUrl}
+        target={openInNewTab ? '_blank' : undefined}
+        style={styleObj}
+      >
+        {label}
+      </Link>
+    );
+  };
+
   return (
     <footer style={styles.footer}>
       {activeNotice && (
@@ -113,20 +163,19 @@ export const Footer: React.FC<FooterProps> = ({ storeType = 'main' }) => {
       )}
 
       <div style={styles.container}>
-        <div style={styles.topGrid}>
-          <div style={styles.brandCol}>
-            <Link to="/" style={styles.brandLogo}>
+        <div style={styles.mainLayout}>
+          <div style={styles.brandPane}>
+            <Link to="/" style={styles.brandTitle}>
               {brandName}
             </Link>
-            {tagline && <p style={styles.tagline}>{tagline}</p>}
+            {tagline && <p style={styles.brandStatement}>{tagline}</p>}
 
             {(settings?.contact_email || settings?.contact_phone) && (
-              <div style={styles.contactBlock}>
-                <span style={styles.colHeading}>CLIENT CONCIERGE</span>
+              <div style={styles.conciergeBox}>
                 {settings.contact_email && (
                   <a
                     href={`mailto:${settings.contact_email}`}
-                    style={styles.contactLink}
+                    style={styles.conciergeText}
                   >
                     {settings.contact_email}
                   </a>
@@ -134,7 +183,7 @@ export const Footer: React.FC<FooterProps> = ({ storeType = 'main' }) => {
                 {settings.contact_phone && (
                   <a
                     href={`tel:${settings.contact_phone}`}
-                    style={styles.contactLink}
+                    style={styles.conciergeText}
                   >
                     {settings.contact_phone}
                   </a>
@@ -143,68 +192,77 @@ export const Footer: React.FC<FooterProps> = ({ storeType = 'main' }) => {
             )}
           </div>
 
-          {Object.entries(groupedColumns).map(([colTitle, items]) => (
-            <div key={colTitle} style={styles.linkCol}>
-              <h4 style={styles.colHeading}>{colTitle}</h4>
-              <ul style={styles.linkList}>
-                {items.map((item) => {
-                  const isExternal =
-                    item.link_type === 'external' ||
-                    item.target_url.startsWith('http');
-
-                  return (
-                    <li key={item.id} style={styles.linkItem}>
-                      {isExternal ? (
-                        <a
-                          href={item.target_url}
-                          target={item.open_in_new_tab ? '_blank' : '_self'}
-                          rel={
-                            item.open_in_new_tab
-                              ? 'noopener noreferrer'
-                              : undefined
-                          }
-                          style={styles.linkAnchor}
-                        >
-                          {item.label}
-                        </a>
-                      ) : (
-                        <Link
-                          to={item.target_url}
-                          target={item.open_in_new_tab ? '_blank' : undefined}
-                          style={styles.linkAnchor}
-                        >
-                          {item.label}
-                        </Link>
+          <div style={styles.columnsPane}>
+            {Object.entries(groupedColumns).map(([colTitle, items]) => (
+              <div key={colTitle} style={styles.columnBlock}>
+                <h4 style={styles.columnHeading}>{colTitle}</h4>
+                <ul style={styles.twoColList}>
+                  {items.map((item) => (
+                    <li key={item.id} style={styles.listRow}>
+                      {renderAnchorOrLink(
+                        item.label,
+                        item.target_url,
+                        item.link_type,
+                        item.open_in_new_tab,
+                        styles.linkItem
                       )}
                     </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
+                  ))}
+                </ul>
+              </div>
+            ))}
 
-          {policies.length > 0 && (
-            <div style={styles.linkCol}>
-              <h4 style={styles.colHeading}>LEGAL & POLICIES</h4>
-              <ul style={styles.linkList}>
-                {policies.map((policy) => (
-                  <li key={policy.id} style={styles.linkItem}>
-                    <Link
-                      to={`/policy/${policy.slug}`}
-                      style={styles.linkAnchor}
-                    >
-                      {policy.title}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+            {policies.length > 0 && (
+              <div style={styles.columnBlock}>
+                <button
+                  type="button"
+                  onClick={() => toggleGroup('policies')}
+                  style={styles.accordionBtn}
+                >
+                  <span style={styles.columnHeading}>LEGAL & POLICIES</span>
+                  <span style={styles.chevron}>
+                    {openGroups['policies'] ? '−' : '⌄'}
+                  </span>
+                </button>
+                <ul style={styles.twoColList}>
+                  {policies.map((policy) => (
+                    <li key={policy.id} style={styles.listRow}>
+                      <Link
+                        to={`/policy/${policy.slug}`}
+                        style={styles.linkItem}
+                      >
+                        {policy.title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
         </div>
 
-        <div style={styles.bottomBar}>
+        {socialItems.length > 0 && (
+          <div style={styles.socialRow}>
+            <span style={styles.socialLabel}>FOLLOW</span>
+            <div style={styles.socialLinks}>
+              {socialItems.map((item) => (
+                <React.Fragment key={item.id}>
+                  {renderAnchorOrLink(
+                    item.label,
+                    item.target_url,
+                    item.link_type,
+                    item.open_in_new_tab,
+                    styles.socialPill
+                  )}
+                </React.Fragment>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div style={styles.bottomRow}>
           <p style={styles.copyright}>{copyright}</p>
-          <span style={styles.editionTag}>
+          <span style={styles.storeTag}>
             {storeType === 'ambassador'
               ? 'PARTNER STOREFRONT'
               : 'OFFICIAL STOREFRONT'}
@@ -221,13 +279,12 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#e5e5e5',
     borderTop: '1px solid #1a1a1a',
     width: '100%',
-    marginTop: '80px',
-    fontFamily: 'inherit',
+    marginTop: '72px',
   },
   noticeBar: {
     borderBottom: '1px solid #141414',
     backgroundColor: '#070707',
-    padding: '12px 24px',
+    padding: '11px 24px',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -244,107 +301,155 @@ const styles: Record<string, React.CSSProperties> = {
     margin: 0,
     fontSize: '10px',
     letterSpacing: '2px',
-    color: '#9a9a9a',
+    color: '#999999',
     textTransform: 'uppercase',
     textAlign: 'center',
   },
   container: {
-    maxWidth: '1400px',
+    maxWidth: '1360px',
     margin: '0 auto',
-    padding: '64px 24px 36px',
+    padding: '56px 24px 32px',
   },
-  topGrid: {
+  mainLayout: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
     gap: '48px',
-    paddingBottom: '56px',
-    borderBottom: '1px solid #161616',
+    paddingBottom: '44px',
+    borderBottom: '1px solid #171717',
   },
-  brandCol: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '16px',
-  },
-  brandLogo: {
-    color: '#ffffff',
-    textDecoration: 'none',
-    fontSize: '20px',
-    fontWeight: 600,
-    letterSpacing: '6px',
-    textTransform: 'uppercase',
-  },
-  tagline: {
-    margin: 0,
-    fontSize: '11px',
-    lineHeight: '1.8',
-    letterSpacing: '1.5px',
-    color: '#888888',
-    maxWidth: '300px',
-  },
-  contactBlock: {
-    marginTop: '12px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '8px',
-  },
-  contactLink: {
-    color: '#cccccc',
-    textDecoration: 'none',
-    fontSize: '11px',
-    letterSpacing: '1.2px',
-  },
-  linkCol: {
+  brandPane: {
     display: 'flex',
     flexDirection: 'column',
     gap: '18px',
+    maxWidth: '420px',
   },
-  colHeading: {
-    margin: 0,
-    fontSize: '10px',
+  brandTitle: {
+    color: '#ffffff',
+    textDecoration: 'none',
+    fontSize: '22px',
     fontWeight: 600,
-    letterSpacing: '2.5px',
-    color: '#666666',
+    letterSpacing: '5px',
     textTransform: 'uppercase',
   },
-  linkList: {
+  brandStatement: {
+    margin: 0,
+    fontSize: '15px',
+    lineHeight: '1.75',
+    color: '#b5b5b5',
+    letterSpacing: '0.3px',
+  },
+  conciergeBox: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '6px',
+    marginTop: '4px',
+  },
+  conciergeText: {
+    color: '#888888',
+    textDecoration: 'none',
+    fontSize: '12px',
+    letterSpacing: '1px',
+  },
+  columnsPane: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '32px',
+  },
+  columnBlock: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '14px',
+  },
+  columnHeading: {
+    margin: 0,
+    fontSize: '13px',
+    fontWeight: 600,
+    letterSpacing: '1.5px',
+    color: '#ffffff',
+    textTransform: 'uppercase',
+  },
+  accordionBtn: {
+    background: 'transparent',
+    border: 'none',
+    padding: 0,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+    cursor: 'pointer',
+  },
+  chevron: {
+    color: '#888888',
+    fontSize: '14px',
+    lineHeight: 1,
+  },
+  twoColList: {
     listStyle: 'none',
     margin: 0,
     padding: 0,
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '12px',
+    display: 'grid',
+    gridTemplateColumns: 'repeat(2, minmax(120px, 1fr))',
+    gap: '12px 28px',
   },
-  linkItem: {
+  listRow: {
     margin: 0,
   },
-  linkAnchor: {
-    color: '#d4d4d4',
+  linkItem: {
+    color: '#a3a3a3',
     textDecoration: 'none',
-    fontSize: '11px',
-    letterSpacing: '1.6px',
-    textTransform: 'uppercase',
-    transition: 'color 0.2s ease',
+    fontSize: '13px',
+    letterSpacing: '0.4px',
+    lineHeight: 1.5,
   },
-  bottomBar: {
-    paddingTop: '28px',
+  socialRow: {
     display: 'flex',
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: '16px',
+    padding: '22px 0',
+    borderBottom: '1px solid #171717',
+  },
+  socialLabel: {
+    fontSize: '11px',
+    letterSpacing: '2.5px',
+    color: '#777777',
+    textTransform: 'uppercase',
+  },
+  socialLinks: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '12px',
+  },
+  socialPill: {
+    color: '#d4d4d4',
+    textDecoration: 'none',
+    fontSize: '11px',
+    letterSpacing: '1.8px',
+    textTransform: 'uppercase',
+    border: '1px solid #222222',
+    padding: '7px 14px',
+    backgroundColor: '#070707',
+  },
+  bottomRow: {
+    paddingTop: '24px',
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '14px',
   },
   copyright: {
     margin: 0,
-    fontSize: '10px',
-    letterSpacing: '2px',
-    color: '#666666',
-    textTransform: 'uppercase',
+    fontSize: '12px',
+    color: '#737373',
+    letterSpacing: '0.6px',
   },
-  editionTag: {
-    fontSize: '9px',
-    letterSpacing: '2.5px',
-    color: '#555555',
-    border: '1px solid #1c1c1c',
+  storeTag: {
+    fontSize: '10px',
+    letterSpacing: '2.2px',
+    color: '#666666',
+    border: '1px solid #1d1d1d',
     padding: '5px 10px',
     textTransform: 'uppercase',
   },
