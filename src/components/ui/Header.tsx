@@ -454,7 +454,7 @@ const Header: React.FC<HeaderProps> = ({
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '12px',
+            gap: '10px',
             minWidth: 0,
           }}
         >
@@ -468,16 +468,16 @@ const Header: React.FC<HeaderProps> = ({
             style={{
               background: 'none',
               border: 'none',
-              color: '#b3b3b3',
+              color: '#c4c4c4',
               cursor: 'pointer',
-              padding: '2px',
+              padding: 0,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,
             }}
           >
-            <HomeIcon stroke="#b3b3b3" size={20} />
+            <HomeIcon stroke="#c4c4c4" size={20} />
           </button>
 
           <span
@@ -485,7 +485,7 @@ const Header: React.FC<HeaderProps> = ({
               fontSize: '14px',
               fontWeight: '700',
               letterSpacing: '0.14em',
-              color: 'white',
+              color: '#ffffff',
               textTransform: 'uppercase',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -717,6 +717,7 @@ const Header: React.FC<HeaderProps> = ({
             style={{
               display: 'flex',
               alignItems: 'center',
+              paddingRight: '2px',
               flexShrink: 0,
             }}
           >
@@ -735,7 +736,7 @@ const Header: React.FC<HeaderProps> = ({
                 justifyContent: 'center',
               }}
             >
-              <MenuIcon stroke={isPolicyMenuOpen ? 'white' : '#b3b3b3'} />
+              <MenuIcon stroke={isPolicyMenuOpen ? '#ffffff' : '#c4c4c4'} />
             </button>
           </div>
         ) : (
