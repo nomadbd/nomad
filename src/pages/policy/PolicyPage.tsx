@@ -23,13 +23,10 @@ interface PolicyRecord {
 export const PolicyPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const [policy, setPolicy] = useState<PolicyRecord | null>(null);
-  const [allPolicies, setAllPolicies] = useState<
-    { slug: string; title: string }[]
-  >([]);
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, [slug]);
 
   useEffect(() => {
@@ -37,24 +34,16 @@ export const PolicyPage: React.FC = () => {
 
     const fetchPolicy = async () => {
       setLoading(true);
-      const [currentRes, listRes] = await Promise.all([
-        supabase
-          .from('policy_pages')
-          .select('*')
-          .eq('slug', slug)
-          .eq('is_published', true)
-          .maybeSingle(),
-        supabase
-          .from('policy_pages')
-          .select('slug, title')
-          .eq('is_published', true)
-          .order('sort_order', { ascending: true }),
-      ]);
+      const { data } = await supabase
+        .from('policy_pages')
+        .select('*')
+        .eq('slug', slug)
+        .eq('is_published', true)
+        .maybeSingle();
 
       if (!isMounted) return;
 
-      setPolicy(currentRes.data || null);
-      setAllPolicies(listRes.data || []);
+      setPolicy(data || null);
       setLoading(false);
     };
 
@@ -104,27 +93,6 @@ export const PolicyPage: React.FC = () => {
       }}
     >
       <div style={styles.wrapper}>
-        {allPolicies.length > 1 && (
-          <nav style={styles.policyNav}>
-            {allPolicies.map((item) => {
-              const active = item.slug === policy.slug;
-              return (
-                <Link
-                  key={item.slug}
-                  to={`/policy/${item.slug}`}
-                  style={{
-                    ...styles.navPill,
-                    color: active ? accentColor : '#777777',
-                    borderBottomColor: active ? accentColor : 'transparent',
-                  }}
-                >
-                  {item.title}
-                </Link>
-              );
-            })}
-          </nav>
-        )}
-
         <header style={styles.header}>
           <span style={styles.docLabel}>OFFICIAL POLICY DOCUMENT</span>
           <h1 style={{ ...styles.title, color: accentColor }}>
@@ -135,11 +103,13 @@ export const PolicyPage: React.FC = () => {
           )}
           <span style={styles.updatedDate}>
             LAST UPDATED:{' '}
-            {new Date(policy.updated_at).toLocaleDateString('en-GB', {
-              day: '2-digit',
-              month: 'short',
-              year: 'numeric',
-            }).toUpperCase()}
+            {new Date(policy.updated_at)
+              .toLocaleDateString('en-GB', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+              })
+              .toUpperCase()}
           </span>
         </header>
 
@@ -162,22 +132,6 @@ const styles: Record<string, React.CSSProperties> = {
   wrapper: {
     maxWidth: '820px',
     margin: '0 auto',
-  },
-  policyNav: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    gap: '24px',
-    borderBottom: '1px solid #1a1a1a',
-    paddingBottom: '16px',
-    marginBottom: '48px',
-  },
-  navPill: {
-    textDecoration: 'none',
-    fontSize: '10px',
-    letterSpacing: '2px',
-    textTransform: 'uppercase',
-    paddingBottom: '6px',
-    borderBottom: '1px solid transparent',
   },
   header: {
     borderBottom: '1px solid #1f1f1f',
