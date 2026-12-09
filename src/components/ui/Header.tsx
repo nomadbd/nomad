@@ -474,11 +474,12 @@ const Header: React.FC<HeaderProps> = ({
               cursor: 'pointer',
               padding: 0,
               margin: 0,
+              marginLeft: '-2px',
               width: '28px',
               height: '28px',
               display: 'inline-flex',
               alignItems: 'center',
-              justifyContent: 'center',
+              justifyContent: 'flex-start',
               flexShrink: 0,
             }}
           >
@@ -614,7 +615,7 @@ const Header: React.FC<HeaderProps> = ({
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          padding: '16px 20px',
+          padding: isPolicyView ? '16px 24px' : '16px 20px',
           minHeight: '70px',
           boxSizing: 'border-box',
           gap: '12px',
@@ -739,11 +740,12 @@ const Header: React.FC<HeaderProps> = ({
                 cursor: 'pointer',
                 padding: 0,
                 margin: 0,
+                marginRight: '-2px',
                 width: '28px',
                 height: '28px',
                 display: 'inline-flex',
                 alignItems: 'center',
-                justifyContent: 'center',
+                justifyContent: 'flex-end',
               }}
             >
               <MenuIcon
@@ -876,7 +878,7 @@ const Header: React.FC<HeaderProps> = ({
           <div
             ref={policyMenuInnerRef}
             style={{
-              padding: '10px 20px',
+              padding: '10px 24px',
               display: 'flex',
               flexDirection: 'column',
               gap: '6px',
