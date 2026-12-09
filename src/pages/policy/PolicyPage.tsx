@@ -24,6 +24,7 @@ export const PolicyPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const [policy, setPolicy] = useState<PolicyRecord | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [revealed, setRevealed] = useState<boolean>(false);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
@@ -31,9 +32,12 @@ export const PolicyPage: React.FC = () => {
 
   useEffect(() => {
     let isMounted = true;
+    let rafId = 0;
 
     const fetchPolicy = async () => {
       setLoading(true);
+      setRevealed(false);
+
       const { data } = await supabase
         .from('policy_pages')
         .select('*')
@@ -45,12 +49,19 @@ export const PolicyPage: React.FC = () => {
 
       setPolicy(data || null);
       setLoading(false);
+
+      rafId = requestAnimationFrame(() => {
+        if (isMounted) {
+          setRevealed(true);
+        }
+      });
     };
 
     if (slug) fetchPolicy();
 
     return () => {
       isMounted = false;
+      if (rafId) cancelAnimationFrame(rafId);
     };
   }, [slug]);
 
@@ -77,7 +88,7 @@ export const PolicyPage: React.FC = () => {
   }
 
   const bgColor = policy.background_color || '#000000';
-  const textColor = policy.text_color || '#e5e5e5';
+  const textColor = policy.text_color || '#d4d4d4';
   const accentColor = policy.accent_color || '#ffffff';
   const fontFamily = policy.font_family || 'inherit';
   const sections = Array.isArray(policy.sections) ? policy.sections : [];
@@ -92,7 +103,15 @@ export const PolicyPage: React.FC = () => {
         padding: '48px 24px 96px',
       }}
     >
-      <div style={styles.wrapper}>
+      <div
+        style={{
+          ...styles.wrapper,
+          opacity: revealed ? 1 : 0,
+          transform: revealed ? 'translateY(0)' : 'translateY(10px)',
+          transition:
+            'opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
+        }}
+      >
         <header style={styles.header}>
           <span style={styles.docLabel}>OFFICIAL POLICY DOCUMENT</span>
           <h1 style={{ ...styles.title, color: accentColor }}>
@@ -134,7 +153,7 @@ const styles: Record<string, React.CSSProperties> = {
     margin: '0 auto',
   },
   header: {
-    borderBottom: '1px solid #1f1f1f',
+    borderBottom: '1px solid #242424',
     paddingBottom: '32px',
     marginBottom: '48px',
   },
@@ -142,7 +161,7 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'block',
     fontSize: '10px',
     letterSpacing: '3px',
-    color: '#666666',
+    color: '#a8a8a8',
     marginBottom: '14px',
   },
   title: {
@@ -157,14 +176,14 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: '12px',
     letterSpacing: '1.5px',
     lineHeight: '1.8',
-    color: '#999999',
+    color: '#c2c2c2',
   },
   updatedDate: {
     display: 'inline-block',
     marginTop: '20px',
     fontSize: '10px',
     letterSpacing: '2px',
-    color: '#666666',
+    color: '#a8a8a8',
   },
   sectionsList: {
     display: 'flex',
@@ -188,7 +207,7 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: '13px',
     lineHeight: '1.9',
     letterSpacing: '0.5px',
-    opacity: 0.88,
+    color: '#d4d4d4',
     whiteSpace: 'pre-line',
   },
   emptyState: {
@@ -205,7 +224,7 @@ const styles: Record<string, React.CSSProperties> = {
   loaderText: {
     fontSize: '11px',
     letterSpacing: '3px',
-    color: '#777777',
+    color: '#b0b0b0',
   },
   notFoundTitle: {
     fontSize: '16px',
@@ -215,13 +234,13 @@ const styles: Record<string, React.CSSProperties> = {
   notFoundDesc: {
     fontSize: '11px',
     letterSpacing: '1.5px',
-    color: '#888888',
+    color: '#b5b5b5',
     marginTop: '12px',
   },
   backBtn: {
     marginTop: '24px',
     padding: '12px 24px',
-    border: '1px solid #333333',
+    border: '1px solid #3a3a3a',
     color: '#ffffff',
     textDecoration: 'none',
     fontSize: '10px',
