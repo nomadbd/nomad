@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useCart } from '@/context/CartContext';
+import { supabase } from '@/supabaseClient';
 import { toCategorySlug } from '@/App';
 import {
   SearchIcon,
@@ -16,6 +17,11 @@ interface CategoryItem {
   name: string;
   slug?: string;
   count: number;
+}
+
+interface PolicyNavItem {
+  slug: string;
+  title: string;
 }
 
 interface HeaderProps {
@@ -63,11 +69,14 @@ const Header: React.FC<HeaderProps> = ({
 }) => {
   const [show, setShow] = useState(true);
   const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
+  const [isPolicyMenuOpen, setIsPolicyMenuOpen] = useState(false);
+  const [policyItems, setPolicyItems] = useState<PolicyNavItem[]>([]);
   const [measuredMenuHeight, setMeasuredMenuHeight] = useState(0);
   const lastScrollY = useRef(0);
   const ignoreNextPopstate = useRef(false);
   const categoryMenuRef = useRef<HTMLDivElement | null>(null);
   const categoryMenuInnerRef = useRef<HTMLDivElement | null>(null);
+  const policyMenuInnerRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const { isCartOpen, setIsCartOpen, cartItems } = useCart();
   const location = useLocation();
@@ -79,6 +88,17 @@ const Header: React.FC<HeaderProps> = ({
     location.pathname === '/profile' ||
     location.pathname.startsWith('/profile/');
 
+  const policyMatch = location.pathname.match(/^\/policy\/([^/]+)/);
+  const activePolicySlug = policyMatch
+    ? decodeURIComponent(policyMatch[1])
+    : '';
+  const isPolicyView =
+    !isAdminRoute && !isOnProfileView && Boolean(activePolicySlug);
+
+  const activePolicyTitle =
+    policyItems.find((item) => item.slug === activePolicySlug)?.title ||
+    activePolicySlug.replace(/-/g, ' ');
+
   const pathMatch = location.pathname.match(/^\/category\/([^/]+)/);
   const decodedLegacyCategory = pathMatch
     ? decodeURIComponent(pathMatch[1])
@@ -86,6 +106,7 @@ const Header: React.FC<HeaderProps> = ({
   const isCategoryView =
     !isAdminRoute &&
     !isOnProfileView &&
+    !isPolicyView &&
     Boolean(activeCategoryName || decodedLegacyCategory);
   const currentCategory = activeCategoryName || decodedLegacyCategory || '';
 
@@ -96,7 +117,33 @@ const Header: React.FC<HeaderProps> = ({
     isSearchOpen && hasSearchText && isSearchScrolled;
 
   useEffect(() => {
-    const innerEl = categoryMenuInnerRef.current;
+    if (!isPolicyView) return;
+    let isMounted = true;
+
+    const loadPolicies = async () => {
+      const { data } = await supabase
+        .from('policy_pages')
+        .select('slug, title')
+        .eq('is_published', true)
+        .neq('slug', 'ambassador-terms')
+        .order('sort_order', { ascending: true });
+
+      if (isMounted && data) {
+        setPolicyItems(data);
+      }
+    };
+
+    loadPolicies();
+    return () => {
+      isMounted = false;
+    };
+  }, [isPolicyView]);
+
+  useEffect(() => {
+    const innerEl = isPolicyView
+      ? policyMenuInnerRef.current
+      : categoryMenuInnerRef.current;
+
     if (!innerEl) {
       setMeasuredMenuHeight(0);
       return;
@@ -113,18 +160,33 @@ const Header: React.FC<HeaderProps> = ({
       observer.observe(innerEl);
       return () => observer.disconnect();
     }
-  }, [categories.length, isCategoryView]);
+  }, [
+    categories.length,
+    isCategoryView,
+    isPolicyView,
+    policyItems.length,
+    isPolicyMenuOpen,
+    isCategoryMenuOpen,
+  ]);
 
   useEffect(() => {
-    const activeOffset =
+    const activeCategoryOffset =
       isCategoryMenuOpen && isCategoryView && categories.length > 0
         ? measuredMenuHeight
         : 0;
-    onCategoryMenuHeightChange?.(activeOffset);
+    const activePolicyOffset =
+      isPolicyMenuOpen && isPolicyView && policyItems.length > 0
+        ? measuredMenuHeight
+        : 0;
+
+    onCategoryMenuHeightChange?.(activeCategoryOffset + activePolicyOffset);
   }, [
     isCategoryMenuOpen,
     isCategoryView,
     categories.length,
+    isPolicyMenuOpen,
+    isPolicyView,
+    policyItems.length,
     measuredMenuHeight,
     onCategoryMenuHeightChange,
   ]);
@@ -138,10 +200,11 @@ const Header: React.FC<HeaderProps> = ({
 
   useEffect(() => {
     setIsCategoryMenuOpen(false);
+    setIsPolicyMenuOpen(false);
   }, [location.pathname, isOverlayActive]);
 
   useEffect(() => {
-    if (!isCategoryMenuOpen) return;
+    if (!isCategoryMenuOpen && !isPolicyMenuOpen) return;
 
     const handleOutsideClick = (event: MouseEvent) => {
       if (
@@ -149,18 +212,19 @@ const Header: React.FC<HeaderProps> = ({
         !categoryMenuRef.current.contains(event.target as Node)
       ) {
         setIsCategoryMenuOpen(false);
+        setIsPolicyMenuOpen(false);
       }
     };
 
     document.addEventListener('mousedown', handleOutsideClick);
     return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, [isCategoryMenuOpen]);
+  }, [isCategoryMenuOpen, isPolicyMenuOpen]);
 
   useEffect(() => {
     if (isAdminRoute || isOnProfileView) return;
 
     const handleScroll = () => {
-      if (isOverlayActive || isCategoryMenuOpen) {
+      if (isOverlayActive || isCategoryMenuOpen || isPolicyMenuOpen) {
         setShow(true);
         return;
       }
@@ -178,7 +242,13 @@ const Header: React.FC<HeaderProps> = ({
 
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
-  }, [isOverlayActive, isCategoryMenuOpen, isOnProfileView, isAdminRoute]);
+  }, [
+    isOverlayActive,
+    isCategoryMenuOpen,
+    isPolicyMenuOpen,
+    isOnProfileView,
+    isAdminRoute,
+  ]);
 
   useEffect(() => {
     if (isAdminRoute || isOnProfileView) return;
@@ -210,6 +280,11 @@ const Header: React.FC<HeaderProps> = ({
         return;
       }
 
+      if (isPolicyMenuOpen) {
+        setIsPolicyMenuOpen(false);
+        return;
+      }
+
       if (isCategoryMenuOpen) {
         setIsCategoryMenuOpen(false);
         return;
@@ -237,6 +312,7 @@ const Header: React.FC<HeaderProps> = ({
     isCheckingOut,
     isSearchOpen,
     isCategoryMenuOpen,
+    isPolicyMenuOpen,
     onCheckoutBack,
     setIsCartOpen,
     onSearchClose,
@@ -368,6 +444,56 @@ const Header: React.FC<HeaderProps> = ({
               {searchResultCount === 1 ? 'MATCH' : 'MATCHES'}
             </span>
           )}
+        </div>
+      );
+    }
+
+    if (isPolicyView) {
+      return (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            minWidth: 0,
+          }}
+        >
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate('/');
+            }}
+            aria-label="Home"
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#b3b3b3',
+              cursor: 'pointer',
+              padding: '2px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <HomeIcon stroke="#b3b3b3" size={20} />
+          </button>
+
+          <span
+            style={{
+              fontSize: '14px',
+              fontWeight: '700',
+              letterSpacing: '0.14em',
+              color: 'white',
+              textTransform: 'uppercase',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {activePolicyTitle}
+          </span>
         </div>
       );
     }
@@ -586,6 +712,53 @@ const Header: React.FC<HeaderProps> = ({
               <CloseIcon color="#b3b3b3" size={20} />
             </button>
           </div>
+        ) : isPolicyView ? (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '14px',
+              flexShrink: 0,
+            }}
+          >
+            {isPolicyMenuOpen && (
+              <button
+                type="button"
+                onClick={() => setIsPolicyMenuOpen(false)}
+                aria-label="Close policy menu"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#ffffff',
+                  cursor: 'pointer',
+                  padding: '4px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <CloseIcon color="#ffffff" size={18} />
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setIsPolicyMenuOpen((prev) => !prev)}
+              aria-label="Policy menu"
+              aria-expanded={isPolicyMenuOpen}
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                padding: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <MenuIcon stroke={isPolicyMenuOpen ? 'white' : '#b3b3b3'} />
+            </button>
+          </div>
         ) : (
           <div
             style={{
@@ -687,6 +860,70 @@ const Header: React.FC<HeaderProps> = ({
           </div>
         )}
       </div>
+
+      {isPolicyView && policyItems.length > 0 && (
+        <div
+          aria-hidden={!isPolicyMenuOpen}
+          style={{
+            height: isPolicyMenuOpen ? `${measuredMenuHeight}px` : '0px',
+            opacity: isPolicyMenuOpen ? 1 : 0,
+            transform: isPolicyMenuOpen
+              ? 'translateY(0)'
+              : 'translateY(-6px)',
+            overflow: 'hidden',
+            backgroundColor: '#0a0a0a',
+            borderTop: isPolicyMenuOpen
+              ? '1px solid rgba(255, 255, 255, 0.08)'
+              : '1px solid rgba(255, 255, 255, 0)',
+            pointerEvents: isPolicyMenuOpen ? 'auto' : 'none',
+            transition:
+              'height 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease',
+          }}
+        >
+          <div
+            ref={policyMenuInnerRef}
+            style={{
+              padding: '10px 20px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px',
+              boxSizing: 'border-box',
+            }}
+          >
+            {policyItems.map((item) => {
+              const isSelected = item.slug === activePolicySlug;
+              return (
+                <button
+                  key={item.slug}
+                  type="button"
+                  tabIndex={isPolicyMenuOpen ? 0 : -1}
+                  onClick={() => {
+                    setIsPolicyMenuOpen(false);
+                    navigate(`/policy/${item.slug}`);
+                  }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: '8px 0',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    color: isSelected ? '#ffffff' : '#b3b3b3',
+                    fontWeight: isSelected ? '700' : '400',
+                    fontSize: '12px',
+                    letterSpacing: '0.14em',
+                    textTransform: 'uppercase',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  <span>{item.title}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {isCategoryView && categories.length > 0 && (
         <div
