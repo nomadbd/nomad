@@ -17,19 +17,20 @@ export const FooterBrand: React.FC<FooterBrandProps> = ({
   const { callHref, whatsappHref, emailHref, hasContactActions } = contact;
 
   return (
-    <div style={styles.brandPane}>
-      <Link to="/" style={styles.brandTitle}>
-        {brandName}
-      </Link>
-
-      {tagline && <p style={styles.brandStatement}>{tagline}</p>}
+    <>
+      <div style={styles.brandSection}>
+        <Link to="/" style={styles.brandTitle}>
+          {brandName}
+        </Link>
+        {tagline && <p style={styles.brandStatement}>{tagline}</p>}
+      </div>
 
       {hasContactActions && (
-        <div style={styles.contactBlock}>
-          <span style={styles.contactHeading}>CONTACT</span>
-          <div style={styles.contactActions}>
+        <div style={styles.sectionBlock}>
+          <span style={styles.sectionHeading}>CONTACT</span>
+          <div style={styles.inlineLinks}>
             {callHref && (
-              <a href={callHref} style={styles.contactActionLink}>
+              <a href={callHref} style={styles.actionLink}>
                 Call
               </a>
             )}
@@ -38,19 +39,19 @@ export const FooterBrand: React.FC<FooterBrandProps> = ({
                 href={whatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                style={styles.contactActionLink}
+                style={styles.actionLink}
               >
                 WhatsApp
               </a>
             )}
             {emailHref && (
-              <a href={emailHref} style={styles.contactActionLink}>
+              <a href={emailHref} style={styles.actionLink}>
                 Email
               </a>
             )}
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 };
