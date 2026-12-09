@@ -9,6 +9,7 @@ interface FooterColumnsProps {
   socialItems: FooterLink[];
   policies: PolicySummary[];
   copyright: string;
+  isDesktop: boolean;
 }
 
 export const FooterColumns: React.FC<FooterColumnsProps> = ({
@@ -16,6 +17,7 @@ export const FooterColumns: React.FC<FooterColumnsProps> = ({
   socialItems,
   policies,
   copyright,
+  isDesktop,
 }) => {
   const columnEntries = Object.entries(groupedColumns);
   const hasAnyNavOrSocial = columnEntries.length > 0 || socialItems.length > 0;
@@ -66,7 +68,7 @@ export const FooterColumns: React.FC<FooterColumnsProps> = ({
           </div>
         )}
 
-        <p style={styles.copyright}>{copyright}</p>
+        {isDesktop && <p style={styles.copyright}>{copyright}</p>}
       </div>
 
       <div style={styles.policiesColumn}>
