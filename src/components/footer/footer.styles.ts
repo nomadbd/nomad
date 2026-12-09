@@ -15,9 +15,11 @@ export const footerStyles: Record<string, React.CSSProperties> = {
     MozOsxFontSmoothing: 'grayscale',
   },
   container: {
-    maxWidth: '960px',
+    width: '100%',
+    maxWidth: '1320px',
     margin: '0 auto',
-    padding: '36px 20px 28px',
+    padding: '36px 24px 28px',
+    boxSizing: 'border-box',
     display: 'flex',
     flexDirection: 'column',
     gap: '18px',
@@ -25,9 +27,9 @@ export const footerStyles: Record<string, React.CSSProperties> = {
   brandSection: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '8px',
+    gap: '6px',
     paddingBottom: '16px',
-    borderBottom: '1px solid #171717',
+    borderBottom: '1px solid #141414',
   },
   brandTitle: {
     color: '#ffffff',
@@ -37,6 +39,7 @@ export const footerStyles: Record<string, React.CSSProperties> = {
     letterSpacing: '0.26em',
     textTransform: 'uppercase',
     lineHeight: 1.2,
+    width: 'fit-content',
   },
   brandStatement: {
     margin: 0,
@@ -52,7 +55,7 @@ export const footerStyles: Record<string, React.CSSProperties> = {
     flexDirection: 'column',
     gap: '10px',
     paddingBottom: '16px',
-    borderBottom: '1px solid #171717',
+    borderBottom: '1px solid #141414',
   },
   sectionHeading: {
     margin: 0,
@@ -67,15 +70,16 @@ export const footerStyles: Record<string, React.CSSProperties> = {
     display: 'flex',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: '10px 20px',
+    gap: '10px 22px',
   },
   actionLink: {
     color: '#c4c4c4',
     textDecoration: 'none',
     fontSize: '13px',
     fontWeight: 400,
-    letterSpacing: '0.01em',
+    letterSpacing: '0.015em',
     lineHeight: 1.45,
+    transition: 'color 0.2s ease',
   },
   columnsWrap: {
     display: 'flex',
@@ -103,7 +107,7 @@ export const footerStyles: Record<string, React.CSSProperties> = {
     display: 'flex',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: '10px 20px',
+    gap: '10px 22px',
   },
   policyList: {
     listStyle: 'none',
@@ -121,9 +125,10 @@ export const footerStyles: Record<string, React.CSSProperties> = {
     textDecoration: 'none',
     fontSize: '13px',
     fontWeight: 400,
-    letterSpacing: '0.01em',
+    letterSpacing: '0.015em',
     lineHeight: 1.45,
     display: 'inline-block',
+    transition: 'color 0.2s ease',
   },
   copyright: {
     margin: 0,
