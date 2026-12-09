@@ -66,11 +66,7 @@ export const PolicyPage: React.FC = () => {
   }, [slug]);
 
   if (loading) {
-    return (
-      <div style={styles.emptyState}>
-        <span style={styles.loaderText}>LOADING DOCUMENT...</span>
-      </div>
-    );
+    return <div style={styles.emptyState} />;
   }
 
   if (!policy) {
@@ -220,11 +216,6 @@ const styles: Record<string, React.CSSProperties> = {
     justifyContent: 'center',
     padding: '24px',
     textAlign: 'center',
-  },
-  loaderText: {
-    fontSize: '11px',
-    letterSpacing: '3px',
-    color: '#b0b0b0',
   },
   notFoundTitle: {
     fontSize: '16px',
