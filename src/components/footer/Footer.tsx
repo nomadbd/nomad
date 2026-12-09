@@ -8,7 +8,6 @@ import {
 } from './footer.utils';
 import { FooterBrand } from './FooterBrand';
 import { FooterColumns } from './FooterColumns';
-import { FooterSocialAndBottom } from './FooterSocialAndBottom';
 import { footerStyles as styles } from './footer.styles';
 
 export const Footer: React.FC = () => {
@@ -34,9 +33,8 @@ export const Footer: React.FC = () => {
           groupedColumns={groupedColumns}
           socialItems={socialItems}
           policies={policies}
+          copyright={copyright}
         />
-
-        <FooterSocialAndBottom copyright={copyright} />
       </div>
     </footer>
   );
