@@ -717,30 +717,9 @@ const Header: React.FC<HeaderProps> = ({
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '14px',
               flexShrink: 0,
             }}
           >
-            {isPolicyMenuOpen && (
-              <button
-                type="button"
-                onClick={() => setIsPolicyMenuOpen(false)}
-                aria-label="Close policy menu"
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#ffffff',
-                  cursor: 'pointer',
-                  padding: '4px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <CloseIcon color="#ffffff" size={18} />
-              </button>
-            )}
-
             <button
               type="button"
               onClick={() => setIsPolicyMenuOpen((prev) => !prev)}
