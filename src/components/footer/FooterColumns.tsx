@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import { FooterLink, PolicySummary } from './footer.types';
 import { FooterLinkItem } from './FooterLinkItem';
@@ -15,7 +15,6 @@ export const FooterColumns: React.FC<FooterColumnsProps> = ({
   socialItems,
   policies,
 }) => {
-  const [isPoliciesOpen, setIsPoliciesOpen] = useState(true);
   const columnEntries = Object.entries(groupedColumns);
   const hasAnyNavOrSocial = columnEntries.length > 0 || socialItems.length > 0;
 
@@ -68,30 +67,19 @@ export const FooterColumns: React.FC<FooterColumnsProps> = ({
 
       {policies.length > 0 && (
         <div style={styles.sectionBlock}>
-          <button
-            type="button"
-            onClick={() => setIsPoliciesOpen((prev) => !prev)}
-            aria-expanded={isPoliciesOpen}
-            style={styles.accordionBtn}
-          >
-            <span style={styles.sectionHeading}>POLICIES</span>
-            <span style={styles.chevron}>{isPoliciesOpen ? '−' : '⌄'}</span>
-          </button>
-
-          {isPoliciesOpen && (
-            <ul style={styles.linkList}>
-              {policies.map((policy) => (
-                <li key={policy.id} style={styles.listRow}>
-                  <Link
-                    to={`/policy/${policy.slug}`}
-                    style={styles.linkItem}
-                  >
-                    {policy.title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
+          <span style={styles.sectionHeading}>POLICIES</span>
+          <ul style={styles.policyList}>
+            {policies.map((policy) => (
+              <li key={policy.id} style={styles.listRow}>
+                <Link
+                  to={`/policy/${policy.slug}`}
+                  style={styles.linkItem}
+                >
+                  {policy.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </>
