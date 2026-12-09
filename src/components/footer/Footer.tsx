@@ -30,6 +30,15 @@ interface PolicySummary {
   sort_order: number;
 }
 
+const normalizeExternalUrl = (rawUrl: string): string => {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  if (/^(https?:\/\/|mailto:|tel:)/i.test(trimmed)) {
+    return trimmed;
+  }
+  return `https://${trimmed.replace(/^\/+/, '')}`;
+};
+
 export const Footer: React.FC = () => {
   const [settings, setSettings] = useState<FooterSettings | null>(null);
   const [links, setLinks] = useState<FooterLink[]>([]);
@@ -127,32 +136,45 @@ export const Footer: React.FC = () => {
     targetUrl: string,
     linkType: string,
     openInNewTab: boolean,
-    styleObj: React.CSSProperties
+    styleObj: React.CSSProperties,
+    forceExternal = false
   ) => {
-    const isExternal =
-      linkType === 'external' || targetUrl.startsWith('http');
+    const trimmedUrl = (targetUrl || '').trim();
+    if (!trimmedUrl) return null;
 
-    if (isExternal) {
+    const isInternalRoute =
+      !forceExternal &&
+      linkType !== 'external' &&
+      (linkType === 'internal' || trimmedUrl.startsWith('/'));
+
+    if (isInternalRoute) {
+      const internalPath = trimmedUrl.startsWith('/')
+        ? trimmedUrl
+        : `/${trimmedUrl}`;
+
       return (
-        <a
-          href={targetUrl}
-          target={openInNewTab ? '_blank' : '_self'}
-          rel={openInNewTab ? 'noopener noreferrer' : undefined}
+        <Link
+          to={internalPath}
+          target={openInNewTab ? '_blank' : undefined}
           style={styleObj}
         >
           {label}
-        </a>
+        </Link>
       );
     }
 
+    const href = normalizeExternalUrl(trimmedUrl);
+    const shouldOpenNewTab = openInNewTab || href.startsWith('http');
+
     return (
-      <Link
-        to={targetUrl}
-        target={openInNewTab ? '_blank' : undefined}
+      <a
+        href={href}
+        target={shouldOpenNewTab ? '_blank' : '_self'}
+        rel={shouldOpenNewTab ? 'noopener noreferrer' : undefined}
         style={styleObj}
       >
         {label}
-      </Link>
+      </a>
     );
   };
 
@@ -255,7 +277,8 @@ export const Footer: React.FC = () => {
                     item.target_url,
                     item.link_type,
                     item.open_in_new_tab,
-                    styles.socialPill
+                    styles.socialLinkItem,
+                    true
                   )}
                 </React.Fragment>
               ))}
@@ -408,17 +431,15 @@ const styles: Record<string, React.CSSProperties> = {
   socialLinks: {
     display: 'flex',
     flexWrap: 'wrap',
-    gap: '12px',
+    alignItems: 'center',
+    gap: '20px',
   },
-  socialPill: {
+  socialLinkItem: {
     color: '#d4d4d4',
     textDecoration: 'none',
-    fontSize: '11px',
-    letterSpacing: '1.8px',
-    textTransform: 'uppercase',
-    border: '1px solid #222222',
-    padding: '7px 14px',
-    backgroundColor: '#070707',
+    fontSize: '13px',
+    letterSpacing: '0.8px',
+    lineHeight: 1.5,
   },
   bottomRow: {
     paddingTop: '24px',
