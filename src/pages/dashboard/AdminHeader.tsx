@@ -56,6 +56,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
       case 'ambassadors': return 'AMBASSADORS';
       case 'staff': return 'STAFF';
       case 'customers': return 'CUSTOMERS';
+      case 'footer': return 'FOOTER';
       case 'history': return 'ACTIVITY LOGS';
       default: return 'NOMAD';
     }
