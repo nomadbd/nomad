@@ -101,6 +101,22 @@ export const Footer: React.FC = () => {
   const brandName = settings?.brand_name || 'NOMAD';
   const tagline = settings?.tagline || '';
 
+  // ফোন নম্বর থেকে অপ্রয়োজনীয় চিহ্ন বাদ দিয়ে tel ও WhatsApp লিংক তৈরি
+  const rawPhone = (settings?.contact_phone || '').trim();
+  const digitsOnlyPhone = rawPhone.replace(/\D/g, '');
+  const whatsappPhone =
+    digitsOnlyPhone.startsWith('0') && digitsOnlyPhone.length === 11
+      ? `88${digitsOnlyPhone}`
+      : digitsOnlyPhone;
+
+  const callHref = rawPhone ? `tel:${rawPhone.replace(/\s+/g, '')}` : '';
+  const whatsappHref = whatsappPhone ? `https://wa.me/${whatsappPhone}` : '';
+  const emailHref = settings?.contact_email
+    ? `mailto:${settings.contact_email.trim()}`
+    : '';
+
+  const hasContactActions = Boolean(callHref || whatsappHref || emailHref);
+
   const year = new Date().getFullYear().toString();
   const copyright = (
     settings?.copyright_text || `© ${year} ${brandName}. ALL RIGHTS RESERVED.`
@@ -150,24 +166,31 @@ export const Footer: React.FC = () => {
             </Link>
             {tagline && <p style={styles.brandStatement}>{tagline}</p>}
 
-            {(settings?.contact_email || settings?.contact_phone) && (
-              <div style={styles.conciergeBox}>
-                {settings.contact_email && (
-                  <a
-                    href={`mailto:${settings.contact_email}`}
-                    style={styles.conciergeText}
-                  >
-                    {settings.contact_email}
-                  </a>
-                )}
-                {settings.contact_phone && (
-                  <a
-                    href={`tel:${settings.contact_phone}`}
-                    style={styles.conciergeText}
-                  >
-                    {settings.contact_phone}
-                  </a>
-                )}
+            {hasContactActions && (
+              <div style={styles.contactBlock}>
+                <span style={styles.contactHeading}>CONTACT</span>
+                <div style={styles.contactActions}>
+                  {callHref && (
+                    <a href={callHref} style={styles.contactActionLink}>
+                      Call
+                    </a>
+                  )}
+                  {whatsappHref && (
+                    <a
+                      href={whatsappHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={styles.contactActionLink}
+                    >
+                      WhatsApp
+                    </a>
+                  )}
+                  {emailHref && (
+                    <a href={emailHref} style={styles.contactActionLink}>
+                      Email
+                    </a>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -290,17 +313,31 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#b5b5b5',
     letterSpacing: '0.3px',
   },
-  conciergeBox: {
+  contactBlock: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '6px',
-    marginTop: '4px',
+    gap: '10px',
+    marginTop: '6px',
   },
-  conciergeText: {
-    color: '#888888',
+  contactHeading: {
+    fontSize: '11px',
+    fontWeight: 600,
+    letterSpacing: '2px',
+    color: '#777777',
+    textTransform: 'uppercase',
+  },
+  contactActions: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: '20px',
+  },
+  contactActionLink: {
+    color: '#d4d4d4',
     textDecoration: 'none',
-    fontSize: '12px',
-    letterSpacing: '1px',
+    fontSize: '13px',
+    letterSpacing: '0.8px',
+    lineHeight: 1.5,
   },
   columnsPane: {
     display: 'flex',
