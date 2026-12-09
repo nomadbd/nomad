@@ -69,6 +69,27 @@ const emptyPolicy: PolicyItem = {
   sort_order: 0,
 };
 
+const normalizeTargetUrl = (rawUrl: string, linkType: string): string => {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return linkType === 'external' ? '' : '/';
+
+  if (linkType === 'external') {
+    if (/^(https?:\/\/|mailto:|tel:)/i.test(trimmed)) {
+      return trimmed;
+    }
+    return `https://${trimmed.replace(/^\/+/, '')}`;
+  }
+
+  if (linkType === 'policy') {
+    const cleanSlug = trimmed
+      .replace(/^\/?policy\/?/i, '')
+      .replace(/^\/+|\/+$/g, '');
+    return cleanSlug ? `/policy/${cleanSlug}` : '/';
+  }
+
+  return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+};
+
 export const AdminFooter: React.FC = () => {
   const [subTab, setSubTab] = useState<SubSection>('settings');
   const [statusMsg, setStatusMsg] = useState<string>('');
@@ -113,7 +134,19 @@ export const AdminFooter: React.FC = () => {
         .order('sort_order', { ascending: true }),
     ]);
 
-    if (settingsRes.data) setSettings(settingsRes.data);
+    if (settingsRes.data) {
+      setSettings({
+        id: settingsRes.data.id || 'default',
+        brand_name: settingsRes.data.brand_name ?? 'NOMAD',
+        tagline: settingsRes.data.tagline ?? '',
+        copyright_text:
+          settingsRes.data.copyright_text ?? '© {YEAR} NOMAD. ALL RIGHTS RESERVED.',
+        contact_email: settingsRes.data.contact_email ?? '',
+        contact_phone: settingsRes.data.contact_phone ?? '',
+        ambassador_notice: settingsRes.data.ambassador_notice ?? '',
+        main_store_notice: settingsRes.data.main_store_notice ?? '',
+      });
+    }
     if (linksRes.data) setLinks(linksRes.data);
     if (policiesRes.data) setPolicies(policiesRes.data);
   };
@@ -149,11 +182,16 @@ export const AdminFooter: React.FC = () => {
     if (!editingLink || !editingLink.label.trim()) return;
     setSaving(true);
 
+    const normalizedUrl = normalizeTargetUrl(
+      editingLink.target_url,
+      editingLink.link_type
+    );
+
     const payload = {
       column_title: editingLink.column_title.trim().toUpperCase(),
       label: editingLink.label.trim(),
       link_type: editingLink.link_type,
-      target_url: editingLink.target_url.trim() || '/',
+      target_url: normalizedUrl,
       visibility: editingLink.visibility,
       open_in_new_tab: editingLink.open_in_new_tab,
       sort_order: Number(editingLink.sort_order) || 0,
@@ -428,7 +466,7 @@ export const AdminFooter: React.FC = () => {
                   <label style={ui.label}>LINK LABEL</label>
                   <input
                     style={ui.input}
-                    placeholder="INSTAGRAM / TRACK ORDER"
+                    placeholder="FACEBOOK / INSTAGRAM / TRACK ORDER"
                     value={editingLink.label}
                     onChange={(e) =>
                       setEditingLink({ ...editingLink, label: e.target.value })
@@ -442,12 +480,15 @@ export const AdminFooter: React.FC = () => {
                   <select
                     style={ui.input}
                     value={editingLink.link_type}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const nextType = e.target.value;
                       setEditingLink({
                         ...editingLink,
-                        link_type: e.target.value,
-                      })
-                    }
+                        link_type: nextType,
+                        open_in_new_tab:
+                          nextType === 'external' ? true : editingLink.open_in_new_tab,
+                      });
+                    }}
                   >
                     <option value="internal">INTERNAL PATH</option>
                     <option value="external">EXTERNAL URL</option>
@@ -459,7 +500,7 @@ export const AdminFooter: React.FC = () => {
                   <label style={ui.label}>TARGET URL</label>
                   <input
                     style={ui.input}
-                    placeholder="/contact or https://instagram.com/..."
+                    placeholder="/contact or https://www.facebook.com/nomadbysh"
                     value={editingLink.target_url}
                     onChange={(e) =>
                       setEditingLink({
