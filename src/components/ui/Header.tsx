@@ -614,7 +614,7 @@ const Header: React.FC<HeaderProps> = ({
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          padding: isPolicyView ? '16px 26px' : '16px 20px',
+          padding: isPolicyView ? '16px 28px' : '16px 20px',
           minHeight: '70px',
           boxSizing: 'border-box',
           gap: '12px',
@@ -739,6 +739,7 @@ const Header: React.FC<HeaderProps> = ({
                 cursor: 'pointer',
                 padding: 0,
                 margin: 0,
+                marginRight: '8px',
                 width: '24px',
                 height: '24px',
                 display: 'inline-flex',
@@ -876,7 +877,7 @@ const Header: React.FC<HeaderProps> = ({
           <div
             ref={policyMenuInnerRef}
             style={{
-              padding: '10px 26px',
+              padding: '10px 28px',
               display: 'flex',
               flexDirection: 'column',
               gap: '6px',
