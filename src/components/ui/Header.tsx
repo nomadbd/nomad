@@ -455,7 +455,7 @@ const Header: React.FC<HeaderProps> = ({
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '12px',
+            gap: '10px',
             minWidth: 0,
             width: '100%',
           }}
@@ -474,16 +474,15 @@ const Header: React.FC<HeaderProps> = ({
               cursor: 'pointer',
               padding: 0,
               margin: 0,
-              marginLeft: '-2px',
-              width: '28px',
-              height: '28px',
+              width: '24px',
+              height: '24px',
               display: 'inline-flex',
               alignItems: 'center',
-              justifyContent: 'flex-start',
+              justifyContent: 'center',
               flexShrink: 0,
             }}
           >
-            <HomeIcon stroke="#c8c8c8" size={20} />
+            <HomeIcon stroke="#c8c8c8" size={19} />
           </button>
 
           <span
@@ -615,7 +614,7 @@ const Header: React.FC<HeaderProps> = ({
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          padding: isPolicyView ? '16px 24px' : '16px 20px',
+          padding: isPolicyView ? '16px 26px' : '16px 20px',
           minHeight: '70px',
           boxSizing: 'border-box',
           gap: '12px',
@@ -740,17 +739,16 @@ const Header: React.FC<HeaderProps> = ({
                 cursor: 'pointer',
                 padding: 0,
                 margin: 0,
-                marginRight: '-2px',
-                width: '28px',
-                height: '28px',
+                width: '24px',
+                height: '24px',
                 display: 'inline-flex',
                 alignItems: 'center',
-                justifyContent: 'flex-end',
+                justifyContent: 'center',
               }}
             >
               <MenuIcon
                 stroke={isPolicyMenuOpen ? '#ffffff' : '#c8c8c8'}
-                size={20}
+                size={19}
               />
             </button>
           </div>
@@ -878,7 +876,7 @@ const Header: React.FC<HeaderProps> = ({
           <div
             ref={policyMenuInnerRef}
             style={{
-              padding: '10px 24px',
+              padding: '10px 26px',
               display: 'flex',
               flexDirection: 'column',
               gap: '6px',
