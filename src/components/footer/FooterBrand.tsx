@@ -17,8 +17,8 @@ export const FooterBrand: React.FC<FooterBrandProps> = ({
   const { callHref, whatsappHref, emailHref, hasContactActions } = contact;
 
   return (
-    <>
-      <div style={styles.brandSection}>
+    <div style={styles.brandColumn}>
+      <div style={styles.brandHeader}>
         <Link to="/" style={styles.brandTitle}>
           {brandName}
         </Link>
@@ -52,6 +52,6 @@ export const FooterBrand: React.FC<FooterBrandProps> = ({
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 };
