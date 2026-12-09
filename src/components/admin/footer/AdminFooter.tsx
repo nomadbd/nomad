@@ -10,8 +10,6 @@ interface FooterSettingsForm {
   copyright_text: string;
   contact_email: string;
   contact_phone: string;
-  ambassador_notice: string;
-  main_store_notice: string;
 }
 
 interface FooterLinkItem {
@@ -20,7 +18,6 @@ interface FooterLinkItem {
   label: string;
   link_type: string;
   target_url: string;
-  visibility: string;
   open_in_new_tab: boolean;
   sort_order: number;
   is_active: boolean;
@@ -36,22 +33,17 @@ interface PolicyItem {
   slug: string;
   title: string;
   subtitle: string;
-  background_color: string;
-  text_color: string;
-  accent_color: string;
-  font_family: string;
   sections: PolicySection[];
   is_published: boolean;
   sort_order: number;
 }
 
 const emptyLink: FooterLinkItem = {
-  column_title: 'CLIENT SERVICES',
+  column_title: 'SOCIAL',
   label: '',
-  link_type: 'internal',
-  target_url: '/',
-  visibility: 'all',
-  open_in_new_tab: false,
+  link_type: 'external',
+  target_url: '',
+  open_in_new_tab: true,
   sort_order: 0,
   is_active: true,
 };
@@ -60,10 +52,6 @@ const emptyPolicy: PolicyItem = {
   slug: '',
   title: '',
   subtitle: '',
-  background_color: '#000000',
-  text_color: '#e5e5e5',
-  accent_color: '#ffffff',
-  font_family: 'inherit',
   sections: [{ heading: 'OVERVIEW', body: '' }],
   is_published: true,
   sort_order: 0,
@@ -102,8 +90,6 @@ export const AdminFooter: React.FC = () => {
     copyright_text: '© {YEAR} NOMAD. ALL RIGHTS RESERVED.',
     contact_email: '',
     contact_phone: '',
-    ambassador_notice: '',
-    main_store_notice: '',
   });
 
   const [links, setLinks] = useState<FooterLinkItem[]>([]);
@@ -114,14 +100,14 @@ export const AdminFooter: React.FC = () => {
 
   const notify = (msg: string) => {
     setStatusMsg(msg);
-    setTimeout(() => setStatusMsg(''), 3500);
+    setTimeout(() => setStatusMsg(''), 3000);
   };
 
   const fetchAll = async () => {
     const [settingsRes, linksRes, policiesRes] = await Promise.all([
       supabase
         .from('footer_settings')
-        .select('*')
+        .select('id, brand_name, tagline, copyright_text, contact_email, contact_phone')
         .eq('id', 'default')
         .maybeSingle(),
       supabase
@@ -143,10 +129,9 @@ export const AdminFooter: React.FC = () => {
           settingsRes.data.copyright_text ?? '© {YEAR} NOMAD. ALL RIGHTS RESERVED.',
         contact_email: settingsRes.data.contact_email ?? '',
         contact_phone: settingsRes.data.contact_phone ?? '',
-        ambassador_notice: settingsRes.data.ambassador_notice ?? '',
-        main_store_notice: settingsRes.data.main_store_notice ?? '',
       });
     }
+
     if (linksRes.data) setLinks(linksRes.data);
     if (policiesRes.data) setPolicies(policiesRes.data);
   };
@@ -158,13 +143,18 @@ export const AdminFooter: React.FC = () => {
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+
     const {
       data: { user },
     } = await supabase.auth.getUser();
 
     const { error } = await supabase.from('footer_settings').upsert({
-      ...settings,
       id: 'default',
+      brand_name: settings.brand_name.trim(),
+      tagline: settings.tagline.trim(),
+      copyright_text: settings.copyright_text.trim(),
+      contact_email: settings.contact_email.trim(),
+      contact_phone: settings.contact_phone.trim(),
       updated_at: new Date().toISOString(),
       updated_by: user?.id || null,
     });
@@ -173,7 +163,7 @@ export const AdminFooter: React.FC = () => {
     if (error) {
       notify(`ERROR: ${error.message}`);
     } else {
-      notify('FOOTER SETTINGS SAVED');
+      notify('SAVED');
     }
   };
 
@@ -192,7 +182,7 @@ export const AdminFooter: React.FC = () => {
       label: editingLink.label.trim(),
       link_type: editingLink.link_type,
       target_url: normalizedUrl,
-      visibility: editingLink.visibility,
+      visibility: 'all',
       open_in_new_tab: editingLink.open_in_new_tab,
       sort_order: Number(editingLink.sort_order) || 0,
       is_active: editingLink.is_active,
@@ -212,7 +202,7 @@ export const AdminFooter: React.FC = () => {
     } else {
       setEditingLink(null);
       await fetchAll();
-      notify('FOOTER LINK SAVED');
+      notify('LINK SAVED');
     }
   };
 
@@ -246,10 +236,6 @@ export const AdminFooter: React.FC = () => {
       slug: cleanSlug,
       title: editingPolicy.title.trim().toUpperCase(),
       subtitle: editingPolicy.subtitle.trim(),
-      background_color: editingPolicy.background_color || '#000000',
-      text_color: editingPolicy.text_color || '#e5e5e5',
-      accent_color: editingPolicy.accent_color || '#ffffff',
-      font_family: editingPolicy.font_family || 'inherit',
       sections: editingPolicy.sections,
       is_published: editingPolicy.is_published,
       sort_order: Number(editingPolicy.sort_order) || 0,
@@ -270,7 +256,7 @@ export const AdminFooter: React.FC = () => {
     } else {
       setEditingPolicy(null);
       await fetchAll();
-      notify('POLICY PAGE SAVED');
+      notify('POLICY SAVED');
     }
   };
 
@@ -289,10 +275,8 @@ export const AdminFooter: React.FC = () => {
     <div style={ui.wrapper}>
       <div style={ui.topHeader}>
         <div>
-          <h2 style={ui.heading}>FOOTER & LEGAL ARCHITECTURE</h2>
-          <p style={ui.subHeading}>
-            CONTROL BRAND IDENTITY, STOREFRONT NOTICES, LINKS, AND LEGAL POLICIES
-          </p>
+          <h2 style={ui.heading}>FOOTER</h2>
+          <p style={ui.subHeading}>BRAND, LINKS & POLICIES</p>
         </div>
 
         {statusMsg && <div style={ui.toast}>{statusMsg}</div>}
@@ -304,33 +288,35 @@ export const AdminFooter: React.FC = () => {
           onClick={() => setSubTab('settings')}
           style={{
             ...ui.tabBtn,
-            borderColor: subTab === 'settings' ? '#ffffff' : '#1f1f1f',
+            borderColor: subTab === 'settings' ? '#ffffff' : '#1c1c1c',
             color: subTab === 'settings' ? '#ffffff' : '#777777',
           }}
         >
-          BRAND & NOTICES
+          BRAND & CONTACT
         </button>
+
         <button
           type="button"
           onClick={() => setSubTab('links')}
           style={{
             ...ui.tabBtn,
-            borderColor: subTab === 'links' ? '#ffffff' : '#1f1f1f',
+            borderColor: subTab === 'links' ? '#ffffff' : '#1c1c1c',
             color: subTab === 'links' ? '#ffffff' : '#777777',
           }}
         >
-          NAVIGATION LINKS ({links.length})
+          LINKS ({links.length})
         </button>
+
         <button
           type="button"
           onClick={() => setSubTab('policies')}
           style={{
             ...ui.tabBtn,
-            borderColor: subTab === 'policies' ? '#ffffff' : '#1f1f1f',
+            borderColor: subTab === 'policies' ? '#ffffff' : '#1c1c1c',
             color: subTab === 'policies' ? '#ffffff' : '#777777',
           }}
         >
-          POLICY PAGES ({policies.length})
+          POLICIES ({policies.length})
         </button>
       </div>
 
@@ -350,7 +336,7 @@ export const AdminFooter: React.FC = () => {
             </div>
 
             <div style={ui.field}>
-              <label style={ui.label}>COPYRIGHT TEXT (USE {'{YEAR}'})</label>
+              <label style={ui.label}>COPYRIGHT ({'{YEAR}'})</label>
               <input
                 style={ui.input}
                 value={settings.copyright_text}
@@ -361,33 +347,33 @@ export const AdminFooter: React.FC = () => {
             </div>
 
             <div style={ui.field}>
-              <label style={ui.label}>CONCIERGE EMAIL</label>
+              <label style={ui.label}>PHONE (CALL & WHATSAPP)</label>
               <input
                 style={ui.input}
-                type="email"
-                placeholder="concierge@nomad.com"
-                value={settings.contact_email}
-                onChange={(e) =>
-                  setSettings({ ...settings, contact_email: e.target.value })
-                }
-              />
-            </div>
-
-            <div style={ui.field}>
-              <label style={ui.label}>CONCIERGE PHONE</label>
-              <input
-                style={ui.input}
-                placeholder="+880 1XXX-XXXXXX"
+                placeholder="015XXXXXXXX"
                 value={settings.contact_phone}
                 onChange={(e) =>
                   setSettings({ ...settings, contact_phone: e.target.value })
                 }
               />
             </div>
+
+            <div style={ui.field}>
+              <label style={ui.label}>EMAIL</label>
+              <input
+                style={ui.input}
+                type="email"
+                placeholder="name@domain.com"
+                value={settings.contact_email}
+                onChange={(e) =>
+                  setSettings({ ...settings, contact_email: e.target.value })
+                }
+              />
+            </div>
           </div>
 
           <div style={ui.field}>
-            <label style={ui.label}>BRAND TAGLINE</label>
+            <label style={ui.label}>TAGLINE</label>
             <input
               style={ui.input}
               value={settings.tagline}
@@ -397,60 +383,34 @@ export const AdminFooter: React.FC = () => {
             />
           </div>
 
-          <div style={ui.field}>
-            <label style={ui.label}>MAIN STOREFRONT NOTICE BANNER</label>
-            <textarea
-              style={ui.textarea}
-              rows={2}
-              value={settings.main_store_notice}
-              onChange={(e) =>
-                setSettings({ ...settings, main_store_notice: e.target.value })
-              }
-            />
-          </div>
-
-          <div style={ui.field}>
-            <label style={ui.label}>AMBASSADOR STOREFRONT NOTICE BANNER</label>
-            <textarea
-              style={ui.textarea}
-              rows={2}
-              value={settings.ambassador_notice}
-              onChange={(e) =>
-                setSettings({ ...settings, ambassador_notice: e.target.value })
-              }
-            />
-          </div>
-
           <button type="submit" disabled={saving} style={ui.primaryBtn}>
-            {saving ? 'SAVING...' : 'SAVE SETTINGS'}
+            {saving ? 'SAVING...' : 'SAVE'}
           </button>
         </form>
       )}
 
       {subTab === 'links' && (
         <div style={ui.sectionStack}>
-          <div style={ui.actionRow}>
-            <button
-              type="button"
-              onClick={() => setEditingLink({ ...emptyLink })}
-              style={ui.primaryBtn}
-            >
-              + ADD FOOTER LINK
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setEditingLink({ ...emptyLink })}
+            style={ui.primaryBtn}
+          >
+            + ADD LINK
+          </button>
 
           {editingLink && (
             <form onSubmit={handleSaveLink} style={ui.card}>
               <h3 style={ui.formTitle}>
-                {editingLink.id ? 'EDIT FOOTER LINK' : 'NEW FOOTER LINK'}
+                {editingLink.id ? 'EDIT LINK' : 'NEW LINK'}
               </h3>
 
               <div style={ui.grid2}>
                 <div style={ui.field}>
-                  <label style={ui.label}>COLUMN GROUP TITLE</label>
+                  <label style={ui.label}>GROUP TITLE</label>
                   <input
                     style={ui.input}
-                    placeholder="CLIENT SERVICES / HOUSE / SOCIAL"
+                    placeholder="SOCIAL"
                     value={editingLink.column_title}
                     onChange={(e) =>
                       setEditingLink({
@@ -463,10 +423,10 @@ export const AdminFooter: React.FC = () => {
                 </div>
 
                 <div style={ui.field}>
-                  <label style={ui.label}>LINK LABEL</label>
+                  <label style={ui.label}>LABEL</label>
                   <input
                     style={ui.input}
-                    placeholder="FACEBOOK / INSTAGRAM / TRACK ORDER"
+                    placeholder="Facebook"
                     value={editingLink.label}
                     onChange={(e) =>
                       setEditingLink({ ...editingLink, label: e.target.value })
@@ -485,13 +445,13 @@ export const AdminFooter: React.FC = () => {
                       setEditingLink({
                         ...editingLink,
                         link_type: nextType,
-                        open_in_new_tab:
-                          nextType === 'external' ? true : editingLink.open_in_new_tab,
+                        target_url: '',
+                        open_in_new_tab: nextType === 'external',
                       });
                     }}
                   >
-                    <option value="internal">INTERNAL PATH</option>
                     <option value="external">EXTERNAL URL</option>
+                    <option value="internal">INTERNAL PATH</option>
                     <option value="policy">POLICY SLUG</option>
                   </select>
                 </div>
@@ -500,7 +460,11 @@ export const AdminFooter: React.FC = () => {
                   <label style={ui.label}>TARGET URL</label>
                   <input
                     style={ui.input}
-                    placeholder="/contact or https://www.facebook.com/nomadbysh"
+                    placeholder={
+                      editingLink.link_type === 'external'
+                        ? 'https://facebook.com/nomadbysh'
+                        : '/contact'
+                    }
                     value={editingLink.target_url}
                     onChange={(e) =>
                       setEditingLink({
@@ -513,25 +477,7 @@ export const AdminFooter: React.FC = () => {
                 </div>
 
                 <div style={ui.field}>
-                  <label style={ui.label}>STORE VISIBILITY</label>
-                  <select
-                    style={ui.input}
-                    value={editingLink.visibility}
-                    onChange={(e) =>
-                      setEditingLink({
-                        ...editingLink,
-                        visibility: e.target.value,
-                      })
-                    }
-                  >
-                    <option value="all">ALL STOREFRONTS</option>
-                    <option value="main">MAIN STORE ONLY</option>
-                    <option value="ambassador">AMBASSADOR STORE ONLY</option>
-                  </select>
-                </div>
-
-                <div style={ui.field}>
-                  <label style={ui.label}>SORT ORDER</label>
+                  <label style={ui.label}>ORDER</label>
                   <input
                     style={ui.input}
                     type="number"
@@ -558,7 +504,7 @@ export const AdminFooter: React.FC = () => {
                       })
                     }
                   />
-                  OPEN IN NEW TAB
+                  NEW TAB
                 </label>
 
                 <label style={ui.checkLabel}>
@@ -578,7 +524,7 @@ export const AdminFooter: React.FC = () => {
 
               <div style={ui.btnGroup}>
                 <button type="submit" disabled={saving} style={ui.primaryBtn}>
-                  {saving ? 'SAVING...' : 'SAVE LINK'}
+                  {saving ? 'SAVING...' : 'SAVE'}
                 </button>
                 <button
                   type="button"
@@ -595,12 +541,11 @@ export const AdminFooter: React.FC = () => {
             {links.map((item) => (
               <div key={item.id} style={ui.listCard}>
                 <div>
-                  <span style={ui.badge}>
-                    {item.column_title} • {item.visibility.toUpperCase()}
-                  </span>
+                  <span style={ui.badge}>{item.column_title}</span>
                   <h4 style={ui.itemTitle}>{item.label}</h4>
                   <p style={ui.itemMeta}>{item.target_url}</p>
                 </div>
+
                 <div style={ui.btnGroup}>
                   <button
                     type="button"
@@ -625,25 +570,23 @@ export const AdminFooter: React.FC = () => {
 
       {subTab === 'policies' && (
         <div style={ui.sectionStack}>
-          <div style={ui.actionRow}>
-            <button
-              type="button"
-              onClick={() => setEditingPolicy({ ...emptyPolicy })}
-              style={ui.primaryBtn}
-            >
-              + CREATE POLICY PAGE
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setEditingPolicy({ ...emptyPolicy })}
+            style={ui.primaryBtn}
+          >
+            + NEW POLICY
+          </button>
 
           {editingPolicy && (
             <form onSubmit={handleSavePolicy} style={ui.card}>
               <h3 style={ui.formTitle}>
-                {editingPolicy.id ? 'EDIT POLICY PAGE' : 'NEW POLICY PAGE'}
+                {editingPolicy.id ? 'EDIT POLICY' : 'NEW POLICY'}
               </h3>
 
               <div style={ui.grid2}>
                 <div style={ui.field}>
-                  <label style={ui.label}>PAGE TITLE</label>
+                  <label style={ui.label}>TITLE</label>
                   <input
                     style={ui.input}
                     placeholder="PRIVACY POLICY"
@@ -659,7 +602,7 @@ export const AdminFooter: React.FC = () => {
                 </div>
 
                 <div style={ui.field}>
-                  <label style={ui.label}>URL SLUG (/policy/slug)</label>
+                  <label style={ui.label}>SLUG (/policy/slug)</label>
                   <input
                     style={ui.input}
                     placeholder="privacy-policy"
@@ -675,7 +618,21 @@ export const AdminFooter: React.FC = () => {
                 </div>
 
                 <div style={ui.field}>
-                  <label style={ui.label}>SORT ORDER</label>
+                  <label style={ui.label}>SUBTITLE</label>
+                  <input
+                    style={ui.input}
+                    value={editingPolicy.subtitle}
+                    onChange={(e) =>
+                      setEditingPolicy({
+                        ...editingPolicy,
+                        subtitle: e.target.value,
+                      })
+                    }
+                  />
+                </div>
+
+                <div style={ui.field}>
+                  <label style={ui.label}>ORDER</label>
                   <input
                     style={ui.input}
                     type="number"
@@ -688,81 +645,11 @@ export const AdminFooter: React.FC = () => {
                     }
                   />
                 </div>
-
-                <div style={ui.field}>
-                  <label style={ui.label}>FONT FAMILY</label>
-                  <input
-                    style={ui.input}
-                    value={editingPolicy.font_family}
-                    onChange={(e) =>
-                      setEditingPolicy({
-                        ...editingPolicy,
-                        font_family: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-              </div>
-
-              <div style={ui.field}>
-                <label style={ui.label}>SUBTITLE</label>
-                <input
-                  style={ui.input}
-                  value={editingPolicy.subtitle}
-                  onChange={(e) =>
-                    setEditingPolicy({
-                      ...editingPolicy,
-                      subtitle: e.target.value,
-                    })
-                  }
-                />
-              </div>
-
-              <div style={ui.grid3}>
-                <div style={ui.field}>
-                  <label style={ui.label}>BACKGROUND COLOR</label>
-                  <input
-                    style={ui.input}
-                    value={editingPolicy.background_color}
-                    onChange={(e) =>
-                      setEditingPolicy({
-                        ...editingPolicy,
-                        background_color: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-                <div style={ui.field}>
-                  <label style={ui.label}>TEXT COLOR</label>
-                  <input
-                    style={ui.input}
-                    value={editingPolicy.text_color}
-                    onChange={(e) =>
-                      setEditingPolicy({
-                        ...editingPolicy,
-                        text_color: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-                <div style={ui.field}>
-                  <label style={ui.label}>ACCENT COLOR</label>
-                  <input
-                    style={ui.input}
-                    value={editingPolicy.accent_color}
-                    onChange={(e) =>
-                      setEditingPolicy({
-                        ...editingPolicy,
-                        accent_color: e.target.value,
-                      })
-                    }
-                  />
-                </div>
               </div>
 
               <div style={ui.sectionEditor}>
                 <div style={ui.actionRow}>
-                  <label style={ui.label}>DOCUMENT SECTIONS</label>
+                  <label style={ui.label}>SECTIONS</label>
                   <button
                     type="button"
                     style={ui.secondaryBtn}
@@ -783,7 +670,7 @@ export const AdminFooter: React.FC = () => {
                 {editingPolicy.sections.map((sec, index) => (
                   <div key={index} style={ui.subBox}>
                     <div style={ui.actionRow}>
-                      <span style={ui.badge}>SECTION {index + 1}</span>
+                      <span style={ui.badge}>0{index + 1}</span>
                       {editingPolicy.sections.length > 1 && (
                         <button
                           type="button"
@@ -801,9 +688,10 @@ export const AdminFooter: React.FC = () => {
                         </button>
                       )}
                     </div>
+
                     <input
                       style={ui.input}
-                      placeholder="SECTION HEADING"
+                      placeholder="HEADING"
                       value={sec.heading}
                       onChange={(e) => {
                         const updated = [...editingPolicy.sections];
@@ -817,10 +705,11 @@ export const AdminFooter: React.FC = () => {
                         });
                       }}
                     />
+
                     <textarea
                       style={ui.textarea}
                       rows={3}
-                      placeholder="SECTION CONTENT"
+                      placeholder="CONTENT"
                       value={sec.body}
                       onChange={(e) => {
                         const updated = [...editingPolicy.sections];
@@ -849,12 +738,12 @@ export const AdminFooter: React.FC = () => {
                     })
                   }
                 />
-                PUBLISHED IN FOOTER
+                PUBLISHED
               </label>
 
               <div style={ui.btnGroup}>
                 <button type="submit" disabled={saving} style={ui.primaryBtn}>
-                  {saving ? 'SAVING...' : 'SAVE POLICY PAGE'}
+                  {saving ? 'SAVING...' : 'SAVE'}
                 </button>
                 <button
                   type="button"
@@ -878,6 +767,7 @@ export const AdminFooter: React.FC = () => {
                   <h4 style={ui.itemTitle}>{item.title}</h4>
                   <p style={ui.itemMeta}>{item.subtitle}</p>
                 </div>
+
                 <div style={ui.btnGroup}>
                   <button
                     type="button"
@@ -905,9 +795,9 @@ export const AdminFooter: React.FC = () => {
 
 const ui: Record<string, React.CSSProperties> = {
   wrapper: {
-    padding: '24px',
+    padding: '28px 20px',
     color: '#ffffff',
-    maxWidth: '1100px',
+    maxWidth: '960px',
     margin: '0 auto',
   },
   topHeader: {
@@ -920,20 +810,22 @@ const ui: Record<string, React.CSSProperties> = {
   },
   heading: {
     margin: 0,
-    fontSize: '16px',
-    letterSpacing: '3px',
+    fontSize: '15px',
     fontWeight: 600,
+    letterSpacing: '3px',
+    textTransform: 'uppercase',
   },
   subHeading: {
     margin: '6px 0 0',
     fontSize: '10px',
-    letterSpacing: '1.8px',
-    color: '#777777',
+    letterSpacing: '2px',
+    color: '#737373',
+    textTransform: 'uppercase',
   },
   toast: {
     padding: '8px 14px',
-    border: '1px solid #333333',
-    backgroundColor: '#0d0d0d',
+    border: '1px solid #2b2b2b',
+    backgroundColor: '#0a0a0a',
     fontSize: '10px',
     letterSpacing: '2px',
     color: '#ffffff',
@@ -945,16 +837,17 @@ const ui: Record<string, React.CSSProperties> = {
     marginBottom: '24px',
   },
   tabBtn: {
-    backgroundColor: '#070707',
-    border: '1px solid #1f1f1f',
+    backgroundColor: '#060606',
+    border: '1px solid #1c1c1c',
     padding: '10px 16px',
     fontSize: '10px',
     letterSpacing: '2px',
     cursor: 'pointer',
+    textTransform: 'uppercase',
   },
   card: {
-    backgroundColor: '#070707',
-    border: '1px solid #1a1a1a',
+    backgroundColor: '#060606',
+    border: '1px solid #181818',
     padding: '24px',
     display: 'flex',
     flexDirection: 'column',
@@ -963,17 +856,13 @@ const ui: Record<string, React.CSSProperties> = {
   formTitle: {
     margin: 0,
     fontSize: '12px',
-    letterSpacing: '2.5px',
-    color: '#cccccc',
+    letterSpacing: '2.2px',
+    color: '#d4d4d4',
+    textTransform: 'uppercase',
   },
   grid2: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-    gap: '16px',
-  },
-  grid3: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
     gap: '16px',
   },
   field: {
@@ -984,24 +873,25 @@ const ui: Record<string, React.CSSProperties> = {
   label: {
     fontSize: '10px',
     letterSpacing: '2px',
-    color: '#888888',
+    color: '#808080',
+    textTransform: 'uppercase',
   },
   input: {
     backgroundColor: '#030303',
-    border: '1px solid #222222',
-    color: '#ffffff',
-    padding: '10px 12px',
-    fontSize: '12px',
-    letterSpacing: '0.8px',
-    outline: 'none',
-  },
-  textarea: {
-    backgroundColor: '#030303',
-    border: '1px solid #222222',
+    border: '1px solid #1f1f1f',
     color: '#ffffff',
     padding: '10px 12px',
     fontSize: '12px',
     letterSpacing: '0.6px',
+    outline: 'none',
+  },
+  textarea: {
+    backgroundColor: '#030303',
+    border: '1px solid #1f1f1f',
+    color: '#ffffff',
+    padding: '10px 12px',
+    fontSize: '12px',
+    letterSpacing: '0.5px',
     outline: 'none',
     resize: 'vertical',
   },
@@ -1018,35 +908,39 @@ const ui: Record<string, React.CSSProperties> = {
     letterSpacing: '1.8px',
     color: '#cccccc',
     cursor: 'pointer',
+    textTransform: 'uppercase',
   },
   primaryBtn: {
     backgroundColor: '#ffffff',
     color: '#000000',
     border: '1px solid #ffffff',
-    padding: '11px 20px',
+    padding: '10px 18px',
     fontSize: '10px',
     fontWeight: 600,
     letterSpacing: '2px',
     cursor: 'pointer',
     alignSelf: 'flex-start',
+    textTransform: 'uppercase',
   },
   secondaryBtn: {
     backgroundColor: 'transparent',
     color: '#cccccc',
-    border: '1px solid #2a2a2a',
+    border: '1px solid #242424',
     padding: '8px 14px',
     fontSize: '10px',
     letterSpacing: '1.8px',
     cursor: 'pointer',
+    textTransform: 'uppercase',
   },
   dangerBtn: {
     backgroundColor: 'transparent',
     color: '#ef4444',
-    border: '1px solid #3f1515',
+    border: '1px solid #351414',
     padding: '8px 14px',
     fontSize: '10px',
     letterSpacing: '1.8px',
     cursor: 'pointer',
+    textTransform: 'uppercase',
   },
   btnGroup: {
     display: 'flex',
@@ -1056,7 +950,7 @@ const ui: Record<string, React.CSSProperties> = {
   sectionStack: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '20px',
+    gap: '18px',
   },
   actionRow: {
     display: 'flex',
@@ -1069,9 +963,9 @@ const ui: Record<string, React.CSSProperties> = {
     gap: '12px',
   },
   listCard: {
-    backgroundColor: '#070707',
-    border: '1px solid #191919',
-    padding: '18px 20px',
+    backgroundColor: '#060606',
+    border: '1px solid #171717',
+    padding: '16px 20px',
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -1081,12 +975,13 @@ const ui: Record<string, React.CSSProperties> = {
   badge: {
     fontSize: '9px',
     letterSpacing: '2px',
-    color: '#777777',
+    color: '#737373',
+    textTransform: 'uppercase',
   },
   itemTitle: {
     margin: '6px 0 4px',
     fontSize: '13px',
-    letterSpacing: '1.5px',
+    letterSpacing: '1.4px',
     color: '#ffffff',
   },
   itemMeta: {
@@ -1098,12 +993,12 @@ const ui: Record<string, React.CSSProperties> = {
     display: 'flex',
     flexDirection: 'column',
     gap: '14px',
-    borderTop: '1px solid #181818',
+    borderTop: '1px solid #161616',
     paddingTop: '16px',
   },
   subBox: {
     backgroundColor: '#040404',
-    border: '1px solid #1a1a1a',
+    border: '1px solid #171717',
     padding: '14px',
     display: 'flex',
     flexDirection: 'column',
