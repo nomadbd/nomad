@@ -24,22 +24,19 @@ export const Footer: React.FC = () => {
   return (
     <footer style={styles.footer}>
       <div style={styles.container}>
-        <div style={styles.mainLayout}>
-          <FooterBrand
-            brandName={brandName}
-            tagline={tagline}
-            contact={contact}
-          />
-          <FooterColumns
-            groupedColumns={groupedColumns}
-            policies={policies}
-          />
-        </div>
-
-        <FooterSocialAndBottom
-          socialItems={socialItems}
-          copyright={copyright}
+        <FooterBrand
+          brandName={brandName}
+          tagline={tagline}
+          contact={contact}
         />
+
+        <FooterColumns
+          groupedColumns={groupedColumns}
+          socialItems={socialItems}
+          policies={policies}
+        />
+
+        <FooterSocialAndBottom copyright={copyright} />
       </div>
     </footer>
   );
