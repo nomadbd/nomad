@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useFooterData } from './useFooterData';
 import {
   buildContactLinks,
@@ -8,9 +8,28 @@ import {
 } from './footer.utils';
 import { FooterBrand } from './FooterBrand';
 import { FooterColumns } from './FooterColumns';
+import { FooterSocialAndBottom } from './FooterSocialAndBottom';
 import { footerStyles as styles } from './footer.styles';
 
+const useIsDesktop = (breakpoint = 768): boolean => {
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= breakpoint : false
+  );
+
+  useEffect(() => {
+    const handleResize = () => {
+      setIsDesktop(window.innerWidth >= breakpoint);
+    };
+
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [breakpoint]);
+
+  return isDesktop;
+};
+
 export const Footer: React.FC = () => {
+  const isDesktop = useIsDesktop(768);
   const { settings, links, policies } = useFooterData();
 
   const brandName = settings?.brand_name || 'NOMAD';
@@ -22,7 +41,12 @@ export const Footer: React.FC = () => {
 
   return (
     <footer style={styles.footer}>
-      <div style={styles.container}>
+      <div
+        style={{
+          ...styles.container,
+          ...(isDesktop ? styles.desktopContainer : styles.mobileContainer),
+        }}
+      >
         <FooterBrand
           brandName={brandName}
           tagline={tagline}
@@ -34,7 +58,10 @@ export const Footer: React.FC = () => {
           socialItems={socialItems}
           policies={policies}
           copyright={copyright}
+          isDesktop={isDesktop}
         />
+
+        {!isDesktop && <FooterSocialAndBottom copyright={copyright} />}
       </div>
     </footer>
   );
