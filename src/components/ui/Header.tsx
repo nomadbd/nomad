@@ -95,9 +95,10 @@ const Header: React.FC<HeaderProps> = ({
   const isPolicyView =
     !isAdminRoute && !isOnProfileView && Boolean(activePolicySlug);
 
-  const activePolicyTitle =
-    policyItems.find((item) => item.slug === activePolicySlug)?.title ||
-    activePolicySlug.replace(/-/g, ' ');
+  const matchedPolicy = policyItems.find(
+    (item) => item.slug === activePolicySlug
+  );
+  const activePolicyTitle = matchedPolicy?.title || '';
 
   const pathMatch = location.pathname.match(/^\/category\/([^/]+)/);
   const decodedLegacyCategory = pathMatch
@@ -456,6 +457,7 @@ const Header: React.FC<HeaderProps> = ({
             alignItems: 'center',
             gap: '10px',
             minWidth: 0,
+            width: '100%',
           }}
         >
           <button
@@ -468,28 +470,33 @@ const Header: React.FC<HeaderProps> = ({
             style={{
               background: 'none',
               border: 'none',
-              color: '#c4c4c4',
+              color: '#c8c8c8',
               cursor: 'pointer',
               padding: 0,
-              display: 'flex',
+              margin: 0,
+              width: '20px',
+              height: '20px',
+              display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,
             }}
           >
-            <HomeIcon stroke="#c4c4c4" size={20} />
+            <HomeIcon stroke="#c8c8c8" size={19} />
           </button>
 
           <span
             style={{
-              fontSize: '14px',
+              fontSize: '13.5px',
               fontWeight: '700',
-              letterSpacing: '0.14em',
+              letterSpacing: '0.11em',
               color: '#ffffff',
               textTransform: 'uppercase',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
+              opacity: activePolicyTitle ? 1 : 0,
+              transition: 'opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           >
             {activePolicyTitle}
@@ -626,7 +633,7 @@ const Header: React.FC<HeaderProps> = ({
             display: 'flex',
             alignItems: 'center',
             minHeight: '32px',
-            flex: isSearchOpen ? 1 : 'initial',
+            flex: isSearchOpen || isPolicyView ? 1 : 'initial',
             minWidth: 0,
           }}
         >
@@ -717,7 +724,7 @@ const Header: React.FC<HeaderProps> = ({
             style={{
               display: 'flex',
               alignItems: 'center',
-              paddingRight: '2px',
+              justifyContent: 'flex-end',
               flexShrink: 0,
             }}
           >
@@ -731,12 +738,18 @@ const Header: React.FC<HeaderProps> = ({
                 border: 'none',
                 cursor: 'pointer',
                 padding: 0,
-                display: 'flex',
+                margin: 0,
+                width: '20px',
+                height: '20px',
+                display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <MenuIcon stroke={isPolicyMenuOpen ? '#ffffff' : '#c4c4c4'} />
+              <MenuIcon
+                stroke={isPolicyMenuOpen ? '#ffffff' : '#c8c8c8'}
+                size={20}
+              />
             </button>
           </div>
         ) : (
@@ -888,10 +901,10 @@ const Header: React.FC<HeaderProps> = ({
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    color: isSelected ? '#ffffff' : '#b3b3b3',
+                    color: isSelected ? '#ffffff' : '#c4c4c4',
                     fontWeight: isSelected ? '700' : '400',
                     fontSize: '12px',
-                    letterSpacing: '0.14em',
+                    letterSpacing: '0.12em',
                     textTransform: 'uppercase',
                     cursor: 'pointer',
                     textAlign: 'left',
