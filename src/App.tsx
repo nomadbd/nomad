@@ -91,6 +91,7 @@ const AppContent: React.FC<AppContentProps> = ({
   const [isSearchScrolled, setIsSearchScrolled] = useState<boolean>(false);
   const [searchBlurSignal, setSearchBlurSignal] = useState<number>(0);
   const [categoryMenuOffset, setCategoryMenuOffset] = useState<number>(0);
+  const [hideSlugFooter, setHideSlugFooter] = useState<boolean>(false);
 
   const pathSegments = location.pathname.split('/').filter(Boolean);
   const firstSegment = pathSegments[0]
@@ -110,12 +111,45 @@ const AppContent: React.FC<AppContentProps> = ({
   const isPolicyRoute = location.pathname.startsWith('/policy/');
   const isHomeRoute = location.pathname === '/';
   const isCategoryRoute = Boolean(matchedCategory);
+  const isSingleUnknownSlug =
+    pathSegments.length === 1 && categoriesLoaded && !matchedCategory;
+
+  useEffect(() => {
+    let isMounted = true;
+
+    if (!isSingleUnknownSlug || !firstSegment) {
+      setHideSlugFooter(false);
+      return;
+    }
+
+    setHideSlugFooter(true);
+
+    const checkAmbassadorStatus = async () => {
+      const cleanSlug = firstSegment.trim().toLowerCase();
+      const { data } = await supabase
+        .from('ambassador')
+        .select('is_registered')
+        .or(`token.ilike.${cleanSlug},assigned_slug.ilike.${cleanSlug}`)
+        .maybeSingle();
+
+      if (!isMounted) return;
+      setHideSlugFooter(!data || !data.is_registered);
+    };
+
+    checkAmbassadorStatus();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isSingleUnknownSlug, firstSegment]);
+
   const showHeader = !isAdminRoute && !isProfileRoute;
   const showFooter =
     !isAdminRoute &&
     !isProfileRoute &&
     location.pathname !== '/update-password' &&
-    pathSegments[0] !== 'vip';
+    pathSegments[0] !== 'vip' &&
+    !hideSlugFooter;
 
   const hasHeaderBelowWhichLoaderShouldStart =
     isHomeRoute || isCategoryRoute || isProfileRoute || isPolicyRoute;
@@ -414,15 +448,7 @@ const AppContent: React.FC<AppContentProps> = ({
           </Routes>
         </Suspense>
 
-        {showFooter && (
-          <Footer
-            storeType={
-              pathSegments.length === 1 && !matchedCategory
-                ? 'ambassador'
-                : 'main'
-            }
-          />
-        )}
+        {showFooter && <Footer />}
       </div>
 
       <SearchOverlay
