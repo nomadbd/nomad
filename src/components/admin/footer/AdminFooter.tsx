@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '@/supabaseClient';
 
-type SubSection = 'settings' | 'links' | 'policies';
+type SubSection = 'contact' | 'link' | 'policy';
 
 interface FooterSettingsForm {
   id: string;
@@ -39,7 +39,7 @@ interface PolicyItem {
 }
 
 const emptyLink: FooterLinkItem = {
-  column_title: 'SOCIAL',
+  column_title: '',
   label: '',
   link_type: 'external',
   target_url: '',
@@ -52,7 +52,7 @@ const emptyPolicy: PolicyItem = {
   slug: '',
   title: '',
   subtitle: '',
-  sections: [{ heading: 'OVERVIEW', body: '' }],
+  sections: [{ heading: '', body: '' }],
   is_published: true,
   sort_order: 0,
 };
@@ -79,15 +79,24 @@ const normalizeTargetUrl = (rawUrl: string, linkType: string): string => {
 };
 
 export const AdminFooter: React.FC = () => {
-  const [subTab, setSubTab] = useState<SubSection>('settings');
+  const [subTab, setSubTab] = useState<SubSection>('contact');
   const [statusMsg, setStatusMsg] = useState<string>('');
   const [saving, setSaving] = useState<boolean>(false);
 
-  const [settings, setSettings] = useState<FooterSettingsForm>({
+  const [dbSettings, setDbSettings] = useState<FooterSettingsForm>({
     id: 'default',
     brand_name: 'NOMAD',
     tagline: '',
     copyright_text: '© {YEAR} NOMAD. ALL RIGHTS RESERVED.',
+    contact_email: '',
+    contact_phone: '',
+  });
+
+  const [settingsDraft, setSettingsDraft] = useState<FooterSettingsForm>({
+    id: 'default',
+    brand_name: '',
+    tagline: '',
+    copyright_text: '',
     contact_email: '',
     contact_phone: '',
   });
@@ -100,7 +109,7 @@ export const AdminFooter: React.FC = () => {
 
   const notify = (msg: string) => {
     setStatusMsg(msg);
-    setTimeout(() => setStatusMsg(''), 3000);
+    setTimeout(() => setStatusMsg(''), 2500);
   };
 
   const fetchAll = async () => {
@@ -121,7 +130,7 @@ export const AdminFooter: React.FC = () => {
     ]);
 
     if (settingsRes.data) {
-      setSettings({
+      const loaded: FooterSettingsForm = {
         id: settingsRes.data.id || 'default',
         brand_name: settingsRes.data.brand_name ?? 'NOMAD',
         tagline: settingsRes.data.tagline ?? '',
@@ -129,6 +138,15 @@ export const AdminFooter: React.FC = () => {
           settingsRes.data.copyright_text ?? '© {YEAR} NOMAD. ALL RIGHTS RESERVED.',
         contact_email: settingsRes.data.contact_email ?? '',
         contact_phone: settingsRes.data.contact_phone ?? '',
+      };
+      setDbSettings(loaded);
+      setSettingsDraft({
+        id: 'default',
+        brand_name: '',
+        tagline: '',
+        copyright_text: '',
+        contact_email: '',
+        contact_phone: '',
       });
     }
 
@@ -148,38 +166,71 @@ export const AdminFooter: React.FC = () => {
       data: { user },
     } = await supabase.auth.getUser();
 
+    const finalBrand = settingsDraft.brand_name.trim() || dbSettings.brand_name;
+    const finalTagline = settingsDraft.tagline.trim() || dbSettings.tagline;
+    const finalCopyright =
+      settingsDraft.copyright_text.trim() || dbSettings.copyright_text;
+    const finalEmail =
+      settingsDraft.contact_email.trim() || dbSettings.contact_email;
+    const finalPhone =
+      settingsDraft.contact_phone.trim() || dbSettings.contact_phone;
+
     const { error } = await supabase.from('footer_settings').upsert({
       id: 'default',
-      brand_name: settings.brand_name.trim(),
-      tagline: settings.tagline.trim(),
-      copyright_text: settings.copyright_text.trim(),
-      contact_email: settings.contact_email.trim(),
-      contact_phone: settings.contact_phone.trim(),
+      brand_name: finalBrand,
+      tagline: finalTagline,
+      copyright_text: finalCopyright,
+      contact_email: finalEmail,
+      contact_phone: finalPhone,
       updated_at: new Date().toISOString(),
       updated_by: user?.id || null,
     });
 
     setSaving(false);
     if (error) {
-      notify(`ERROR: ${error.message}`);
+      notify(error.message);
     } else {
+      await fetchAll();
       notify('SAVED');
+    }
+  };
+
+  const openLinkEditor = (item?: FooterLinkItem) => {
+    if (item) {
+      setEditingLink({
+        ...item,
+        column_title: '',
+        label: '',
+        target_url: '',
+      });
+    } else {
+      setEditingLink({ ...emptyLink });
     }
   };
 
   const handleSaveLink = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingLink || !editingLink.label.trim()) return;
+    if (!editingLink) return;
+
+    const existing = editingLink.id
+      ? links.find((l) => l.id === editingLink.id)
+      : undefined;
+
+    const finalColumn =
+      editingLink.column_title.trim().toUpperCase() ||
+      existing?.column_title ||
+      'SOCIAL';
+    const finalLabel = editingLink.label.trim() || existing?.label || '';
+    const rawTarget = editingLink.target_url.trim() || existing?.target_url || '';
+
+    if (!finalLabel) return;
     setSaving(true);
 
-    const normalizedUrl = normalizeTargetUrl(
-      editingLink.target_url,
-      editingLink.link_type
-    );
+    const normalizedUrl = normalizeTargetUrl(rawTarget, editingLink.link_type);
 
     const payload = {
-      column_title: editingLink.column_title.trim().toUpperCase(),
-      label: editingLink.label.trim(),
+      column_title: finalColumn,
+      label: finalLabel,
       link_type: editingLink.link_type,
       target_url: normalizedUrl,
       visibility: 'all',
@@ -198,11 +249,11 @@ export const AdminFooter: React.FC = () => {
 
     setSaving(false);
     if (error) {
-      notify(`ERROR: ${error.message}`);
+      notify(error.message);
     } else {
       setEditingLink(null);
       await fetchAll();
-      notify('LINK SAVED');
+      notify('SAVED');
     }
   };
 
@@ -210,33 +261,76 @@ export const AdminFooter: React.FC = () => {
     if (!id) return;
     const { error } = await supabase.from('footer_links').delete().eq('id', id);
     if (error) {
-      notify(`ERROR: ${error.message}`);
+      notify(error.message);
     } else {
       await fetchAll();
-      notify('LINK DELETED');
+      notify('DELETED');
+    }
+  };
+
+  const openPolicyEditor = (item?: PolicyItem) => {
+    if (item) {
+      setEditingPolicy({
+        ...item,
+        title: '',
+        slug: '',
+        subtitle: '',
+        sections: (item.sections || []).map((s) => ({
+          heading: '',
+          body: '',
+        })),
+      });
+    } else {
+      setEditingPolicy({ ...emptyPolicy });
     }
   };
 
   const handleSavePolicy = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingPolicy || !editingPolicy.title.trim()) return;
+    if (!editingPolicy) return;
+
+    const existing = editingPolicy.id
+      ? policies.find((p) => p.id === editingPolicy.id)
+      : undefined;
+
+    const finalTitle = (
+      editingPolicy.title.trim() ||
+      existing?.title ||
+      ''
+    ).toUpperCase();
+
+    if (!finalTitle) return;
     setSaving(true);
 
     const {
       data: { user },
     } = await supabase.auth.getUser();
 
-    const cleanSlug = (editingPolicy.slug || editingPolicy.title)
+    const rawSlug =
+      editingPolicy.slug.trim() || existing?.slug || finalTitle.toLowerCase();
+
+    const cleanSlug = rawSlug
       .trim()
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
 
+    const finalSubtitle =
+      editingPolicy.subtitle.trim() || existing?.subtitle || '';
+
+    const finalSections = editingPolicy.sections.map((sec, idx) => {
+      const prevSec = existing?.sections?.[idx];
+      return {
+        heading: (sec.heading.trim() || prevSec?.heading || '').toUpperCase(),
+        body: sec.body.trim() || prevSec?.body || '',
+      };
+    });
+
     const payload = {
       slug: cleanSlug,
-      title: editingPolicy.title.trim().toUpperCase(),
-      subtitle: editingPolicy.subtitle.trim(),
-      sections: editingPolicy.sections,
+      title: finalTitle,
+      subtitle: finalSubtitle,
+      sections: finalSections,
       is_published: editingPolicy.is_published,
       sort_order: Number(editingPolicy.sort_order) || 0,
       updated_at: new Date().toISOString(),
@@ -252,11 +346,11 @@ export const AdminFooter: React.FC = () => {
 
     setSaving(false);
     if (error) {
-      notify(`ERROR: ${error.message}`);
+      notify(error.message);
     } else {
       setEditingPolicy(null);
       await fetchAll();
-      notify('POLICY SAVED');
+      notify('SAVED');
     }
   };
 
@@ -264,236 +358,194 @@ export const AdminFooter: React.FC = () => {
     if (!id) return;
     const { error } = await supabase.from('policy_pages').delete().eq('id', id);
     if (error) {
-      notify(`ERROR: ${error.message}`);
+      notify(error.message);
     } else {
       await fetchAll();
-      notify('POLICY DELETED');
+      notify('DELETED');
     }
   };
 
+  const activeEditingLinkOriginal = editingLink?.id
+    ? links.find((l) => l.id === editingLink.id)
+    : undefined;
+
+  const activeEditingPolicyOriginal = editingPolicy?.id
+    ? policies.find((p) => p.id === editingPolicy.id)
+    : undefined;
+
   return (
     <div style={ui.wrapper}>
-      <div style={ui.topHeader}>
-        <div>
-          <h2 style={ui.heading}>FOOTER</h2>
-          <p style={ui.subHeading}>BRAND, LINKS & POLICIES</p>
-        </div>
-
-        {statusMsg && <div style={ui.toast}>{statusMsg}</div>}
-      </div>
-
-      <div style={ui.tabBar}>
+      <div style={ui.topBar}>
         <button
           type="button"
-          onClick={() => setSubTab('settings')}
+          onClick={() => setSubTab('contact')}
           style={{
-            ...ui.tabBtn,
-            borderColor: subTab === 'settings' ? '#ffffff' : '#1c1c1c',
-            color: subTab === 'settings' ? '#ffffff' : '#777777',
+            ...ui.navBtn,
+            backgroundColor: subTab === 'contact' ? '#ffffff' : '#060606',
+            color: subTab === 'contact' ? '#000000' : '#888888',
+            borderColor: subTab === 'contact' ? '#ffffff' : '#1b1b1b',
           }}
         >
-          BRAND & CONTACT
+          Contact
         </button>
 
         <button
           type="button"
-          onClick={() => setSubTab('links')}
+          onClick={() => setSubTab('link')}
           style={{
-            ...ui.tabBtn,
-            borderColor: subTab === 'links' ? '#ffffff' : '#1c1c1c',
-            color: subTab === 'links' ? '#ffffff' : '#777777',
+            ...ui.navBtn,
+            backgroundColor: subTab === 'link' ? '#ffffff' : '#060606',
+            color: subTab === 'link' ? '#000000' : '#888888',
+            borderColor: subTab === 'link' ? '#ffffff' : '#1b1b1b',
           }}
         >
-          LINKS ({links.length})
+          Link
         </button>
 
         <button
           type="button"
-          onClick={() => setSubTab('policies')}
+          onClick={() => setSubTab('policy')}
           style={{
-            ...ui.tabBtn,
-            borderColor: subTab === 'policies' ? '#ffffff' : '#1c1c1c',
-            color: subTab === 'policies' ? '#ffffff' : '#777777',
+            ...ui.navBtn,
+            backgroundColor: subTab === 'policy' ? '#ffffff' : '#060606',
+            color: subTab === 'policy' ? '#000000' : '#888888',
+            borderColor: subTab === 'policy' ? '#ffffff' : '#1b1b1b',
           }}
         >
-          POLICIES ({policies.length})
+          Policy
         </button>
       </div>
 
-      {subTab === 'settings' && (
-        <form onSubmit={handleSaveSettings} style={ui.card}>
-          <div style={ui.grid2}>
-            <div style={ui.field}>
-              <label style={ui.label}>BRAND NAME</label>
-              <input
-                style={ui.input}
-                value={settings.brand_name}
-                onChange={(e) =>
-                  setSettings({ ...settings, brand_name: e.target.value })
-                }
-                required
-              />
-            </div>
+      {statusMsg && <div style={ui.toast}>{statusMsg}</div>}
 
-            <div style={ui.field}>
-              <label style={ui.label}>COPYRIGHT ({'{YEAR}'})</label>
-              <input
-                style={ui.input}
-                value={settings.copyright_text}
-                onChange={(e) =>
-                  setSettings({ ...settings, copyright_text: e.target.value })
-                }
-              />
-            </div>
+      {subTab === 'contact' && (
+        <form onSubmit={handleSaveSettings} style={ui.box}>
+          <input
+            style={ui.input}
+            placeholder={dbSettings.brand_name || 'Brand'}
+            value={settingsDraft.brand_name}
+            onChange={(e) =>
+              setSettingsDraft({ ...settingsDraft, brand_name: e.target.value })
+            }
+          />
 
-            <div style={ui.field}>
-              <label style={ui.label}>PHONE (CALL & WHATSAPP)</label>
-              <input
-                style={ui.input}
-                placeholder="015XXXXXXXX"
-                value={settings.contact_phone}
-                onChange={(e) =>
-                  setSettings({ ...settings, contact_phone: e.target.value })
-                }
-              />
-            </div>
+          <input
+            style={ui.input}
+            placeholder={dbSettings.contact_phone || 'Phone'}
+            value={settingsDraft.contact_phone}
+            onChange={(e) =>
+              setSettingsDraft({ ...settingsDraft, contact_phone: e.target.value })
+            }
+          />
 
-            <div style={ui.field}>
-              <label style={ui.label}>EMAIL</label>
-              <input
-                style={ui.input}
-                type="email"
-                placeholder="name@domain.com"
-                value={settings.contact_email}
-                onChange={(e) =>
-                  setSettings({ ...settings, contact_email: e.target.value })
-                }
-              />
-            </div>
-          </div>
+          <input
+            style={ui.input}
+            placeholder={dbSettings.contact_email || 'Email'}
+            value={settingsDraft.contact_email}
+            onChange={(e) =>
+              setSettingsDraft({ ...settingsDraft, contact_email: e.target.value })
+            }
+          />
 
-          <div style={ui.field}>
-            <label style={ui.label}>TAGLINE</label>
-            <input
-              style={ui.input}
-              value={settings.tagline}
-              onChange={(e) =>
-                setSettings({ ...settings, tagline: e.target.value })
-              }
-            />
-          </div>
+          <input
+            style={ui.input}
+            placeholder={dbSettings.tagline || 'Tagline'}
+            value={settingsDraft.tagline}
+            onChange={(e) =>
+              setSettingsDraft({ ...settingsDraft, tagline: e.target.value })
+            }
+          />
 
-          <button type="submit" disabled={saving} style={ui.primaryBtn}>
+          <input
+            style={ui.input}
+            placeholder={dbSettings.copyright_text || 'Copyright'}
+            value={settingsDraft.copyright_text}
+            onChange={(e) =>
+              setSettingsDraft({
+                ...settingsDraft,
+                copyright_text: e.target.value,
+              })
+            }
+          />
+
+          <button type="submit" disabled={saving} style={ui.saveBtn}>
             {saving ? 'SAVING...' : 'SAVE'}
           </button>
         </form>
       )}
 
-      {subTab === 'links' && (
-        <div style={ui.sectionStack}>
+      {subTab === 'link' && (
+        <div style={ui.stack}>
           <button
             type="button"
-            onClick={() => setEditingLink({ ...emptyLink })}
-            style={ui.primaryBtn}
+            onClick={() => openLinkEditor()}
+            style={ui.addBtn}
           >
-            + ADD LINK
+            + ADD
           </button>
 
           {editingLink && (
-            <form onSubmit={handleSaveLink} style={ui.card}>
-              <h3 style={ui.formTitle}>
-                {editingLink.id ? 'EDIT LINK' : 'NEW LINK'}
-              </h3>
+            <form onSubmit={handleSaveLink} style={ui.box}>
+              <input
+                style={ui.input}
+                placeholder={activeEditingLinkOriginal?.column_title || 'Group'}
+                value={editingLink.column_title}
+                onChange={(e) =>
+                  setEditingLink({ ...editingLink, column_title: e.target.value })
+                }
+              />
 
-              <div style={ui.grid2}>
-                <div style={ui.field}>
-                  <label style={ui.label}>GROUP TITLE</label>
-                  <input
-                    style={ui.input}
-                    placeholder="SOCIAL"
-                    value={editingLink.column_title}
-                    onChange={(e) =>
-                      setEditingLink({
-                        ...editingLink,
-                        column_title: e.target.value,
-                      })
-                    }
-                    required
-                  />
-                </div>
+              <input
+                style={ui.input}
+                placeholder={activeEditingLinkOriginal?.label || 'Label'}
+                value={editingLink.label}
+                onChange={(e) =>
+                  setEditingLink({ ...editingLink, label: e.target.value })
+                }
+              />
 
-                <div style={ui.field}>
-                  <label style={ui.label}>LABEL</label>
-                  <input
-                    style={ui.input}
-                    placeholder="Facebook"
-                    value={editingLink.label}
-                    onChange={(e) =>
-                      setEditingLink({ ...editingLink, label: e.target.value })
-                    }
-                    required
-                  />
-                </div>
+              <select
+                style={ui.input}
+                value={editingLink.link_type}
+                onChange={(e) => {
+                  const nextType = e.target.value;
+                  setEditingLink({
+                    ...editingLink,
+                    link_type: nextType,
+                    target_url: '',
+                    open_in_new_tab: nextType === 'external',
+                  });
+                }}
+              >
+                <option value="external">EXTERNAL</option>
+                <option value="internal">INTERNAL</option>
+                <option value="policy">POLICY</option>
+              </select>
 
-                <div style={ui.field}>
-                  <label style={ui.label}>LINK TYPE</label>
-                  <select
-                    style={ui.input}
-                    value={editingLink.link_type}
-                    onChange={(e) => {
-                      const nextType = e.target.value;
-                      setEditingLink({
-                        ...editingLink,
-                        link_type: nextType,
-                        target_url: '',
-                        open_in_new_tab: nextType === 'external',
-                      });
-                    }}
-                  >
-                    <option value="external">EXTERNAL URL</option>
-                    <option value="internal">INTERNAL PATH</option>
-                    <option value="policy">POLICY SLUG</option>
-                  </select>
-                </div>
+              <input
+                style={ui.input}
+                placeholder={activeEditingLinkOriginal?.target_url || 'URL'}
+                value={editingLink.target_url}
+                onChange={(e) =>
+                  setEditingLink({ ...editingLink, target_url: e.target.value })
+                }
+              />
 
-                <div style={ui.field}>
-                  <label style={ui.label}>TARGET URL</label>
-                  <input
-                    style={ui.input}
-                    placeholder={
-                      editingLink.link_type === 'external'
-                        ? 'https://facebook.com/nomadbysh'
-                        : '/contact'
-                    }
-                    value={editingLink.target_url}
-                    onChange={(e) =>
-                      setEditingLink({
-                        ...editingLink,
-                        target_url: e.target.value,
-                      })
-                    }
-                    required
-                  />
-                </div>
+              <input
+                style={ui.input}
+                type="number"
+                placeholder={String(activeEditingLinkOriginal?.sort_order ?? 0)}
+                value={editingLink.sort_order || ''}
+                onChange={(e) =>
+                  setEditingLink({
+                    ...editingLink,
+                    sort_order: Number(e.target.value),
+                  })
+                }
+              />
 
-                <div style={ui.field}>
-                  <label style={ui.label}>ORDER</label>
-                  <input
-                    style={ui.input}
-                    type="number"
-                    value={editingLink.sort_order}
-                    onChange={(e) =>
-                      setEditingLink({
-                        ...editingLink,
-                        sort_order: Number(e.target.value),
-                      })
-                    }
-                  />
-                </div>
-              </div>
-
-              <div style={ui.checkboxRow}>
-                <label style={ui.checkLabel}>
+              <div style={ui.row}>
+                <label style={ui.check}>
                   <input
                     type="checkbox"
                     checked={editingLink.open_in_new_tab}
@@ -507,7 +559,7 @@ export const AdminFooter: React.FC = () => {
                   NEW TAB
                 </label>
 
-                <label style={ui.checkLabel}>
+                <label style={ui.check}>
                   <input
                     type="checkbox"
                     checked={editingLink.is_active}
@@ -522,14 +574,14 @@ export const AdminFooter: React.FC = () => {
                 </label>
               </div>
 
-              <div style={ui.btnGroup}>
-                <button type="submit" disabled={saving} style={ui.primaryBtn}>
+              <div style={ui.row}>
+                <button type="submit" disabled={saving} style={ui.saveBtn}>
                   {saving ? 'SAVING...' : 'SAVE'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setEditingLink(null)}
-                  style={ui.secondaryBtn}
+                  style={ui.ghostBtn}
                 >
                   CANCEL
                 </button>
@@ -537,27 +589,25 @@ export const AdminFooter: React.FC = () => {
             </form>
           )}
 
-          <div style={ui.listGrid}>
+          <div style={ui.list}>
             {links.map((item) => (
-              <div key={item.id} style={ui.listCard}>
-                <div>
-                  <span style={ui.badge}>{item.column_title}</span>
-                  <h4 style={ui.itemTitle}>{item.label}</h4>
-                  <p style={ui.itemMeta}>{item.target_url}</p>
+              <div key={item.id} style={ui.listRow}>
+                <div style={ui.listText}>
+                  <span style={ui.itemMain}>{item.label}</span>
+                  <span style={ui.itemSub}>{item.target_url}</span>
                 </div>
-
-                <div style={ui.btnGroup}>
+                <div style={ui.row}>
                   <button
                     type="button"
-                    onClick={() => setEditingLink(item)}
-                    style={ui.secondaryBtn}
+                    onClick={() => openLinkEditor(item)}
+                    style={ui.ghostBtn}
                   >
                     EDIT
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDeleteLink(item.id)}
-                    style={ui.dangerBtn}
+                    style={ui.delBtn}
                   >
                     DELETE
                   </button>
@@ -568,130 +618,68 @@ export const AdminFooter: React.FC = () => {
         </div>
       )}
 
-      {subTab === 'policies' && (
-        <div style={ui.sectionStack}>
+      {subTab === 'policy' && (
+        <div style={ui.stack}>
           <button
             type="button"
-            onClick={() => setEditingPolicy({ ...emptyPolicy })}
-            style={ui.primaryBtn}
+            onClick={() => openPolicyEditor()}
+            style={ui.addBtn}
           >
-            + NEW POLICY
+            + ADD
           </button>
 
           {editingPolicy && (
-            <form onSubmit={handleSavePolicy} style={ui.card}>
-              <h3 style={ui.formTitle}>
-                {editingPolicy.id ? 'EDIT POLICY' : 'NEW POLICY'}
-              </h3>
+            <form onSubmit={handleSavePolicy} style={ui.box}>
+              <input
+                style={ui.input}
+                placeholder={activeEditingPolicyOriginal?.title || 'Title'}
+                value={editingPolicy.title}
+                onChange={(e) =>
+                  setEditingPolicy({ ...editingPolicy, title: e.target.value })
+                }
+              />
 
-              <div style={ui.grid2}>
-                <div style={ui.field}>
-                  <label style={ui.label}>TITLE</label>
-                  <input
-                    style={ui.input}
-                    placeholder="PRIVACY POLICY"
-                    value={editingPolicy.title}
-                    onChange={(e) =>
-                      setEditingPolicy({
-                        ...editingPolicy,
-                        title: e.target.value,
-                      })
-                    }
-                    required
-                  />
-                </div>
+              <input
+                style={ui.input}
+                placeholder={activeEditingPolicyOriginal?.slug || 'Slug'}
+                value={editingPolicy.slug}
+                onChange={(e) =>
+                  setEditingPolicy({ ...editingPolicy, slug: e.target.value })
+                }
+              />
 
-                <div style={ui.field}>
-                  <label style={ui.label}>SLUG (/policy/slug)</label>
-                  <input
-                    style={ui.input}
-                    placeholder="privacy-policy"
-                    value={editingPolicy.slug}
-                    onChange={(e) =>
-                      setEditingPolicy({
-                        ...editingPolicy,
-                        slug: e.target.value,
-                      })
-                    }
-                    required
-                  />
-                </div>
+              <input
+                style={ui.input}
+                placeholder={activeEditingPolicyOriginal?.subtitle || 'Subtitle'}
+                value={editingPolicy.subtitle}
+                onChange={(e) =>
+                  setEditingPolicy({
+                    ...editingPolicy,
+                    subtitle: e.target.value,
+                  })
+                }
+              />
 
-                <div style={ui.field}>
-                  <label style={ui.label}>SUBTITLE</label>
-                  <input
-                    style={ui.input}
-                    value={editingPolicy.subtitle}
-                    onChange={(e) =>
-                      setEditingPolicy({
-                        ...editingPolicy,
-                        subtitle: e.target.value,
-                      })
-                    }
-                  />
-                </div>
+              <input
+                style={ui.input}
+                type="number"
+                placeholder={String(activeEditingPolicyOriginal?.sort_order ?? 0)}
+                value={editingPolicy.sort_order || ''}
+                onChange={(e) =>
+                  setEditingPolicy({
+                    ...editingPolicy,
+                    sort_order: Number(e.target.value),
+                  })
+                }
+              />
 
-                <div style={ui.field}>
-                  <label style={ui.label}>ORDER</label>
-                  <input
-                    style={ui.input}
-                    type="number"
-                    value={editingPolicy.sort_order}
-                    onChange={(e) =>
-                      setEditingPolicy({
-                        ...editingPolicy,
-                        sort_order: Number(e.target.value),
-                      })
-                    }
-                  />
-                </div>
-              </div>
-
-              <div style={ui.sectionEditor}>
-                <div style={ui.actionRow}>
-                  <label style={ui.label}>SECTIONS</label>
-                  <button
-                    type="button"
-                    style={ui.secondaryBtn}
-                    onClick={() =>
-                      setEditingPolicy({
-                        ...editingPolicy,
-                        sections: [
-                          ...editingPolicy.sections,
-                          { heading: '', body: '' },
-                        ],
-                      })
-                    }
-                  >
-                    + ADD SECTION
-                  </button>
-                </div>
-
-                {editingPolicy.sections.map((sec, index) => (
-                  <div key={index} style={ui.subBox}>
-                    <div style={ui.actionRow}>
-                      <span style={ui.badge}>0{index + 1}</span>
-                      {editingPolicy.sections.length > 1 && (
-                        <button
-                          type="button"
-                          style={ui.dangerBtn}
-                          onClick={() =>
-                            setEditingPolicy({
-                              ...editingPolicy,
-                              sections: editingPolicy.sections.filter(
-                                (_, i) => i !== index
-                              ),
-                            })
-                          }
-                        >
-                          REMOVE
-                        </button>
-                      )}
-                    </div>
-
+              {editingPolicy.sections.map((sec, index) => {
+                const origSec = activeEditingPolicyOriginal?.sections?.[index];
+                return (
+                  <div key={index} style={ui.secBox}>
                     <input
                       style={ui.input}
-                      placeholder="HEADING"
+                      placeholder={origSec?.heading || 'Heading'}
                       value={sec.heading}
                       onChange={(e) => {
                         const updated = [...editingPolicy.sections];
@@ -709,7 +697,7 @@ export const AdminFooter: React.FC = () => {
                     <textarea
                       style={ui.textarea}
                       rows={3}
-                      placeholder="CONTENT"
+                      placeholder={origSec?.body || 'Body'}
                       value={sec.body}
                       onChange={(e) => {
                         const updated = [...editingPolicy.sections];
@@ -723,11 +711,44 @@ export const AdminFooter: React.FC = () => {
                         });
                       }}
                     />
-                  </div>
-                ))}
-              </div>
 
-              <label style={ui.checkLabel}>
+                    {editingPolicy.sections.length > 1 && (
+                      <button
+                        type="button"
+                        style={ui.delBtn}
+                        onClick={() =>
+                          setEditingPolicy({
+                            ...editingPolicy,
+                            sections: editingPolicy.sections.filter(
+                              (_, i) => i !== index
+                            ),
+                          })
+                        }
+                      >
+                        REMOVE
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+
+              <button
+                type="button"
+                style={ui.ghostBtn}
+                onClick={() =>
+                  setEditingPolicy({
+                    ...editingPolicy,
+                    sections: [
+                      ...editingPolicy.sections,
+                      { heading: '', body: '' },
+                    ],
+                  })
+                }
+              >
+                + SECTION
+              </button>
+
+              <label style={ui.check}>
                 <input
                   type="checkbox"
                   checked={editingPolicy.is_published}
@@ -741,14 +762,14 @@ export const AdminFooter: React.FC = () => {
                 PUBLISHED
               </label>
 
-              <div style={ui.btnGroup}>
-                <button type="submit" disabled={saving} style={ui.primaryBtn}>
+              <div style={ui.row}>
+                <button type="submit" disabled={saving} style={ui.saveBtn}>
                   {saving ? 'SAVING...' : 'SAVE'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setEditingPolicy(null)}
-                  style={ui.secondaryBtn}
+                  style={ui.ghostBtn}
                 >
                   CANCEL
                 </button>
@@ -756,30 +777,25 @@ export const AdminFooter: React.FC = () => {
             </form>
           )}
 
-          <div style={ui.listGrid}>
+          <div style={ui.list}>
             {policies.map((item) => (
-              <div key={item.id} style={ui.listCard}>
-                <div>
-                  <span style={ui.badge}>
-                    {item.is_published ? 'PUBLISHED' : 'DRAFT'} • /policy/
-                    {item.slug}
-                  </span>
-                  <h4 style={ui.itemTitle}>{item.title}</h4>
-                  <p style={ui.itemMeta}>{item.subtitle}</p>
+              <div key={item.id} style={ui.listRow}>
+                <div style={ui.listText}>
+                  <span style={ui.itemMain}>{item.title}</span>
+                  <span style={ui.itemSub}>/policy/{item.slug}</span>
                 </div>
-
-                <div style={ui.btnGroup}>
+                <div style={ui.row}>
                   <button
                     type="button"
-                    onClick={() => setEditingPolicy(item)}
-                    style={ui.secondaryBtn}
+                    onClick={() => openPolicyEditor(item)}
+                    style={ui.ghostBtn}
                   >
                     EDIT
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDeletePolicy(item.id)}
-                    style={ui.dangerBtn}
+                    style={ui.delBtn}
                   >
                     DELETE
                   </button>
@@ -795,214 +811,174 @@ export const AdminFooter: React.FC = () => {
 
 const ui: Record<string, React.CSSProperties> = {
   wrapper: {
-    padding: '28px 20px',
-    color: '#ffffff',
-    maxWidth: '960px',
+    padding: '16px',
+    maxWidth: '720px',
     margin: '0 auto',
+    color: '#ffffff',
   },
-  topHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: '16px',
-    marginBottom: '24px',
+  topBar: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(3, 1fr)',
+    gap: '8px',
+    marginBottom: '16px',
   },
-  heading: {
-    margin: 0,
-    fontSize: '15px',
-    fontWeight: 600,
-    letterSpacing: '3px',
-    textTransform: 'uppercase',
-  },
-  subHeading: {
-    margin: '6px 0 0',
-    fontSize: '10px',
-    letterSpacing: '2px',
-    color: '#737373',
-    textTransform: 'uppercase',
+  navBtn: {
+    padding: '10px 8px',
+    fontSize: '11px',
+    fontWeight: 500,
+    letterSpacing: '1.4px',
+    border: '1px solid #1b1b1b',
+    borderRadius: '6px',
+    cursor: 'pointer',
+    transition: 'all 0.2s ease',
+    textAlign: 'center',
   },
   toast: {
-    padding: '8px 14px',
-    border: '1px solid #2b2b2b',
-    backgroundColor: '#0a0a0a',
+    marginBottom: '12px',
+    padding: '8px 12px',
+    border: '1px solid #262626',
+    borderRadius: '6px',
+    backgroundColor: '#0b0b0b',
     fontSize: '10px',
-    letterSpacing: '2px',
-    color: '#ffffff',
+    letterSpacing: '1.6px',
+    color: '#e5e5e5',
   },
-  tabBar: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    gap: '10px',
-    marginBottom: '24px',
-  },
-  tabBtn: {
-    backgroundColor: '#060606',
-    border: '1px solid #1c1c1c',
-    padding: '10px 16px',
-    fontSize: '10px',
-    letterSpacing: '2px',
-    cursor: 'pointer',
-    textTransform: 'uppercase',
-  },
-  card: {
-    backgroundColor: '#060606',
-    border: '1px solid #181818',
-    padding: '24px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '18px',
-  },
-  formTitle: {
-    margin: 0,
-    fontSize: '12px',
-    letterSpacing: '2.2px',
-    color: '#d4d4d4',
-    textTransform: 'uppercase',
-  },
-  grid2: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-    gap: '16px',
-  },
-  field: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '8px',
-  },
-  label: {
-    fontSize: '10px',
-    letterSpacing: '2px',
-    color: '#808080',
-    textTransform: 'uppercase',
-  },
-  input: {
-    backgroundColor: '#030303',
-    border: '1px solid #1f1f1f',
-    color: '#ffffff',
-    padding: '10px 12px',
-    fontSize: '12px',
-    letterSpacing: '0.6px',
-    outline: 'none',
-  },
-  textarea: {
-    backgroundColor: '#030303',
-    border: '1px solid #1f1f1f',
-    color: '#ffffff',
-    padding: '10px 12px',
-    fontSize: '12px',
-    letterSpacing: '0.5px',
-    outline: 'none',
-    resize: 'vertical',
-  },
-  checkboxRow: {
-    display: 'flex',
-    gap: '24px',
-    flexWrap: 'wrap',
-  },
-  checkLabel: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-    fontSize: '10px',
-    letterSpacing: '1.8px',
-    color: '#cccccc',
-    cursor: 'pointer',
-    textTransform: 'uppercase',
-  },
-  primaryBtn: {
-    backgroundColor: '#ffffff',
-    color: '#000000',
-    border: '1px solid #ffffff',
-    padding: '10px 18px',
-    fontSize: '10px',
-    fontWeight: 600,
-    letterSpacing: '2px',
-    cursor: 'pointer',
-    alignSelf: 'flex-start',
-    textTransform: 'uppercase',
-  },
-  secondaryBtn: {
-    backgroundColor: 'transparent',
-    color: '#cccccc',
-    border: '1px solid #242424',
-    padding: '8px 14px',
-    fontSize: '10px',
-    letterSpacing: '1.8px',
-    cursor: 'pointer',
-    textTransform: 'uppercase',
-  },
-  dangerBtn: {
-    backgroundColor: 'transparent',
-    color: '#ef4444',
-    border: '1px solid #351414',
-    padding: '8px 14px',
-    fontSize: '10px',
-    letterSpacing: '1.8px',
-    cursor: 'pointer',
-    textTransform: 'uppercase',
-  },
-  btnGroup: {
-    display: 'flex',
-    gap: '10px',
-    alignItems: 'center',
-  },
-  sectionStack: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '18px',
-  },
-  actionRow: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  listGrid: {
+  stack: {
     display: 'flex',
     flexDirection: 'column',
     gap: '12px',
   },
-  listCard: {
-    backgroundColor: '#060606',
-    border: '1px solid #171717',
-    padding: '16px 20px',
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: '16px',
-  },
-  badge: {
-    fontSize: '9px',
-    letterSpacing: '2px',
-    color: '#737373',
-    textTransform: 'uppercase',
-  },
-  itemTitle: {
-    margin: '6px 0 4px',
-    fontSize: '13px',
-    letterSpacing: '1.4px',
-    color: '#ffffff',
-  },
-  itemMeta: {
-    margin: 0,
-    fontSize: '11px',
-    color: '#888888',
-  },
-  sectionEditor: {
+  box: {
+    backgroundColor: '#070707',
+    border: '1px solid #181818',
+    borderRadius: '8px',
+    padding: '16px',
     display: 'flex',
     flexDirection: 'column',
-    gap: '14px',
-    borderTop: '1px solid #161616',
-    paddingTop: '16px',
+    gap: '12px',
   },
-  subBox: {
-    backgroundColor: '#040404',
-    border: '1px solid #171717',
-    padding: '14px',
+  input: {
+    width: '100%',
+    boxSizing: 'border-box',
+    backgroundColor: '#030303',
+    border: '1px solid #1f1f1f',
+    borderRadius: '6px',
+    color: '#ffffff',
+    padding: '11px 12px',
+    fontSize: '12px',
+    outline: 'none',
+  },
+  textarea: {
+    width: '100%',
+    boxSizing: 'border-box',
+    backgroundColor: '#030303',
+    border: '1px solid #1f1f1f',
+    borderRadius: '6px',
+    color: '#ffffff',
+    padding: '11px 12px',
+    fontSize: '12px',
+    outline: 'none',
+    resize: 'vertical',
+  },
+  secBox: {
+    backgroundColor: '#050505',
+    border: '1px solid #151515',
+    borderRadius: '6px',
+    padding: '12px',
     display: 'flex',
     flexDirection: 'column',
     gap: '10px',
+  },
+  row: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    flexWrap: 'wrap',
+  },
+  check: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    fontSize: '10px',
+    letterSpacing: '1.4px',
+    color: '#b3b3b3',
+    cursor: 'pointer',
+  },
+  saveBtn: {
+    marginTop: '4px',
+    backgroundColor: '#ffffff',
+    color: '#000000',
+    border: '1px solid #ffffff',
+    borderRadius: '6px',
+    padding: '11px 22px',
+    fontSize: '11px',
+    fontWeight: 600,
+    letterSpacing: '1.8px',
+    cursor: 'pointer',
+    alignSelf: 'flex-start',
+  },
+  addBtn: {
+    backgroundColor: '#ffffff',
+    color: '#000000',
+    border: '1px solid #ffffff',
+    borderRadius: '6px',
+    padding: '9px 16px',
+    fontSize: '10px',
+    fontWeight: 600,
+    letterSpacing: '1.6px',
+    cursor: 'pointer',
+    alignSelf: 'flex-start',
+  },
+  ghostBtn: {
+    backgroundColor: 'transparent',
+    color: '#cccccc',
+    border: '1px solid #262626',
+    borderRadius: '6px',
+    padding: '7px 12px',
+    fontSize: '10px',
+    letterSpacing: '1.4px',
+    cursor: 'pointer',
+  },
+  delBtn: {
+    backgroundColor: 'transparent',
+    color: '#f87171',
+    border: '1px solid #381818',
+    borderRadius: '6px',
+    padding: '7px 12px',
+    fontSize: '10px',
+    letterSpacing: '1.4px',
+    cursor: 'pointer',
+  },
+  list: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px',
+  },
+  listRow: {
+    backgroundColor: '#070707',
+    border: '1px solid #161616',
+    borderRadius: '8px',
+    padding: '12px 14px',
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: '12px',
+  },
+  listText: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '2px',
+    minWidth: 0,
+  },
+  itemMain: {
+    fontSize: '12px',
+    fontWeight: 500,
+    color: '#ffffff',
+  },
+  itemSub: {
+    fontSize: '11px',
+    color: '#7a7a7a',
+    wordBreak: 'break-all',
   },
 };
 
