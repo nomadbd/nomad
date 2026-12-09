@@ -455,7 +455,7 @@ const Header: React.FC<HeaderProps> = ({
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '10px',
+            gap: '12px',
             minWidth: 0,
             width: '100%',
           }}
@@ -474,15 +474,15 @@ const Header: React.FC<HeaderProps> = ({
               cursor: 'pointer',
               padding: 0,
               margin: 0,
-              width: '20px',
-              height: '20px',
+              width: '28px',
+              height: '28px',
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,
             }}
           >
-            <HomeIcon stroke="#c8c8c8" size={19} />
+            <HomeIcon stroke="#c8c8c8" size={20} />
           </button>
 
           <span
@@ -739,8 +739,8 @@ const Header: React.FC<HeaderProps> = ({
                 cursor: 'pointer',
                 padding: 0,
                 margin: 0,
-                width: '20px',
-                height: '20px',
+                width: '28px',
+                height: '28px',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
