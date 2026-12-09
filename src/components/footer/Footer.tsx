@@ -9,8 +9,6 @@ interface FooterSettings {
   copyright_text: string;
   contact_email: string;
   contact_phone: string;
-  ambassador_notice: string;
-  main_store_notice: string;
 }
 
 interface FooterLink {
@@ -32,11 +30,7 @@ interface PolicySummary {
   sort_order: number;
 }
 
-interface FooterProps {
-  storeType?: 'main' | 'ambassador';
-}
-
-export const Footer: React.FC<FooterProps> = ({ storeType = 'main' }) => {
+export const Footer: React.FC = () => {
   const [settings, setSettings] = useState<FooterSettings | null>(null);
   const [links, setLinks] = useState<FooterLink[]>([]);
   const [policies, setPolicies] = useState<PolicySummary[]>([]);
@@ -49,7 +43,7 @@ export const Footer: React.FC<FooterProps> = ({ storeType = 'main' }) => {
       const [settingsRes, linksRes, policiesRes] = await Promise.all([
         supabase
           .from('footer_settings')
-          .select('*')
+          .select('id, brand_name, tagline, copyright_text, contact_email, contact_phone')
           .eq('id', 'default')
           .maybeSingle(),
         supabase
@@ -61,6 +55,7 @@ export const Footer: React.FC<FooterProps> = ({ storeType = 'main' }) => {
           .from('policy_pages')
           .select('id, slug, title, sort_order')
           .eq('is_published', true)
+          .neq('slug', 'ambassador-terms')
           .order('sort_order', { ascending: true }),
       ]);
 
@@ -78,15 +73,11 @@ export const Footer: React.FC<FooterProps> = ({ storeType = 'main' }) => {
     };
   }, []);
 
-  const visibleLinks = links.filter(
-    (item) => item.visibility === 'all' || item.visibility === storeType
-  );
-
-  const socialItems = visibleLinks.filter(
+  const socialItems = links.filter(
     (item) => item.column_title.trim().toUpperCase() === 'SOCIAL'
   );
 
-  const navItems = visibleLinks.filter(
+  const navItems = links.filter(
     (item) => item.column_title.trim().toUpperCase() !== 'SOCIAL'
   );
 
@@ -109,10 +100,6 @@ export const Footer: React.FC<FooterProps> = ({ storeType = 'main' }) => {
 
   const brandName = settings?.brand_name || 'NOMAD';
   const tagline = settings?.tagline || '';
-  const activeNotice =
-    storeType === 'ambassador'
-      ? settings?.ambassador_notice
-      : settings?.main_store_notice;
 
   const year = new Date().getFullYear().toString();
   const copyright = (
@@ -155,13 +142,6 @@ export const Footer: React.FC<FooterProps> = ({ storeType = 'main' }) => {
 
   return (
     <footer style={styles.footer}>
-      {activeNotice && (
-        <div style={styles.noticeBar}>
-          <span style={styles.noticeDot} />
-          <p style={styles.noticeText}>{activeNotice}</p>
-        </div>
-      )}
-
       <div style={styles.container}>
         <div style={styles.mainLayout}>
           <div style={styles.brandPane}>
@@ -262,11 +242,7 @@ export const Footer: React.FC<FooterProps> = ({ storeType = 'main' }) => {
 
         <div style={styles.bottomRow}>
           <p style={styles.copyright}>{copyright}</p>
-          <span style={styles.storeTag}>
-            {storeType === 'ambassador'
-              ? 'PARTNER STOREFRONT'
-              : 'OFFICIAL STOREFRONT'}
-          </span>
+          <span style={styles.storeTag}>OFFICIAL STOREFRONT</span>
         </div>
       </div>
     </footer>
@@ -280,30 +256,6 @@ const styles: Record<string, React.CSSProperties> = {
     borderTop: '1px solid #1a1a1a',
     width: '100%',
     marginTop: '72px',
-  },
-  noticeBar: {
-    borderBottom: '1px solid #141414',
-    backgroundColor: '#070707',
-    padding: '11px 24px',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '10px',
-  },
-  noticeDot: {
-    width: '5px',
-    height: '5px',
-    borderRadius: '50%',
-    backgroundColor: '#ffffff',
-    flexShrink: 0,
-  },
-  noticeText: {
-    margin: 0,
-    fontSize: '10px',
-    letterSpacing: '2px',
-    color: '#999999',
-    textTransform: 'uppercase',
-    textAlign: 'center',
   },
   container: {
     maxWidth: '1360px',
