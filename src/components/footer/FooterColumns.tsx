@@ -8,20 +8,22 @@ interface FooterColumnsProps {
   groupedColumns: Record<string, FooterLink[]>;
   socialItems: FooterLink[];
   policies: PolicySummary[];
+  copyright: string;
 }
 
 export const FooterColumns: React.FC<FooterColumnsProps> = ({
   groupedColumns,
   socialItems,
   policies,
+  copyright,
 }) => {
   const columnEntries = Object.entries(groupedColumns);
   const hasAnyNavOrSocial = columnEntries.length > 0 || socialItems.length > 0;
 
   return (
     <>
-      {hasAnyNavOrSocial && (
-        <div style={styles.sectionBlock}>
+      <div style={styles.middleColumn}>
+        {hasAnyNavOrSocial && (
           <div style={styles.columnsWrap}>
             {socialItems.length > 0 && (
               <div style={styles.groupBlock}>
@@ -62,26 +64,30 @@ export const FooterColumns: React.FC<FooterColumnsProps> = ({
               </div>
             ))}
           </div>
-        </div>
-      )}
+        )}
 
-      {policies.length > 0 && (
-        <div style={styles.sectionBlock}>
-          <span style={styles.sectionHeading}>POLICIES</span>
-          <ul style={styles.policyList}>
-            {policies.map((policy) => (
-              <li key={policy.id} style={styles.listRow}>
-                <Link
-                  to={`/policy/${policy.slug}`}
-                  style={styles.linkItem}
-                >
-                  {policy.title}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+        <p style={styles.copyright}>{copyright}</p>
+      </div>
+
+      <div style={styles.policiesColumn}>
+        {policies.length > 0 && (
+          <div style={styles.sectionBlock}>
+            <span style={styles.sectionHeading}>POLICIES</span>
+            <ul style={styles.policyList}>
+              {policies.map((policy) => (
+                <li key={policy.id} style={styles.listRow}>
+                  <Link
+                    to={`/policy/${policy.slug}`}
+                    style={styles.linkItem}
+                  >
+                    {policy.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
     </>
   );
 };
