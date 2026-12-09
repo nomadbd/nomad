@@ -19,9 +19,16 @@ export const footerStyles: Record<string, React.CSSProperties> = {
     margin: '0 auto',
     padding: '36px 24px 28px',
     boxSizing: 'border-box',
+  },
+  mobileContainer: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '18px',
+  },
+  desktopContainer: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-    gap: '24px 40px',
+    gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr)',
+    gap: '24px 48px',
     alignItems: 'start',
   },
   brandColumn: {
@@ -58,8 +65,7 @@ export const footerStyles: Record<string, React.CSSProperties> = {
     minWidth: 0,
     display: 'flex',
     flexDirection: 'column',
-    justifyContent: 'space-between',
-    gap: '28px',
+    gap: '24px',
   },
   policiesColumn: {
     minWidth: 0,
