@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toCategorySlug } from '@/App';
 import { Product } from './productTypes';
@@ -14,6 +14,34 @@ const HomeCategoryShowcase: React.FC<HomeCategoryShowcaseProps> = ({
 }) => {
   const navigate = useNavigate();
   const slug = toCategorySlug(category);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const [isVisible, setIsVisible] = useState(false);
+
+  useEffect(() => {
+    const node = sectionRef.current;
+    if (!node) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            setIsVisible(true);
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      {
+        threshold: 0.12,
+        rootMargin: '0px 0px -40px 0px',
+      }
+    );
+
+    observer.observe(node);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
 
   const imageMedia =
     product.product_media?.find((m) => m.media_type === 'image') ||
@@ -30,14 +58,16 @@ const HomeCategoryShowcase: React.FC<HomeCategoryShowcaseProps> = ({
 
   return (
     <section
-      className="luxury-showcase-section"
+      ref={sectionRef}
+      className={`luxury-showcase-section ${
+        isVisible ? 'is-revealed' : 'is-hidden'
+      }`}
       onClick={handleExplore}
       style={{
         position: 'relative',
         width: '100%',
         backgroundColor: '#000',
         cursor: 'pointer',
-        marginBottom: '64px',
         overflow: 'hidden',
       }}
     >
@@ -76,7 +106,7 @@ const HomeCategoryShowcase: React.FC<HomeCategoryShowcaseProps> = ({
                 height: '100%',
                 objectFit: 'cover',
                 display: 'block',
-                transition: 'transform 1.1s cubic-bezier(0.22, 1, 0.36, 1)',
+                transition: 'transform 1.2s cubic-bezier(0.22, 1, 0.36, 1)',
               }}
             />
           )
@@ -99,7 +129,7 @@ const HomeCategoryShowcase: React.FC<HomeCategoryShowcaseProps> = ({
             bottom: 0,
             height: '28%',
             background:
-              'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.7) 58%, #000000 100%)',
+              'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.72) 58%, #000000 100%)',
             pointerEvents: 'none',
           }}
         />
@@ -110,81 +140,84 @@ const HomeCategoryShowcase: React.FC<HomeCategoryShowcaseProps> = ({
         style={{
           position: 'relative',
           zIndex: 2,
-          marginTop: '-34px',
+          marginTop: '-26px',
           display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          gap: '16px',
+          flexDirection: 'column',
+          alignItems: 'stretch',
         }}
       >
         <div
           style={{
             display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'flex-start',
-            textAlign: 'left',
-            flex: 1,
-            minWidth: 0,
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '16px',
           }}
         >
           <h2
             style={{
-              margin: hasValidDescription ? '0 0 8px 0' : 0,
-              fontSize: '20px',
+              margin: 0,
+              fontSize: '19px',
               fontWeight: 700,
               letterSpacing: '3px',
               color: '#ffffff',
               textTransform: 'uppercase',
-              lineHeight: '1.2',
+              lineHeight: 1,
             }}
           >
             {category}
           </h2>
 
-          {hasValidDescription && (
-            <p
-              className="luxury-editorial-caption"
-              style={{
-                margin: 0,
-                fontSize: '13px',
-                lineHeight: '1.5',
-                letterSpacing: '0.3px',
-                color: '#a3a3a3',
-                fontWeight: 400,
-              }}
-            >
-              {rawDescription}
-            </p>
-          )}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleExplore();
+            }}
+            className="luxury-explore-pill"
+            style={{
+              background: 'rgba(255, 255, 255, 0.04)',
+              border: '1px solid rgba(255, 255, 255, 0.42)',
+              borderRadius: '9999px',
+              color: '#ffffff',
+              fontSize: '10px',
+              fontWeight: 600,
+              letterSpacing: '2.2px',
+              lineHeight: 1,
+              padding: '5px 15px',
+              textTransform: 'uppercase',
+              cursor: 'pointer',
+              flexShrink: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              transition: 'all 0.3s ease',
+            }}
+          >
+            Explore
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            handleExplore();
-          }}
-          className="luxury-explore-pill"
-          style={{
-            background: 'rgba(255, 255, 255, 0.04)',
-            border: '1px solid rgba(255, 255, 255, 0.38)',
-            borderRadius: '9999px',
-            color: '#ffffff',
-            fontSize: '11px',
-            fontWeight: 600,
-            letterSpacing: '2.5px',
-            padding: '10px 22px',
-            textTransform: 'uppercase',
-            cursor: 'pointer',
-            flexShrink: 0,
-            transition: 'all 0.3s ease',
-          }}
-        >
-          Explore
-        </button>
+        {hasValidDescription && (
+          <p
+            className="luxury-editorial-caption"
+            style={{
+              margin: '12px 0 0 0',
+              fontSize: '13px',
+              lineHeight: '1.55',
+              letterSpacing: '0.3px',
+              color: '#a3a3a3',
+              fontWeight: 400,
+              textAlign: 'left',
+            }}
+          >
+            {rawDescription}
+          </p>
+        )}
       </div>
     </section>
   );
 };
 
 export default HomeCategoryShowcase;
+
