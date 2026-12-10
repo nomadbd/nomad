@@ -1,21 +1,23 @@
 import React from 'react';
 import { toCategorySlug } from '@/App';
+import { HEADER_CONSTANTS } from './header.constants';
+import { getDropdownOuterStyle } from './header.styles';
 import { CategoryItem, PolicyNavItem } from './types';
 
 interface HeaderDropdownMenuProps {
-  isPolicyView: boolean;
-  isCategoryView: boolean;
-  policyItems: PolicyNavItem[];
-  categories: CategoryItem[];
-  isPolicyMenuOpen: boolean;
-  isCategoryMenuOpen: boolean;
-  measuredMenuHeight: number;
-  policyMenuInnerRef: React.RefObject<HTMLDivElement | null>;
-  categoryMenuInnerRef: React.RefObject<HTMLDivElement | null>;
-  activePolicySlug: string;
-  currentCategory: string;
-  onSelectPolicy: (slug: string) => void;
-  onSelectCategory: (targetSlug: string) => void;
+  readonly isPolicyView: boolean;
+  readonly isCategoryView: boolean;
+  readonly policyItems: readonly PolicyNavItem[];
+  readonly categories: readonly CategoryItem[];
+  readonly isPolicyMenuOpen: boolean;
+  readonly isCategoryMenuOpen: boolean;
+  readonly measuredMenuHeight: number;
+  readonly policyMenuInnerRef: React.RefObject<HTMLDivElement | null>;
+  readonly categoryMenuInnerRef: React.RefObject<HTMLDivElement | null>;
+  readonly activePolicySlug: string;
+  readonly currentCategory: string;
+  readonly onSelectPolicy: (slug: string) => void;
+  readonly onSelectCategory: (targetSlug: string) => void;
 }
 
 export const HeaderDropdownMenu: React.FC<HeaderDropdownMenuProps> = ({
@@ -37,22 +39,9 @@ export const HeaderDropdownMenu: React.FC<HeaderDropdownMenuProps> = ({
     <>
       {isPolicyView && policyItems.length > 0 && (
         <div
+          id={HEADER_CONSTANTS.POLICY_MENU_ID}
           aria-hidden={!isPolicyMenuOpen}
-          style={{
-            height: isPolicyMenuOpen ? `${measuredMenuHeight}px` : '0px',
-            opacity: isPolicyMenuOpen ? 1 : 0,
-            transform: isPolicyMenuOpen
-              ? 'translateY(0)'
-              : 'translateY(-6px)',
-            overflow: 'hidden',
-            backgroundColor: '#0a0a0a',
-            borderTop: isPolicyMenuOpen
-              ? '1px solid rgba(255, 255, 255, 0.08)'
-              : '1px solid rgba(255, 255, 255, 0)',
-            pointerEvents: isPolicyMenuOpen ? 'auto' : 'none',
-            transition:
-              'height 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease',
-          }}
+          style={getDropdownOuterStyle(isPolicyMenuOpen, measuredMenuHeight)}
         >
           <div
             ref={policyMenuInnerRef}
@@ -98,22 +87,9 @@ export const HeaderDropdownMenu: React.FC<HeaderDropdownMenuProps> = ({
 
       {isCategoryView && categories.length > 0 && (
         <div
+          id={HEADER_CONSTANTS.CATEGORY_MENU_ID}
           aria-hidden={!isCategoryMenuOpen}
-          style={{
-            height: isCategoryMenuOpen ? `${measuredMenuHeight}px` : '0px',
-            opacity: isCategoryMenuOpen ? 1 : 0,
-            transform: isCategoryMenuOpen
-              ? 'translateY(0)'
-              : 'translateY(-6px)',
-            overflow: 'hidden',
-            backgroundColor: '#0a0a0a',
-            borderTop: isCategoryMenuOpen
-              ? '1px solid rgba(255, 255, 255, 0.08)'
-              : '1px solid rgba(255, 255, 255, 0)',
-            pointerEvents: isCategoryMenuOpen ? 'auto' : 'none',
-            transition:
-              'height 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease',
-          }}
+          style={getDropdownOuterStyle(isCategoryMenuOpen, measuredMenuHeight)}
         >
           <div
             ref={categoryMenuInnerRef}
