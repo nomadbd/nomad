@@ -1,3 +1,24 @@
+.luxury-showcase-section {
+  margin-bottom: 96px;
+  transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.luxury-showcase-section.is-hidden {
+  opacity: 0;
+  transform: translateY(42px);
+}
+
+.luxury-showcase-section.is-revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.luxury-showcase-section:last-of-type {
+  margin-bottom: 84px;
+}
+
 .luxury-showcase-media {
   height: 76vh;
   max-height: 820px;
@@ -12,7 +33,7 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  max-width: 460px;
+  max-width: 560px;
 }
 
 .luxury-showcase-section:hover .luxury-showcase-img {
@@ -30,6 +51,7 @@
     margin-left: calc(-50vw + 50%);
     margin-right: calc(-50vw + 50%);
     width: 100vw;
+    margin-bottom: 88px;
   }
 
   .luxury-showcase-media {
@@ -46,9 +68,11 @@
     max-width: 1120px;
     margin-left: auto;
     margin-right: auto;
+    margin-bottom: 120px;
   }
 
   .luxury-showcase-footer {
     padding: 0 28px;
   }
 }
+
