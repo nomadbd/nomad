@@ -1,10 +1,5 @@
 import React from 'react';
-
-interface CartFooterProps {
-  subtotal: number;
-  selectedCount: number;
-  onProceedToCheckout: () => void;
-}
+import { CartFooterProps } from './types';
 
 const CartFooter: React.FC<CartFooterProps> = ({
   subtotal,
@@ -30,13 +25,29 @@ const CartFooter: React.FC<CartFooterProps> = ({
           letterSpacing: '0.5px',
         }}
       >
-        <span style={{ color: '#b5b5b5', textTransform: 'uppercase', fontWeight: '500' }}>Subtotal</span>
-        <span style={{ color: 'white', fontWeight: '600', fontFamily: 'monospace', fontSize: '15px' }}>
+        <span
+          style={{
+            color: '#b5b5b5',
+            textTransform: 'uppercase',
+            fontWeight: '500',
+          }}
+        >
+          Subtotal
+        </span>
+        <span
+          style={{
+            color: 'white',
+            fontWeight: '600',
+            fontFamily: 'monospace',
+            fontSize: '15px',
+          }}
+        >
           ৳{subtotal}
         </span>
       </div>
 
       <button
+        type="button"
         disabled={selectedCount === 0}
         onClick={onProceedToCheckout}
         style={{
