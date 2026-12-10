@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { supabase } from '@/supabaseClient';
-import { CART_CONSTANTS } from '@/components/shop/cart/cart.constants';
+import { CART_CONSTANTS } from './cart.constants';
 
 interface CartItem {
   id: string;
