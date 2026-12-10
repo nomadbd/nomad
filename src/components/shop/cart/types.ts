@@ -16,6 +16,17 @@ export interface CartItem {
   readonly size?: string;
 }
 
+export interface CartContextType {
+  readonly cartItems: CartItem[];
+  readonly isCartOpen: boolean;
+  readonly setIsCartOpen: (isOpen: boolean) => void;
+  readonly addToCart: (product: any, color?: string, size?: string) => void;
+  readonly incrementQuantity: (id: string, color?: string, size?: string) => void;
+  readonly decrementQuantity: (id: string, color?: string, size?: string) => void;
+  readonly removeFromCart: (id: string, color?: string, size?: string) => void;
+  readonly clearCart: () => void;
+}
+
 export interface CartOverlayProps {
   readonly session?: unknown;
   readonly isCheckingOut?: boolean;
