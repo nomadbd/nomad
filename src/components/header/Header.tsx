@@ -1,13 +1,19 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { HeaderProps } from './types';
 import { useHeaderState } from './useHeaderState';
+import {
+  ensureMatchFadeInKeyframes,
+  getHeaderBarStyle,
+  getHeaderContainerStyle,
+} from './header.styles';
 import { HeaderLeftContent } from './HeaderLeftContent';
 import { HeaderRightActions } from './HeaderRightActions';
 import { HeaderDropdownMenu } from './HeaderDropdownMenu';
+import { HeaderErrorBoundary } from './HeaderErrorBoundary';
 
 export type { CategoryItem, PolicyNavItem, HeaderProps } from './types';
 
-const Header: React.FC<HeaderProps> = ({
+const HeaderContent: React.FC<HeaderProps> = ({
   onSearchOpen,
   onSearchClose,
   searchQuery,
@@ -71,6 +77,10 @@ const Header: React.FC<HeaderProps> = ({
     onCategoryMenuHeightChange,
   });
 
+  useEffect(() => {
+    ensureMatchFadeInKeyframes();
+  }, []);
+
   if (isAdminRoute || isOnProfileView) {
     return null;
   }
@@ -78,31 +88,9 @@ const Header: React.FC<HeaderProps> = ({
   return (
     <header
       ref={categoryMenuRef}
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        backgroundColor: 'black',
-        borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
-        width: '100%',
-        boxSizing: 'border-box',
-        position: 'fixed',
-        top: show ? '0' : '-160px',
-        transition: 'top 0.3s ease',
-        zIndex: 1000,
-      }}
+      style={getHeaderContainerStyle(show)}
     >
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          padding: isPolicyView ? '16px 28px' : '16px 20px',
-          minHeight: '70px',
-          boxSizing: 'border-box',
-          gap: '12px',
-          width: '100%',
-        }}
-      >
+      <div style={getHeaderBarStyle(isPolicyView)}>
         <div
           onClick={() => {
             if (isSearchOpen) return;
@@ -183,20 +171,15 @@ const Header: React.FC<HeaderProps> = ({
           navigate(`/${targetSlug}`);
         }}
       />
-
-      <style>{`
-        @keyframes matchFadeIn {
-          from {
-            opacity: 0;
-            transform: translateY(2px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-      `}</style>
     </header>
+  );
+};
+
+const Header: React.FC<HeaderProps> = (props) => {
+  return (
+    <HeaderErrorBoundary>
+      <HeaderContent {...props} />
+    </HeaderErrorBoundary>
   );
 };
 
