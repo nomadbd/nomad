@@ -1,22 +1,26 @@
 import React, { useState, useEffect } from 'react';
 import { useCart } from '@/context/CartContext';
 import Checkout from '../checkout/Checkout';
-
+import { CART_CONSTANTS } from './cart.constants';
+import { CartOverlayProps } from './types';
+import { CartErrorBoundary } from './CartErrorBoundary';
 import EmptyCart from './EmptyCart';
 import CartItemRow from './CartItemRow';
 import CartFooter from './CartFooter';
 
-interface CartOverlayProps {
-  session?: any;
-  isCheckingOut?: boolean;
-  setIsCheckingOut?: React.Dispatch<React.SetStateAction<boolean>>;
-}
+export type { CartItem, CartOverlayProps } from './types';
 
-const CartOverlay: React.FC<CartOverlayProps> = ({
+const CartOverlayContent: React.FC<CartOverlayProps> = ({
   isCheckingOut: externalIsCheckingOut,
   setIsCheckingOut: externalSetIsCheckingOut,
 }) => {
-  const { cartItems, isCartOpen, setIsCartOpen, incrementQuantity, decrementQuantity } = useCart();
+  const {
+    cartItems,
+    isCartOpen,
+    setIsCartOpen,
+    incrementQuantity,
+    decrementQuantity,
+  } = useCart();
 
   const [internalIsCheckingOut, setInternalIsCheckingOut] = useState(false);
   const isCheckingOut = externalIsCheckingOut ?? internalIsCheckingOut;
@@ -43,7 +47,7 @@ const CartOverlay: React.FC<CartOverlayProps> = ({
       document.body.style.top = '';
       document.body.style.width = '';
       if (scrollY) {
-        window.scrollTo(0, parseInt(scrollY || '0') * -1);
+        window.scrollTo(0, parseInt(scrollY || '0', 10) * -1);
       }
       setIsCheckingOut(false);
       setCheckoutSnapshot([]);
@@ -54,19 +58,25 @@ const CartOverlay: React.FC<CartOverlayProps> = ({
       document.body.style.top = '';
       document.body.style.width = '';
       if (scrollY) {
-        window.scrollTo(0, parseInt(scrollY || '0') * -1);
+        window.scrollTo(0, parseInt(scrollY || '0', 10) * -1);
       }
     };
   }, [isCartOpen, setIsCheckingOut]);
 
   useEffect(() => {
-    setSelectedIds(cartItems.map((item) => `${item.id}-${item.color || ''}-${item.size || ''}`));
+    setSelectedIds(
+      cartItems.map(
+        (item) => `${item.id}-${item.color || ''}-${item.size || ''}`
+      )
+    );
   }, [cartItems]);
 
   if (!isCartOpen) return null;
 
   const subtotal = cartItems
-    .filter((item) => selectedIds.includes(`${item.id}-${item.color || ''}-${item.size || ''}`))
+    .filter((item) =>
+      selectedIds.includes(`${item.id}-${item.color || ''}-${item.size || ''}`)
+    )
     .reduce((acc, item) => acc + item.price * item.quantity, 0);
 
   const selectedItemsForCheckout = cartItems.filter((item) =>
@@ -93,22 +103,28 @@ const CartOverlay: React.FC<CartOverlayProps> = ({
         maxWidth: '100vw',
         height: '100dvh',
         backgroundColor: '#000',
-        zIndex: 900,
+        zIndex: CART_CONSTANTS.OVERLAY_Z_INDEX,
         overflow: 'hidden',
         overflowX: 'hidden',
         display: 'flex',
         flexDirection: 'column',
         boxSizing: 'border-box',
-        paddingTop: '64px',
-        paddingLeft: isCheckingOut ? '0px' : '20px',
-        paddingRight: isCheckingOut ? '0px' : '20px',
-        paddingBottom: '0px',
+        paddingTop: CART_CONSTANTS.OVERLAY_PADDING_TOP,
+        paddingLeft: isCheckingOut
+          ? CART_CONSTANTS.CHECKOUT_PADDING_HORIZONTAL
+          : CART_CONSTANTS.DEFAULT_PADDING_HORIZONTAL,
+        paddingRight: isCheckingOut
+          ? CART_CONSTANTS.CHECKOUT_PADDING_HORIZONTAL
+          : CART_CONSTANTS.DEFAULT_PADDING_HORIZONTAL,
+        paddingBottom: CART_CONSTANTS.OVERLAY_PADDING_BOTTOM,
       }}
     >
       <div
         style={{
           width: '100%',
-          maxWidth: isCheckingOut ? '100%' : '500px',
+          maxWidth: isCheckingOut
+            ? '100%'
+            : `${CART_CONSTANTS.MAX_CONTENT_WIDTH_PX}px`,
           margin: '0 auto',
           height: '100%',
           display: 'flex',
@@ -129,7 +145,11 @@ const CartOverlay: React.FC<CartOverlayProps> = ({
             }}
           >
             <Checkout
-              selectedItems={checkoutSnapshot.length > 0 ? checkoutSnapshot : selectedItemsForCheckout}
+              selectedItems={
+                checkoutSnapshot.length > 0
+                  ? checkoutSnapshot
+                  : selectedItemsForCheckout
+              }
               onSuccess={() => {
                 setCheckoutSnapshot([]);
                 setIsCheckingOut(false);
@@ -138,7 +158,14 @@ const CartOverlay: React.FC<CartOverlayProps> = ({
             />
           </div>
         ) : (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <div
+            style={{
+              flex: 1,
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+            }}
+          >
             {cartItems.length === 0 ? (
               <EmptyCart />
             ) : (
@@ -193,6 +220,14 @@ const CartOverlay: React.FC<CartOverlayProps> = ({
         .cart-items-scroll-area { -ms-overflow-style: none; scrollbar-width: none; }
       `}</style>
     </div>
+  );
+};
+
+const CartOverlay: React.FC<CartOverlayProps> = (props) => {
+  return (
+    <CartErrorBoundary>
+      <CartOverlayContent {...props} />
+    </CartErrorBoundary>
   );
 };
 
