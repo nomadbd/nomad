@@ -22,7 +22,7 @@ import AdminFooter from '../../components/admin/footer/AdminFooter';
 
 import { AdminHeader } from './AdminHeader';
 import { AdminSidebar } from './AdminSidebar';
-import ReminderLoading from '../../components/ui/ReminderLoading';
+import ReminderLoading from '../../components/admin/reminders/ReminderLoading';
 
 export type TabType =
   | 'overview'
