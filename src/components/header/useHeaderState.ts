@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useCart } from '@/context/CartContext';
 import { supabase } from '@/supabaseClient';
+import { HEADER_CONSTANTS } from './header.constants';
 import { CategoryItem, HeaderProps, PolicyNavItem } from './types';
 
 interface UseHeaderStateParams {
@@ -11,13 +12,29 @@ interface UseHeaderStateParams {
   isProfileActive: boolean;
   isCheckingOut: boolean;
   onCheckoutBack?: () => void;
-  categories: CategoryItem[];
+  categories: readonly CategoryItem[];
   activeCategoryName?: string;
   searchInCategoryOnly: boolean;
   isSearchScrolled: boolean;
   searchBlurSignal: number;
   onCategoryMenuHeightChange?: HeaderProps['onCategoryMenuHeightChange'];
 }
+
+const sanitizePolicyItems = (rows: unknown): PolicyNavItem[] => {
+  if (!Array.isArray(rows)) return [];
+  return rows
+    .filter(
+      (item): item is { slug: string; title: string } =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        typeof (item as { slug?: unknown }).slug === 'string' &&
+        typeof (item as { title?: unknown }).title === 'string'
+    )
+    .map((item) => ({
+      slug: item.slug,
+      title: item.title,
+    }));
+};
 
 export const useHeaderState = ({
   isSearchOpen,
@@ -88,15 +105,20 @@ export const useHeaderState = ({
     let isMounted = true;
 
     const loadPolicies = async () => {
-      const { data } = await supabase
-        .from('policy_pages')
-        .select('slug, title')
-        .eq('is_published', true)
-        .neq('slug', 'ambassador-terms')
-        .order('sort_order', { ascending: true });
+      try {
+        const { data, error } = await supabase
+          .from('policy_pages')
+          .select('slug, title')
+          .eq('is_published', true)
+          .neq('slug', HEADER_CONSTANTS.EXCLUDED_POLICY_SLUG)
+          .order('sort_order', { ascending: true });
 
-      if (isMounted && data) {
-        setPolicyItems(data);
+        if (!isMounted || error || !data) return;
+        setPolicyItems(sanitizePolicyItems(data));
+      } catch {
+        if (isMounted) {
+          setPolicyItems([]);
+        }
       }
     };
 
@@ -117,7 +139,10 @@ export const useHeaderState = ({
     }
 
     const updateHeight = () => {
-      setMeasuredMenuHeight(innerEl.scrollHeight);
+      const nextHeight = innerEl.scrollHeight;
+      setMeasuredMenuHeight(
+        Number.isFinite(nextHeight) && nextHeight >= 0 ? nextHeight : 0
+      );
     };
 
     updateHeight();
@@ -137,13 +162,17 @@ export const useHeaderState = ({
   ]);
 
   useEffect(() => {
+    const safeHeight =
+      Number.isFinite(measuredMenuHeight) && measuredMenuHeight >= 0
+        ? measuredMenuHeight
+        : 0;
     const activeCategoryOffset =
       isCategoryMenuOpen && isCategoryView && categories.length > 0
-        ? measuredMenuHeight
+        ? safeHeight
         : 0;
     const activePolicyOffset =
       isPolicyMenuOpen && isPolicyView && policyItems.length > 0
-        ? measuredMenuHeight
+        ? safeHeight
         : 0;
 
     onCategoryMenuHeightChange?.(activeCategoryOffset + activePolicyOffset);
@@ -183,8 +212,19 @@ export const useHeaderState = ({
       }
     };
 
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsCategoryMenuOpen(false);
+        setIsPolicyMenuOpen(false);
+      }
+    };
+
     document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, [isCategoryMenuOpen, isPolicyMenuOpen]);
 
   useEffect(() => {
@@ -198,7 +238,10 @@ export const useHeaderState = ({
 
       const currentScrollY = window.scrollY;
 
-      if (currentScrollY > lastScrollY.current && currentScrollY > 80) {
+      if (
+        currentScrollY > lastScrollY.current &&
+        currentScrollY > HEADER_CONSTANTS.SCROLL_HIDE_THRESHOLD_PX
+      ) {
         setShow(false);
       } else {
         setShow(true);
