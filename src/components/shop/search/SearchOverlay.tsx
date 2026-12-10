@@ -20,6 +20,7 @@ export default function SearchOverlay({
 }: ExtendedSearchOverlayProps) {
   const [allProducts, setAllProducts] = useState<SearchProduct[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [shouldRender, setShouldRender] = useState(isOpen);
   const [isRevealed, setIsRevealed] = useState(false);
 
   const onCloseRef = useRef(onClose);
@@ -29,16 +30,27 @@ export default function SearchOverlay({
   }, [onClose]);
 
   useEffect(() => {
-    if (!isOpen) {
+    let rafId: number;
+    let timerId: ReturnType<typeof setTimeout>;
+
+    if (isOpen) {
+      setShouldRender(true);
+      rafId = requestAnimationFrame(() => {
+        rafId = requestAnimationFrame(() => {
+          setIsRevealed(true);
+        });
+      });
+    } else {
       setIsRevealed(false);
-      return;
+      timerId = setTimeout(() => {
+        setShouldRender(false);
+      }, 260);
     }
 
-    const frame = requestAnimationFrame(() => {
-      setIsRevealed(true);
-    });
-
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(rafId);
+      clearTimeout(timerId);
+    };
   }, [isOpen]);
 
   useEffect(() => {
@@ -145,7 +157,7 @@ export default function SearchOverlay({
     }
   }, [rankedResults.length, hasQuery, isLoading, onResultsCountChange]);
 
-  if (!isOpen) return null;
+  if (!shouldRender) return null;
 
   const showResults = hasQuery && !isLoading && rankedResults.length > 0;
   const showEmptyState = hasQuery && !isLoading && rankedResults.length === 0;
@@ -167,7 +179,8 @@ export default function SearchOverlay({
         paddingTop: '84px',
         paddingBottom: '40px',
         opacity: isRevealed ? 1 : 0,
-        transition: 'opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
+        pointerEvents: isRevealed ? 'auto' : 'none',
+        transition: 'opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1)',
       }}
     >
       <div
@@ -175,17 +188,12 @@ export default function SearchOverlay({
           color: 'white',
           width: '100%',
           boxSizing: 'border-box',
+          transform: isRevealed ? 'translate3d(0, 0, 0)' : 'translate3d(0, 12px, 0)',
+          transition: 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       >
         {showResults && (
-          <div
-            style={{
-              opacity: 1,
-              transform: 'translateY(0)',
-              transition:
-                'opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1), transform 0.4s cubic-bezier(0.22, 1, 0.36, 1)',
-            }}
-          >
+          <div className="enterprise-page-transition">
             <div className="search-results-container">
               {rankedResults.map((product) => (
                 <SearchProductCard key={product.id} product={product} />
@@ -196,12 +204,10 @@ export default function SearchOverlay({
 
         {showEmptyState && (
           <div
+            className="enterprise-page-transition"
             style={{
               padding: '36px 24px 0',
               maxWidth: '520px',
-              opacity: 1,
-              transform: 'translateY(0)',
-              transition: 'opacity 0.35s ease, transform 0.35s ease',
             }}
           >
             <div
