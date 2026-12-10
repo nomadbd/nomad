@@ -371,82 +371,85 @@ const AppContent: React.FC<AppContentProps> = ({
               }
         }
       >
-        <Suspense fallback={renderLoader()}>
-          <Routes>
-            <Route
-              path="/"
-              element={
-                <main style={{ padding: 0, width: '100%' }}>
-                  <ProductList />
-                </main>
-              }
-            />
+                <Suspense fallback={renderLoader()}>
+          <div key={location.pathname} className="enterprise-page-transition">
+            <Routes location={location}>
+              <Route
+                path="/"
+                element={
+                  <main style={{ padding: 0, width: '100%' }}>
+                    <ProductList />
+                  </main>
+                }
+              />
 
-            <Route
-              path="/category/:categoryName"
-              element={
-                <main style={{ padding: 0, width: '100%' }}>
-                  <ProductList />
-                </main>
-              }
-            />
+              <Route
+                path="/category/:categoryName"
+                element={
+                  <main style={{ padding: 0, width: '100%' }}>
+                    <ProductList />
+                  </main>
+                }
+              />
 
-            <Route
-              path="/policy/:slug"
-              element={<PolicyPage />}
-            />
+              <Route
+                path="/policy/:slug"
+                element={<PolicyPage />}
+              />
 
-            <Route
-              path="/profile"
-              element={
-                session ? (
-                  isStaff ? (
-                    <Navigate to="/admin" replace />
+              <Route
+                path="/profile"
+                element={
+                  session ? (
+                    isStaff ? (
+                      <Navigate to="/admin" replace />
+                    ) : (
+                      <ProfilePage />
+                    )
                   ) : (
-                    <ProfilePage />
+                    <Navigate to="/" replace />
                   )
-                ) : (
-                  <Navigate to="/" replace />
-                )
-              }
-            />
+                }
+              />
 
-            <Route
-              path="/vip/:token"
-              element={<AmbassadorJoin />}
-            />
+              <Route
+                path="/vip/:token"
+                element={<AmbassadorJoin />}
+              />
 
-            <Route
-              path="/admin"
-              element={
-                session ? (
-                  isStaff ? (
-                    <AdminDashboard />
+              <Route
+                path="/admin"
+                element={
+                  session ? (
+                    isStaff ? (
+                      <AdminDashboard />
+                    ) : (
+                      <Navigate to="/profile" replace />
+                    )
                   ) : (
-                    <Navigate to="/profile" replace />
+                    <Navigate to="/" replace />
                   )
-                ) : (
-                  <Navigate to="/" replace />
-                )
-              }
-            />
+                }
+              />
 
-            <Route
-              path="/update-password"
-              element={<AuthForm isRecoveryPage={true} />}
-            />
+              <Route
+                path="/update-password"
+                element={<AuthForm isRecoveryPage={true} />}
+              />
 
-            <Route
-              path="/:slug"
-              element={renderSingleSegmentRoute()}
-            />
+              <Route
+                path="/:slug"
+                element={renderSingleSegmentRoute()}
+              />
 
-            <Route
-              path="*"
-              element={<Navigate to="/" replace />}
-            />
-          </Routes>
+              <Route
+                path="*"
+                element={<Navigate to="/" replace />}
+              />
+            </Routes>
+          </div>
         </Suspense>
+
 
         {showFooter && <Footer />}
       </div>
