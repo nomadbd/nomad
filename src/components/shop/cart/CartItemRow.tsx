@@ -1,13 +1,5 @@
 import React from 'react';
-
-interface CartItemRowProps {
-  item: any;
-  itemKey: string;
-  isSelected: boolean;
-  onToggleSelect: (itemKey: string) => void;
-  onIncrement: (id: any, color?: any, size?: any) => void;
-  onDecrement: (id: any, color?: any, size?: any) => void;
-}
+import { CartItemRowProps } from './types';
 
 const CartItemRow: React.FC<CartItemRowProps> = ({
   item,
@@ -19,7 +11,7 @@ const CartItemRow: React.FC<CartItemRowProps> = ({
 }) => {
   const itemImage =
     item.image_url ||
-    item.product_media?.find((m: any) => m.media_type === 'image')?.media_url ||
+    item.product_media?.find((m) => m.media_type === 'image')?.media_url ||
     item.product_media?.[0]?.media_url;
 
   return (
@@ -45,9 +37,30 @@ const CartItemRow: React.FC<CartItemRowProps> = ({
         }}
       />
 
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+      <div
+        style={{
+          flex: 1,
+          minWidth: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '14px',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'flex-start',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '4px',
+              minWidth: 0,
+            }}
+          >
             <h4
               style={{
                 margin: 0,
@@ -80,8 +93,11 @@ const CartItemRow: React.FC<CartItemRowProps> = ({
             )}
           </div>
 
-          <div
+          <button
+            type="button"
             onClick={() => onToggleSelect(itemKey)}
+            aria-label={isSelected ? 'Deselect item' : 'Select item'}
+            aria-pressed={isSelected}
             style={{
               width: '16px',
               height: '16px',
@@ -95,15 +111,26 @@ const CartItemRow: React.FC<CartItemRowProps> = ({
               transition: 'all 0.2s ease',
               userSelect: 'none',
               flexShrink: 0,
+              padding: 0,
             }}
           >
             {isSelected && (
-              <span style={{ color: '#000', fontSize: '9px', fontWeight: 'bold' }}>✓</span>
+              <span
+                style={{ color: '#000', fontSize: '9px', fontWeight: 'bold' }}
+              >
+                ✓
+              </span>
             )}
-          </div>
+          </button>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+        >
           <div
             style={{
               display: 'flex',
@@ -114,7 +141,9 @@ const CartItemRow: React.FC<CartItemRowProps> = ({
             }}
           >
             <button
+              type="button"
               onClick={() => onDecrement(item.id, item.color, item.size)}
+              aria-label="Decrease quantity"
               style={{
                 background: 'none',
                 border: 'none',
@@ -145,7 +174,9 @@ const CartItemRow: React.FC<CartItemRowProps> = ({
               {item.quantity}
             </span>
             <button
+              type="button"
               onClick={() => onIncrement(item.id, item.color, item.size)}
+              aria-label="Increase quantity"
               style={{
                 background: 'none',
                 border: 'none',
@@ -163,7 +194,14 @@ const CartItemRow: React.FC<CartItemRowProps> = ({
               +
             </button>
           </div>
-          <div style={{ color: 'white', fontSize: '13px', fontFamily: 'monospace', fontWeight: '500' }}>
+          <div
+            style={{
+              color: 'white',
+              fontSize: '13px',
+              fontFamily: 'monospace',
+              fontWeight: '500',
+            }}
+          >
             ৳{item.price * item.quantity}
           </div>
         </div>
