@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState, useRef, useCallback } from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import { supabase } from '@/supabaseClient';
 import { toCategorySlug } from '@/App';
 import { useGlobalLoading } from '@/context/LoadingContext';
@@ -15,6 +15,7 @@ interface ProductListProps {
 
 export default function ProductList({ categorySlug }: ProductListProps) {
   const { categoryName } = useParams<{ categoryName?: string }>();
+  const location = useLocation();
 
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
@@ -118,28 +119,6 @@ export default function ProductList({ categorySlug }: ProductListProps) {
     }
   }, [productsReady, bannerSettled, stopPageLoading]);
 
-  useEffect(() => {
-    if (productsReady && bannerSettled && products.length > 0) {
-      const params = new URLSearchParams(window.location.search);
-      const targetId = params.get('p') || params.get('product');
-
-      if (targetId) {
-        const scrollTimer = window.setTimeout(() => {
-          const element = document.getElementById(`product-${targetId}`);
-
-          if (element) {
-            element.scrollIntoView({
-              behavior: 'smooth',
-              block: 'center',
-            });
-          }
-        }, 300);
-
-        return () => window.clearTimeout(scrollTimer);
-      }
-    }
-  }, [productsReady, bannerSettled, products]);
-
   const isCatalogVisible = productsReady && bannerSettled;
 
   const matchedCategory = activeCategorySlug
@@ -149,6 +128,9 @@ export default function ProductList({ categorySlug }: ProductListProps) {
 
   const visibleCategories =
     isCategoryPage && matchedCategory ? [matchedCategory] : categories;
+
+  const searchParams = new URLSearchParams(location.search);
+  const pinnedProductId = searchParams.get('p') || searchParams.get('product');
 
   return (
     <div
@@ -181,14 +163,14 @@ export default function ProductList({ categorySlug }: ProductListProps) {
       >
         {productsReady &&
           visibleCategories.map((category) => {
-            const categoryProducts = products.filter(
+            const rawCategoryProducts = products.filter(
               (item) =>
                 item.category &&
                 toCategorySlug(item.category) === toCategorySlug(category)
             );
 
             if (!isCategoryPage) {
-              const featuredProduct = categoryProducts[0];
+              const featuredProduct = rawCategoryProducts[0];
               if (!featuredProduct) return null;
 
               return (
@@ -199,6 +181,17 @@ export default function ProductList({ categorySlug }: ProductListProps) {
                 />
               );
             }
+
+            const categoryProducts = pinnedProductId
+              ? [
+                  ...rawCategoryProducts.filter(
+                    (item) => String(item.id) === pinnedProductId
+                  ),
+                  ...rawCategoryProducts.filter(
+                    (item) => String(item.id) !== pinnedProductId
+                  ),
+                ]
+              : rawCategoryProducts;
 
             return (
               <div
