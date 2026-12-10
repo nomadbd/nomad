@@ -140,7 +140,7 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
   if (isPolicyView) {
     return (
       <div
-        key={`policy-${activePolicyTitle}`}
+        key="policy-view"
         className="enterprise-header-transition"
         style={{
           display: 'flex',
@@ -176,6 +176,8 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
         </button>
 
         <span
+          key={activePolicyTitle}
+          className="enterprise-header-transition"
           style={{
             fontSize: '13.5px',
             fontWeight: '700',
@@ -185,6 +187,7 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
+            display: 'inline-block',
             opacity: activePolicyTitle ? 1 : 0,
             transition: 'opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
           }}
@@ -198,7 +201,7 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
   if (isCategoryView) {
     return (
       <div
-        key={`category-${currentCategory}`}
+        key="category-view"
         className="enterprise-header-transition"
         style={{
           display: 'flex',
@@ -230,6 +233,8 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
         </button>
 
         <div
+          key={currentCategory}
+          className="enterprise-header-transition"
           style={{
             display: 'flex',
             alignItems: 'baseline',
