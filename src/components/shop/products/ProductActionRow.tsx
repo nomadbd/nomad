@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useCart } from '@/components/shop/cart/CartContext';
+import { toCategorySlug } from '@/App';
 import { Product } from './productTypes';
 
 const ProductActionRow = ({ product }: { product: Product }) => {
@@ -51,7 +52,11 @@ const ProductActionRow = ({ product }: { product: Product }) => {
   };
 
   const handleShare = async () => {
-    const shareUrl = `${window.location.origin}/?p=${product.id}`;
+    const slug = product.category ? toCategorySlug(product.category) : '';
+    const basePath = slug ? `/${slug}` : '';
+    const shareUrl = `${window.location.origin}${basePath}?p=${encodeURIComponent(
+      String(product.id)
+    )}`;
 
     if (navigator.share) {
       try {
