@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useCart } from '@/context/CartContext';
+import { useCart } from './CartContext';
 import Checkout from '../checkout/Checkout';
 import { CART_CONSTANTS } from './cart.constants';
 import { CartOverlayProps } from './types';
