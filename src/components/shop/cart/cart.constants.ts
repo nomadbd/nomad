@@ -1,0 +1,13 @@
+export const CART_CONSTANTS = {
+  OVERLAY_Z_INDEX: 900,
+  OVERLAY_PADDING_TOP: '64px',
+  OVERLAY_PADDING_BOTTOM: '0px',
+  CHECKOUT_PADDING_HORIZONTAL: '0px',
+  DEFAULT_PADDING_HORIZONTAL: '20px',
+  MAX_CONTENT_WIDTH_PX: 500,
+  DB_SYNC_DEBOUNCE_MS: 500,
+  STORAGE_KEYS: {
+    CART: 'nomad_cart',
+    GUEST_CART: 'nomad_guest_cart',
+  },
+} as const;
