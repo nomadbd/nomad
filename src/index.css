@@ -51,8 +51,25 @@ body {
   will-change: opacity, transform;
 }
 
+@keyframes enterpriseHeaderFadeUpIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 5px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.enterprise-header-transition {
+  animation: enterpriseHeaderFadeUpIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: opacity, transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .enterprise-page-transition {
+  .enterprise-page-transition,
+  .enterprise-header-transition {
     animation: none;
   }
 }
