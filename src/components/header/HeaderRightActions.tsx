@@ -7,28 +7,29 @@ import {
   BackIcon,
   MenuIcon,
 } from '@/components/icons';
+import { HEADER_CONSTANTS } from './header.constants';
 
 interface HeaderRightActionsProps {
-  isOverlayActive: boolean;
-  isSearchOpen: boolean;
-  isCategoryView: boolean;
-  onToggleSearchScope?: () => void;
-  isAllStoreActive: boolean;
-  isCartOpen: boolean;
-  isCheckingOut: boolean;
-  onBackFromCheckout: () => void;
-  onCloseActiveOverlay: () => void;
-  isPolicyView: boolean;
-  isPolicyMenuOpen: boolean;
-  onTogglePolicyMenu: () => void;
-  onSearchOpen: () => void;
-  onToggleCart: () => void;
-  cartCount: number;
-  hasCategories: boolean;
-  isCategoryMenuOpen: boolean;
-  onToggleCategoryMenu: () => void;
-  onAuthOpen: () => void;
-  isAuthOpen: boolean;
+  readonly isOverlayActive: boolean;
+  readonly isSearchOpen: boolean;
+  readonly isCategoryView: boolean;
+  readonly onToggleSearchScope?: () => void;
+  readonly isAllStoreActive: boolean;
+  readonly isCartOpen: boolean;
+  readonly isCheckingOut: boolean;
+  readonly onBackFromCheckout: () => void;
+  readonly onCloseActiveOverlay: () => void;
+  readonly isPolicyView: boolean;
+  readonly isPolicyMenuOpen: boolean;
+  readonly onTogglePolicyMenu: () => void;
+  readonly onSearchOpen: () => void;
+  readonly onToggleCart: () => void;
+  readonly cartCount: number;
+  readonly hasCategories: boolean;
+  readonly isCategoryMenuOpen: boolean;
+  readonly onToggleCategoryMenu: () => void;
+  readonly onAuthOpen: () => void;
+  readonly isAuthOpen: boolean;
 }
 
 export const HeaderRightActions: React.FC<HeaderRightActionsProps> = ({
@@ -151,6 +152,7 @@ export const HeaderRightActions: React.FC<HeaderRightActionsProps> = ({
           onClick={onTogglePolicyMenu}
           aria-label="Policy menu"
           aria-expanded={isPolicyMenuOpen}
+          aria-controls={HEADER_CONSTANTS.POLICY_MENU_ID}
           style={{
             background: 'none',
             border: 'none',
@@ -252,6 +254,7 @@ export const HeaderRightActions: React.FC<HeaderRightActionsProps> = ({
           }}
           aria-label="Switch category"
           aria-expanded={isCategoryMenuOpen}
+          aria-controls={HEADER_CONSTANTS.CATEGORY_MENU_ID}
         >
           <MenuIcon stroke={isCategoryMenuOpen ? 'white' : '#b3b3b3'} />
         </button>
