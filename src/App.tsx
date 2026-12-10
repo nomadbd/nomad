@@ -20,7 +20,7 @@ import ProfilePage from './pages/profile/ProfilePage';
 import AdminDashboard from './pages/dashboard/AdminDashboard';
 import PolicyPage from './pages/policy/PolicyPage';
 
-import Header from './components/ui/Header';
+import Header from './components/header/Header';
 import Footer from './components/footer/Footer';
 import SearchOverlay from './components/shop/search/SearchOverlay';
 import ProductList from './components/shop/products/ProductList';
