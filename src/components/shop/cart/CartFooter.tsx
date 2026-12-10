@@ -20,6 +20,8 @@ const CartFooter: React.FC<CartFooterProps> = ({
         style={{
           display: 'flex',
           justifyContent: 'space-between',
+          alignItems: 'baseline',
+          gap: '12px',
           marginBottom: '20px',
           fontSize: '13px',
           letterSpacing: '0.5px',
@@ -30,6 +32,7 @@ const CartFooter: React.FC<CartFooterProps> = ({
             color: '#b5b5b5',
             textTransform: 'uppercase',
             fontWeight: '500',
+            flexShrink: 0,
           }}
         >
           Subtotal
@@ -40,6 +43,9 @@ const CartFooter: React.FC<CartFooterProps> = ({
             fontWeight: '600',
             fontFamily: 'monospace',
             fontSize: '15px',
+            minWidth: 0,
+            textAlign: 'right',
+            overflowWrap: 'anywhere',
           }}
         >
           ৳{subtotal}
