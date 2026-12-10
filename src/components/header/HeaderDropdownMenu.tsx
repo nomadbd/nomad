@@ -51,6 +51,12 @@ export const HeaderDropdownMenu: React.FC<HeaderDropdownMenuProps> = ({
               flexDirection: 'column',
               gap: '6px',
               boxSizing: 'border-box',
+              opacity: isPolicyMenuOpen ? 1 : 0,
+              transform: isPolicyMenuOpen
+                ? 'translate3d(0, 0, 0)'
+                : 'translate3d(0, 6px, 0)',
+              transition:
+                'opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.26s cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           >
             {policyItems.map((item) => {
@@ -75,6 +81,7 @@ export const HeaderDropdownMenu: React.FC<HeaderDropdownMenuProps> = ({
                     textTransform: 'uppercase',
                     cursor: 'pointer',
                     textAlign: 'left',
+                    transition: 'color 0.2s ease',
                   }}
                 >
                   <span>{item.title}</span>
@@ -99,6 +106,12 @@ export const HeaderDropdownMenu: React.FC<HeaderDropdownMenuProps> = ({
               flexDirection: 'column',
               gap: '6px',
               boxSizing: 'border-box',
+              opacity: isCategoryMenuOpen ? 1 : 0,
+              transform: isCategoryMenuOpen
+                ? 'translate3d(0, 0, 0)'
+                : 'translate3d(0, 6px, 0)',
+              transition:
+                'opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.26s cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           >
             {categories.map((cat) => {
@@ -125,6 +138,7 @@ export const HeaderDropdownMenu: React.FC<HeaderDropdownMenuProps> = ({
                     textTransform: 'uppercase',
                     cursor: 'pointer',
                     textAlign: 'left',
+                    transition: 'color 0.2s ease',
                   }}
                 >
                   <span>{cat.name}</span>
