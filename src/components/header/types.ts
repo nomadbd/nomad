@@ -1,32 +1,32 @@
 export interface CategoryItem {
-  name: string;
-  slug?: string;
-  count: number;
+  readonly name: string;
+  readonly slug?: string;
+  readonly count: number;
 }
 
 export interface PolicyNavItem {
-  slug: string;
-  title: string;
+  readonly slug: string;
+  readonly title: string;
 }
 
 export interface HeaderProps {
-  onSearchOpen: () => void;
-  onSearchClose: () => void;
-  searchQuery: string;
-  onSearchQueryChange: (value: string) => void;
-  onAuthOpen: () => void;
-  isSearchOpen: boolean;
-  isAuthOpen: boolean;
-  isProfileActive?: boolean;
-  isCheckingOut?: boolean;
-  onCheckoutBack?: () => void;
-  categories?: CategoryItem[];
-  activeCategoryName?: string;
-  activeCategoryCount?: number;
-  searchResultCount?: number;
-  searchInCategoryOnly?: boolean;
-  onToggleSearchScope?: () => void;
-  isSearchScrolled?: boolean;
-  searchBlurSignal?: number;
-  onCategoryMenuHeightChange?: (height: number) => void;
+  readonly onSearchOpen: () => void;
+  readonly onSearchClose: () => void;
+  readonly searchQuery: string;
+  readonly onSearchQueryChange: (value: string) => void;
+  readonly onAuthOpen: () => void;
+  readonly isSearchOpen: boolean;
+  readonly isAuthOpen: boolean;
+  readonly isProfileActive?: boolean;
+  readonly isCheckingOut?: boolean;
+  readonly onCheckoutBack?: () => void;
+  readonly categories?: readonly CategoryItem[];
+  readonly activeCategoryName?: string;
+  readonly activeCategoryCount?: number;
+  readonly searchResultCount?: number;
+  readonly searchInCategoryOnly?: boolean;
+  readonly onToggleSearchScope?: () => void;
+  readonly isSearchScrolled?: boolean;
+  readonly searchBlurSignal?: number;
+  readonly onCategoryMenuHeightChange?: (height: number) => void;
 }
