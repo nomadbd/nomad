@@ -57,6 +57,8 @@ export const HeaderRightActions: React.FC<HeaderRightActionsProps> = ({
   if (isOverlayActive) {
     return (
       <div
+        key="overlay-actions"
+        className="enterprise-header-transition"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -98,6 +100,8 @@ export const HeaderRightActions: React.FC<HeaderRightActionsProps> = ({
 
         {isCartOpen && isCheckingOut && (
           <button
+            key="checkout-back-btn"
+            className="enterprise-header-transition"
             type="button"
             onClick={onBackFromCheckout}
             aria-label="Back to bag"
@@ -140,6 +144,8 @@ export const HeaderRightActions: React.FC<HeaderRightActionsProps> = ({
   if (isPolicyView) {
     return (
       <div
+        key="policy-actions"
+        className="enterprise-header-transition"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -178,6 +184,8 @@ export const HeaderRightActions: React.FC<HeaderRightActionsProps> = ({
 
   return (
     <div
+      key="default-actions"
+      className="enterprise-header-transition"
       style={{
         display: 'flex',
         gap: '20px',
@@ -241,6 +249,8 @@ export const HeaderRightActions: React.FC<HeaderRightActionsProps> = ({
 
       {isCategoryView && hasCategories ? (
         <button
+          key="category-menu-icon"
+          className="enterprise-header-transition"
           type="button"
           onClick={onToggleCategoryMenu}
           style={{
@@ -260,6 +270,8 @@ export const HeaderRightActions: React.FC<HeaderRightActionsProps> = ({
         </button>
       ) : (
         <button
+          key="user-profile-icon"
+          className="enterprise-header-transition"
           type="button"
           onClick={onAuthOpen}
           style={{
