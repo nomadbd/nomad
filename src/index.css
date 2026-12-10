@@ -1,5 +1,17 @@
 @import "./components/ui/animations.css";
 
+:root {
+  --nomad-header-min-height: 70px;
+  --nomad-header-extra-offset: 0px;
+  --nomad-header-offset: calc(
+    var(--nomad-header-min-height) + var(--nomad-header-extra-offset)
+  );
+}
+
+html {
+  scroll-padding-top: var(--nomad-header-offset);
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -11,4 +23,14 @@ body {
   color: white;
   font-family: sans-serif;
   min-height: 100vh;
+}
+
+[data-header-clearance="true"],
+[data-header-clearance="true"] [data-scroll-container="true"] {
+  padding-top: var(--nomad-header-offset);
+  scroll-padding-top: var(--nomad-header-offset);
+}
+
+[data-header-anchor="true"] {
+  scroll-margin-top: var(--nomad-header-offset);
 }
