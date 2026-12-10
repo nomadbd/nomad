@@ -1,22 +1,23 @@
 import React from 'react';
 import { HomeIcon } from '@/components/icons';
+import { HEADER_CONSTANTS } from './header.constants';
 
 interface HeaderLeftContentProps {
-  isCartOpen: boolean;
-  isCheckingOut: boolean;
-  cartCount: number;
-  isSearchOpen: boolean;
-  searchInputRef: React.RefObject<HTMLInputElement | null>;
-  searchQuery: string;
-  onSearchQueryChange: (value: string) => void;
-  showScrolledCount: boolean;
-  searchResultCount: number;
-  isPolicyView: boolean;
-  activePolicyTitle: string;
-  isCategoryView: boolean;
-  currentCategory: string;
-  activeCategoryCount?: number;
-  onNavigateHome: () => void;
+  readonly isCartOpen: boolean;
+  readonly isCheckingOut: boolean;
+  readonly cartCount: number;
+  readonly isSearchOpen: boolean;
+  readonly searchInputRef: React.RefObject<HTMLInputElement | null>;
+  readonly searchQuery: string;
+  readonly onSearchQueryChange: (value: string) => void;
+  readonly showScrolledCount: boolean;
+  readonly searchResultCount: number;
+  readonly isPolicyView: boolean;
+  readonly activePolicyTitle: string;
+  readonly isCategoryView: boolean;
+  readonly currentCategory: string;
+  readonly activeCategoryCount?: number;
+  readonly onNavigateHome: () => void;
 }
 
 export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
@@ -87,6 +88,7 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
           ref={searchInputRef}
           type="text"
           placeholder="Search..."
+          aria-label="Search..."
           value={searchQuery}
           onChange={(e) => onSearchQueryChange(e.target.value)}
           autoFocus
@@ -116,7 +118,7 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
               textTransform: 'uppercase',
               whiteSpace: 'nowrap',
               flexShrink: 0,
-              animation: 'matchFadeIn 0.14s ease-out',
+              animation: HEADER_CONSTANTS.MATCH_ANIMATION,
             }}
           >
             {searchResultCount}{' '}
