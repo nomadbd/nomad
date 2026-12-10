@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import AuthForm from './AuthForm';
 
 interface Props {
@@ -7,7 +7,34 @@ interface Props {
 }
 
 const AuthOverlay: React.FC<Props> = ({ isOpen, onClose }) => {
-  if (!isOpen) return null;
+  const [shouldRender, setShouldRender] = useState(isOpen);
+  const [isVisible, setIsVisible] = useState(false);
+
+  useEffect(() => {
+    let rafId: number;
+    let timerId: ReturnType<typeof setTimeout>;
+
+    if (isOpen) {
+      setShouldRender(true);
+      rafId = requestAnimationFrame(() => {
+        rafId = requestAnimationFrame(() => {
+          setIsVisible(true);
+        });
+      });
+    } else {
+      setIsVisible(false);
+      timerId = setTimeout(() => {
+        setShouldRender(false);
+      }, 260);
+    }
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      clearTimeout(timerId);
+    };
+  }, [isOpen]);
+
+  if (!shouldRender) return null;
 
   return (
     <div style={{
@@ -15,11 +42,18 @@ const AuthOverlay: React.FC<Props> = ({ isOpen, onClose }) => {
       backgroundColor: '#1a1a1a', zIndex: 9999,
       display: 'flex', flexDirection: 'column',
       justifyContent: 'center', alignItems: 'center',
-      padding: '20px', overflowY: 'auto'
+      padding: '20px', overflowY: 'auto',
+      opacity: isVisible ? 1 : 0,
+      pointerEvents: isVisible ? 'auto' : 'none',
+      transition: 'opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1)'
     }}>
-      <div style={{ width: '100%', maxWidth: '320px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+      <div style={{
+        width: '100%', maxWidth: '320px', display: 'flex', flexDirection: 'column', alignItems: 'center',
+        transform: isVisible ? 'translate3d(0, 0, 0)' : 'translate3d(0, 12px, 0)',
+        transition: 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)'
+      }}>
         <AuthForm />
-        
+
         <button 
           onClick={onClose} 
           style={{
