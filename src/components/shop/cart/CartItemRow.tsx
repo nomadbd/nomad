@@ -129,6 +129,7 @@ const CartItemRow: React.FC<CartItemRowProps> = ({
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
+            gap: '12px',
           }}
         >
           <div
@@ -138,6 +139,7 @@ const CartItemRow: React.FC<CartItemRowProps> = ({
               backgroundColor: '#0a0a0a',
               border: '1px solid rgba(255,255,255,0.08)',
               borderRadius: '2px',
+              flexShrink: 0,
             }}
           >
             <button
@@ -200,6 +202,9 @@ const CartItemRow: React.FC<CartItemRowProps> = ({
               fontSize: '13px',
               fontFamily: 'monospace',
               fontWeight: '500',
+              minWidth: 0,
+              textAlign: 'right',
+              overflowWrap: 'anywhere',
             }}
           >
             ৳{item.price * item.quantity}
