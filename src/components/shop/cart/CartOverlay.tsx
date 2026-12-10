@@ -29,6 +29,33 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [checkoutSnapshot, setCheckoutSnapshot] = useState<typeof cartItems>([]);
 
+  const [shouldRender, setShouldRender] = useState(isCartOpen);
+  const [isVisible, setIsVisible] = useState(false);
+
+  useEffect(() => {
+    let rafId: number;
+    let timerId: ReturnType<typeof setTimeout>;
+
+    if (isCartOpen) {
+      setShouldRender(true);
+      rafId = requestAnimationFrame(() => {
+        rafId = requestAnimationFrame(() => {
+          setIsVisible(true);
+        });
+      });
+    } else {
+      setIsVisible(false);
+      timerId = setTimeout(() => {
+        setShouldRender(false);
+      }, 260);
+    }
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      clearTimeout(timerId);
+    };
+  }, [isCartOpen]);
+
   useEffect(() => {
     if (!isCheckingOut) {
       setCheckoutSnapshot([]);
@@ -71,7 +98,7 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
     );
   }, [cartItems]);
 
-  if (!isCartOpen) return null;
+  if (!shouldRender) return null;
 
   const subtotal = cartItems
     .filter((item) =>
@@ -117,6 +144,9 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
           ? CART_CONSTANTS.CHECKOUT_PADDING_HORIZONTAL
           : CART_CONSTANTS.DEFAULT_PADDING_HORIZONTAL,
         paddingBottom: CART_CONSTANTS.OVERLAY_PADDING_BOTTOM,
+        opacity: isVisible ? 1 : 0,
+        pointerEvents: isVisible ? 'auto' : 'none',
+        transition: 'opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1)',
       }}
     >
       <div
@@ -131,10 +161,14 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
           flexDirection: 'column',
           overflowX: 'hidden',
           boxSizing: 'border-box',
+          transform: isVisible ? 'translate3d(0, 0, 0)' : 'translate3d(0, 12px, 0)',
+          transition: 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       >
         {isCheckingOut ? (
           <div
+            key="checkout-view"
+            className="enterprise-page-transition"
             style={{
               flex: 1,
               width: '100%',
@@ -159,6 +193,8 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
           </div>
         ) : (
           <div
+            key="cart-view"
+            className="enterprise-page-transition"
             style={{
               flex: 1,
               display: 'flex',
