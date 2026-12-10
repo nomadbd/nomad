@@ -40,6 +40,8 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
   if (isCartOpen && isCheckingOut) {
     return (
       <span
+        key="checkout-title"
+        className="enterprise-header-transition"
         style={{
           fontSize: '14px',
           fontWeight: '600',
@@ -48,6 +50,7 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
           textTransform: 'uppercase',
           fontFamily: 'monospace',
           whiteSpace: 'nowrap',
+          display: 'inline-block',
         }}
       >
         CHECKOUT
@@ -58,6 +61,8 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
   if (isCartOpen) {
     return (
       <span
+        key="cart-title"
+        className="enterprise-header-transition"
         style={{
           fontSize: '14px',
           fontWeight: '600',
@@ -66,6 +71,7 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
           textTransform: 'uppercase',
           fontFamily: 'monospace',
           whiteSpace: 'nowrap',
+          display: 'inline-block',
         }}
       >
         NOMAD BAG ({cartCount})
@@ -76,6 +82,8 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
   if (isSearchOpen) {
     return (
       <div
+        key="search-input"
+        className="enterprise-header-transition"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -132,6 +140,8 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
   if (isPolicyView) {
     return (
       <div
+        key={`policy-${activePolicyTitle}`}
+        className="enterprise-header-transition"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -188,6 +198,8 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
   if (isCategoryView) {
     return (
       <div
+        key={`category-${currentCategory}`}
+        className="enterprise-header-transition"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -259,6 +271,8 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
 
   return (
     <span
+      key="brand-logo"
+      className="enterprise-header-transition"
       style={{
         fontSize: '24px',
         fontWeight: '900',
@@ -266,6 +280,7 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
         color: 'white',
         textTransform: 'uppercase',
         whiteSpace: 'nowrap',
+        display: 'inline-block',
       }}
     >
       nomad
