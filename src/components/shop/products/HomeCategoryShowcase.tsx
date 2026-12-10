@@ -19,6 +19,11 @@ const HomeCategoryShowcase: React.FC<HomeCategoryShowcaseProps> = ({
     product.product_media?.find((m) => m.media_type === 'image') ||
     product.product_media?.[0];
 
+  const rawDescription = product.description?.trim() || '';
+  const hasValidDescription =
+    Boolean(rawDescription) &&
+    rawDescription.toLowerCase() !== 'no description';
+
   const handleExplore = () => {
     navigate(`/${slug}`);
   };
@@ -92,56 +97,66 @@ const HomeCategoryShowcase: React.FC<HomeCategoryShowcaseProps> = ({
             left: 0,
             right: 0,
             bottom: 0,
-            height: '26%',
+            height: '28%',
             background:
-              'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.65) 55%, #000000 100%)',
+              'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.7) 58%, #000000 100%)',
             pointerEvents: 'none',
           }}
         />
       </div>
 
       <div
+        className="luxury-showcase-footer"
         style={{
           position: 'relative',
           zIndex: 2,
-          marginTop: '-38px',
-          padding: '0 24px',
+          marginTop: '-34px',
           display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          textAlign: 'center',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          gap: '16px',
         }}
       >
-        <h2
+        <div
           style={{
-            margin: '0 0 10px 0',
-            fontSize: '22px',
-            fontWeight: 400,
-            letterSpacing: '5px',
-            color: '#ffffff',
-            textTransform: 'uppercase',
-            fontFamily: 'Georgia, "Times New Roman", serif',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            textAlign: 'left',
+            flex: 1,
+            minWidth: 0,
           }}
         >
-          {category}
-        </h2>
-
-        {product.description && (
-          <p
-            className="luxury-editorial-caption"
+          <h2
             style={{
-              margin: '0 0 22px 0',
-              maxWidth: '480px',
-              fontSize: '13px',
-              lineHeight: '1.6',
-              letterSpacing: '0.4px',
-              color: '#a3a3a3',
-              fontWeight: 300,
+              margin: hasValidDescription ? '0 0 8px 0' : 0,
+              fontSize: '20px',
+              fontWeight: 700,
+              letterSpacing: '3px',
+              color: '#ffffff',
+              textTransform: 'uppercase',
+              lineHeight: '1.2',
             }}
           >
-            {product.description}
-          </p>
-        )}
+            {category}
+          </h2>
+
+          {hasValidDescription && (
+            <p
+              className="luxury-editorial-caption"
+              style={{
+                margin: 0,
+                fontSize: '13px',
+                lineHeight: '1.5',
+                letterSpacing: '0.3px',
+                color: '#a3a3a3',
+                fontWeight: 400,
+              }}
+            >
+              {rawDescription}
+            </p>
+          )}
+        </div>
 
         <button
           type="button"
@@ -149,18 +164,20 @@ const HomeCategoryShowcase: React.FC<HomeCategoryShowcaseProps> = ({
             e.stopPropagation();
             handleExplore();
           }}
-          className="luxury-explore-link"
+          className="luxury-explore-pill"
           style={{
-            background: 'none',
-            border: 'none',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.45)',
+            background: 'rgba(255, 255, 255, 0.04)',
+            border: '1px solid rgba(255, 255, 255, 0.38)',
+            borderRadius: '9999px',
             color: '#ffffff',
             fontSize: '11px',
-            letterSpacing: '3.5px',
-            padding: '0 0 6px 0',
+            fontWeight: 600,
+            letterSpacing: '2.5px',
+            padding: '10px 22px',
             textTransform: 'uppercase',
             cursor: 'pointer',
-            transition: 'opacity 0.3s ease, border-color 0.3s ease',
+            flexShrink: 0,
+            transition: 'all 0.3s ease',
           }}
         >
           Explore
