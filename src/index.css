@@ -34,3 +34,25 @@ body {
 [data-header-anchor="true"] {
   scroll-margin-top: var(--nomad-header-offset);
 }
+
+@keyframes enterpriseFadeUpIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.enterprise-page-transition {
+  animation: enterpriseFadeUpIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: opacity, transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enterprise-page-transition {
+    animation: none;
+  }
+}
