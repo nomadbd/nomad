@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/supabaseClient';
-import { useCart } from '@/context/CartContext';
+import { useCart } from '@/components/shop/cart/CartContext';
 import { printInvoice } from '@/utils/invoiceUtils';
 import { CartItem, CountryInfo, ALL_COUNTRIES } from './checkoutTypes';
 import { validateEmailAddress, validatePhoneByCountry } from './checkoutValidation';
