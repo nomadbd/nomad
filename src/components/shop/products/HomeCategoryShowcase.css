@@ -29,11 +29,9 @@
 }
 
 .luxury-editorial-caption {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  max-width: 560px;
+  max-width: 640px;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 .luxury-showcase-section:hover .luxury-showcase-img {
