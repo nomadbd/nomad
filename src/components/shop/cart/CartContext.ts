@@ -1,28 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { supabase } from '@/supabaseClient';
 import { CART_CONSTANTS } from './cart.constants';
+import type { CartItem, CartContextType } from './types';
 
-interface CartItem {
-  id: string;
-  name: string;
-  price: number;
-  quantity: number;
-  image_url?: string;
-  product_media?: any[];
-  color?: string;
-  size?: string;
-}
-
-interface CartContextType {
-  cartItems: CartItem[];
-  isCartOpen: boolean;
-  setIsCartOpen: (isOpen: boolean) => void;
-  addToCart: (product: any, color?: string, size?: string) => void;
-  incrementQuantity: (id: string, color?: string, size?: string) => void;
-  decrementQuantity: (id: string, color?: string, size?: string) => void;
-  removeFromCart: (id: string, color?: string, size?: string) => void;
-  clearCart: () => void;
-}
+export type { CartItem, CartContextType };
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
@@ -32,7 +13,10 @@ const aggregateCartItems = (items: CartItem[]): CartItem[] => {
     const key = `${item.id}_${item.color || ''}_${item.size || ''}`;
     if (map.has(key)) {
       const existing = map.get(key)!;
-      existing.quantity += item.quantity;
+      map.set(key, {
+        ...existing,
+        quantity: existing.quantity + item.quantity,
+      });
     } else {
       map.set(key, { ...item });
     }
@@ -193,7 +177,10 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       );
 
       if (index > -1) {
-        updated[index].quantity += 1;
+        updated[index] = {
+          ...updated[index],
+          quantity: updated[index].quantity + 1,
+        };
       } else {
         updated.push({
           id: product.id,
