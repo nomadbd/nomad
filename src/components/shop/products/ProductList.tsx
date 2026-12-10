@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useState, useRef, useCallback } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { supabase } from '@/supabaseClient';
 import { toCategorySlug } from '@/App';
 import { useGlobalLoading } from '@/context/LoadingContext';
 import { BannerSlot } from '@/components/admin/banners/BannerSlot';
 import { Product } from './productTypes';
 import ProductCard from './ProductCard';
+import HomeCategoryShowcase from './HomeCategoryShowcase';
+import './HomeCategoryShowcase.css';
 
 interface ProductListProps {
   categorySlug?: string;
@@ -13,7 +15,6 @@ interface ProductListProps {
 
 export default function ProductList({ categorySlug }: ProductListProps) {
   const { categoryName } = useParams<{ categoryName?: string }>();
-  const navigate = useNavigate();
 
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
@@ -173,7 +174,7 @@ export default function ProductList({ categorySlug }: ProductListProps) {
           opacity: isCatalogVisible ? 1 : 0,
           transform: isCatalogVisible ? 'translateY(0)' : 'translateY(8px)',
           pointerEvents: isCatalogVisible ? 'auto' : 'none',
-          paddingTop: isCategoryPage ? '18px' : 0,
+          paddingTop: isCategoryPage ? '18px' : '12px',
           transition:
             'opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
         }}
@@ -185,9 +186,19 @@ export default function ProductList({ categorySlug }: ProductListProps) {
                 item.category &&
                 toCategorySlug(item.category) === toCategorySlug(category)
             );
-            const showViewAllButton =
-              !isCategoryPage && categoryProducts.length > 1;
-            const slug = toCategorySlug(category);
+
+            if (!isCategoryPage) {
+              const featuredProduct = categoryProducts[0];
+              if (!featuredProduct) return null;
+
+              return (
+                <HomeCategoryShowcase
+                  key={category}
+                  category={category}
+                  product={featuredProduct}
+                />
+              );
+            }
 
             return (
               <div
@@ -195,77 +206,15 @@ export default function ProductList({ categorySlug }: ProductListProps) {
                 className="showroom-section"
                 style={{ marginBottom: '25px' }}
               >
-                {!isCategoryPage && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      padding: '0 15px 12px 15px',
-                      borderBottom: '1px solid #141414',
-                    }}
-                  >
-                    <h3
-                      style={{
-                        margin: 0,
-                        fontSize: '13px',
-                        letterSpacing: '2.5px',
-                        color: '#b3b3b3',
-                        textTransform: 'uppercase',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                      }}
-                    >
-                      <span>{category}</span>
-                      <span
-                        style={{
-                          fontSize: '11px',
-                          color: '#777',
-                          letterSpacing: '1px',
-                        }}
-                      >
-                        ({categoryProducts.length})
-                      </span>
-                    </h3>
-
-                    {showViewAllButton && (
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/${slug}`)}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: '#fff',
-                          fontSize: '11px',
-                          letterSpacing: '2px',
-                          cursor: 'pointer',
-                          opacity: 0.75,
-                          display: 'inline-flex',
-                          padding: 0,
-                          alignItems: 'center',
-                          justifyContent: 'flex-end',
-                          textTransform: 'uppercase',
-                          transition: 'opacity 0.2s ease',
-                        }}
-                      >
-                        VIEW ALL
-                      </button>
-                    )}
-                  </div>
-                )}
-
                 <div
-                  className={`showroom-row-container ${
-                    isCategoryPage ? 'is-expanded' : 'is-collapsed'
-                  }`}
+                  className="showroom-row-container is-expanded"
                   style={{
                     display: 'flex',
                     alignItems: 'flex-start',
-                    flexWrap: isCategoryPage ? 'wrap' : 'nowrap',
+                    flexWrap: 'wrap',
                     width: '100%',
-                    scrollSnapType: isCategoryPage ? 'none' : 'x mandatory',
-                    overflowX: isCategoryPage ? 'visible' : 'auto',
+                    scrollSnapType: 'none',
+                    overflowX: 'visible',
                     scrollBehavior: 'smooth',
                     animation: 'swapFadeIn 0.3s ease',
                   }}
