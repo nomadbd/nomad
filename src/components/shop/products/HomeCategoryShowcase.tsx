@@ -53,7 +53,7 @@ const HomeCategoryShowcase: React.FC<HomeCategoryShowcaseProps> = ({
     rawDescription.toLowerCase() !== 'no description';
 
   const handleExplore = () => {
-    navigate(`/${slug}`);
+    navigate(`/${slug}?p=${encodeURIComponent(String(product.id))}`);
   };
 
   return (
@@ -220,4 +220,3 @@ const HomeCategoryShowcase: React.FC<HomeCategoryShowcaseProps> = ({
 };
 
 export default HomeCategoryShowcase;
-
