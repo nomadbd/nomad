@@ -21,6 +21,7 @@ const ProductCard = ({ product }: { product: Product }) => {
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
+        marginBottom: '48px',
         opacity: 1,
         transform: 'translateY(0)',
         transition:
