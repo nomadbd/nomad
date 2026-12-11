@@ -60,6 +60,10 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setSelectedItemKeys((prev) => prev.filter((key) => validKeys.has(key)));
   }, [cartItems]);
 
+  const selectedSubtotal = cartItems
+    .filter((item) => selectedItemKeys.includes(getCartItemKey(item)))
+    .reduce((acc, item) => acc + item.price * item.quantity, 0);
+
   const toggleCartItemSelection = (itemKey: string) => {
     setSelectedItemKeys((prev) =>
       prev.includes(itemKey)
@@ -282,6 +286,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         inspectedCartItem,
         setInspectedCartItem,
         selectedItemKeys,
+        selectedSubtotal,
         toggleCartItemSelection,
         clearCartSelection,
         checkoutTriggerCount,
