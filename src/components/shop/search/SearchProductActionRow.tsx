@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useCart } from '@/components/shop/cart/CartContext';
+import { useCart } from '@/components/cart/CartContext';
 import { SearchProduct } from './searchTypes';
 
 const SearchProductActionRow = ({ product }: { product: SearchProduct }) => {
