@@ -23,7 +23,7 @@ import PolicyPage from './pages/policy/PolicyPage';
 import Header from './components/header/Header';
 import Footer from './components/footer/Footer';
 import SearchOverlay from './components/shop/search/SearchOverlay';
-import ProductList from './components/shop/products/ProductList';
+import ProductList from './components/products/ProductList';
 import CartOverlay from './components/shop/cart/CartOverlay';
 import AuthOverlay from './components/auth/AuthOverlay';
 import AuthForm from './components/auth/AuthForm';
