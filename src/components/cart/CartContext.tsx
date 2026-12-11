@@ -7,6 +7,8 @@ export type { CartItem, CartContextType };
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
+const GUEST_SELECTION_STORAGE_KEY = 'nomad_guest_selected_cart_keys';
+
 const getCartItemKey = (item: Pick<CartItem, 'id' | 'color' | 'size'>): string =>
   `${item.id}-${item.color || ''}-${item.size || ''}`;
 
@@ -16,15 +18,40 @@ const aggregateCartItems = (items: CartItem[]): CartItem[] => {
     const key = `${item.id}_${item.color || ''}_${item.size || ''}`;
     if (map.has(key)) {
       const existing = map.get(key)!;
+      const mergedSelected =
+        existing.is_selected !== undefined || item.is_selected !== undefined
+          ? Boolean(existing.is_selected ?? item.is_selected)
+          : true;
       map.set(key, {
         ...existing,
         quantity: existing.quantity + item.quantity,
+        is_selected: mergedSelected,
       });
     } else {
-      map.set(key, { ...item });
+      map.set(key, {
+        ...item,
+        is_selected: item.is_selected !== undefined ? item.is_selected : true,
+      });
     }
   });
   return Array.from(map.values());
+};
+
+const readGuestSelection = (): string[] | null => {
+  if (typeof window === 'undefined') return null;
+  const raw = localStorage.getItem(GUEST_SELECTION_STORAGE_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
+const writeGuestSelection = (keys: string[]) => {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(GUEST_SELECTION_STORAGE_KEY, JSON.stringify(keys));
 };
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -33,54 +60,101 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const saved =
         localStorage.getItem(CART_CONSTANTS.STORAGE_KEYS.CART) ||
         localStorage.getItem(CART_CONSTANTS.STORAGE_KEYS.GUEST_CART);
-      return saved ? JSON.parse(saved) : [];
+      const parsed: CartItem[] = saved ? JSON.parse(saved) : [];
+      return aggregateCartItems(parsed);
     }
     return [];
   });
 
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [inspectedCartItem, setInspectedCartItem] = useState<CartItem | null>(null);
-  const [selectedItemKeys, setSelectedItemKeys] = useState<string[]>([]);
+  const [selectedItemKeys, setSelectedItemKeys] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return [];
+    const savedCartRaw =
+      localStorage.getItem(CART_CONSTANTS.STORAGE_KEYS.CART) ||
+      localStorage.getItem(CART_CONSTANTS.STORAGE_KEYS.GUEST_CART);
+    const initialItems: CartItem[] = savedCartRaw ? aggregateCartItems(JSON.parse(savedCartRaw)) : [];
+    const savedGuestSelection = readGuestSelection();
+    if (savedGuestSelection !== null) {
+      const validKeys = new Set(initialItems.map(getCartItemKey));
+      return savedGuestSelection.filter((k) => validKeys.has(k));
+    }
+    return initialItems.map(getCartItemKey);
+  });
   const [checkoutTriggerCount, setCheckoutTriggerCount] = useState(0);
   const [userId, setUserId] = useState<string | null>(null);
 
   const [authLoading, setAuthLoading] = useState(true);
   const [isCartInitialized, setIsCartInitialized] = useState(false);
   const syncSeqRef = useRef(0);
+  const knownItemKeysRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!isCartOpen) {
       setInspectedCartItem(null);
-      setSelectedItemKeys([]);
     }
   }, [isCartOpen]);
 
   useEffect(() => {
     const validKeys = new Set(cartItems.map(getCartItemKey));
-    setSelectedItemKeys((prev) => prev.filter((key) => validKeys.has(key)));
+    setSelectedItemKeys((prev) => {
+      const filtered = prev.filter((key) => validKeys.has(key));
+      const newlyAddedKeys: string[] = [];
+      cartItems.forEach((item) => {
+        const key = getCartItemKey(item);
+        if (!knownItemKeysRef.current.has(key)) {
+          knownItemKeysRef.current.add(key);
+          if (item.is_selected !== false && !filtered.includes(key)) {
+            newlyAddedKeys.push(key);
+          }
+        }
+      });
+      knownItemKeysRef.current.forEach((existingKey) => {
+        if (!validKeys.has(existingKey)) {
+          knownItemKeysRef.current.delete(existingKey);
+        }
+      });
+      return [...filtered, ...newlyAddedKeys];
+    });
   }, [cartItems]);
+
+  useEffect(() => {
+    if (authLoading || userId) return;
+    writeGuestSelection(selectedItemKeys);
+  }, [selectedItemKeys, userId, authLoading]);
 
   const selectedSubtotal = cartItems
     .filter((item) => selectedItemKeys.includes(getCartItemKey(item)))
     .reduce((acc, item) => acc + item.price * item.quantity, 0);
 
   const toggleCartItemSelection = (itemKey: string) => {
-    setSelectedItemKeys((prev) =>
-      prev.includes(itemKey)
+    setSelectedItemKeys((prev) => {
+      const next = prev.includes(itemKey)
         ? prev.filter((key) => key !== itemKey)
-        : [...prev, itemKey]
-    );
+        : [...prev, itemKey];
+
+      setCartItems((items) =>
+        items.map((item) =>
+          getCartItemKey(item) === itemKey
+            ? { ...item, is_selected: next.includes(itemKey) }
+            : item
+        )
+      );
+
+      return next;
+    });
   };
 
   const clearCartSelection = () => {
     setSelectedItemKeys([]);
+    setCartItems((items) => items.map((item) => ({ ...item, is_selected: false })));
   };
 
   const triggerHeaderCheckout = () => {
     setCheckoutTriggerCount((prev) => prev + 1);
   };
 
-  const performDbSync = async (uid: string, items: CartItem[]) => {
+  const performDbSync = async (uid: string, items: CartItem[], activeSelectedKeys: string[]) => {
     const seq = ++syncSeqRef.current;
     try {
       const { error: deleteError } = await supabase
@@ -92,16 +166,20 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (seq !== syncSeqRef.current) return;
       if (items.length === 0) return;
 
-      const records = items.map((item) => ({
-        user_id: uid,
-        product_id: item.id,
-        name: item.name,
-        price: item.price,
-        quantity: item.quantity,
-        color: item.color || null,
-        size: item.size || null,
-        image_url: item.image_url,
-      }));
+      const records = items.map((item) => {
+        const key = getCartItemKey(item);
+        return {
+          user_id: uid,
+          product_id: item.id,
+          name: item.name,
+          price: item.price,
+          quantity: item.quantity,
+          color: item.color || null,
+          size: item.size || null,
+          image_url: item.image_url,
+          is_selected: activeSelectedKeys.includes(key),
+        };
+      });
 
       const { error: insertError } = await supabase
         .from('cart_items')
@@ -129,8 +207,10 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setCartItems([]);
           setInspectedCartItem(null);
           setSelectedItemKeys([]);
+          knownItemKeysRef.current.clear();
           localStorage.removeItem(CART_CONSTANTS.STORAGE_KEYS.CART);
           localStorage.removeItem(CART_CONSTANTS.STORAGE_KEYS.GUEST_CART);
+          localStorage.removeItem(GUEST_SELECTION_STORAGE_KEY);
         }
       }
     });
@@ -164,6 +244,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
             color: item.color || undefined,
             size: item.size || undefined,
             image_url: item.image_url,
+            is_selected: item.is_selected !== undefined ? Boolean(item.is_selected) : true,
             product_media: [],
           }))
         : [];
@@ -171,15 +252,33 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       finalItems = aggregateCartItems(finalItems);
 
       const guestStr = localStorage.getItem(CART_CONSTANTS.STORAGE_KEYS.GUEST_CART);
+      const guestSelection = readGuestSelection();
       if (guestStr) {
         const guestCart: CartItem[] = JSON.parse(guestStr);
         if (guestCart.length > 0) {
-          finalItems = aggregateCartItems([...finalItems, ...guestCart]);
-          await performDbSync(userId, finalItems);
+          const normalizedGuest = guestCart.map((gItem) => {
+            const gKey = getCartItemKey(gItem);
+            return {
+              ...gItem,
+              is_selected: guestSelection !== null ? guestSelection.includes(gKey) : true,
+            };
+          });
+          finalItems = aggregateCartItems([...finalItems, ...normalizedGuest]);
+          const mergedSelectedKeys = finalItems
+            .filter((item) => item.is_selected !== false)
+            .map(getCartItemKey);
+          await performDbSync(userId, finalItems, mergedSelectedKeys);
           localStorage.removeItem(CART_CONSTANTS.STORAGE_KEYS.GUEST_CART);
+          localStorage.removeItem(GUEST_SELECTION_STORAGE_KEY);
         }
       }
 
+      const initialSelected = finalItems
+        .filter((item) => item.is_selected !== false)
+        .map(getCartItemKey);
+
+      knownItemKeysRef.current = new Set(finalItems.map(getCartItemKey));
+      setSelectedItemKeys(initialSelected);
       setCartItems(finalItems);
       localStorage.setItem(CART_CONSTANTS.STORAGE_KEYS.CART, JSON.stringify(finalItems));
       setIsCartInitialized(true);
@@ -196,19 +295,21 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (isCartInitialized) {
         const timeout = setTimeout(() => {
-          performDbSync(userId, cartItems);
+          performDbSync(userId, cartItems, selectedItemKeys);
         }, CART_CONSTANTS.DB_SYNC_DEBOUNCE_MS);
         return () => clearTimeout(timeout);
       }
     } else {
       localStorage.setItem(CART_CONSTANTS.STORAGE_KEYS.GUEST_CART, JSON.stringify(cartItems));
     }
-  }, [cartItems, userId, isCartInitialized, authLoading]);
+  }, [cartItems, selectedItemKeys, userId, isCartInitialized, authLoading]);
 
   const addToCart = (product: any, color?: string, size?: string) => {
     const chosenColor = color || product.color || product.selected_color || undefined;
     const chosenSize = size || product.size || product.selected_size || undefined;
+    const targetKey = getCartItemKey({ id: product.id, color: chosenColor, size: chosenSize });
 
+    setSelectedItemKeys((prev) => (prev.includes(targetKey) ? prev : [...prev, targetKey]));
     setCartItems((prev) => {
       const updated = [...prev];
       const index = updated.findIndex(
@@ -219,6 +320,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         updated[index] = {
           ...updated[index],
           quantity: updated[index].quantity + 1,
+          is_selected: true,
         };
       } else {
         updated.push({
@@ -229,6 +331,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
           color: chosenColor,
           size: chosenSize,
           image_url: product.image_url || product.product_media?.[0]?.media_url,
+          is_selected: true,
           product_media: product.product_media,
         });
       }
@@ -259,6 +362,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const removeFromCart = (id: string, color?: string, size?: string) => {
+    const targetKey = getCartItemKey({ id, color, size });
+    setSelectedItemKeys((prev) => prev.filter((k) => k !== targetKey));
     setCartItems((prev) =>
       prev.filter(
         (item) => !(item.id === id && item.color === color && item.size === size)
@@ -270,10 +375,12 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setCartItems([]);
     setInspectedCartItem(null);
     setSelectedItemKeys([]);
+    knownItemKeysRef.current.clear();
     localStorage.removeItem(CART_CONSTANTS.STORAGE_KEYS.CART);
     localStorage.removeItem(CART_CONSTANTS.STORAGE_KEYS.GUEST_CART);
+    localStorage.removeItem(GUEST_SELECTION_STORAGE_KEY);
     if (userId) {
-      await performDbSync(userId, []);
+      await performDbSync(userId, [], []);
     }
   };
 
