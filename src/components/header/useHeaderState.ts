@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useCart } from '@/components/shop/cart/CartContext';
+import { useCart } from '@/components/cart/CartContext';
 import { supabase } from '@/supabaseClient';
 import { HEADER_CONSTANTS } from './header.constants';
 import { CategoryItem, HeaderProps, PolicyNavItem } from './types';
