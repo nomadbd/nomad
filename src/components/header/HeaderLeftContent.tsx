@@ -1,5 +1,6 @@
 import React from 'react';
-import { HomeIcon } from '@/components/icons';
+import { BackIcon, HomeIcon } from '@/components/icons';
+import { useCart } from '@/components/cart/CartContext';
 import { HEADER_CONSTANTS } from './header.constants';
 
 interface HeaderLeftContentProps {
@@ -37,6 +38,8 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
   activeCategoryCount,
   onNavigateHome,
 }) => {
+  const { inspectedCartItem, setInspectedCartItem } = useCart();
+
   if (isCartOpen && isCheckingOut) {
     return (
       <span
@@ -59,21 +62,57 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
 
   if (isCartOpen) {
     return (
-      <span
+      <div
         key="cart-title"
         style={{
-          fontSize: '14px',
-          fontWeight: '600',
-          letterSpacing: '0.18em',
-          color: 'white',
-          textTransform: 'uppercase',
-          fontFamily: 'monospace',
-          whiteSpace: 'nowrap',
-          display: 'inline-block',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10px',
+          minWidth: 0,
         }}
       >
-        NOMAD BAG ({cartCount})
-      </span>
+        {inspectedCartItem && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setInspectedCartItem(null);
+            }}
+            aria-label="Back to bag"
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#c8c8c8',
+              cursor: 'pointer',
+              padding: 0,
+              margin: 0,
+              width: '24px',
+              height: '24px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <BackIcon color="#c8c8c8" size={20} />
+          </button>
+        )}
+
+        <span
+          style={{
+            fontSize: '14px',
+            fontWeight: '600',
+            letterSpacing: '0.18em',
+            color: 'white',
+            textTransform: 'uppercase',
+            fontFamily: 'monospace',
+            whiteSpace: 'nowrap',
+            display: 'inline-block',
+          }}
+        >
+          NOMAD BAG ({cartCount})
+        </span>
+      </div>
     );
   }
 
