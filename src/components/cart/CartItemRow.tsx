@@ -1,5 +1,6 @@
 import React from 'react';
 import { CartItemRowProps } from './types';
+import { formatPrice } from '@/utils/formatPrice';
 
 const CartItemRow: React.FC<CartItemRowProps> = ({
   item,
@@ -216,7 +217,7 @@ const CartItemRow: React.FC<CartItemRowProps> = ({
               overflowWrap: 'anywhere',
             }}
           >
-            ৳{item.price * item.quantity}
+            ৳{formatPrice(item.price * item.quantity)}
           </div>
         </div>
       </div>
