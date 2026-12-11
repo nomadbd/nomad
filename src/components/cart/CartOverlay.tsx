@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useCart } from './CartContext';
-import Checkout from '../shop/checkout/Checkout';
+import Checkout from '../checkout/Checkout';
 import { CART_CONSTANTS } from './cart.constants';
-import { CartItem, CartOverlayProps } from './types';
+import { CartOverlayProps } from './types';
 import { CartErrorBoundary } from './CartErrorBoundary';
 import EmptyCart from './EmptyCart';
 import CartItemRow from './CartItemRow';
@@ -19,6 +19,8 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
     cartItems,
     isCartOpen,
     setIsCartOpen,
+    inspectedCartItem,
+    setInspectedCartItem,
     incrementQuantity,
     decrementQuantity,
   } = useCart();
@@ -29,7 +31,6 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [checkoutSnapshot, setCheckoutSnapshot] = useState<typeof cartItems>([]);
-  const [inspectedItem, setInspectedItem] = useState<CartItem | null>(null);
 
   const [shouldRender, setShouldRender] = useState(isCartOpen);
   const [isVisible, setIsVisible] = useState(false);
@@ -62,9 +63,9 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
     if (!isCheckingOut) {
       setCheckoutSnapshot([]);
     } else {
-      setInspectedItem(null);
+      setInspectedCartItem(null);
     }
-  }, [isCheckingOut]);
+  }, [isCheckingOut, setInspectedCartItem]);
 
   useEffect(() => {
     if (isCartOpen) {
@@ -82,7 +83,7 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
       }
       setIsCheckingOut(false);
       setCheckoutSnapshot([]);
-      setInspectedItem(null);
+      setInspectedCartItem(null);
     }
     return () => {
       const scrollY = document.body.style.top;
@@ -93,7 +94,7 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
         window.scrollTo(0, parseInt(scrollY || '0', 10) * -1);
       }
     };
-  }, [isCartOpen, setIsCheckingOut]);
+  }, [isCartOpen, setIsCheckingOut, setInspectedCartItem]);
 
   useEffect(() => {
     setSelectedIds(
@@ -202,6 +203,7 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
             className="enterprise-page-transition"
             style={{
               flex: 1,
+              minHeight: 0,
               display: 'flex',
               flexDirection: 'column',
               overflow: 'hidden',
@@ -209,46 +211,46 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
           >
             {cartItems.length === 0 ? (
               <EmptyCart />
-            ) : inspectedItem ? (
-              <CartExpandedProductView
-                item={inspectedItem}
-                onClose={() => setInspectedItem(null)}
-              />
             ) : (
               <>
-                <div
-                  className="cart-items-scroll-area"
-                  style={{
-                    flex: 1,
-                    overflowY: 'auto',
-                    overflowX: 'hidden',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '24px',
-                    paddingRight: '5px',
-                    paddingBottom: '20px',
-                  }}
-                >
-                  {cartItems.map((item) => {
-                    const itemKey = `${item.id}-${item.color || ''}-${item.size || ''}`;
-                    const isSelected = selectedIds.includes(itemKey);
+                {inspectedCartItem ? (
+                  <CartExpandedProductView item={inspectedCartItem} />
+                ) : (
+                  <div
+                    className="cart-items-scroll-area"
+                    style={{
+                      flex: 1,
+                      minHeight: 0,
+                      overflowY: 'auto',
+                      overflowX: 'hidden',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '24px',
+                      paddingRight: '5px',
+                      paddingBottom: '20px',
+                    }}
+                  >
+                    {cartItems.map((item) => {
+                      const itemKey = `${item.id}-${item.color || ''}-${item.size || ''}`;
+                      const isSelected = selectedIds.includes(itemKey);
 
-                    return (
-                      <CartItemRow
-                        key={itemKey}
-                        item={item}
-                        itemKey={itemKey}
-                        isSelected={isSelected}
-                        onToggleSelect={toggleSelect}
-                        onIncrement={incrementQuantity}
-                        onDecrement={decrementQuantity}
-                        onInspectProduct={(clickedItem) =>
-                          setInspectedItem(clickedItem)
-                        }
-                      />
-                    );
-                  })}
-                </div>
+                      return (
+                        <CartItemRow
+                          key={itemKey}
+                          item={item}
+                          itemKey={itemKey}
+                          isSelected={isSelected}
+                          onToggleSelect={toggleSelect}
+                          onIncrement={incrementQuantity}
+                          onDecrement={decrementQuantity}
+                          onInspectProduct={(clickedItem) =>
+                            setInspectedCartItem(clickedItem)
+                          }
+                        />
+                      );
+                    })}
+                  </div>
+                )}
 
                 <CartFooter
                   subtotal={subtotal}
