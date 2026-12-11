@@ -3,7 +3,7 @@ import { useLocation, useParams } from 'react-router-dom';
 import { supabase } from '@/supabaseClient';
 import { toCategorySlug } from '@/App';
 import { useGlobalLoading } from '@/context/LoadingContext';
-import { BannerSlot } from '@/components/admin/banners/BannerSlot';
+import { BannerSlot } from '@/components/banners/BannerSlot';
 import { Product } from './productTypes';
 import ProductCard from './ProductCard';
 import HomeCategoryShowcase from './HomeCategoryShowcase';
