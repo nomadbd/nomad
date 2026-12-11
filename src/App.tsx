@@ -9,7 +9,7 @@ import {
 } from 'react-router-dom';
 
 import { supabase } from './supabaseClient';
-import { CartProvider } from '@/components/shop/cart/CartContext';
+import { CartProvider } from '@/components/cart/CartContext';
 import {
   LoadingProvider,
   useGlobalLoading,
@@ -24,7 +24,7 @@ import Header from './components/header/Header';
 import Footer from './components/footer/Footer';
 import SearchOverlay from './components/shop/search/SearchOverlay';
 import ProductList from './components/products/ProductList';
-import CartOverlay from './components/shop/cart/CartOverlay';
+import CartOverlay from './components/cart/CartOverlay';
 import AuthOverlay from './components/auth/AuthOverlay';
 import AuthForm from './components/auth/AuthForm';
 
