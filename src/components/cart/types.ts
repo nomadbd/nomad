@@ -22,6 +22,11 @@ export interface CartContextType {
   readonly setIsCartOpen: (isOpen: boolean) => void;
   readonly inspectedCartItem: CartItem | null;
   readonly setInspectedCartItem: (item: CartItem | null) => void;
+  readonly selectedItemKeys: string[];
+  readonly toggleCartItemSelection: (itemKey: string) => void;
+  readonly clearCartSelection: () => void;
+  readonly checkoutTriggerCount: number;
+  readonly triggerHeaderCheckout: () => void;
   readonly addToCart: (product: any, color?: string, size?: string) => void;
   readonly incrementQuantity: (id: string, color?: string, size?: string) => void;
   readonly decrementQuantity: (id: string, color?: string, size?: string) => void;
