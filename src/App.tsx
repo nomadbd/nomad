@@ -173,9 +173,6 @@ const AppContent: React.FC<AppContentProps> = ({
     pathSegments[0] !== 'vip' &&
     !hideSlugFooter;
 
-  const hasHeaderBelowWhichLoaderShouldStart =
-    isHomeRoute || isCategoryRoute || isProfileRoute || isPolicyRoute;
-
   useEffect(() => {
     setSearchInCategoryOnly(Boolean(matchedCategory));
     setIsSearchScrolled(false);
@@ -245,7 +242,6 @@ const AppContent: React.FC<AppContentProps> = ({
           minHeight: '100%',
           backgroundColor: '#000',
           opacity: 0,
-          transition: 'opacity 0.35s ease',
         }}
       />
     );
@@ -287,36 +283,11 @@ const AppContent: React.FC<AppContentProps> = ({
     onCategoryMenuHeightChange: setCategoryMenuOffset,
   };
 
-  if (sessionLoading || (!categoriesLoaded && pathSegments.length === 1)) {
-    if ((isHomeRoute || isCategoryRoute) && showHeader) {
-      return (
-        <>
-          <Header {...headerProps} />
+  const isRefreshingContent =
+    sessionLoading ||
+    (!categoriesLoaded && pathSegments.length === 1) ||
+    ((isHomeRoute || isCategoryRoute) && isPageLoading);
 
-          <div
-            style={{
-              position: 'fixed',
-              top: '70px',
-              left: 0,
-              right: 0,
-              bottom: 0,
-              zIndex: 999,
-              backgroundColor: '#000',
-              opacity: 0.9,
-              overflowY: 'auto',
-              transition: 'opacity 0.35s ease',
-            }}
-          >
-            {renderLoader()}
-          </div>
-        </>
-      );
-    }
-
-    return renderLoader();
-  }
-
-  const hideCatalogContent = (isHomeRoute || isCategoryRoute) && isPageLoading;
   const activeTopPadding = showHeader ? 70 + categoryMenuOffset : 0;
 
   const renderSingleSegmentRoute = () => {
@@ -333,40 +304,6 @@ const AppContent: React.FC<AppContentProps> = ({
 
   return (
     <>
-      {isPageLoading && (
-        <div
-          style={
-            hasHeaderBelowWhichLoaderShouldStart
-              ? {
-                  position: 'fixed',
-                  top: `${70 + categoryMenuOffset}px`,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  zIndex: 999,
-                  backgroundColor: '#000',
-                  opacity: 0.9,
-                  overflowY: 'auto',
-                  pointerEvents: isAdminRoute ? 'auto' : 'none',
-                  transition:
-                    'top 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease',
-                }
-              : {
-                  position: 'fixed',
-                  inset: 0,
-                  zIndex: 100000,
-                  backgroundColor: '#000',
-                  opacity: 0.9,
-                  overflowY: 'auto',
-                  pointerEvents: isAdminRoute ? 'auto' : 'none',
-                  transition: 'opacity 0.35s ease',
-                }
-          }
-        >
-          {renderLoader()}
-        </div>
-      )}
-
       {showHeader && <Header {...headerProps} />}
 
       <div
@@ -377,19 +314,26 @@ const AppContent: React.FC<AppContentProps> = ({
                 backgroundColor: '#030303',
                 color: '#fff',
                 paddingTop: 0,
+                filter: isRefreshingContent
+                  ? 'grayscale(0.85) brightness(0.68)'
+                  : 'grayscale(0) brightness(1)',
+                opacity: isRefreshingContent ? 0.72 : 1,
+                pointerEvents: isRefreshingContent ? 'none' : 'auto',
+                transition:
+                  'filter 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
               }
             : {
                 minHeight: '100vh',
                 backgroundColor: '#000',
                 color: '#fff',
                 paddingTop: `${activeTopPadding}px`,
-                opacity: hideCatalogContent ? 0 : 1,
-                transform: hideCatalogContent
-                  ? 'translateY(6px)'
-                  : 'translateY(0)',
-                pointerEvents: hideCatalogContent ? 'none' : 'auto',
+                filter: isRefreshingContent
+                  ? 'grayscale(0.85) brightness(0.68)'
+                  : 'grayscale(0) brightness(1)',
+                opacity: isRefreshingContent ? 0.72 : 1,
+                pointerEvents: isRefreshingContent ? 'none' : 'auto',
                 transition:
-                  'padding-top 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1), transform 0.4s cubic-bezier(0.22, 1, 0.36, 1)',
+                  'padding-top 0.36s cubic-bezier(0.22, 1, 0.36, 1), filter 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
               }
         }
       >
