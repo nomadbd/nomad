@@ -8,7 +8,6 @@ import type { CartItem } from './types';
 
 interface CartExpandedProductViewProps {
   item: CartItem;
-  onClose: () => void;
 }
 
 const buildFallbackProduct = (item: CartItem): Product =>
@@ -28,7 +27,6 @@ const buildFallbackProduct = (item: CartItem): Product =>
 
 const CartExpandedProductView: React.FC<CartExpandedProductViewProps> = ({
   item,
-  onClose,
 }) => {
   const [product, setProduct] = useState<Product>(() => buildFallbackProduct(item));
   const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
@@ -66,58 +64,16 @@ const CartExpandedProductView: React.FC<CartExpandedProductViewProps> = ({
 
   return (
     <div
+      className="cart-items-scroll-area"
       style={{
         flex: 1,
+        minHeight: 0,
         overflowY: 'auto',
         overflowX: 'hidden',
-        paddingBottom: '24px',
+        paddingBottom: '20px',
         boxSizing: 'border-box',
       }}
     >
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          paddingBottom: '14px',
-          marginBottom: '14px',
-          borderBottom: '1px solid rgba(255,255,255,0.08)',
-        }}
-      >
-        <button
-          type="button"
-          onClick={onClose}
-          style={{
-            background: 'none',
-            border: '1px solid rgba(255,255,255,0.22)',
-            color: '#fff',
-            fontSize: '11px',
-            letterSpacing: '1px',
-            textTransform: 'uppercase',
-            padding: '6px 12px',
-            cursor: 'pointer',
-          }}
-        >
-          ← BAG
-        </button>
-
-        {(item.color || item.size) && (
-          <span
-            style={{
-              fontSize: '10px',
-              color: '#b5b5b5',
-              fontFamily: 'monospace',
-              textTransform: 'uppercase',
-              letterSpacing: '0.8px',
-            }}
-          >
-            {item.color}
-            {item.color && item.size ? ' / ' : ''}
-            {item.size}
-          </span>
-        )}
-      </div>
-
       <ProductGallery
         media={product.product_media || []}
         productName={product.name}
