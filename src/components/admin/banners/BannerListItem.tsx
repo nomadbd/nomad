@@ -1,124 +1,28 @@
 import React, { useEffect, useState } from 'react';
-import { supabase } from '../../../supabaseClient';
-import { EditIcon, PinIcon, HistoryIcon, CloseIcon } from '../../icons';
-
-export interface BannerEditEntry {
-  edited_at: string;
-  edited_by?: string | null;
-  editor_id?: string | null;
-  user_id?: string | null;
-  performed_by?: string | null;
-  editor_email?: string | null;
-  editor_name?: string | null;
-  editor_designation?: string | null;
-  editor_avatar?: string | null;
-  title?: string | null;
-  body?: string | null;
-  subtitle?: string | null;
-  article_body?: string | null;
-  image_url?: string | null;
-  video_url?: string | null;
-  link_url?: string | null;
-  cta_text?: string | null;
-}
-
-export interface BannerRecord {
-  id: string;
-  type?: 'image' | 'article';
-  media_type?: 'text' | 'image' | 'video' | null;
-  title: string;
-  subtitle?: string | null;
-  article_body?: string | null;
-  image_url?: string | null;
-  video_url?: string | null;
-  public_id?: string | null;
-  link_url?: string | null;
-  cta_text?: string | null;
-  slot_key?: string | null;
-  sort_order?: number | null;
-  is_active?: boolean;
-  start_date?: string | null;
-  end_date?: string | null;
-  created_at?: string | null;
-  updated_at?: string | null;
-  created_by?: string | null;
-  updated_by?: string | null;
-  styles?: Record<string, any> | null;
-  edit_history?: BannerEditEntry[] | string | null;
-}
-
-interface ProfileInfo {
-  id: string;
-  name?: string | null;
-  designation?: string | null;
-  avatar_url?: string | null;
-  role?: string | null;
-  email?: string | null;
-}
-
-const toInputDatetime = (iso?: string | null): string => {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const offset = d.getTimezoneOffset();
-  const local = new Date(d.getTime() - offset * 60000);
-  return local.toISOString().slice(0, 16);
-};
-
-const formatDateOnly = (iso?: string | null): string => {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString([], {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
-};
-
-const formatTimeOnly = (iso?: string | null): string => {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};
-
-const formatDateTime = (iso?: string | null): string => {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleString([], {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};
-
-const parseEditHistory = (raw: unknown): BannerEditEntry[] => {
-  if (!raw) return [];
-  if (Array.isArray(raw)) return raw as BannerEditEntry[];
-  if (typeof raw === 'string') {
-    try {
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  }
-  return [];
-};
-
-const getInitials = (name?: string | null): string => {
-  if (!name) return '?';
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
-  return `${parts[0].slice(0, 1)}${parts[parts.length - 1].slice(0, 1)}`.toUpperCase();
-};
+import { supabase } from '@/supabaseClient';
+import { EditIcon, PinIcon, HistoryIcon, CloseIcon } from '@/components/icons';
+import {
+  BANNERS_TABLE,
+  PINNED_SORT_ORDER,
+  PROFILES_FETCH_LIMIT,
+  PROFILES_TABLE,
+} from '@/components/admin/banners/bannerConstants';
+import {
+  BannerRecord,
+  ProfileInfo,
+} from '@/components/admin/banners/bannerTypes';
+import {
+  formatDateOnly,
+  formatDateTime,
+  formatTimeOnly,
+  toDatetimeLocalInput,
+} from '@/components/admin/banners/bannerDateHelpers';
+import {
+  buildHistoryChain,
+  getInitials,
+  parseEditHistory,
+  resolveHistoryEditor,
+} from '@/components/admin/banners/bannerHistoryHelpers';
 
 interface BannerListItemProps {
   item: BannerRecord;
@@ -143,8 +47,8 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
   const [profilesByEmail, setProfilesByEmail] = useState<Record<string, ProfileInfo>>({});
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [currentUserEmail, setCurrentUserEmail] = useState<string | null>(null);
-  const [startVal, setStartVal] = useState<string>(toInputDatetime(item.start_date));
-  const [endVal, setEndVal] = useState<string>(toInputDatetime(item.end_date));
+  const [startVal, setStartVal] = useState<string>(toDatetimeLocalInput(item.start_date));
+  const [endVal, setEndVal] = useState<string>(toDatetimeLocalInput(item.end_date));
   const [saving, setSaving] = useState<boolean>(false);
   const [deleting, setDeleting] = useState<boolean>(false);
 
@@ -156,7 +60,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
     setLocalActive(item.is_active ?? true);
   }, [item.is_active, item.id]);
 
-  const isPinned = Number(localSortOrder) === 1;
+  const isPinned = Number(localSortOrder) === PINNED_SORT_ORDER;
   const bodyText = item.article_body || item.subtitle || '';
   const historyList = parseEditHistory(item.edit_history);
 
@@ -209,7 +113,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
 
       if (ids.size > 0) {
         const { data, error } = await supabase
-          .from('profiles')
+          .from(PROFILES_TABLE)
           .select('id, name, designation, avatar_url, role, email')
           .in('id', Array.from(ids));
 
@@ -221,7 +125,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
 
       if (emails.size > 0) {
         const { data: emailRows, error: emailErr } = await supabase
-          .from('profiles')
+          .from(PROFILES_TABLE)
           .select('id, name, designation, avatar_url, role, email')
           .in('email', Array.from(emails));
 
@@ -232,9 +136,9 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
       }
 
       const { data: allRows } = await supabase
-        .from('profiles')
+        .from(PROFILES_TABLE)
         .select('id, name, designation, avatar_url, role, email')
-        .limit(100);
+        .limit(PROFILES_FETCH_LIMIT);
 
       if (allRows && allRows.length > 0) {
         mergeRows(allRows as ProfileInfo[]);
@@ -248,68 +152,29 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
     };
   }, [showHistory, item.id, item.updated_by, item.created_by, historyList.length]);
 
-  const currentSnapshot: BannerEditEntry = {
-    edited_at: item.updated_at || item.created_at || new Date().toISOString(),
-    edited_by: item.updated_by || item.created_by || currentUserId || null,
-    editor_email: currentUserEmail || null,
-    title: item.title || '',
-    body: bodyText,
-    image_url: item.image_url || null,
-    video_url: item.video_url || null,
-    cta_text: item.cta_text || '',
-    link_url: item.link_url || '',
-  };
-
-  // Chronological sequence: Current -> Previous -> Older...
-  const chainEntries: BannerEditEntry[] = [
-    currentSnapshot,
-    ...historyList.slice().reverse(),
-  ];
-
-  const resolveEditor = (entry: BannerEditEntry) => {
-    const uid =
-      entry.edited_by ||
-      entry.editor_id ||
-      entry.user_id ||
-      entry.performed_by ||
-      item.updated_by ||
-      item.created_by ||
-      currentUserId ||
-      '';
-    const emailKey = (
-      entry.editor_email ||
-      currentUserEmail ||
-      ''
-    ).toLowerCase();
-
-    const profile =
-      (uid ? profilesById[uid] : undefined) ||
-      (emailKey ? profilesByEmail[emailKey] : undefined);
-
-    const name = entry.editor_name || profile?.name || '—';
-    const designation =
-      entry.editor_designation || profile?.designation || profile?.role || '—';
-    const avatarUrl = entry.editor_avatar || profile?.avatar_url || null;
-
-    return { name, designation, avatarUrl };
-  };
+  const chainEntries = buildHistoryChain(
+    item,
+    historyList,
+    currentUserId,
+    currentUserEmail
+  );
 
   const handleTogglePin = async () => {
-    const nextSort = isPinned ? null : 1;
+    const nextSort = isPinned ? null : PINNED_SORT_ORDER;
     setLocalSortOrder(nextSort);
-    await supabase.from('banners').update({ sort_order: nextSort }).eq('id', item.id);
+    await supabase.from(BANNERS_TABLE).update({ sort_order: nextSort }).eq('id', item.id);
   };
 
   const handleToggleActive = async () => {
     const nextActive = !localActive;
     setLocalActive(nextActive);
-    await supabase.from('banners').update({ is_active: nextActive }).eq('id', item.id);
+    await supabase.from(BANNERS_TABLE).update({ is_active: nextActive }).eq('id', item.id);
   };
 
   const handleSaveSchedule = async () => {
     setSaving(true);
     await supabase
-      .from('banners')
+      .from(BANNERS_TABLE)
       .update({
         start_date: startVal ? new Date(startVal).toISOString() : null,
         end_date: endVal ? new Date(endVal).toISOString() : null,
@@ -327,7 +192,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
       if (onDeleted) {
         await onDeleted(item);
       }
-      await supabase.from('banners').delete().eq('id', item.id);
+      await supabase.from(BANNERS_TABLE).delete().eq('id', item.id);
       onChanged();
     } finally {
       setDeleting(false);
@@ -349,7 +214,6 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
         overflow: 'hidden',
       }}
     >
-      {/* Top Action Bar */}
       <div
         style={{
           display: 'flex',
@@ -445,7 +309,6 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
         </div>
       </div>
 
-      {/* Main Area: Horizontal chronological history chain or Main Post */}
       {showHistory ? (
         <div
           style={{
@@ -459,7 +322,14 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
           }}
         >
           {chainEntries.map((entry, idx) => {
-            const { name, designation, avatarUrl } = resolveEditor(entry);
+            const { name, designation, avatarUrl } = resolveHistoryEditor(
+              entry,
+              item,
+              profilesById,
+              profilesByEmail,
+              currentUserId,
+              currentUserEmail
+            );
             const entryText = (entry.body ?? entry.article_body ?? entry.subtitle ?? '').trim();
             const hasNext = idx < chainEntries.length - 1;
 
@@ -480,7 +350,6 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
                     border: '1px solid #1e1e26',
                   }}
                 >
-                  {/* Header line: Date & Time */}
                   <div
                     style={{
                       fontSize: '10.5px',
@@ -494,7 +363,6 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
                     {formatDateTime(entry.edited_at)}
                   </div>
 
-                  {/* Stacked structured fields inside this edit step */}
                   <div
                     style={{
                       display: 'flex',
@@ -596,7 +464,6 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
                     )}
                   </div>
 
-                  {/* Person info from profiles: Avatar, Name & Designation */}
                   <div
                     style={{
                       display: 'flex',
@@ -914,7 +781,6 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
             </div>
           )}
 
-          {/* Bottom Controls */}
           <div
             style={{
               display: 'flex',
