@@ -1,5 +1,6 @@
 import React from 'react';
 import { CartFooterProps } from './types';
+import { formatPrice } from '@/utils/formatPrice';
 
 const CartFooter: React.FC<CartFooterProps> = ({
   subtotal,
@@ -48,7 +49,7 @@ const CartFooter: React.FC<CartFooterProps> = ({
             overflowWrap: 'anywhere',
           }}
         >
-          ৳{subtotal}
+          ৳{formatPrice(subtotal)}
         </span>
       </div>
 
