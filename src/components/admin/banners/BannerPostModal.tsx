@@ -1,22 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/supabaseClient';
-import { BannerStyles } from './BannerSlot';
-import { BannerEditEntry, BannerRecord } from './BannerListItem';
-
-const CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string;
-const UPLOAD_PRESET =
-  (import.meta.env.VITE_CLOUDINARY_BANNER_PRESET as string) || 'banners_preset';
-
-const INITIAL_STYLES: BannerStyles = {
-  backgroundColor: '#18181b',
-  titleColor: '#fafafa',
-  textColor: '#a1a1aa',
-  titleFontSize: '1.5rem',
-  textFontSize: '0.95rem',
-  buttonBg: '#fafafa',
-  buttonColor: '#09090b',
-  padding: '24px',
-};
+import {
+  BANNERS_TABLE,
+  DEFAULT_ADMIN_BANNER_STYLES,
+  DEFAULT_BANNER_SLOT,
+  DEFAULT_TITLE_FALLBACK,
+  MAX_AUTO_TITLE_LENGTH,
+} from '@/components/admin/banners/bannerConstants';
+import {
+  BannerEditEntry,
+  BannerRecord,
+  BannerStyles,
+} from '@/components/admin/banners/bannerTypes';
+import { toDatetimeLocalInput } from '@/components/admin/banners/bannerDateHelpers';
+import { uploadBannerMediaToCloudinary } from '@/components/admin/banners/bannerMediaHelpers';
 
 const underlineFieldStyle: React.CSSProperties = {
   width: '100%',
@@ -31,14 +28,6 @@ const underlineFieldStyle: React.CSSProperties = {
   boxSizing: 'border-box',
   outline: 'none',
   transition: 'border-color 0.2s ease',
-};
-
-const toLocalInput = (iso?: string | null): string => {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const offset = d.getTimezoneOffset();
-  return new Date(d.getTime() - offset * 60000).toISOString().slice(0, 16);
 };
 
 interface BannerPostModalProps {
@@ -67,7 +56,7 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
   const [ctaText, setCtaText] = useState<string>('');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
-  const [stylesForm, setStylesForm] = useState<BannerStyles>(INITIAL_STYLES);
+  const [stylesForm, setStylesForm] = useState<BannerStyles>(DEFAULT_ADMIN_BANNER_STYLES);
   const [uploading, setUploading] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
@@ -95,9 +84,9 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
       setPublicId(editingItem.public_id || '');
       setLinkUrl(editingItem.link_url || '');
       setCtaText(editingItem.cta_text || '');
-      setStartDate(toLocalInput(editingItem.start_date));
-      setEndDate(toLocalInput(editingItem.end_date));
-      setStylesForm({ ...INITIAL_STYLES, ...(editingItem.styles || {}) });
+      setStartDate(toDatetimeLocalInput(editingItem.start_date));
+      setEndDate(toDatetimeLocalInput(editingItem.end_date));
+      setStylesForm({ ...DEFAULT_ADMIN_BANNER_STYLES, ...(editingItem.styles || {}) });
       setShowSchedule(Boolean(editingItem.start_date || editingItem.end_date));
       setShowLink(Boolean(editingItem.link_url));
       setShowButton(Boolean(editingItem.cta_text));
@@ -117,7 +106,7 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
       setCtaText('');
       setStartDate('');
       setEndDate('');
-      setStylesForm(INITIAL_STYLES);
+      setStylesForm(DEFAULT_ADMIN_BANNER_STYLES);
       setErrorMsg('');
     }
   }, [isOpen, editingItem]);
@@ -125,40 +114,16 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
   if (!isOpen) return null;
 
   const handleFileUpload = async (file: File) => {
-    if (!CLOUD_NAME) {
-      setErrorMsg('VITE_CLOUDINARY_CLOUD_NAME সেট করা নেই।');
-      return;
-    }
-
-    const isVideo = file.type.startsWith('video/');
-    const kind: 'image' | 'video' = isVideo ? 'video' : 'image';
-
     setUploading(true);
     setErrorMsg('');
 
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('upload_preset', UPLOAD_PRESET);
-
-      const res = await fetch(
-        `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/${kind}/upload`,
-        {
-          method: 'POST',
-          body: formData,
-        }
-      );
-
-      const result = await res.json();
-      if (!res.ok || !result.secure_url) {
-        throw new Error(result?.error?.message || 'আপলোড ব্যর্থ হয়েছে।');
-      }
-
-      setMediaKind(kind);
-      setMediaFileUrl(result.secure_url);
-      setPublicId(result.public_id || '');
+      const uploaded = await uploadBannerMediaToCloudinary(file);
+      setMediaKind(uploaded.kind);
+      setMediaFileUrl(uploaded.url);
+      setPublicId(uploaded.publicId);
     } catch (err: any) {
-      setErrorMsg(err.message || 'আপলোড সমস্যা হয়েছে।');
+      setErrorMsg(err?.message || 'আপলোড সমস্যা হয়েছে।');
     } finally {
       setUploading(false);
     }
@@ -177,7 +142,10 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
       : resolvedVideoUrl
       ? 'video'
       : 'text';
-    const finalTitle = title.trim() || content.trim().slice(0, 50) || 'Update';
+    const finalTitle =
+      title.trim() ||
+      content.trim().slice(0, MAX_AUTO_TITLE_LENGTH) ||
+      DEFAULT_TITLE_FALLBACK;
     const finalBody = content.trim() || null;
 
     if (editingItem) {
@@ -210,7 +178,7 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
       };
 
       const { error } = await supabase
-        .from('banners')
+        .from(BANNERS_TABLE)
         .update(updatePayload)
         .eq('id', editingItem.id);
 
@@ -232,7 +200,7 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
         public_id: publicId.trim() || null,
         link_url: linkUrl.trim() || null,
         cta_text: ctaText.trim() || null,
-        slot_key: 'top_below_header',
+        slot_key: DEFAULT_BANNER_SLOT,
         sort_order: null,
         start_date: startDate ? new Date(startDate).toISOString() : null,
         end_date: endDate ? new Date(endDate).toISOString() : null,
@@ -241,7 +209,7 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
         edit_history: [],
       };
 
-      const { error } = await supabase.from('banners').insert([insertPayload]);
+      const { error } = await supabase.from(BANNERS_TABLE).insert([insertPayload]);
       setSaving(false);
 
       if (error) {
@@ -648,3 +616,5 @@ export const BannerPostModal: React.FC<BannerPostModalProps> = ({
     </div>
   );
 };
+
+export default BannerPostModal;
