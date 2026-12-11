@@ -20,6 +20,35 @@ const labelStyle: React.CSSProperties = {
   marginRight: '14px',
   display: 'inline-block',
   lineHeight: '1.2',
+  userSelect: 'none',
+};
+
+const stageStyle: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  width: '100%',
+  height: '100%',
+  overflow: 'hidden',
+  animation: 'actionStageSmoothIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both',
+  willChange: 'opacity, transform',
+};
+
+const optionButtonStyle: React.CSSProperties = {
+  background: 'transparent',
+  border: 'none',
+  outline: 'none',
+  color: '#ffffff',
+  cursor: 'pointer',
+  fontSize: '12px',
+  fontWeight: '600',
+  letterSpacing: '0.06em',
+  flexShrink: 0,
+  padding: '6px 6px',
+  borderRadius: '4px',
+  textTransform: 'uppercase',
+  lineHeight: '1.2',
+  transition:
+    'color 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)',
 };
 
 const ProductActionRow = ({ product }: ProductActionRowProps) => {
@@ -28,6 +57,10 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
   const [step, setStep] = useState<'idle' | 'size' | 'color'>('idle');
   const [selectedSize, setSelectedSize] = useState('');
   const [isAdded, setIsAdded] = useState(false);
+
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const sizeScrollRef = useRef<HTMLDivElement | null>(null);
+  const colorScrollRef = useRef<HTMLDivElement | null>(null);
   const feedbackTimeoutRef = useRef<number | null>(null);
 
   const availableSizes = product.sizes || [];
@@ -41,6 +74,27 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (step === 'size' && sizeScrollRef.current) {
+      sizeScrollRef.current.scrollLeft = 0;
+    } else if (step === 'color' && colorScrollRef.current) {
+      colorScrollRef.current.scrollLeft = 0;
+    }
+
+    if (step !== 'idle' && rowRef.current) {
+      const rect = rowRef.current.getBoundingClientRect();
+      const viewportHeight =
+        window.innerHeight || document.documentElement.clientHeight;
+
+      if (rect.bottom > viewportHeight - 16 || rect.top < 72) {
+        rowRef.current.scrollIntoView({
+          behavior: 'smooth',
+          block: 'nearest',
+        });
+      }
+    }
+  }, [step]);
 
   const triggerAddedFeedback = () => {
     setIsAdded(true);
@@ -74,6 +128,7 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
 
   return (
     <div
+      ref={rowRef}
       style={{
         display: 'flex',
         justifyContent: 'space-between',
@@ -84,17 +139,33 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
         borderTop: '1px solid rgba(255, 255, 255, 0.08)',
         boxSizing: 'border-box',
         width: '100%',
+        position: 'relative',
       }}
     >
+      <style>{`
+        @keyframes actionStageSmoothIn {
+          0% {
+            opacity: 0;
+            transform: translateY(6px);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+      `}</style>
+
       {step === 'idle' && (
         <div
+          key="stage-idle"
           style={{
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
             width: '100%',
             gap: '12px',
-            animation: 'swapFadeIn 0.25s ease-in-out',
+            animation: 'actionStageSmoothIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both',
+            willChange: 'opacity, transform',
           }}
         >
           <span
@@ -104,6 +175,7 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
               fontWeight: 700,
               letterSpacing: '0.01em',
               lineHeight: '1.2',
+              transition: 'color 0.25s ease',
             }}
           >
             ৳{product.price}
@@ -130,6 +202,7 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
                 justifyContent: 'center',
                 outline: 'none',
                 borderRadius: '6px',
+                transition: 'opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)',
               }}
               title="Share"
             >
@@ -191,7 +264,9 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
                   justifyContent: 'center',
                   boxSizing: 'border-box',
                   lineHeight: '1',
-                  background: 'transparent',
+                  background: isAdded
+                    ? 'rgba(255, 255, 255, 0.08)'
+                    : 'transparent',
                   border: isAdded
                     ? '1px solid rgba(255, 255, 255, 0.85)'
                     : '1px solid rgba(255, 255, 255, 0.28)',
@@ -204,8 +279,9 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
                   cursor: 'pointer',
                   textTransform: 'uppercase',
                   fontWeight: '700',
+                  transform: isAdded ? 'scale(1.02)' : 'scale(1)',
                   transition:
-                    'border-color 0.25s ease, box-shadow 0.25s ease, color 0.25s ease',
+                    'background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
               >
                 {isAdded ? 'ADDED' : 'BAG'}
@@ -216,32 +292,26 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
       )}
 
       {step === 'size' && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            width: '100%',
-            height: '100%',
-            animation: 'swapFadeIn 0.25s ease-in-out',
-            overflow: 'hidden',
-          }}
-        >
+        <div key="stage-size" style={stageStyle}>
           <span style={labelStyle}>SIZE:</span>
           <div
+            ref={sizeScrollRef}
             className="variant-scroll-container"
             style={{
               display: 'flex',
-              gap: '16px',
+              alignItems: 'center',
+              gap: '12px',
               overflowX: 'auto',
               flex: 1,
               scrollBehavior: 'smooth',
               WebkitOverflowScrolling: 'touch',
-              paddingRight: '5px',
+              paddingRight: '8px',
             }}
           >
             {availableSizes.map((size) => (
-              <span
+              <button
                 key={size}
+                type="button"
                 onClick={() => {
                   setSelectedSize(size);
                   if (availableColors.length > 0) {
@@ -256,51 +326,36 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
                     setStep('idle');
                   }
                 }}
-                style={{
-                  color: '#ffffff',
-                  cursor: 'pointer',
-                  fontSize: '12px',
-                  fontWeight: '600',
-                  letterSpacing: '0.06em',
-                  flexShrink: 0,
-                  padding: '6px 4px',
-                  lineHeight: '1.2',
-                }}
+                style={optionButtonStyle}
               >
                 {size}
-              </span>
+              </button>
             ))}
           </div>
         </div>
       )}
 
       {step === 'color' && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            width: '100%',
-            height: '100%',
-            animation: 'swapFadeIn 0.25s ease-in-out',
-            overflow: 'hidden',
-          }}
-        >
+        <div key="stage-color" style={stageStyle}>
           <span style={labelStyle}>COLOR:</span>
           <div
+            ref={colorScrollRef}
             className="variant-scroll-container"
             style={{
               display: 'flex',
-              gap: '14px',
+              alignItems: 'center',
+              gap: '12px',
               overflowX: 'auto',
               flex: 1,
               scrollBehavior: 'smooth',
               WebkitOverflowScrolling: 'touch',
-              paddingRight: '5px',
+              paddingRight: '8px',
             }}
           >
             {availableColors.map((color) => (
-              <span
+              <button
                 key={color}
+                type="button"
                 onClick={() => {
                   addToCart({
                     ...product,
@@ -310,20 +365,10 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
                   triggerAddedFeedback();
                   setStep('idle');
                 }}
-                style={{
-                  color: '#ffffff',
-                  cursor: 'pointer',
-                  fontSize: '12px',
-                  fontWeight: '600',
-                  letterSpacing: '0.06em',
-                  flexShrink: 0,
-                  padding: '6px 4px',
-                  textTransform: 'uppercase',
-                  lineHeight: '1.2',
-                }}
+                style={optionButtonStyle}
               >
                 {color}
-              </span>
+              </button>
             ))}
           </div>
         </div>
