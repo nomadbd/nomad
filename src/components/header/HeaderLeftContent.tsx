@@ -1,6 +1,5 @@
 import React from 'react';
 import { HomeIcon } from '@/components/icons';
-import { useCart } from '@/components/cart/CartContext';
 import { HEADER_CONSTANTS } from './header.constants';
 
 interface HeaderLeftContentProps {
@@ -24,7 +23,6 @@ interface HeaderLeftContentProps {
 export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
   isCartOpen,
   isCheckingOut,
-  cartCount,
   isSearchOpen,
   searchInputRef,
   searchQuery,
@@ -38,13 +36,6 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
   activeCategoryCount,
   onNavigateHome,
 }) => {
-  const {
-    inspectedCartItem,
-    selectedItemKeys,
-    selectedSubtotal,
-    triggerHeaderCheckout,
-  } = useCart();
-
   if (isCartOpen && isCheckingOut) {
     return (
       <span
@@ -66,46 +57,6 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
   }
 
   if (isCartOpen) {
-    const selectedCount = selectedItemKeys.length;
-    const showHeaderCheckoutPill = !inspectedCartItem && selectedCount > 0;
-
-    if (showHeaderCheckoutPill) {
-      return (
-        <button
-          key="header-checkout-pill"
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            triggerHeaderCheckout();
-          }}
-          style={{
-            backgroundColor: '#ffffff',
-            color: '#000000',
-            border: 'none',
-            borderRadius: '999px',
-            padding: '7px 14px',
-            fontSize: '11px',
-            fontWeight: '700',
-            letterSpacing: '0.11em',
-            textTransform: 'uppercase',
-            fontFamily: 'monospace',
-            whiteSpace: 'nowrap',
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            boxShadow: '0 4px 16px rgba(255, 255, 255, 0.16)',
-            transition: 'all 0.24s cubic-bezier(0.22, 1, 0.36, 1)',
-            animation: 'matchFadeIn 0.24s cubic-bezier(0.22, 1, 0.36, 1)',
-          }}
-        >
-          <span>CHECKOUT ({selectedCount})</span>
-          <span style={{ opacity: 0.45 }}>·</span>
-          <span>৳{selectedSubtotal}</span>
-        </button>
-      );
-    }
-
     return (
       <span
         key="cart-title"
@@ -121,7 +72,7 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
           transition: 'opacity 0.22s ease',
         }}
       >
-        NOMAD BAG ({cartCount})
+        NOMAD BAG
       </span>
     );
   }
