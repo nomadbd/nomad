@@ -14,6 +14,7 @@ export interface CartItem {
   readonly product_media?: readonly ProductMediaItem[];
   readonly color?: string;
   readonly size?: string;
+  readonly is_selected?: boolean;
 }
 
 export interface CartContextType {
