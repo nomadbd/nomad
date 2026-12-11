@@ -78,7 +78,7 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
-        minHeight: '44px',
+        minHeight: '38px',
         marginTop: '14px',
         paddingTop: '12px',
         borderTop: '1px solid rgba(255, 255, 255, 0.08)',
@@ -99,8 +99,8 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
         >
           <span
             style={{
-              fontSize: '16px',
-              color: isSoldOut ? '#666' : '#ffffff',
+              fontSize: '15px',
+              color: isSoldOut ? '#666666' : '#ffffff',
               fontWeight: 700,
               letterSpacing: '0.01em',
               lineHeight: '1.2',
@@ -113,7 +113,7 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '12px',
+              gap: '10px',
             }}
           >
             <button
@@ -124,7 +124,7 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
                 background: 'transparent',
                 border: 'none',
                 cursor: 'pointer',
-                padding: '6px',
+                padding: '5px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -134,11 +134,11 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
               title="Share"
             >
               <svg
-                width="18"
-                height="18"
+                width="17"
+                height="17"
                 viewBox="0 0 24 24"
                 fill="none"
-                stroke="#e5e5e5"
+                stroke="#dcdcdc"
                 strokeWidth="1.75"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -156,20 +156,20 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
                 type="button"
                 disabled
                 style={{
-                  height: '38px',
-                  minWidth: '136px',
-                  padding: '0 16px',
-                  borderRadius: '8px',
+                  height: '32px',
+                  minWidth: '84px',
+                  padding: '0 12px',
+                  borderRadius: '6px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   boxSizing: 'border-box',
                   lineHeight: '1',
-                  background: 'rgba(255, 255, 255, 0.04)',
-                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  background: 'transparent',
+                  border: '1px solid rgba(255, 255, 255, 0.14)',
                   color: '#666666',
-                  fontSize: '12px',
-                  letterSpacing: '0.06em',
+                  fontSize: '11px',
+                  letterSpacing: '0.08em',
                   cursor: 'not-allowed',
                   textTransform: 'uppercase',
                   fontWeight: '700',
@@ -182,27 +182,27 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
                 type="button"
                 onClick={handleActionClick}
                 style={{
-                  height: '38px',
-                  minWidth: '136px',
-                  padding: '0 16px',
-                  borderRadius: '8px',
+                  height: '32px',
+                  minWidth: '84px',
+                  padding: '0 12px',
+                  borderRadius: '6px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   boxSizing: 'border-box',
                   lineHeight: '1',
-                  background: isAdded ? '#ffffff' : 'rgba(255, 255, 255, 0.08)',
-                  border: `1px solid ${isAdded ? '#ffffff' : 'rgba(255, 255, 255, 0.24)'}`,
-                  color: isAdded ? '#000000' : '#ffffff',
-                  fontSize: '12px',
-                  letterSpacing: '0.06em',
+                  background: 'transparent',
+                  border: '1px solid rgba(255, 255, 255, 0.28)',
+                  color: '#ffffff',
+                  fontSize: '11px',
+                  letterSpacing: '0.08em',
                   cursor: 'pointer',
                   textTransform: 'uppercase',
                   fontWeight: '700',
-                  transition: 'all 0.2s ease',
+                  transition: 'border-color 0.2s ease, color 0.2s ease',
                 }}
               >
-                {isAdded ? 'ADDED' : 'ADD TO CART'}
+                {isAdded ? 'ADDED' : 'BAG'}
               </button>
             )}
           </div>
