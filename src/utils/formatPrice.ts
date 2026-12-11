@@ -10,7 +10,7 @@ export const formatPrice = (value: number | string | null | undefined): string =
     return String(value);
   }
 
-  return new Intl.NumberFormat('en-US', {
+  return new Intl.NumberFormat('en-IN', {
     maximumFractionDigits: 2,
   }).format(normalized);
 };
