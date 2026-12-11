@@ -41,7 +41,6 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
     return (
       <span
         key="checkout-title"
-        className="enterprise-header-transition"
         style={{
           fontSize: '14px',
           fontWeight: '600',
@@ -62,7 +61,6 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
     return (
       <span
         key="cart-title"
-        className="enterprise-header-transition"
         style={{
           fontSize: '14px',
           fontWeight: '600',
@@ -83,7 +81,6 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
     return (
       <div
         key="search-input"
-        className="enterprise-header-transition"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -141,7 +138,6 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
     return (
       <div
         key="policy-view"
-        className="enterprise-header-transition"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -176,8 +172,6 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
         </button>
 
         <span
-          key={activePolicyTitle}
-          className="enterprise-header-transition"
           style={{
             fontSize: '13.5px',
             fontWeight: '700',
@@ -189,7 +183,6 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
             whiteSpace: 'nowrap',
             display: 'inline-block',
             opacity: activePolicyTitle ? 1 : 0,
-            transition: 'opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
           }}
         >
           {activePolicyTitle}
@@ -202,7 +195,6 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
     return (
       <div
         key="category-view"
-        className="enterprise-header-transition"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -233,8 +225,6 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
         </button>
 
         <div
-          key={currentCategory}
-          className="enterprise-header-transition"
           style={{
             display: 'flex',
             alignItems: 'baseline',
@@ -277,7 +267,6 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
   return (
     <span
       key="brand-logo"
-      className="enterprise-header-transition"
       style={{
         fontSize: '24px',
         fontWeight: '900',
