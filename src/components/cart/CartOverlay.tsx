@@ -7,6 +7,7 @@ import { CartErrorBoundary } from './CartErrorBoundary';
 import EmptyCart from './EmptyCart';
 import CartItemRow from './CartItemRow';
 import CartExpandedProductView from './CartExpandedProductView';
+import CartFooter from './CartFooter';
 
 export type { CartItem, CartOverlayProps } from './types';
 
@@ -21,6 +22,7 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
     inspectedCartItem,
     setInspectedCartItem,
     selectedItemKeys,
+    selectedSubtotal,
     toggleCartItemSelection,
     clearCartSelection,
     checkoutTriggerCount,
@@ -87,7 +89,6 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
       setIsCheckingOut(false);
       setCheckoutSnapshot([]);
       setInspectedCartItem(null);
-      clearCartSelection();
     }
     return () => {
       const scrollY = document.body.style.top;
@@ -113,7 +114,15 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
     setIsCheckingOut(true);
   }, [checkoutTriggerCount, selectedItemsForCheckout, setIsCheckingOut]);
 
+  const handleProceedToCheckout = () => {
+    if (selectedItemsForCheckout.length === 0) return;
+    setCheckoutSnapshot(selectedItemsForCheckout);
+    setIsCheckingOut(true);
+  };
+
   if (!shouldRender) return null;
+
+  const showCartFooter = cartItems.length > 0 && !inspectedCartItem;
 
   return (
     <div
@@ -240,6 +249,14 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
                   );
                 })}
               </div>
+            )}
+
+            {showCartFooter && (
+              <CartFooter
+                subtotal={selectedSubtotal}
+                selectedCount={selectedItemKeys.length}
+                onProceedToCheckout={handleProceedToCheckout}
+              />
             )}
           </div>
         )}
