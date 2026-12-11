@@ -192,14 +192,20 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
                   boxSizing: 'border-box',
                   lineHeight: '1',
                   background: 'transparent',
-                  border: '1px solid rgba(255, 255, 255, 0.28)',
+                  border: isAdded
+                    ? '1px solid rgba(255, 255, 255, 0.85)'
+                    : '1px solid rgba(255, 255, 255, 0.28)',
+                  boxShadow: isAdded
+                    ? '0 0 12px 2px rgba(255, 255, 255, 0.28), 0 0 24px 6px rgba(255, 255, 255, 0.1)'
+                    : 'none',
                   color: '#ffffff',
                   fontSize: '11px',
                   letterSpacing: '0.08em',
                   cursor: 'pointer',
                   textTransform: 'uppercase',
                   fontWeight: '700',
-                  transition: 'border-color 0.2s ease, color 0.2s ease',
+                  transition:
+                    'border-color 0.25s ease, box-shadow 0.25s ease, color 0.25s ease',
                 }}
               >
                 {isAdded ? 'ADDED' : 'BAG'}
