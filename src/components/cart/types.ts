@@ -23,6 +23,7 @@ export interface CartContextType {
   readonly inspectedCartItem: CartItem | null;
   readonly setInspectedCartItem: (item: CartItem | null) => void;
   readonly selectedItemKeys: string[];
+  readonly selectedSubtotal: number;
   readonly toggleCartItemSelection: (itemKey: string) => void;
   readonly clearCartSelection: () => void;
   readonly checkoutTriggerCount: number;
