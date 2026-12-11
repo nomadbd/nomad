@@ -21,7 +21,7 @@ export default function ProductList({ categorySlug }: ProductListProps) {
 
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
-  const [productsReady, setProductsReady] = useState<boolean>(false);
+  const [isFetchingCatalog, setIsFetchingCatalog] = useState<boolean>(true);
   const [bannerSettled, setBannerSettled] = useState<boolean>(false);
   const loadingTokenRef = useRef<number | null>(null);
 
@@ -51,13 +51,13 @@ export default function ProductList({ categorySlug }: ProductListProps) {
 
   useLayoutEffect(() => {
     let isMounted = true;
-    setProductsReady(false);
+    setIsFetchingCatalog(true);
     setBannerSettled(false);
     startPageLoading();
 
     const fallbackTimer = window.setTimeout(() => {
       if (isMounted) {
-        setProductsReady(true);
+        setIsFetchingCatalog(false);
         setBannerSettled(true);
       }
     }, PRODUCT_LOADING_FALLBACK_MS);
@@ -73,7 +73,7 @@ export default function ProductList({ categorySlug }: ProductListProps) {
         console.error('Error fetching products:', err);
       } finally {
         if (isMounted) {
-          setProductsReady(true);
+          setIsFetchingCatalog(false);
         }
       }
     };
@@ -88,12 +88,12 @@ export default function ProductList({ categorySlug }: ProductListProps) {
   }, [stopPageLoading, isCategoryPage, activeCategorySlug]);
 
   useEffect(() => {
-    if (productsReady && bannerSettled) {
+    if (!isFetchingCatalog && bannerSettled) {
       stopPageLoading();
     }
-  }, [productsReady, bannerSettled, stopPageLoading]);
+  }, [isFetchingCatalog, bannerSettled, stopPageLoading]);
 
-  const isCatalogVisible = productsReady && bannerSettled;
+  const isCatalogSettled = !isFetchingCatalog && bannerSettled;
 
   const matchedCategory = activeCategorySlug
     ? categories.find((cat) => toCategorySlug(cat) === activeCategorySlug) ||
@@ -128,70 +128,68 @@ export default function ProductList({ categorySlug }: ProductListProps) {
         <div
           className="catalog-smooth-reveal"
           style={{
-            opacity: isCatalogVisible ? 1 : 0,
-            transform: isCatalogVisible ? 'translateY(0)' : 'translateY(8px)',
-            pointerEvents: isCatalogVisible ? 'auto' : 'none',
+            filter: isCatalogSettled
+              ? 'grayscale(0) brightness(1)'
+              : 'grayscale(0.9) brightness(0.62)',
+            opacity: isCatalogSettled ? 1 : 0.68,
             paddingTop: isCategoryPage ? '18px' : '12px',
             transition:
-              'opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
+              'filter 0.48s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1)',
           }}
         >
-          {productsReady &&
-            visibleCategories.map((category) => {
-              const categoryProducts = getProductsByCategory(
-                products,
-                category,
-                isCategoryPage ? pinnedProductId : null
-              );
+          {visibleCategories.map((category) => {
+            const categoryProducts = getProductsByCategory(
+              products,
+              category,
+              isCategoryPage ? pinnedProductId : null
+            );
 
-              if (!isCategoryPage) {
-                const featuredProduct = categoryProducts[0];
-                if (!featuredProduct) return null;
-
-                return (
-                  <HomeCategoryShowcase
-                    key={category}
-                    category={category}
-                    product={featuredProduct}
-                  />
-                );
-              }
+            if (!isCategoryPage) {
+              const featuredProduct = categoryProducts[0];
+              if (!featuredProduct) return null;
 
               return (
-                <div
+                <HomeCategoryShowcase
                   key={category}
-                  className="showroom-section"
-                  style={{ marginBottom: '25px' }}
-                >
-                  <div
-                    className="showroom-row-container is-expanded"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      flexWrap: 'wrap',
-                      width: '100%',
-                      scrollSnapType: 'none',
-                      overflowX: 'visible',
-                      scrollBehavior: 'smooth',
-                      animation: 'swapFadeIn 0.3s ease',
-                    }}
-                  >
-                    {categoryProducts.map((product) => (
-                      <div
-                        key={product.id}
-                        style={{
-                          display: 'flex',
-                          flexDirection: 'column',
-                          flexShrink: 0,
-                        }}
-                      >
-                        <ProductCard product={product} />
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                  category={category}
+                  product={featuredProduct}
+                />
               );
-            })}
+            }
+
+            return (
+              <div
+                key={category}
+                className="showroom-section"
+                style={{ marginBottom: '25px' }}
+              >
+                <div
+                  className="showroom-row-container is-expanded"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    flexWrap: 'wrap',
+                    width: '100%',
+                    scrollSnapType: 'none',
+                    overflowX: 'visible',
+                  }}
+                >
+                  {categoryProducts.map((product) => (
+                    <div
+                      key={product.id}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <ProductCard product={product} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
         </div>
 
         <style>{`
@@ -214,11 +212,6 @@ export default function ProductList({ categorySlug }: ProductListProps) {
               #000000 100%
             );
             pointer-events: none;
-          }
-
-          @keyframes swapFadeIn {
-            from { opacity: 0.4; transform: translateY(4px); }
-            to { opacity: 1; transform: translateY(0); }
           }
 
           .variant-scroll-container::-webkit-scrollbar {
