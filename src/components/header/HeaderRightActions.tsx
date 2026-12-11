@@ -7,6 +7,7 @@ import {
   BackIcon,
   MenuIcon,
 } from '@/components/icons';
+import { useCart } from '@/components/cart/CartContext';
 import { HEADER_CONSTANTS } from './header.constants';
 
 interface HeaderRightActionsProps {
@@ -54,7 +55,11 @@ export const HeaderRightActions: React.FC<HeaderRightActionsProps> = ({
   onAuthOpen,
   isAuthOpen,
 }) => {
+  const { inspectedCartItem, setInspectedCartItem } = useCart();
+
   if (isOverlayActive) {
+    const showBackToBag = isCartOpen && !isCheckingOut && Boolean(inspectedCartItem);
+
     return (
       <div
         key="overlay-actions"
@@ -104,6 +109,28 @@ export const HeaderRightActions: React.FC<HeaderRightActionsProps> = ({
             className="enterprise-header-transition"
             type="button"
             onClick={onBackFromCheckout}
+            aria-label="Back to bag"
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#b3b3b3',
+              cursor: 'pointer',
+              padding: '5px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <BackIcon color="#b3b3b3" size={20} />
+          </button>
+        )}
+
+        {showBackToBag && (
+          <button
+            key="product-inspect-back-btn"
+            className="enterprise-header-transition"
+            type="button"
+            onClick={() => setInspectedCartItem(null)}
             aria-label="Back to bag"
             style={{
               background: 'none',
