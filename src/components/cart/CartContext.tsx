@@ -7,6 +7,9 @@ export type { CartItem, CartContextType };
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
+const getCartItemKey = (item: Pick<CartItem, 'id' | 'color' | 'size'>): string =>
+  `${item.id}-${item.color || ''}-${item.size || ''}`;
+
 const aggregateCartItems = (items: CartItem[]): CartItem[] => {
   const map = new Map<string, CartItem>();
   items.forEach((item) => {
@@ -37,6 +40,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [inspectedCartItem, setInspectedCartItem] = useState<CartItem | null>(null);
+  const [selectedItemKeys, setSelectedItemKeys] = useState<string[]>([]);
+  const [checkoutTriggerCount, setCheckoutTriggerCount] = useState(0);
   const [userId, setUserId] = useState<string | null>(null);
 
   const [authLoading, setAuthLoading] = useState(true);
@@ -46,8 +51,30 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     if (!isCartOpen) {
       setInspectedCartItem(null);
+      setSelectedItemKeys([]);
     }
   }, [isCartOpen]);
+
+  useEffect(() => {
+    const validKeys = new Set(cartItems.map(getCartItemKey));
+    setSelectedItemKeys((prev) => prev.filter((key) => validKeys.has(key)));
+  }, [cartItems]);
+
+  const toggleCartItemSelection = (itemKey: string) => {
+    setSelectedItemKeys((prev) =>
+      prev.includes(itemKey)
+        ? prev.filter((key) => key !== itemKey)
+        : [...prev, itemKey]
+    );
+  };
+
+  const clearCartSelection = () => {
+    setSelectedItemKeys([]);
+  };
+
+  const triggerHeaderCheckout = () => {
+    setCheckoutTriggerCount((prev) => prev + 1);
+  };
 
   const performDbSync = async (uid: string, items: CartItem[]) => {
     const seq = ++syncSeqRef.current;
@@ -97,6 +124,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (event === 'SIGNED_OUT') {
           setCartItems([]);
           setInspectedCartItem(null);
+          setSelectedItemKeys([]);
           localStorage.removeItem(CART_CONSTANTS.STORAGE_KEYS.CART);
           localStorage.removeItem(CART_CONSTANTS.STORAGE_KEYS.GUEST_CART);
         }
@@ -237,6 +265,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const clearCart = async () => {
     setCartItems([]);
     setInspectedCartItem(null);
+    setSelectedItemKeys([]);
     localStorage.removeItem(CART_CONSTANTS.STORAGE_KEYS.CART);
     localStorage.removeItem(CART_CONSTANTS.STORAGE_KEYS.GUEST_CART);
     if (userId) {
@@ -252,6 +281,11 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setIsCartOpen,
         inspectedCartItem,
         setInspectedCartItem,
+        selectedItemKeys,
+        toggleCartItemSelection,
+        clearCartSelection,
+        checkoutTriggerCount,
+        triggerHeaderCheckout,
         addToCart,
         incrementQuantity,
         decrementQuantity,
