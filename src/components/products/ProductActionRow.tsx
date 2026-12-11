@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { useCart } from '@/components/shop/cart/CartContext';
+import { useCart } from '@/components/cart/CartContext';
 import { Product } from '@/components/products/productTypes';
 import {
   isProductSoldOut,
