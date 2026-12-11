@@ -36,13 +36,19 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
 
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [inspectedCartItem, setInspectedCartItem] = useState<CartItem | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
 
   const [authLoading, setAuthLoading] = useState(true);
   const [isCartInitialized, setIsCartInitialized] = useState(false);
   const syncSeqRef = useRef(0);
 
-  // DB Sync (race-safe & resilient with many items)
+  useEffect(() => {
+    if (!isCartOpen) {
+      setInspectedCartItem(null);
+    }
+  }, [isCartOpen]);
+
   const performDbSync = async (uid: string, items: CartItem[]) => {
     const seq = ++syncSeqRef.current;
     try {
@@ -90,6 +96,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setIsCartInitialized(true);
         if (event === 'SIGNED_OUT') {
           setCartItems([]);
+          setInspectedCartItem(null);
           localStorage.removeItem(CART_CONSTANTS.STORAGE_KEYS.CART);
           localStorage.removeItem(CART_CONSTANTS.STORAGE_KEYS.GUEST_CART);
         }
@@ -229,6 +236,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const clearCart = async () => {
     setCartItems([]);
+    setInspectedCartItem(null);
     localStorage.removeItem(CART_CONSTANTS.STORAGE_KEYS.CART);
     localStorage.removeItem(CART_CONSTANTS.STORAGE_KEYS.GUEST_CART);
     if (userId) {
@@ -242,6 +250,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         cartItems,
         isCartOpen,
         setIsCartOpen,
+        inspectedCartItem,
+        setInspectedCartItem,
         addToCart,
         incrementQuantity,
         decrementQuantity,
