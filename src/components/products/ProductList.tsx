@@ -3,6 +3,7 @@ import { useLocation, useParams } from 'react-router-dom';
 import { toCategorySlug } from '@/App';
 import { useGlobalLoading } from '@/context/LoadingContext';
 import { BannerSlot } from '@/components/banners/BannerSlot';
+import { PRODUCT_LOADING_FALLBACK_MS } from '@/components/products/productConstants';
 import { Product, ProductListProps } from '@/components/products/productTypes';
 import {
   fetchCatalogProducts,
@@ -11,6 +12,7 @@ import {
 } from '@/components/products/productHelpers';
 import ProductCard from '@/components/products/ProductCard';
 import HomeCategoryShowcase from '@/components/products/HomeCategoryShowcase';
+import ProductErrorBoundary from '@/components/products/ProductErrorBoundary';
 import '@/components/products/HomeCategoryShowcase.css';
 
 export default function ProductList({ categorySlug }: ProductListProps) {
@@ -58,7 +60,7 @@ export default function ProductList({ categorySlug }: ProductListProps) {
         setProductsReady(true);
         setBannerSettled(true);
       }
-    }, 3500);
+    }, PRODUCT_LOADING_FALLBACK_MS);
 
     const loadProducts = async () => {
       try {
@@ -105,165 +107,167 @@ export default function ProductList({ categorySlug }: ProductListProps) {
   const pinnedProductId = searchParams.get('p') || searchParams.get('product');
 
   return (
-    <div
-      style={{
-        backgroundColor: '#000',
-        width: '100%',
-        boxSizing: 'border-box',
-      }}
-    >
-      {!isCategoryPage && (
-        <div className="banner-slot-fullbleed">
-          <BannerSlot
-            slotKey="top_below_header"
-            onReady={handleBannerReady}
-          />
-          <div className="banner-bottom-mask" aria-hidden="true" />
-        </div>
-      )}
-
+    <ProductErrorBoundary>
       <div
-        className="catalog-smooth-reveal"
         style={{
-          opacity: isCatalogVisible ? 1 : 0,
-          transform: isCatalogVisible ? 'translateY(0)' : 'translateY(8px)',
-          pointerEvents: isCatalogVisible ? 'auto' : 'none',
-          paddingTop: isCategoryPage ? '18px' : '12px',
-          transition:
-            'opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
+          backgroundColor: '#000',
+          width: '100%',
+          boxSizing: 'border-box',
         }}
       >
-        {productsReady &&
-          visibleCategories.map((category) => {
-            const categoryProducts = getProductsByCategory(
-              products,
-              category,
-              isCategoryPage ? pinnedProductId : null
-            );
+        {!isCategoryPage && (
+          <div className="banner-slot-fullbleed">
+            <BannerSlot
+              slotKey="top_below_header"
+              onReady={handleBannerReady}
+            />
+            <div className="banner-bottom-mask" aria-hidden="true" />
+          </div>
+        )}
 
-            if (!isCategoryPage) {
-              const featuredProduct = categoryProducts[0];
-              if (!featuredProduct) return null;
+        <div
+          className="catalog-smooth-reveal"
+          style={{
+            opacity: isCatalogVisible ? 1 : 0,
+            transform: isCatalogVisible ? 'translateY(0)' : 'translateY(8px)',
+            pointerEvents: isCatalogVisible ? 'auto' : 'none',
+            paddingTop: isCategoryPage ? '18px' : '12px',
+            transition:
+              'opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
+          }}
+        >
+          {productsReady &&
+            visibleCategories.map((category) => {
+              const categoryProducts = getProductsByCategory(
+                products,
+                category,
+                isCategoryPage ? pinnedProductId : null
+              );
+
+              if (!isCategoryPage) {
+                const featuredProduct = categoryProducts[0];
+                if (!featuredProduct) return null;
+
+                return (
+                  <HomeCategoryShowcase
+                    key={category}
+                    category={category}
+                    product={featuredProduct}
+                  />
+                );
+              }
 
               return (
-                <HomeCategoryShowcase
+                <div
                   key={category}
-                  category={category}
-                  product={featuredProduct}
-                />
+                  className="showroom-section"
+                  style={{ marginBottom: '25px' }}
+                >
+                  <div
+                    className="showroom-row-container is-expanded"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      flexWrap: 'wrap',
+                      width: '100%',
+                      scrollSnapType: 'none',
+                      overflowX: 'visible',
+                      scrollBehavior: 'smooth',
+                      animation: 'swapFadeIn 0.3s ease',
+                    }}
+                  >
+                    {categoryProducts.map((product) => (
+                      <div
+                        key={product.id}
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <ProductCard product={product} />
+                      </div>
+                    ))}
+                  </div>
+                </div>
               );
+            })}
+        </div>
+
+        <style>{`
+          .banner-slot-fullbleed {
+            position: relative;
+            width: 100%;
+            margin-bottom: 18px;
+            background-color: #000;
+          }
+
+          .banner-bottom-mask {
+            position: relative;
+            width: 100%;
+            height: 36px;
+            margin-top: -36px;
+            background: linear-gradient(
+              to bottom,
+              rgba(0, 0, 0, 0) 0%,
+              rgba(0, 0, 0, 0.72) 65%,
+              #000000 100%
+            );
+            pointer-events: none;
+          }
+
+          @keyframes swapFadeIn {
+            from { opacity: 0.4; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+          }
+
+          .variant-scroll-container::-webkit-scrollbar {
+            display: none;
+          }
+
+          .variant-scroll-container {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+          }
+
+          @media (max-width: 767px) {
+            .banner-slot-fullbleed {
+              margin-left: calc(-50vw + 50%);
+              margin-right: calc(-50vw + 50%);
+              width: 100vw;
             }
 
-            return (
-              <div
-                key={category}
-                className="showroom-section"
-                style={{ marginBottom: '25px' }}
-              >
-                <div
-                  className="showroom-row-container is-expanded"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    flexWrap: 'wrap',
-                    width: '100%',
-                    scrollSnapType: 'none',
-                    overflowX: 'visible',
-                    scrollBehavior: 'smooth',
-                    animation: 'swapFadeIn 0.3s ease',
-                  }}
-                >
-                  {categoryProducts.map((product) => (
-                    <div
-                      key={product.id}
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        flexShrink: 0,
-                      }}
-                    >
-                      <ProductCard product={product} />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
+            .showroom-section {
+              margin-left: calc(-50vw + 50%);
+              margin-right: calc(-50vw + 50%);
+              width: 100vw;
+            }
+
+            .showroom-card-item {
+              width: 100vw !important;
+              min-width: 100vw !important;
+              padding: 0 15px !important;
+            }
+          }
+
+          @media (min-width: 768px) {
+            .showroom-section {
+              padding: 0 15px;
+            }
+
+            .showroom-card-item {
+              width: 300px;
+              min-width: 300px;
+              padding: 0 10px;
+              margin-bottom: 25px;
+            }
+          }
+
+          .showroom-row-container::-webkit-scrollbar {
+            display: none;
+          }
+        `}</style>
       </div>
-
-      <style>{`
-        .banner-slot-fullbleed {
-          position: relative;
-          width: 100%;
-          margin-bottom: 18px;
-          background-color: #000;
-        }
-
-        .banner-bottom-mask {
-          position: relative;
-          width: 100%;
-          height: 36px;
-          margin-top: -36px;
-          background: linear-gradient(
-            to bottom,
-            rgba(0, 0, 0, 0) 0%,
-            rgba(0, 0, 0, 0.72) 65%,
-            #000000 100%
-          );
-          pointer-events: none;
-        }
-
-        @keyframes swapFadeIn {
-          from { opacity: 0.4; transform: translateY(4px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-
-        .variant-scroll-container::-webkit-scrollbar {
-          display: none;
-        }
-
-        .variant-scroll-container {
-          -ms-overflow-style: none;
-          scrollbar-width: none;
-        }
-
-        @media (max-width: 767px) {
-          .banner-slot-fullbleed {
-            margin-left: calc(-50vw + 50%);
-            margin-right: calc(-50vw + 50%);
-            width: 100vw;
-          }
-
-          .showroom-section {
-            margin-left: calc(-50vw + 50%);
-            margin-right: calc(-50vw + 50%);
-            width: 100vw;
-          }
-
-          .showroom-card-item {
-            width: 100vw !important;
-            min-width: 100vw !important;
-            padding: 0 15px !important;
-          }
-        }
-
-        @media (min-width: 768px) {
-          .showroom-section {
-            padding: 0 15px;
-          }
-
-          .showroom-card-item {
-            width: 300px;
-            min-width: 300px;
-            padding: 0 10px;
-            margin-bottom: 25px;
-          }
-        }
-
-        .showroom-row-container::-webkit-scrollbar {
-          display: none;
-        }
-      `}</style>
-    </div>
+    </ProductErrorBoundary>
   );
 }
