@@ -51,7 +51,6 @@ export default function ProductList({ categorySlug }: ProductListProps) {
   useLayoutEffect(() => {
     let isMounted = true;
     setProductsReady(false);
-    // ক্যাটাগরি পেজে ব্যানার নেই, তাই শুরুতেই true থাকবে
     setBannerSettled(isCategoryPage);
     startPageLoading();
 
@@ -251,24 +250,30 @@ export default function ProductList({ categorySlug }: ProductListProps) {
               margin-left: calc(-50vw + 50%);
               margin-right: calc(-50vw + 50%);
               width: 100vw;
+              padding-left: 0;
+              padding-right: 0;
             }
 
             .showroom-card-item {
               width: 100vw !important;
               min-width: 100vw !important;
-              padding: 0 15px !important;
+              margin-left: 0 !important;
+              margin-right: 0 !important;
+              padding: 0 !important;
             }
           }
 
           @media (min-width: 768px) {
             .showroom-section {
-              padding: 0 15px;
+              padding: 0;
             }
 
             .showroom-card-item {
               width: 300px;
               min-width: 300px;
-              padding: 0 10px;
+              margin-left: 0;
+              margin-right: 0;
+              padding: 0;
               margin-bottom: 25px;
             }
           }
