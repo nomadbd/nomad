@@ -12,6 +12,36 @@ const GUEST_SELECTION_STORAGE_KEY = 'nomad_guest_selected_cart_keys';
 const getCartItemKey = (item: Pick<CartItem, 'id' | 'color' | 'size'>): string =>
   `${item.id}-${item.color || ''}-${item.size || ''}`;
 
+const readInitialBagUrlState = (): { isOpen: boolean; itemKey: string | null } => {
+  if (typeof window === 'undefined') return { isOpen: false, itemKey: null };
+  const params = new URLSearchParams(window.location.search);
+  const isOpen = params.get('bag') === '1' || params.get('checkout') === '1';
+  const itemKey = isOpen ? params.get('bag_item') : null;
+  return { isOpen, itemKey };
+};
+
+const syncBagUrlState = (isOpen: boolean, itemKey: string | null) => {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  if (isOpen) {
+    url.searchParams.set('bag', '1');
+    if (itemKey) {
+      url.searchParams.set('bag_item', itemKey);
+    } else {
+      url.searchParams.delete('bag_item');
+    }
+  } else {
+    url.searchParams.delete('bag');
+    url.searchParams.delete('bag_item');
+    url.searchParams.delete('checkout');
+  }
+  const nextRelative = `${url.pathname}${url.search}${url.hash}`;
+  const currentRelative = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (nextRelative !== currentRelative) {
+    window.history.replaceState(window.history.state, '', nextRelative);
+  }
+};
+
 const aggregateCartItems = (items: CartItem[]): CartItem[] => {
   const map = new Map<string, CartItem>();
   items.forEach((item) => {
@@ -66,8 +96,38 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return [];
   });
 
-  const [isCartOpen, setIsCartOpen] = useState(false);
-  const [inspectedCartItem, setInspectedCartItem] = useState<CartItem | null>(null);
+  const initialBagStateRef = useRef(readInitialBagUrlState());
+
+  const [isCartOpen, setIsCartOpenState] = useState<boolean>(
+    initialBagStateRef.current.isOpen
+  );
+  const [inspectedCartItem, setInspectedCartItemState] = useState<CartItem | null>(() => {
+    const targetKey = initialBagStateRef.current.itemKey;
+    if (!targetKey || typeof window === 'undefined') return null;
+    const saved =
+      localStorage.getItem(CART_CONSTANTS.STORAGE_KEYS.CART) ||
+      localStorage.getItem(CART_CONSTANTS.STORAGE_KEYS.GUEST_CART);
+    const parsed: CartItem[] = saved ? aggregateCartItems(JSON.parse(saved)) : [];
+    return parsed.find((item) => getCartItemKey(item) === targetKey) || null;
+  });
+
+  const setIsCartOpen = (open: boolean) => {
+    setIsCartOpenState(open);
+    if (!open) {
+      setInspectedCartItemState(null);
+      syncBagUrlState(false, null);
+    } else {
+      syncBagUrlState(true, inspectedCartItem ? getCartItemKey(inspectedCartItem) : null);
+    }
+  };
+
+  const setInspectedCartItem = (item: CartItem | null) => {
+    setInspectedCartItemState(item);
+    if (isCartOpen) {
+      syncBagUrlState(true, item ? getCartItemKey(item) : null);
+    }
+  };
+
   const [selectedItemKeys, setSelectedItemKeys] = useState<string[]>(() => {
     if (typeof window === 'undefined') return [];
     const savedCartRaw =
@@ -90,8 +150,29 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const knownItemKeysRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
+    const handlePopState = () => {
+      const { isOpen, itemKey } = readInitialBagUrlState();
+      setIsCartOpenState(isOpen);
+      if (!isOpen) {
+        setInspectedCartItemState(null);
+      } else if (itemKey) {
+        setCartItems((currentItems) => {
+          const matched = currentItems.find((i) => getCartItemKey(i) === itemKey) || null;
+          setInspectedCartItemState(matched);
+          return currentItems;
+        });
+      } else {
+        setInspectedCartItemState(null);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
     if (!isCartOpen) {
-      setInspectedCartItem(null);
+      setInspectedCartItemState(null);
     }
   }, [isCartOpen]);
 
@@ -116,6 +197,15 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
       return [...filtered, ...newlyAddedKeys];
     });
+
+    const pendingInspectKey = initialBagStateRef.current.itemKey;
+    if (pendingInspectKey && cartItems.length > 0) {
+      const matched = cartItems.find((item) => getCartItemKey(item) === pendingInspectKey) || null;
+      if (matched) {
+        setInspectedCartItemState(matched);
+      }
+      initialBagStateRef.current.itemKey = null;
+    }
   }, [cartItems]);
 
   useEffect(() => {
@@ -205,7 +295,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setIsCartInitialized(true);
         if (event === 'SIGNED_OUT') {
           setCartItems([]);
-          setInspectedCartItem(null);
+          setInspectedCartItemState(null);
           setSelectedItemKeys([]);
           knownItemKeysRef.current.clear();
           localStorage.removeItem(CART_CONSTANTS.STORAGE_KEYS.CART);
@@ -373,7 +463,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const clearCart = async () => {
     setCartItems([]);
-    setInspectedCartItem(null);
+    setInspectedCartItemState(null);
     setSelectedItemKeys([]);
     knownItemKeysRef.current.clear();
     localStorage.removeItem(CART_CONSTANTS.STORAGE_KEYS.CART);
