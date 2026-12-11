@@ -283,10 +283,8 @@ const AppContent: React.FC<AppContentProps> = ({
     onCategoryMenuHeightChange: setCategoryMenuOffset,
   };
 
-  const isRefreshingContent =
-    sessionLoading ||
-    (!categoriesLoaded && pathSegments.length === 1) ||
-    ((isHomeRoute || isCategoryRoute) && isPageLoading);
+  const isWaitingForInitialData =
+    sessionLoading || (!categoriesLoaded && pathSegments.length === 1);
 
   const activeTopPadding = showHeader ? 70 + categoryMenuOffset : 0;
 
@@ -314,26 +312,19 @@ const AppContent: React.FC<AppContentProps> = ({
                 backgroundColor: '#030303',
                 color: '#fff',
                 paddingTop: 0,
-                filter: isRefreshingContent
-                  ? 'grayscale(0.85) brightness(0.68)'
-                  : 'grayscale(0) brightness(1)',
-                opacity: isRefreshingContent ? 0.72 : 1,
-                pointerEvents: isRefreshingContent ? 'none' : 'auto',
-                transition:
-                  'filter 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
+                opacity: isWaitingForInitialData ? 0 : 1,
+                pointerEvents: isWaitingForInitialData ? 'none' : 'auto',
+                transition: 'opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
               }
             : {
                 minHeight: '100vh',
                 backgroundColor: '#000',
                 color: '#fff',
                 paddingTop: `${activeTopPadding}px`,
-                filter: isRefreshingContent
-                  ? 'grayscale(0.85) brightness(0.68)'
-                  : 'grayscale(0) brightness(1)',
-                opacity: isRefreshingContent ? 0.72 : 1,
-                pointerEvents: isRefreshingContent ? 'none' : 'auto',
+                opacity: isWaitingForInitialData ? 0 : 1,
+                pointerEvents: isWaitingForInitialData ? 'none' : 'auto',
                 transition:
-                  'padding-top 0.36s cubic-bezier(0.22, 1, 0.36, 1), filter 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
+                  'padding-top 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
               }
         }
       >
