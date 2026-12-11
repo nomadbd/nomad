@@ -38,7 +38,12 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
   activeCategoryCount,
   onNavigateHome,
 }) => {
-  const { inspectedCartItem, selectedItemKeys, triggerHeaderCheckout } = useCart();
+  const {
+    inspectedCartItem,
+    selectedItemKeys,
+    selectedSubtotal,
+    triggerHeaderCheckout,
+  } = useCart();
 
   if (isCartOpen && isCheckingOut) {
     return (
@@ -78,23 +83,25 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
             color: '#000000',
             border: 'none',
             borderRadius: '999px',
-            padding: '7px 16px',
+            padding: '7px 14px',
             fontSize: '11px',
             fontWeight: '700',
-            letterSpacing: '0.14em',
+            letterSpacing: '0.11em',
             textTransform: 'uppercase',
             fontFamily: 'monospace',
             whiteSpace: 'nowrap',
             cursor: 'pointer',
             display: 'inline-flex',
             alignItems: 'center',
-            justifyContent: 'center',
+            gap: '6px',
             boxShadow: '0 4px 16px rgba(255, 255, 255, 0.16)',
             transition: 'all 0.24s cubic-bezier(0.22, 1, 0.36, 1)',
             animation: 'matchFadeIn 0.24s cubic-bezier(0.22, 1, 0.36, 1)',
           }}
         >
-          CHECKOUT ({selectedCount})
+          <span>CHECKOUT ({selectedCount})</span>
+          <span style={{ opacity: 0.45 }}>·</span>
+          <span>৳{selectedSubtotal}</span>
         </button>
       );
     }
