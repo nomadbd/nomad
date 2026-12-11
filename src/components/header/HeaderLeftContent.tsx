@@ -1,5 +1,5 @@
 import React from 'react';
-import { BackIcon, HomeIcon } from '@/components/icons';
+import { HomeIcon } from '@/components/icons';
 import { useCart } from '@/components/cart/CartContext';
 import { HEADER_CONSTANTS } from './header.constants';
 
@@ -38,7 +38,7 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
   activeCategoryCount,
   onNavigateHome,
 }) => {
-  const { inspectedCartItem, setInspectedCartItem } = useCart();
+  const { inspectedCartItem, selectedItemKeys, triggerHeaderCheckout } = useCart();
 
   if (isCartOpen && isCheckingOut) {
     return (
@@ -61,58 +61,61 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
   }
 
   if (isCartOpen) {
-    return (
-      <div
-        key="cart-title"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '10px',
-          minWidth: 0,
-        }}
-      >
-        {inspectedCartItem && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setInspectedCartItem(null);
-            }}
-            aria-label="Back to bag"
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#c8c8c8',
-              cursor: 'pointer',
-              padding: 0,
-              margin: 0,
-              width: '24px',
-              height: '24px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <BackIcon color="#c8c8c8" size={20} />
-          </button>
-        )}
+    const selectedCount = selectedItemKeys.length;
+    const showHeaderCheckoutPill = !inspectedCartItem && selectedCount > 0;
 
-        <span
+    if (showHeaderCheckoutPill) {
+      return (
+        <button
+          key="header-checkout-pill"
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            triggerHeaderCheckout();
+          }}
           style={{
-            fontSize: '14px',
-            fontWeight: '600',
-            letterSpacing: '0.18em',
-            color: 'white',
+            backgroundColor: '#ffffff',
+            color: '#000000',
+            border: 'none',
+            borderRadius: '999px',
+            padding: '7px 16px',
+            fontSize: '11px',
+            fontWeight: '700',
+            letterSpacing: '0.14em',
             textTransform: 'uppercase',
             fontFamily: 'monospace',
             whiteSpace: 'nowrap',
-            display: 'inline-block',
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            boxShadow: '0 4px 16px rgba(255, 255, 255, 0.16)',
+            transition: 'all 0.24s cubic-bezier(0.22, 1, 0.36, 1)',
+            animation: 'matchFadeIn 0.24s cubic-bezier(0.22, 1, 0.36, 1)',
           }}
         >
-          NOMAD BAG ({cartCount})
-        </span>
-      </div>
+          CHECKOUT ({selectedCount})
+        </button>
+      );
+    }
+
+    return (
+      <span
+        key="cart-title"
+        style={{
+          fontSize: '14px',
+          fontWeight: '600',
+          letterSpacing: '0.18em',
+          color: 'white',
+          textTransform: 'uppercase',
+          fontFamily: 'monospace',
+          whiteSpace: 'nowrap',
+          display: 'inline-block',
+          transition: 'opacity 0.22s ease',
+        }}
+      >
+        NOMAD BAG ({cartCount})
+      </span>
     );
   }
 
