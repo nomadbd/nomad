@@ -84,7 +84,7 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
       setIsVisible(false);
       timerId = setTimeout(() => {
         setShouldRender(false);
-      }, 260);
+      }, 220);
     }
 
     return () => {
@@ -193,7 +193,7 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
         paddingBottom: CART_CONSTANTS.OVERLAY_PADDING_BOTTOM,
         opacity: isVisible ? 1 : 0,
         pointerEvents: isVisible ? 'auto' : 'none',
-        transition: 'opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1)',
+        transition: 'opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1)',
       }}
     >
       <div
@@ -208,8 +208,8 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
           flexDirection: 'column',
           overflowX: 'hidden',
           boxSizing: 'border-box',
-          transform: isVisible ? 'translate3d(0, 0, 0)' : 'translate3d(0, 12px, 0)',
-          transition: 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
+          transform: isVisible ? 'translate3d(0, 0, 0)' : 'translate3d(0, 8px, 0)',
+          transition: 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       >
         {isCheckingOut ? (
