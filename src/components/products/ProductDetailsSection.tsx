@@ -49,10 +49,12 @@ export default function ProductDetailsSection({
               <span
                 style={{
                   color: '#fff',
+                  fontWeight: '600',
                   width: '95px',
                   flexShrink: 0,
                   textTransform: 'uppercase',
                   letterSpacing: '0.5px',
+                  lineHeight: '1.45',
                 }}
               >
                 {row.key}
@@ -62,6 +64,7 @@ export default function ProductDetailsSection({
                   color: '#555',
                   marginRight: '10px',
                   flexShrink: 0,
+                  lineHeight: '1.45',
                 }}
               >
                 :
@@ -73,7 +76,7 @@ export default function ProductDetailsSection({
                   flex: 1,
                   overflowWrap: 'break-word',
                   wordBreak: 'break-word',
-                  lineHeight: '1.4',
+                  lineHeight: '1.45',
                 }}
               >
                 {row.value}
@@ -89,7 +92,7 @@ export default function ProductDetailsSection({
                 fontWeight: '400',
                 overflowWrap: 'break-word',
                 wordBreak: 'break-word',
-                lineHeight: '1.4',
+                lineHeight: '1.45',
               }}
             >
               {extraDetails}
@@ -101,10 +104,12 @@ export default function ProductDetailsSection({
             style={{
               fontSize: '11px',
               color: '#aaa',
+              fontWeight: '500',
               cursor: 'pointer',
               marginTop: '4px',
               display: 'inline-block',
               letterSpacing: '0.5px',
+              lineHeight: '1.4',
             }}
           >
             see less
