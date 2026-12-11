@@ -44,6 +44,28 @@ export function toCategorySlug(value: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+const readInitialCheckoutFromUrl = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  return params.get('checkout') === '1';
+};
+
+const syncCheckoutUrlState = (active: boolean) => {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  if (active) {
+    url.searchParams.set('bag', '1');
+    url.searchParams.set('checkout', '1');
+  } else {
+    url.searchParams.delete('checkout');
+  }
+  const nextRelative = `${url.pathname}${url.search}${url.hash}`;
+  const currentRelative = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (nextRelative !== currentRelative) {
+    window.history.replaceState(window.history.state, '', nextRelative);
+  }
+};
+
 interface CategorySummary {
   name: string;
   slug: string;
@@ -371,7 +393,7 @@ const AppContent: React.FC<AppContentProps> = ({
               }
         }
       >
-                <Suspense fallback={renderLoader()}>
+        <Suspense fallback={renderLoader()}>
           <div key={location.pathname} className="enterprise-page-transition">
             <Routes location={location}>
               <Route
@@ -450,7 +472,6 @@ const AppContent: React.FC<AppContentProps> = ({
           </div>
         </Suspense>
 
-
         {showFooter && <Footer />}
       </div>
 
@@ -472,9 +493,29 @@ const App: React.FC = () => {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isAuthOpen, setIsAuthOpen] = useState(false);
-  const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const [isCheckingOut, setIsCheckingOutState] = useState<boolean>(
+    readInitialCheckoutFromUrl
+  );
   const [categories, setCategories] = useState<CategorySummary[]>([]);
   const [categoriesLoaded, setCategoriesLoaded] = useState(false);
+
+  const setIsCheckingOut: React.Dispatch<React.SetStateAction<boolean>> = (
+    value
+  ) => {
+    setIsCheckingOutState((prev) => {
+      const next = typeof value === 'function' ? value(prev) : value;
+      syncCheckoutUrlState(next);
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setIsCheckingOutState(readInitialCheckoutFromUrl());
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
