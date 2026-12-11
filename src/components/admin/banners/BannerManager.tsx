@@ -1,14 +1,22 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/supabaseClient';
-import { BannerPostModal } from './BannerPostModal';
-import { BannerListItem, BannerRecord } from './BannerListItem';
+import {
+  AUDIT_LOGS_TABLE,
+  BANNERS_TABLE,
+  DEFAULT_BANNER_SLOT,
+  DELETE_BANNER_ACTION,
+} from '@/components/admin/banners/bannerConstants';
+import { BannerRecord } from '@/components/admin/banners/bannerTypes';
+import { BannerPostModal } from '@/components/admin/banners/BannerPostModal';
+import { BannerListItem } from '@/components/admin/banners/BannerListItem';
+import { BannerErrorBoundary } from '@/components/admin/banners/BannerErrorBoundary';
 
 interface BannerManagerProps {
   isAddOpen?: boolean;
   onCloseAdd?: () => void;
 }
 
-export const BannerManager: React.FC<BannerManagerProps> = ({
+const BannerManagerContent: React.FC<BannerManagerProps> = ({
   isAddOpen = false,
   onCloseAdd = () => {},
 }) => {
@@ -19,7 +27,7 @@ export const BannerManager: React.FC<BannerManagerProps> = ({
   const fetchBanners = useCallback(async () => {
     setLoading(true);
     const { data, error } = await supabase
-      .from('banners')
+      .from(BANNERS_TABLE)
       .select('*')
       .order('sort_order', { ascending: true, nullsFirst: false })
       .order('created_at', { ascending: false });
@@ -53,10 +61,10 @@ export const BannerManager: React.FC<BannerManagerProps> = ({
       .filter(Boolean)
       .join(' | ');
 
-    await supabase.from('audit_logs').insert([
+    await supabase.from(AUDIT_LOGS_TABLE).insert([
       {
-        action_type: 'DELETE_BANNER',
-        entity_type: 'banners',
+        action_type: DELETE_BANNER_ACTION,
+        entity_type: BANNERS_TABLE,
         performed_by: actorId,
         user_id: actorId,
         field_name: 'banner',
@@ -66,7 +74,7 @@ export const BannerManager: React.FC<BannerManagerProps> = ({
           id: item.id,
           title: item.title,
           content: item.article_body || item.subtitle || null,
-          slot_key: item.slot_key || 'top_below_header',
+          slot_key: item.slot_key || DEFAULT_BANNER_SLOT,
           image_url: item.image_url || null,
           video_url: item.video_url || null,
           link_url: item.link_url || null,
@@ -162,6 +170,14 @@ export const BannerManager: React.FC<BannerManagerProps> = ({
         )}
       </div>
     </div>
+  );
+};
+
+export const BannerManager: React.FC<BannerManagerProps> = (props) => {
+  return (
+    <BannerErrorBoundary>
+      <BannerManagerContent {...props} />
+    </BannerErrorBoundary>
   );
 };
 
