@@ -267,6 +267,7 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '24px',
+                  paddingTop: '14px',
                   paddingRight: '5px',
                   paddingBottom: '20px',
                 }}
