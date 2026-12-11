@@ -40,6 +40,17 @@ export default function Checkout({
   const [deliveryCharge, setDeliveryCharge] = useState<number>(100);
   const [vatRate, setVatRate] = useState<number>(5);
   const [placedOrderDetails, setPlacedOrderDetails] = useState<any>(null);
+  const [isEntered, setIsEntered] = useState(false);
+
+  useEffect(() => {
+    let rafId = 0;
+    rafId = requestAnimationFrame(() => {
+      rafId = requestAnimationFrame(() => {
+        setIsEntered(true);
+      });
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, []);
 
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 960);
@@ -248,7 +259,14 @@ export default function Checkout({
   }
 
   return (
-    <div style={styles.container}>
+    <div
+      style={{
+        ...styles.container,
+        opacity: isEntered ? 1 : 0,
+        transform: isEntered ? 'translate3d(0, 0, 0)' : 'translate3d(0, 14px, 0)',
+        transition: 'opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1), transform 0.34s cubic-bezier(0.22, 1, 0.36, 1)',
+      }}
+    >
       <style>{`
         .nomad-checkout-field::placeholder {
           color: #b5b5b5;
