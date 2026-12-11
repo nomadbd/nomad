@@ -56,7 +56,6 @@ export const useHeaderState = ({
   const [policyItems, setPolicyItems] = useState<PolicyNavItem[]>([]);
   const [measuredMenuHeight, setMeasuredMenuHeight] = useState(0);
   const lastScrollY = useRef(0);
-  const ignoreNextPopstate = useRef(false);
   const categoryMenuRef = useRef<HTMLDivElement | null>(null);
   const categoryMenuInnerRef = useRef<HTMLDivElement | null>(null);
   const policyMenuInnerRef = useRef<HTMLDivElement | null>(null);
@@ -260,105 +259,22 @@ export const useHeaderState = ({
     isAdminRoute,
   ]);
 
-  useEffect(() => {
-    if (isAdminRoute || isOnProfileView) return;
-    if (isCartOpen && !isCheckingOut) {
-      window.history.pushState({ nomadOverlay: 'cart' }, '');
-    }
-  }, [isCartOpen, isCheckingOut, isOnProfileView, isAdminRoute]);
-
-  useEffect(() => {
-    if (isAdminRoute || isOnProfileView) return;
-    if (isCartOpen && isCheckingOut) {
-      window.history.pushState({ nomadOverlay: 'checkout' }, '');
-    }
-  }, [isCartOpen, isCheckingOut, isOnProfileView, isAdminRoute]);
-
-  useEffect(() => {
-    if (isAdminRoute || isOnProfileView) return;
-    if (isSearchOpen) {
-      window.history.pushState({ nomadOverlay: 'search' }, '');
-    }
-  }, [isSearchOpen, isOnProfileView, isAdminRoute]);
-
-  useEffect(() => {
-    if (isAdminRoute || isOnProfileView) return;
-
-    const handlePopState = () => {
-      if (ignoreNextPopstate.current) {
-        ignoreNextPopstate.current = false;
-        return;
-      }
-
-      if (isPolicyMenuOpen) {
-        setIsPolicyMenuOpen(false);
-        return;
-      }
-
-      if (isCategoryMenuOpen) {
-        setIsCategoryMenuOpen(false);
-        return;
-      }
-
-      if (isCartOpen && isCheckingOut && onCheckoutBack) {
-        onCheckoutBack();
-        return;
-      }
-
-      if (isCartOpen) {
-        setIsCartOpen(false);
-        return;
-      }
-
-      if (isSearchOpen) {
-        onSearchClose();
-      }
-    };
-
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, [
-    isCartOpen,
-    isCheckingOut,
-    isSearchOpen,
-    isCategoryMenuOpen,
-    isPolicyMenuOpen,
-    onCheckoutBack,
-    setIsCartOpen,
-    onSearchClose,
-    isOnProfileView,
-    isAdminRoute,
-  ]);
-
   const handleBackFromCheckout = () => {
     if (onCheckoutBack) {
       onCheckoutBack();
     }
-    if (window.history.state?.nomadOverlay === 'checkout') {
-      ignoreNextPopstate.current = true;
-      window.history.back();
-    }
   };
 
   const handleCloseActiveOverlay = () => {
-    const hadCheckoutState = window.history.state?.nomadOverlay === 'checkout';
-    const hadCartState = window.history.state?.nomadOverlay === 'cart';
-    const hadSearchState = window.history.state?.nomadOverlay === 'search';
-
     if (isSearchOpen) {
       onSearchClose();
     }
 
-    if (isCartOpen) {
-      if (isCheckingOut && onCheckoutBack) {
+    if (isCartOpen || isCheckingOut) {
+      if (onCheckoutBack) {
         onCheckoutBack();
       }
       setIsCartOpen(false);
-    }
-
-    if (hadCheckoutState || hadCartState || hadSearchState) {
-      ignoreNextPopstate.current = true;
-      window.history.back();
     }
   };
 
