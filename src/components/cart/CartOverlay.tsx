@@ -11,6 +11,33 @@ import CartFooter from './CartFooter';
 
 export type { CartItem, CartOverlayProps } from './types';
 
+const CHECKOUT_SNAPSHOT_SESSION_KEY = 'nomad_checkout_snapshot';
+
+const readSessionCheckoutSnapshot = () => {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = sessionStorage.getItem(CHECKOUT_SNAPSHOT_SESSION_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const writeSessionCheckoutSnapshot = (items: unknown[]) => {
+  if (typeof window === 'undefined') return;
+  try {
+    if (items.length > 0) {
+      sessionStorage.setItem(CHECKOUT_SNAPSHOT_SESSION_KEY, JSON.stringify(items));
+    } else {
+      sessionStorage.removeItem(CHECKOUT_SNAPSHOT_SESSION_KEY);
+    }
+  } catch {
+    return;
+  }
+};
+
 const CartOverlayContent: React.FC<CartOverlayProps> = ({
   isCheckingOut: externalIsCheckingOut,
   setIsCheckingOut: externalSetIsCheckingOut,
@@ -34,7 +61,9 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
   const isCheckingOut = externalIsCheckingOut ?? internalIsCheckingOut;
   const setIsCheckingOut = externalSetIsCheckingOut ?? setInternalIsCheckingOut;
 
-  const [checkoutSnapshot, setCheckoutSnapshot] = useState<typeof cartItems>([]);
+  const [checkoutSnapshot, setCheckoutSnapshot] = useState<typeof cartItems>(() =>
+    readSessionCheckoutSnapshot()
+  );
 
   const [shouldRender, setShouldRender] = useState(isCartOpen);
   const [isVisible, setIsVisible] = useState(false);
@@ -67,6 +96,7 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
   useEffect(() => {
     if (!isCheckingOut) {
       setCheckoutSnapshot([]);
+      writeSessionCheckoutSnapshot([]);
     } else {
       setInspectedCartItem(null);
     }
@@ -88,6 +118,7 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
       }
       setIsCheckingOut(false);
       setCheckoutSnapshot([]);
+      writeSessionCheckoutSnapshot([]);
       setInspectedCartItem(null);
     }
     return () => {
@@ -106,17 +137,27 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
   );
 
   useEffect(() => {
+    if (!isCheckingOut) return;
+    if (checkoutSnapshot.length === 0 && selectedItemsForCheckout.length > 0) {
+      setCheckoutSnapshot(selectedItemsForCheckout);
+      writeSessionCheckoutSnapshot(selectedItemsForCheckout);
+    }
+  }, [isCheckingOut, checkoutSnapshot.length, selectedItemsForCheckout]);
+
+  useEffect(() => {
     if (checkoutTriggerCount === lastCheckoutTriggerRef.current) return;
     lastCheckoutTriggerRef.current = checkoutTriggerCount;
 
     if (selectedItemsForCheckout.length === 0) return;
     setCheckoutSnapshot(selectedItemsForCheckout);
+    writeSessionCheckoutSnapshot(selectedItemsForCheckout);
     setIsCheckingOut(true);
   }, [checkoutTriggerCount, selectedItemsForCheckout, setIsCheckingOut]);
 
   const handleProceedToCheckout = () => {
     if (selectedItemsForCheckout.length === 0) return;
     setCheckoutSnapshot(selectedItemsForCheckout);
+    writeSessionCheckoutSnapshot(selectedItemsForCheckout);
     setIsCheckingOut(true);
   };
 
@@ -192,6 +233,7 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
               }
               onSuccess={() => {
                 setCheckoutSnapshot([]);
+                writeSessionCheckoutSnapshot([]);
                 clearCartSelection();
                 setIsCheckingOut(false);
                 setIsCartOpen(false);
