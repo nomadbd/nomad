@@ -30,17 +30,16 @@ export default function ProductList({ categorySlug }: ProductListProps) {
   const activeCategorySlug = resolveActiveCategorySlug(categorySlug, categoryName);
   const isCategoryPage = Boolean(activeCategorySlug);
 
-  const startPageLoading = () => {
+  const startPageLoading = useCallback(() => {
     if (loadingTokenRef.current !== null) return;
     const token = setIsPageLoading(true, {
       view: isCategoryPage ? 'category' : 'home',
     });
     loadingTokenRef.current = token;
-  };
+  }, [isCategoryPage, setIsPageLoading]);
 
   const stopPageLoading = useCallback(() => {
     if (loadingTokenRef.current === null) return;
-
     setIsPageLoading(false, undefined, loadingTokenRef.current);
     loadingTokenRef.current = null;
   }, [setIsPageLoading]);
@@ -52,7 +51,8 @@ export default function ProductList({ categorySlug }: ProductListProps) {
   useLayoutEffect(() => {
     let isMounted = true;
     setProductsReady(false);
-    setBannerSettled(false);
+    // ক্যাটাগরি পেজে ব্যানার নেই, তাই শুরুতেই true থাকবে
+    setBannerSettled(isCategoryPage);
     startPageLoading();
 
     const fallbackTimer = window.setTimeout(() => {
@@ -85,15 +85,15 @@ export default function ProductList({ categorySlug }: ProductListProps) {
       window.clearTimeout(fallbackTimer);
       stopPageLoading();
     };
-  }, [stopPageLoading, isCategoryPage, activeCategorySlug]);
+  }, [startPageLoading, stopPageLoading, isCategoryPage, activeCategorySlug]);
+
+  const isCatalogVisible = productsReady && (isCategoryPage || bannerSettled);
 
   useEffect(() => {
-    if (productsReady && bannerSettled) {
+    if (isCatalogVisible) {
       stopPageLoading();
     }
-  }, [productsReady, bannerSettled, stopPageLoading]);
-
-  const isCatalogVisible = productsReady && bannerSettled;
+  }, [isCatalogVisible, stopPageLoading]);
 
   const matchedCategory = activeCategorySlug
     ? categories.find((cat) => toCategorySlug(cat) === activeCategorySlug) ||
@@ -112,11 +112,18 @@ export default function ProductList({ categorySlug }: ProductListProps) {
         style={{
           backgroundColor: '#000',
           width: '100%',
+          minHeight: '100vh',
           boxSizing: 'border-box',
         }}
       >
         {!isCategoryPage && (
-          <div className="banner-slot-fullbleed">
+          <div
+            className="banner-slot-fullbleed"
+            style={{
+              opacity: isCatalogVisible ? 1 : 0,
+              transition: 'opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+          >
             <BannerSlot
               slotKey="top_below_header"
               onReady={handleBannerReady}
@@ -126,12 +133,10 @@ export default function ProductList({ categorySlug }: ProductListProps) {
         )}
 
         <div
-          className="catalog-smooth-reveal"
+          className={`catalog-smooth-reveal ${isCatalogVisible ? 'is-visible' : ''}`}
           style={{
-            opacity: isCatalogVisible ? 1 : 0,
-            pointerEvents: isCatalogVisible ? 'auto' : 'none',
             paddingTop: isCategoryPage ? '18px' : '12px',
-            transition: 'opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
+            pointerEvents: isCatalogVisible ? 'auto' : 'none',
           }}
         >
           {productsReady &&
@@ -191,6 +196,20 @@ export default function ProductList({ categorySlug }: ProductListProps) {
         </div>
 
         <style>{`
+          .catalog-smooth-reveal {
+            opacity: 0;
+            transform: translateY(14px);
+            will-change: opacity, transform;
+            transition:
+              opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+          }
+
+          .catalog-smooth-reveal.is-visible {
+            opacity: 1;
+            transform: translateY(0);
+          }
+
           .banner-slot-fullbleed {
             position: relative;
             width: 100%;
