@@ -12,14 +12,14 @@ interface ProductActionRowProps {
 
 const labelStyle: React.CSSProperties = {
   fontSize: '11px',
-  fontWeight: '500',
-  letterSpacing: '1px',
-  color: '#888',
+  fontWeight: '600',
+  letterSpacing: '0.08em',
+  color: '#9a9a9a',
   textTransform: 'uppercase',
   flexShrink: 0,
-  marginRight: '12px',
+  marginRight: '14px',
   display: 'inline-block',
-  lineHeight: '1',
+  lineHeight: '1.2',
 };
 
 const ProductActionRow = ({ product }: ProductActionRowProps) => {
@@ -78,8 +78,10 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
-        height: '42px',
-        marginTop: '15px',
+        minHeight: '44px',
+        marginTop: '14px',
+        paddingTop: '12px',
+        borderTop: '1px solid rgba(255, 255, 255, 0.08)',
         boxSizing: 'border-box',
         width: '100%',
       }}
@@ -91,15 +93,17 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
             justifyContent: 'space-between',
             alignItems: 'center',
             width: '100%',
+            gap: '12px',
             animation: 'swapFadeIn 0.25s ease-in-out',
           }}
         >
           <span
             style={{
-              fontSize: '15px',
-              color: isSoldOut ? '#555' : '#fff',
-              fontWeight: 500,
-              fontFamily: 'monospace',
+              fontSize: '16px',
+              color: isSoldOut ? '#666' : '#ffffff',
+              fontWeight: 700,
+              letterSpacing: '0.01em',
+              lineHeight: '1.2',
             }}
           >
             ৳{product.price}
@@ -109,30 +113,33 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '10px',
+              gap: '12px',
             }}
           >
             <button
+              type="button"
               onClick={handleShare}
+              aria-label="Share product"
               style={{
                 background: 'transparent',
                 border: 'none',
                 cursor: 'pointer',
-                padding: '4px',
+                padding: '6px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 outline: 'none',
+                borderRadius: '6px',
               }}
               title="Share"
             >
               <svg
-                width="15"
-                height="15"
+                width="18"
+                height="18"
                 viewBox="0 0 24 24"
                 fill="none"
-                stroke="#ccc"
-                strokeWidth="1.5"
+                stroke="#e5e5e5"
+                strokeWidth="1.75"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
@@ -146,46 +153,52 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
 
             {isSoldOut ? (
               <button
+                type="button"
                 disabled
                 style={{
-                  height: '36px',
-                  width: '130px',
+                  height: '38px',
+                  minWidth: '136px',
+                  padding: '0 16px',
+                  borderRadius: '8px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   boxSizing: 'border-box',
                   lineHeight: '1',
-                  background: 'transparent',
-                  border: '1px solid #222',
-                  color: '#555',
-                  fontSize: '11px',
-                  letterSpacing: '1.5px',
+                  background: 'rgba(255, 255, 255, 0.04)',
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  color: '#666666',
+                  fontSize: '12px',
+                  letterSpacing: '0.06em',
                   cursor: 'not-allowed',
                   textTransform: 'uppercase',
-                  fontWeight: '600',
+                  fontWeight: '700',
                 }}
               >
                 SOLD OUT
               </button>
             ) : (
               <button
+                type="button"
                 onClick={handleActionClick}
                 style={{
-                  height: '36px',
-                  width: '130px',
+                  height: '38px',
+                  minWidth: '136px',
+                  padding: '0 16px',
+                  borderRadius: '8px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   boxSizing: 'border-box',
                   lineHeight: '1',
-                  background: 'transparent',
-                  border: `1px solid ${isAdded ? '#fff' : '#333'}`,
-                  color: '#fff',
-                  fontSize: '11px',
-                  letterSpacing: '1.5px',
+                  background: isAdded ? '#ffffff' : 'rgba(255, 255, 255, 0.08)',
+                  border: `1px solid ${isAdded ? '#ffffff' : 'rgba(255, 255, 255, 0.24)'}`,
+                  color: isAdded ? '#000000' : '#ffffff',
+                  fontSize: '12px',
+                  letterSpacing: '0.06em',
                   cursor: 'pointer',
                   textTransform: 'uppercase',
-                  fontWeight: '600',
+                  fontWeight: '700',
                   transition: 'all 0.2s ease',
                 }}
               >
@@ -238,14 +251,14 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
                   }
                 }}
                 style={{
-                  color: '#fff',
+                  color: '#ffffff',
                   cursor: 'pointer',
-                  fontSize: '11px',
-                  fontWeight: '500',
-                  letterSpacing: '1px',
+                  fontSize: '12px',
+                  fontWeight: '600',
+                  letterSpacing: '0.06em',
                   flexShrink: 0,
-                  padding: '4px 2px',
-                  lineHeight: '1',
+                  padding: '6px 4px',
+                  lineHeight: '1.2',
                 }}
               >
                 {size}
@@ -292,15 +305,15 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
                   setStep('idle');
                 }}
                 style={{
-                  color: '#fff',
+                  color: '#ffffff',
                   cursor: 'pointer',
-                  fontSize: '11px',
-                  fontWeight: '500',
-                  letterSpacing: '1px',
+                  fontSize: '12px',
+                  fontWeight: '600',
+                  letterSpacing: '0.06em',
                   flexShrink: 0,
-                  padding: '4px 2px',
+                  padding: '6px 4px',
                   textTransform: 'uppercase',
-                  lineHeight: '1',
+                  lineHeight: '1.2',
                 }}
               >
                 {color}
