@@ -6,7 +6,11 @@ export type ProfileViewType =
   | 'notifications'
   | 'communication';
 
+export type ActiveView = ProfileViewType;
+
 export type PortalModeType = 'customer' | 'ambassador';
+
+export type PortalMode = PortalModeType;
 
 export interface FeedbackState {
   type: 'success' | 'error';
@@ -22,6 +26,14 @@ export interface SettingsFieldErrors {
 }
 
 export const stripQueryParams = (url: string) => url.split('?')[0];
+
+export const parsePayoutMethod = (details?: string): string => {
+  if (!details) return 'bKash';
+  if (details.includes(':')) {
+    return details.split(':')[0].trim() || 'bKash';
+  }
+  return details.trim() || 'bKash';
+};
 
 export const resolveSkeletonViewForState = (
   targetView: ProfileViewType,
