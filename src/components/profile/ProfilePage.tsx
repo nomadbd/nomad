@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import OrderHistory from '@/components/orders/OrderHistory';
 import ProfileHeader from '@/components/profile/ProfileHeader';
 import NotificationsView from '@/components/profile/NotificationsView';
@@ -16,12 +16,25 @@ import { useProfileController } from '@/components/profile/useProfileController'
 export default function ProfilePage() {
   const ctrl = useProfileController();
   const [isDetailsSheetOpen, setIsDetailsSheetOpen] = useState(false);
+  const [contentVisible, setContentVisible] = useState(false);
 
   const currentView = ctrl.activeView ?? ctrl.view ?? 'profile';
   const setView = ctrl.handleSetActiveView ?? ctrl.changeView ?? (() => {});
   const activeSettings = ctrl.isAmbassadorActive
     ? ctrl.ambassadorSettings ?? ctrl
     : ctrl.customerSettings ?? ctrl;
+
+  const sectionKey = `${currentView}-${ctrl.loading ? 'loading' : 'ready'}-${
+    ctrl.isAmbassadorActive ? 'ambassador' : 'customer'
+  }`;
+
+  useEffect(() => {
+    setContentVisible(false);
+    const frame = requestAnimationFrame(() => {
+      setContentVisible(true);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [sectionKey]);
 
   return (
     <div
@@ -97,7 +110,17 @@ export default function ProfilePage() {
         />
       )}
 
-      <div style={{ width: '100%' }}>
+      <div
+        key={sectionKey}
+        style={{
+          width: '100%',
+          opacity: contentVisible ? 1 : 0,
+          transform: contentVisible ? 'translateY(0px)' : 'translateY(8px)',
+          transition:
+            'opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+          willChange: 'opacity, transform',
+        }}
+      >
         {currentView === 'notifications' ? (
           <NotificationsView
             userId={ctrl.profile?.id}
