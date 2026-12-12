@@ -47,7 +47,7 @@ export function toCategorySlug(value: string): string {
 const readInitialCheckoutFromUrl = (): boolean => {
   if (typeof window === 'undefined') return false;
   const params = new URLSearchParams(window.location.search);
-  return params.get('checkout') === '1';
+  return params.get('checkout') === '1' || params.get('bag') === '1';
 };
 
 const syncCheckoutUrlState = (active: boolean) => {
@@ -55,9 +55,43 @@ const syncCheckoutUrlState = (active: boolean) => {
   const url = new URL(window.location.href);
   if (active) {
     url.searchParams.set('bag', '1');
-    url.searchParams.set('checkout', '1');
   } else {
+    url.searchParams.delete('bag');
     url.searchParams.delete('checkout');
+  }
+  const nextRelative = `${url.pathname}${url.search}${url.hash}`;
+  const currentRelative = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (nextRelative !== currentRelative) {
+    window.history.replaceState(window.history.state, '', nextRelative);
+  }
+};
+
+const readInitialSearchOpenFromUrl = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  return params.get('search') === '1' || Boolean(params.get('q'));
+};
+
+const readInitialSearchQueryFromUrl = (): string => {
+  if (typeof window === 'undefined') return '';
+  const params = new URLSearchParams(window.location.search);
+  return params.get('q') || '';
+};
+
+const syncSearchUrlState = (open: boolean, query: string) => {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  const trimmed = query.trim();
+  if (open || trimmed) {
+    url.searchParams.set('search', '1');
+    if (trimmed) {
+      url.searchParams.set('q', query);
+    } else {
+      url.searchParams.delete('q');
+    }
+  } else {
+    url.searchParams.delete('search');
+    url.searchParams.delete('q');
   }
   const nextRelative = `${url.pathname}${url.search}${url.hash}`;
   const currentRelative = `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -224,6 +258,12 @@ const AppContent: React.FC<AppContentProps> = ({
   const handleSearchQueryUpdate = (value: string) => {
     setSearchQuery(value);
     setIsSearchScrolled(false);
+    syncSearchUrlState(true, value);
+  };
+
+  const handleOpenSearch = () => {
+    setIsSearchOpen(true);
+    syncSearchUrlState(true, searchQuery);
   };
 
   const handleCloseSearch = () => {
@@ -231,6 +271,7 @@ const AppContent: React.FC<AppContentProps> = ({
     setSearchQuery('');
     setSearchResultCount(0);
     setIsSearchScrolled(false);
+    syncSearchUrlState(false, '');
   };
 
   const renderLoader = () => {
@@ -248,7 +289,7 @@ const AppContent: React.FC<AppContentProps> = ({
   };
 
   const headerProps = {
-    onSearchOpen: () => setIsSearchOpen(true),
+    onSearchOpen: handleOpenSearch,
     onSearchClose: handleCloseSearch,
     searchQuery,
     onSearchQueryChange: handleSearchQueryUpdate,
@@ -357,7 +398,9 @@ const AppContent: React.FC<AppContentProps> = ({
               <Route
                 path="/profile"
                 element={
-                  session ? (
+                  sessionLoading ? (
+                    renderLoader()
+                  ) : session ? (
                     isStaff ? (
                       <Navigate to="/admin" replace />
                     ) : (
@@ -377,7 +420,9 @@ const AppContent: React.FC<AppContentProps> = ({
               <Route
                 path="/admin"
                 element={
-                  session ? (
+                  sessionLoading ? (
+                    renderLoader()
+                  ) : session ? (
                     isStaff ? (
                       <AdminDashboard />
                     ) : (
@@ -401,7 +446,9 @@ const AppContent: React.FC<AppContentProps> = ({
 
               <Route
                 path="*"
-                element={<Navigate to="/" replace />}
+                element={
+                  sessionLoading ? renderLoader() : <Navigate to="/" replace />
+                }
               />
             </Routes>
           </div>
@@ -425,8 +472,12 @@ const AppContent: React.FC<AppContentProps> = ({
 const App: React.FC = () => {
   const { session, isStaff, loading } = useSession();
 
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [isSearchOpen, setIsSearchOpen] = useState<boolean>(
+    readInitialSearchOpenFromUrl
+  );
+  const [searchQuery, setSearchQuery] = useState<string>(
+    readInitialSearchQueryFromUrl
+  );
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isCheckingOut, setIsCheckingOutState] = useState<boolean>(
     readInitialCheckoutFromUrl
@@ -447,6 +498,8 @@ const App: React.FC = () => {
   useEffect(() => {
     const handlePopState = () => {
       setIsCheckingOutState(readInitialCheckoutFromUrl());
+      setIsSearchOpen(readInitialSearchOpenFromUrl());
+      setSearchQuery(readInitialSearchQueryFromUrl());
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
