@@ -78,6 +78,7 @@ export default function ProductFrameZoom({
 
   const lastTapTimeRef = useRef<number>(0);
   const lastTapPointRef = useRef<Point>({ x: 0, y: 0 });
+  const lastToggleTimeRef = useRef<number>(0);
   const suppressNextClickRef = useRef<boolean>(false);
   const hadMultiTouchRef = useRef<boolean>(false);
 
@@ -150,6 +151,9 @@ export default function ProductFrameZoom({
 
   const resetZoom = useCallback(() => {
     stopInertia();
+    scaleRef.current = 1;
+    translateRef.current = { x: 0, y: 0 };
+    originRef.current = { x: 50, y: 50 };
     setScale(1);
     setTranslate({ x: 0, y: 0 });
     setOrigin({ x: 50, y: 50 });
@@ -179,6 +183,9 @@ export default function ProductFrameZoom({
       const clampedScale = clamp(Number(targetScale.toFixed(3)), 1, safeMaxScale);
       if (clampedScale <= 1.005) {
         stopInertia();
+        scaleRef.current = 1;
+        translateRef.current = { x: 0, y: 0 };
+        originRef.current = { x: 50, y: 50 };
         setScale(1);
         setTranslate({ x: 0, y: 0 });
         setOrigin({ x: 50, y: 50 });
@@ -187,6 +194,7 @@ export default function ProductFrameZoom({
 
       const nextOrigin = getOriginPercent(clientX, clientY);
       if (!nextOrigin || !containerRef.current) {
+        scaleRef.current = clampedScale;
         setScale(clampedScale);
         return;
       }
@@ -213,27 +221,46 @@ export default function ProductFrameZoom({
         y: py - o2y - uy * clampedScale,
       };
 
+      const nextTranslate = clampTranslate(rawTranslate, clampedScale);
+      originRef.current = nextOrigin;
+      scaleRef.current = clampedScale;
+      translateRef.current = nextTranslate;
+
       setOrigin(nextOrigin);
       setScale(clampedScale);
-      setTranslate(clampTranslate(rawTranslate, clampedScale));
+      setTranslate(nextTranslate);
     },
     [clampTranslate, safeMaxScale, stopInertia]
   );
 
   const toggleZoomAtPoint = useCallback(
     (clientX: number, clientY: number) => {
+      const now = Date.now();
+      if (now - lastToggleTimeRef.current < 320) {
+        return;
+      }
+      lastToggleTimeRef.current = now;
+
       stopInertia();
+      setIsDragging(false);
+      isDraggingRef.current = false;
+
       if (scaleRef.current > 1.04) {
+        scaleRef.current = 1;
+        translateRef.current = { x: 0, y: 0 };
+        originRef.current = { x: 50, y: 50 };
         setScale(1);
         setTranslate({ x: 0, y: 0 });
         setOrigin({ x: 50, y: 50 });
         return;
       }
 
-      const nextOrigin = getOriginPercent(clientX, clientY);
-      if (nextOrigin) {
-        setOrigin(nextOrigin);
-      }
+      const nextOrigin = getOriginPercent(clientX, clientY) ?? { x: 50, y: 50 };
+      originRef.current = nextOrigin;
+      scaleRef.current = safeZoomScale;
+      translateRef.current = { x: 0, y: 0 };
+
+      setOrigin(nextOrigin);
       setScale(safeZoomScale);
       setTranslate({ x: 0, y: 0 });
     },
@@ -264,6 +291,7 @@ export default function ProductFrameZoom({
         scaleRef.current
       );
 
+      translateRef.current = next;
       setTranslate(next);
       inertiaRafRef.current = requestAnimationFrame(step);
     };
@@ -357,6 +385,7 @@ export default function ProductFrameZoom({
       y: (next.y - translateRef.current.y) / dt,
     };
     lastMoveTimeRef.current = now;
+    translateRef.current = next;
     setTranslate(next);
   };
 
@@ -387,6 +416,7 @@ export default function ProductFrameZoom({
       if (scaleRef.current <= 1.01) {
         const nextOrigin = getOriginPercent(mid.x, mid.y);
         if (nextOrigin) {
+          originRef.current = nextOrigin;
           setOrigin(nextOrigin);
         }
       }
@@ -409,7 +439,6 @@ export default function ProductFrameZoom({
       );
 
       if (deltaTap > 0 && deltaTap < 280 && tapDistance < 36) {
-        event.preventDefault();
         event.stopPropagation();
         lastTapTimeRef.current = 0;
         suppressNextClickRef.current = true;
@@ -446,8 +475,10 @@ export default function ProductFrameZoom({
         const midDx = midpoint.x - pinchStartMidpointRef.current.x;
         const midDy = midpoint.y - pinchStartMidpointRef.current.y;
 
+        scaleRef.current = nextScale;
         setScale(nextScale);
         if (nextScale <= 1.005) {
+          translateRef.current = { x: 0, y: 0 };
           setTranslate({ x: 0, y: 0 });
         } else {
           const nextTranslate = clampTranslate(
@@ -457,6 +488,7 @@ export default function ProductFrameZoom({
             },
             nextScale
           );
+          translateRef.current = nextTranslate;
           setTranslate(nextTranslate);
         }
       }
@@ -489,6 +521,7 @@ export default function ProductFrameZoom({
         y: (next.y - translateRef.current.y) / dt,
       };
       lastMoveTimeRef.current = now;
+      translateRef.current = next;
       setTranslate(next);
     }
   };
@@ -499,6 +532,9 @@ export default function ProductFrameZoom({
       if (isPinchingRef.current) {
         setIsPinching(false);
         if (scaleRef.current <= 1.03) {
+          scaleRef.current = 1;
+          translateRef.current = { x: 0, y: 0 };
+          originRef.current = { x: 50, y: 50 };
           setScale(1);
           setTranslate({ x: 0, y: 0 });
           setOrigin({ x: 50, y: 50 });
