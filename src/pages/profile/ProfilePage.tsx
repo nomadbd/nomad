@@ -1,4 +1,4 @@
-import OrderHistory from '@/components/orders/OrderHistory';
+import OrderHistory from '../../components/orders/OrderHistory';
 import ProfileHeader from '../../components/profile/ProfileHeader';
 import ProfileSettings from '../../components/profile/ProfileSettings';
 import ProfileDetailsSheet from '../../components/profile/ProfileDetailsSheet';
