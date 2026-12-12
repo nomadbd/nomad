@@ -46,6 +46,33 @@ export function useProfileController() {
   const handleSetActiveView = useCallback((view: ActiveView) => {
     setActiveView(view);
     localStorage.setItem('currentView', view);
+
+    if (typeof window !== 'undefined') {
+      const nextState = { ...(window.history.state || {}), profileSubView: view };
+      if (view !== 'profile') {
+        window.history.pushState(nextState, '', window.location.href);
+      } else {
+        window.history.replaceState(nextState, '', window.location.href);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      if (activeView !== 'profile') {
+        setActiveView('profile');
+        localStorage.setItem('currentView', 'profile');
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [activeView]);
+
+  useEffect(() => {
+    return () => {
+      localStorage.setItem('currentView', 'profile');
+    };
   }, []);
 
   const fetchUserData = useCallback(async () => {
