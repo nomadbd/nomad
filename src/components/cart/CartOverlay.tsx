@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useCart } from './CartContext';
-import Checkout from '../shop/checkout/Checkout';
+import Checkout from '@/components/checkout/Checkout';
 import { CART_CONSTANTS } from './cart.constants';
 import { CartOverlayProps } from './types';
 import { CartErrorBoundary } from './CartErrorBoundary';
