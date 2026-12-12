@@ -16,7 +16,7 @@ import {
 } from './context/LoadingContext';
 import { useSession } from './hooks/useSession';
 
-import ProfilePage from './pages/profile/ProfilePage';
+import ProfilePage from './components/profile/ProfilePage';
 import AdminDashboard from './pages/dashboard/AdminDashboard';
 import PolicyPage from './pages/policy/PolicyPage';
 
