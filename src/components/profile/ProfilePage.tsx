@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import OrderHistory from '@/components/orders/OrderHistory';
 import ProfileHeader from '@/components/profile/ProfileHeader';
 import NotificationsView from '@/components/profile/NotificationsView';
@@ -14,6 +15,13 @@ import { useProfileController } from '@/components/profile/useProfileController'
 
 export default function ProfilePage() {
   const ctrl = useProfileController();
+  const [isDetailsSheetOpen, setIsDetailsSheetOpen] = useState(false);
+
+  const currentView = ctrl.activeView ?? ctrl.view ?? 'profile';
+  const setView = ctrl.handleSetActiveView ?? ctrl.changeView ?? (() => {});
+  const activeSettings = ctrl.isAmbassadorActive
+    ? ctrl.ambassadorSettings ?? ctrl
+    : ctrl.customerSettings ?? ctrl;
 
   return (
     <div
@@ -22,7 +30,7 @@ export default function ProfilePage() {
         minHeight: '100vh',
         color: '#fff',
         padding:
-          ctrl.view === 'notifications' || ctrl.view === 'communication'
+          currentView === 'notifications' || currentView === 'communication'
             ? '0'
             : '40px 20px',
         fontFamily: "'Inter', sans-serif",
@@ -32,43 +40,49 @@ export default function ProfilePage() {
     >
       <input
         type="file"
-        ref={ctrl.fileInputRef}
-        onChange={ctrl.handleFileSelect}
+        ref={ctrl.avatar?.fileInputRef ?? ctrl.fileInputRef}
+        onChange={ctrl.avatar?.handleFileSelect ?? ctrl.handleFileSelect}
         accept="image/*"
         style={{ display: 'none' }}
       />
 
       <DeleteAccountModal
-        isOpen={ctrl.showConfirm}
-        deleteConfirmPassword={ctrl.deleteConfirmPassword}
-        deleteAccountError={ctrl.deleteAccountError}
-        deletingAccount={ctrl.deletingAccount}
+        isOpen={activeSettings.showConfirm}
+        deleteConfirmPassword={activeSettings.deleteConfirmPassword}
+        deleteAccountError={activeSettings.deleteAccountError}
+        deletingAccount={activeSettings.deletingAccount}
         onPasswordChange={(value) => {
-          ctrl.setDeleteConfirmPassword(value);
-          if (ctrl.deleteAccountError) {
-            ctrl.setDeleteAccountError(null);
+          activeSettings.setDeleteConfirmPassword(value);
+          if (activeSettings.deleteAccountError) {
+            activeSettings.setDeleteAccountError(null);
           }
         }}
         onCancel={() => {
-          ctrl.setShowConfirm(false);
-          ctrl.setDeleteConfirmPassword('');
-          ctrl.setDeleteAccountError(null);
+          activeSettings.setShowConfirm(false);
+          activeSettings.setDeleteConfirmPassword('');
+          activeSettings.setDeleteAccountError(null);
         }}
-        onConfirm={ctrl.handleDeleteAccount}
+        onConfirm={activeSettings.handleDeleteAccount}
       />
 
       <ImageCropModal
-        isOpen={ctrl.cropModalOpen}
-        selectedImageSrc={ctrl.selectedImageSrc}
+        isOpen={ctrl.avatar?.cropModalOpen ?? ctrl.cropModalOpen}
+        selectedImageSrc={
+          ctrl.avatar?.selectedImageSrc ?? ctrl.selectedImageSrc
+        }
         isAmbassadorActive={ctrl.isAmbassadorActive}
-        onClose={() => ctrl.setCropModalOpen(false)}
-        onApply={ctrl.handleApplyCropAndUpload}
+        onClose={() =>
+          (ctrl.avatar?.setCropModalOpen ?? ctrl.setCropModalOpen)?.(false)
+        }
+        onApply={
+          ctrl.avatar?.handleApplyCropAndUpload ?? ctrl.handleApplyCropAndUpload
+        }
       />
 
       {ctrl.isAmbassadorActive ? (
         <AmbassadorProfileSheet
-          isOpen={ctrl.isDetailsSheetOpen}
-          onClose={() => ctrl.setIsDetailsSheetOpen(false)}
+          isOpen={isDetailsSheetOpen}
+          onClose={() => setIsDetailsSheetOpen(false)}
           profile={ctrl.profile}
           ambassadorData={ctrl.ambassadorData}
           avatarUrl={ctrl.avatarUrl}
@@ -76,68 +90,78 @@ export default function ProfilePage() {
         />
       ) : (
         <CustomerProfileSheet
-          isOpen={ctrl.isDetailsSheetOpen}
-          onClose={() => ctrl.setIsDetailsSheetOpen(false)}
+          isOpen={isDetailsSheetOpen}
+          onClose={() => setIsDetailsSheetOpen(false)}
           profile={ctrl.profile}
           getInitials={getInitials}
         />
       )}
 
       <div style={{ width: '100%' }}>
-        {ctrl.view === 'notifications' ? (
+        {currentView === 'notifications' ? (
           <NotificationsView
             userId={ctrl.profile?.id}
             targetAudience={['CUSTOMER', 'ALL', 'SPECIFIC']}
             onBack={() => {
-              ctrl.changeView('profile');
-              ctrl.fetchUnreadCounts();
+              setView('profile');
+              ctrl.fetchUnreadCounts?.();
             }}
           />
-        ) : ctrl.view === 'communication' ? (
+        ) : currentView === 'communication' ? (
           <CommunicationView
             userId={ctrl.profile?.id}
             userEmail={ctrl.profile?.email}
             onBack={() => {
-              ctrl.changeView('profile');
-              ctrl.fetchUnreadCounts();
+              setView('profile');
+              ctrl.fetchUnreadCounts?.();
             }}
           />
-        ) : ctrl.view === 'settings' ? (
+        ) : currentView === 'settings' ? (
           ctrl.isAmbassadorActive ? (
             <AmbassadorSettings
               profile={ctrl.profile}
               avatarUrl={ctrl.avatarUrl}
-              uploadingAvatar={ctrl.uploadingAvatar}
-              avatarFeedback={ctrl.avatarFeedback}
-              clearAvatarFeedback={() => ctrl.setAvatarFeedback(null)}
-              fileInputRef={ctrl.fileInputRef}
-              newName={ctrl.newName}
-              newEmail={ctrl.newEmail}
-              currentPassword={ctrl.currentPassword}
-              setCurrentPassword={ctrl.setCurrentPassword}
-              newPassword={ctrl.newPassword}
+              uploadingAvatar={
+                ctrl.avatar?.uploadingAvatar ?? ctrl.uploadingAvatar
+              }
+              avatarFeedback={ctrl.avatar?.avatarFeedback ?? ctrl.avatarFeedback}
+              clearAvatarFeedback={() =>
+                (ctrl.avatar?.setAvatarFeedback ?? ctrl.setAvatarFeedback)?.(
+                  null
+                )
+              }
+              fileInputRef={ctrl.avatar?.fileInputRef ?? ctrl.fileInputRef}
+              newName={activeSettings.newName}
+              newEmail={activeSettings.newEmail}
+              currentPassword={activeSettings.currentPassword}
+              setCurrentPassword={activeSettings.setCurrentPassword}
+              newPassword={activeSettings.newPassword}
               currentSlug={ctrl.currentSlug}
-              newSlug={ctrl.newSlug}
-              setNewSlug={ctrl.setNewSlug}
+              newSlug={activeSettings.newSlug}
+              setNewSlug={activeSettings.setNewSlug}
               payoutMethod={ctrl.payoutMethod}
               setPayoutMethod={ctrl.setPayoutMethod}
               currentPayoutDetails={ctrl.currentPayoutDetails}
-              newPayoutNumber={ctrl.newPayoutNumber}
-              setNewPayoutNumber={ctrl.setNewPayoutNumber}
-              setNewName={ctrl.setNewName}
-              setNewEmail={ctrl.setNewEmail}
-              setNewPassword={ctrl.setNewPassword}
+              newPayoutNumber={activeSettings.newPayoutNumber}
+              setNewPayoutNumber={activeSettings.setNewPayoutNumber}
+              setNewName={activeSettings.setNewName}
+              setNewEmail={activeSettings.setNewEmail}
+              setNewPassword={activeSettings.setNewPassword}
               getInitials={getInitials}
-              handleDeleteAvatar={ctrl.handleDeleteAvatar}
-              handleUpdate={ctrl.handleUpdate}
-              handleSignOut={ctrl.handleSignOut}
-              setShowConfirm={ctrl.setShowConfirm}
-              onChangeView={ctrl.changeView}
-              settingsFeedback={ctrl.settingsFeedback}
-              clearSettingsFeedback={() => ctrl.setSettingsFeedback(null)}
-              fieldErrors={ctrl.fieldErrors}
+              handleDeleteAvatar={
+                ctrl.avatar?.handleDeleteAvatar ?? ctrl.handleDeleteAvatar
+              }
+              handleUpdate={activeSettings.handleUpdate}
+              handleSignOut={activeSettings.handleSignOut}
+              setShowConfirm={activeSettings.setShowConfirm}
+              onChangeView={setView}
+              settingsFeedback={activeSettings.settingsFeedback}
+              clearSettingsFeedback={() =>
+                activeSettings.setSettingsFeedback(null)
+              }
+              fieldErrors={activeSettings.fieldErrors}
               clearFieldError={(field) =>
-                ctrl.setFieldErrors((previous) => ({
+                activeSettings.setFieldErrors((previous: any) => ({
                   ...previous,
                   [field]: undefined,
                 }))
@@ -147,23 +171,25 @@ export default function ProfilePage() {
           ) : (
             <CustomerSettings
               profile={ctrl.profile}
-              newName={ctrl.newName}
-              newEmail={ctrl.newEmail}
-              currentPassword={ctrl.currentPassword}
-              setCurrentPassword={ctrl.setCurrentPassword}
-              newPassword={ctrl.newPassword}
-              setNewName={ctrl.setNewName}
-              setNewEmail={ctrl.setNewEmail}
-              setNewPassword={ctrl.setNewPassword}
-              handleUpdate={ctrl.handleUpdate}
-              handleSignOut={ctrl.handleSignOut}
-              setShowConfirm={ctrl.setShowConfirm}
-              onChangeView={ctrl.changeView}
-              settingsFeedback={ctrl.settingsFeedback}
-              clearSettingsFeedback={() => ctrl.setSettingsFeedback(null)}
-              fieldErrors={ctrl.fieldErrors}
+              newName={activeSettings.newName}
+              newEmail={activeSettings.newEmail}
+              currentPassword={activeSettings.currentPassword}
+              setCurrentPassword={activeSettings.setCurrentPassword}
+              newPassword={activeSettings.newPassword}
+              setNewName={activeSettings.setNewName}
+              setNewEmail={activeSettings.setNewEmail}
+              setNewPassword={activeSettings.setNewPassword}
+              handleUpdate={activeSettings.handleUpdate}
+              handleSignOut={activeSettings.handleSignOut}
+              setShowConfirm={activeSettings.setShowConfirm}
+              onChangeView={setView}
+              settingsFeedback={activeSettings.settingsFeedback}
+              clearSettingsFeedback={() =>
+                activeSettings.setSettingsFeedback(null)
+              }
+              fieldErrors={activeSettings.fieldErrors}
               clearFieldError={(field) =>
-                ctrl.setFieldErrors((previous) => ({
+                activeSettings.setFieldErrors((previous: any) => ({
                   ...previous,
                   [field]: undefined,
                 }))
@@ -180,13 +206,13 @@ export default function ProfilePage() {
               isAmbassadorActive={ctrl.isAmbassadorActive}
               togglePortalMode={ctrl.togglePortalMode}
               getInitials={getInitials}
-              onChangeView={ctrl.changeView}
-              onOpenProfileDetails={() => ctrl.setIsDetailsSheetOpen(true)}
-              onOpenNotifications={() => ctrl.changeView('notifications')}
-              onOpenCommunication={() => ctrl.changeView('communication')}
+              onChangeView={setView}
+              onOpenProfileDetails={() => setIsDetailsSheetOpen(true)}
+              onOpenNotifications={() => setView('notifications')}
+              onOpenCommunication={() => setView('communication')}
               unreadMessagesCount={ctrl.unreadMessagesCount}
               unreadNotifCount={ctrl.unreadNotifCount}
-              hasUnreadNotif={ctrl.unreadNotifCount > 0}
+              hasUnreadNotif={(ctrl.unreadNotifCount ?? 0) > 0}
               loading={ctrl.loading}
             />
 
