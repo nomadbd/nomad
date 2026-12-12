@@ -10,6 +10,21 @@ import { useCustomerSettings } from '@/components/profile/customer/useCustomerSe
 import { useAmbassadorSettings } from '@/components/profile/ambassador/useAmbassadorSettings';
 import { useAvatar } from '@/components/profile/ambassador/useAvatar';
 
+const VALID_VIEWS: ActiveView[] = [
+  'profile',
+  'settings',
+  'notifications',
+  'communication',
+];
+
+function getInitialView(): ActiveView {
+  const savedView = localStorage.getItem('currentView') as ActiveView | null;
+  if (savedView && VALID_VIEWS.includes(savedView)) {
+    return savedView;
+  }
+  return 'profile';
+}
+
 export function useProfileController() {
   const [profile, setProfile] = useState<any>(null);
   const [ambassadorData, setAmbassadorData] = useState<any>(null);
@@ -21,20 +36,17 @@ export function useProfileController() {
     return saved === 'ambassador' ? 'ambassador' : 'customer';
   });
 
-  const [activeView, setActiveView] = useState<ActiveView>(() => {
-    const savedView = localStorage.getItem('currentView');
-    return savedView === 'settings' ? 'settings' : 'profile';
-  });
+  const [activeView, setActiveView] = useState<ActiveView>(getInitialView);
 
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [currentSlug, setCurrentSlug] = useState('');
   const [payoutMethod, setPayoutMethod] = useState('bKash');
   const [currentPayoutDetails, setCurrentPayoutDetails] = useState('');
 
-  const handleSetActiveView = (view: ActiveView) => {
+  const handleSetActiveView = useCallback((view: ActiveView) => {
     setActiveView(view);
     localStorage.setItem('currentView', view);
-  };
+  }, []);
 
   const fetchUserData = useCallback(async () => {
     try {
