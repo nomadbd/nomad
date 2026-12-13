@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/supabaseClient';
 import {
   ActiveView,
@@ -7,8 +7,8 @@ import {
   parsePayoutMethod,
 } from '@/components/profile/profileTypes';
 import { useCustomerSettings } from '@/components/profile/customer/useCustomerSettings';
-import { useAmbassadorSettings } from '@/components/profile/ambassador/useAmbassadorSettings';
-import { useAvatar } from '@/components/profile/ambassador/useAvatar';
+import { usePartnerSettings } from '@/components/profile/partners/usePartnerSettings';
+import { useAvatar } from '@/components/profile/partners/useAvatar';
 
 const VALID_VIEWS: ActiveView[] = [
   'profile',
@@ -27,13 +27,13 @@ function getInitialView(): ActiveView {
 
 export function useProfileController() {
   const [profile, setProfile] = useState<any>(null);
-  const [ambassadorData, setAmbassadorData] = useState<any>(null);
+  const [partnerData, setPartnerData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
-  const [isAmbassador, setIsAmbassador] = useState(false);
-  const [portalMode, setPortalMode] = useState<PortalMode>(() => {
+  const [isPartner, setIsPartner] = useState(false);
+  const [partnerMode, setPartnerMode] = useState<PortalMode>(() => {
     const saved = localStorage.getItem('portalMode');
-    return saved === 'ambassador' ? 'ambassador' : 'customer';
+    return saved === 'partner' || saved === 'ambassador' ? 'partner' : 'customer';
   });
 
   const [activeView, setActiveView] = useState<ActiveView>(getInitialView);
@@ -97,25 +97,25 @@ export function useProfileController() {
         setAvatarUrl(profileData.avatar_url || null);
       }
 
-      const { data: ambData } = await supabase
-        .from('ambassador')
+      const { data: pData } = await supabase
+        .from('affiliate_partners')
         .select('*')
         .eq('user_id', user.id)
         .maybeSingle();
 
-      if (ambData && ambData.status === 'active') {
-        setIsAmbassador(true);
-        setAmbassadorData(ambData);
-        setCurrentSlug(ambData.assigned_slug || '');
+      if (pData && pData.status === 'active') {
+        setIsPartner(true);
+        setPartnerData(pData);
+        setCurrentSlug(pData.assigned_slug || '');
 
-        if (ambData.payout_details) {
-          setCurrentPayoutDetails(ambData.payout_details);
-          setPayoutMethod(parsePayoutMethod(ambData.payout_details));
+        if (pData.payout_details) {
+          setCurrentPayoutDetails(pData.payout_details);
+          setPayoutMethod(parsePayoutMethod(pData.payout_details));
         }
       } else {
-        setIsAmbassador(false);
-        setAmbassadorData(null);
-        setPortalMode('customer');
+        setIsPartner(false);
+        setPartnerData(null);
+        setPartnerMode('customer');
         localStorage.setItem('portalMode', 'customer');
       }
     } catch (err) {
@@ -144,9 +144,9 @@ export function useProfileController() {
     fetchUserData,
   });
 
-  const ambassadorSettings = useAmbassadorSettings({
+  const partnerSettings = usePartnerSettings({
     profile,
-    isAmbassador,
+    isPartner,
     currentSlug,
     payoutMethod,
     resetFormFields: () => {
@@ -155,31 +155,35 @@ export function useProfileController() {
     fetchUserData,
   });
 
-  const isAmbassadorActive = isAmbassador && portalMode === 'ambassador';
+  const isPartnerActive = isPartner && partnerMode === 'partner';
 
   const togglePortalMode = () => {
-    if (!isAmbassador) return;
+    if (!isPartner) return;
 
     const nextMode: PortalMode =
-      portalMode === 'customer' ? 'ambassador' : 'customer';
+      partnerMode === 'customer' ? 'partner' : 'customer';
 
-    setPortalMode(nextMode);
+    setPartnerMode(nextMode);
     localStorage.setItem('portalMode', nextMode);
 
     customerSettings.setSettingsFeedback(null);
     customerSettings.setFieldErrors({});
-    ambassadorSettings.setSettingsFeedback(null);
-    ambassadorSettings.setFieldErrors({});
+    partnerSettings.setSettingsFeedback(null);
+    partnerSettings.setFieldErrors({});
     avatar.setAvatarFeedback(null);
   };
 
   return {
     profile,
-    ambassadorData,
+    partnerData,
+    ambassadorData: partnerData,
     loading,
-    isAmbassador,
-    isAmbassadorActive,
-    portalMode,
+    isPartner,
+    isPartnerActive,
+    isAmbassador: isPartner,
+    isAmbassadorActive: isPartnerActive,
+    partnerMode,
+    portalMode: partnerMode,
     togglePortalMode,
     activeView,
     handleSetActiveView,
@@ -191,6 +195,7 @@ export function useProfileController() {
     getInitials,
     avatar,
     customerSettings,
-    ambassadorSettings,
+    partnerSettings,
+    ambassadorSettings: partnerSettings,
   };
 }
