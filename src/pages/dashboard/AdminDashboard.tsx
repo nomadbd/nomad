@@ -33,7 +33,7 @@ export type TabType =
   | 'messages'
   | 'notifications'
   | 'customers'
-  | 'ambassadors'
+  | 'partners'
   | 'staff'
   | 'reminders'
   | 'history'
@@ -96,7 +96,7 @@ export const AdminDashboard: React.FC = () => {
     const tab = params.get('tab') as TabType;
     const validTabs: TabType[] = [
       'overview', 'orders', 'products', 'banners', 'logistics', 'messages',
-      'notifications', 'customers', 'ambassadors', 'staff', 'reminders', 'history', 'footer'
+      'notifications', 'customers', 'partners', 'staff', 'reminders', 'history', 'footer'
     ];
     return validTabs.includes(tab) ? tab : 'overview';
   };
@@ -420,7 +420,7 @@ export const AdminDashboard: React.FC = () => {
               dateFormat="DD/MM/YYYY"
             />
           )}
-          {activeTab === 'ambassadors' && (
+          {activeTab === 'partners' && (
             <>
               <PartnerList
                 key="partners-list"
@@ -432,7 +432,7 @@ export const AdminDashboard: React.FC = () => {
                     id: partnerId,
                     userName: '',
                     userEmail: partnerEmail,
-                    role: 'AMBASSADOR',
+                    role: 'PARTNER',
                   });
                 }}
               />
