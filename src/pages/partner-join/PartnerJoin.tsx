@@ -376,7 +376,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
         }
 
         if (authData.user && authData.session) {
-          const { data: rpcRes, error: rpcErr } = await supabase.rpc('complete_ambassador_registration', {
+          const { data: rpcRes, error: rpcErr } = await supabase.rpc('complete_partner_registration', {
             invite_token: inviteData.token,
             new_user_id: authData.user.id,
             user_email: userEmail,
@@ -399,7 +399,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
           throw new Error('INVALID EMAIL OR PASSWORD');
         }
 
-        const { data: rpcRes, error: rpcErr } = await supabase.rpc('complete_ambassador_registration', {
+        const { data: rpcRes, error: rpcErr } = await supabase.rpc('complete_partner_registration', {
           invite_token: inviteData.token,
           new_user_id: authData.user.id,
           user_email: authData.user.email || userEmail,
@@ -425,7 +425,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
 
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('request_ambassador_invite_reissue', {
+      const { data, error } = await supabase.rpc('request_partner_invite_reissue', {
         invite_token: inviteData.token,
         user_message: reissueMsg,
       });
@@ -453,10 +453,10 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
 
     try {
       const newMessagePayload = {
-        channel_type: 'ambassador',
+        channel_type: 'partner',
         channel_id: targetChannelId,
         sender_email: activeEmail || null,
-        sender_role: 'ambassador',
+        sender_role: 'partner',
         message: currentText,
       };
 
@@ -473,7 +473,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
 
         const userMsg = (data && data.length > 0)
           ? data[0]
-          : { id: 'user-' + Date.now(), sender_role: 'ambassador', message: currentText };
+          : { id: 'user-' + Date.now(), sender_role: 'partner', message: currentText };
 
         setMessages((prev) => {
           const exists = prev.some((m) => m.id === userMsg.id);
