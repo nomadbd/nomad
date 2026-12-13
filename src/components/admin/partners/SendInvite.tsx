@@ -1,15 +1,24 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { supabase } from '@/supabaseClient';
 import { SendIcon, CloseIcon } from '@/components/icons';
+import { InvitePrefillPayload } from './PartnerApplicationsInbox';
 import styles from './SendInvite.module.css';
 
 interface SendInviteProps {
   isOpen?: boolean;
+  prefillData?: InvitePrefillPayload | null;
   onClose?: () => void;
+  onInviteSent?: () => void;
   onInviteSuccess?: () => void;
 }
 
-const SendInvite: React.FC<SendInviteProps> = ({ isOpen = true, onClose, onInviteSuccess }) => {
+const SendInvite: React.FC<SendInviteProps> = ({
+  isOpen = true,
+  prefillData,
+  onClose,
+  onInviteSent,
+  onInviteSuccess,
+}) => {
   const [recipientName, setRecipientName] = useState('');
   const [validityDays, setValidityDays] = useState<number | string>('');
   const [commissionRate, setCommissionRate] = useState<number | string>('');
@@ -20,6 +29,28 @@ const SendInvite: React.FC<SendInviteProps> = ({ isOpen = true, onClose, onInvit
   const [loadingAction, setLoadingAction] = useState<'email' | 'whatsapp' | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activeConflict, setActiveConflict] = useState<{ type: 'email' | 'whatsapp'; message: string } | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    setErrorMessage(null);
+    setActiveConflict(null);
+
+    if (prefillData) {
+      setRecipientName(prefillData.recipientName || '');
+      setEmail(prefillData.email || '');
+      setPhone(prefillData.phone || '');
+    } else {
+      setRecipientName('');
+      setEmail('');
+      setPhone('');
+    }
+  }, [isOpen, prefillData]);
+
+  const notifyInviteDone = () => {
+    if (onInviteSent) onInviteSent();
+    if (onInviteSuccess) onInviteSuccess();
+  };
 
   const executeInviteSend = async (actionType: 'email' | 'whatsapp', forceSend: boolean = false) => {
     if (!recipientName.trim()) {
@@ -39,7 +70,8 @@ const SendInvite: React.FC<SendInviteProps> = ({ isOpen = true, onClose, onInvit
     }
 
     const name = recipientName.trim();
-    const token = name.toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const rawSlug = prefillData?.preferredSlug?.trim() || name;
+    const token = rawSlug.toLowerCase().replace(/[^a-z0-9]+/g, '');
 
     if (!token) {
       throw new Error('PLEASE ENTER A VALID NAME');
@@ -56,7 +88,7 @@ const SendInvite: React.FC<SendInviteProps> = ({ isOpen = true, onClose, onInvit
         .eq('email', trimmedEmail)
         .maybeSingle();
 
-      if (existingProfile && existingProfile.role === 'PARTNER') {
+      if (existingProfile && String(existingProfile.role || '').toUpperCase() === 'PARTNER') {
         throw new Error('THIS EMAIL IS ALREADY AN ACTIVE PARTNER!');
       }
     }
@@ -65,7 +97,7 @@ const SendInvite: React.FC<SendInviteProps> = ({ isOpen = true, onClose, onInvit
 
     if (!forceSend) {
       const { data: existingRecord } = await supabase
-        .from('ambassador')
+        .from('affiliate_partners')
         .select('expires_at, is_active')
         .eq('token', token)
         .maybeSingle();
@@ -75,7 +107,7 @@ const SendInvite: React.FC<SendInviteProps> = ({ isOpen = true, onClose, onInvit
         if (isStillActive) {
           setActiveConflict({
             type: actionType,
-            message: `AN ACTIVE INVITE ALREADY EXISTS FOR "${name.toUpperCase()}". OVERWRITE?`
+            message: `AN ACTIVE INVITE ALREADY EXISTS FOR "${name.toUpperCase()}". OVERWRITE?`,
           });
           return null;
         }
@@ -86,7 +118,7 @@ const SendInvite: React.FC<SendInviteProps> = ({ isOpen = true, onClose, onInvit
     expiresAt.setDate(expiresAt.getDate() + days);
 
     const { error } = await supabase
-      .from('ambassador')
+      .from('affiliate_partners')
       .upsert(
         {
           display_name: name,
@@ -136,7 +168,7 @@ const SendInvite: React.FC<SendInviteProps> = ({ isOpen = true, onClose, onInvit
 
       window.location.href = `mailto:${targetIdentifier}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
 
-      if (onInviteSuccess) onInviteSuccess();
+      notifyInviteDone();
       if (onClose) onClose();
     } catch (err: any) {
       console.error('Email Invite Error:', err);
@@ -167,7 +199,7 @@ const SendInvite: React.FC<SendInviteProps> = ({ isOpen = true, onClose, onInvit
 
       window.open(`https://wa.me/${formattedPhone}?text=${encodeURIComponent(message)}`, '_blank');
 
-      if (onInviteSuccess) onInviteSuccess();
+      notifyInviteDone();
       if (onClose) onClose();
     } catch (err: any) {
       console.error('WhatsApp Invite Error:', err);
