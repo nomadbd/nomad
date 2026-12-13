@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
 import ImageCropModal from '@/components/ui/ImageCropModal';
+import ProfileHeader from '@/components/profile/ProfileHeader';
 import CustomerSettings from '@/components/profile/customer/CustomerSettings';
 import CustomerProfileSheet from '@/components/profile/customer/CustomerProfileSheet';
 import DeleteAccountModal from '@/components/profile/customer/DeleteAccountModal';
+import OrderHistory from '@/components/profile/customer/OrderHistory';
+import NotificationsView from '@/components/profile/NotificationsView';
+import CommunicationView from '@/components/profile/CommunicationView';
 import PartnerSection from '@/components/profile/partners/PartnerSection';
-import PartnerSettings from '@/components/profile/partners/PartnerSettings';
+import AffiliatePartnerSettings from '@/components/profile/partners/AffiliatePartnerSettings';
 import PartnerProfileSheet from '@/components/profile/partners/PartnerProfileSheet';
 import { getInitials } from '@/components/profile/profileTypes';
 import { useProfileController } from '@/components/profile/useProfileController';
