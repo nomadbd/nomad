@@ -27,7 +27,6 @@ import ProductList from './components/products/ProductList';
 import CartOverlay from './components/cart/CartOverlay';
 import AuthOverlay from './components/auth/AuthOverlay';
 import AuthForm from './components/auth/AuthForm';
-import ErrorBoundary from '@/components/ui/ErrorBoundary';
 
 const AmbassadorJoin = lazy(
   () => import('./components/ambassador/join/AmbassadorJoin')
@@ -405,9 +404,7 @@ const AppContent: React.FC<AppContentProps> = ({
                     isStaff ? (
                       <Navigate to="/admin" replace />
                     ) : (
-                      <ErrorBoundary>
-                        <ProfilePage />
-                      </ErrorBoundary>
+                      <ProfilePage />
                     )
                   ) : (
                     <Navigate to="/" replace />
@@ -560,23 +557,21 @@ const App: React.FC = () => {
     <LoadingProvider>
       <CartProvider>
         <Router>
-          <ErrorBoundary>
-            <AppContent
-              session={session}
-              isStaff={isStaff}
-              sessionLoading={loading}
-              isSearchOpen={isSearchOpen}
-              setIsSearchOpen={setIsSearchOpen}
-              searchQuery={searchQuery}
-              setSearchQuery={setSearchQuery}
-              isAuthOpen={isAuthOpen}
-              setIsAuthOpen={setIsAuthOpen}
-              isCheckingOut={isCheckingOut}
-              setIsCheckingOut={setIsCheckingOut}
-              categories={categories}
-              categoriesLoaded={categoriesLoaded}
-            />
-          </ErrorBoundary>
+          <AppContent
+            session={session}
+            isStaff={isStaff}
+            sessionLoading={loading}
+            isSearchOpen={isSearchOpen}
+            setIsSearchOpen={setIsSearchOpen}
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            isAuthOpen={isAuthOpen}
+            setIsAuthOpen={setIsAuthOpen}
+            isCheckingOut={isCheckingOut}
+            setIsCheckingOut={setIsCheckingOut}
+            categories={categories}
+            categoriesLoaded={categoriesLoaded}
+          />
 
           <CartOverlay
             session={session}
