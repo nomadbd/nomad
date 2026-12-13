@@ -3,12 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/supabaseClient';
 import ProductManager from './ProductManager';
 import PayoutManager from './PayoutManager';
-import PartnerCard from './PartnerCard';
-import PartnerBottomSheet from './PartnerBottomSheet';
+import { PartnerCard, PartnerProfile } from './PartnerCard';
+import { PartnerBottomSheet } from './PartnerBottomSheet';
 import { PartnerTabs } from './PartnerTabs';
-import PartnerFilterBar from './PartnerFilterBar';
-import PartnerSalesSheet from './PartnerSalesSheet';
-import { PartnerProfile } from './PartnerProfile';
+import { PartnerFilterBar } from './PartnerFilterBar';
+import { PartnerSalesSheet } from './PartnerSalesSheet';
 
 interface PartnerListProps {
   searchQuery?: string;
@@ -16,7 +15,7 @@ interface PartnerListProps {
   onOpenChat?: (partnerId: string, partnerEmail: string) => void;
 }
 
-export default function PartnerList({
+export function PartnerList({
   searchQuery = '',
   isFilterOpen = true,
   onOpenChat,
