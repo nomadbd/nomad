@@ -5,7 +5,7 @@ import ProductManager from './ProductManager';
 import PayoutManager from './PayoutManager';
 import PartnerCard from './PartnerCard';
 import PartnerBottomSheet from './PartnerBottomSheet';
-import PartnerTabs from './PartnerTabs';
+import { PartnerTabs } from './PartnerTabs';
 import PartnerFilterBar from './PartnerFilterBar';
 import PartnerSalesSheet from './PartnerSalesSheet';
 import { PartnerProfile } from './PartnerProfile';
