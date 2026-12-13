@@ -1,24 +1,24 @@
-import AmbassadorDashboard from '@/components/ambassador/dashboard/AmbassadorDashboard';
-import { useAmbassador } from '@/components/ambassador/dashboard/useAmbassador';
+import PartnerDashboard from '@/components/partners/PartnerDashboard';
+import { usePartner } from '@/components/partners/usePartner';
 
-interface AmbassadorSectionProps {
-  ambassadorData: any;
+interface PartnerSectionProps {
+  partnerData: any;
   profile: any;
 }
 
-export default function AmbassadorSection({
-  ambassadorData,
+export default function PartnerSection({
+  partnerData,
   profile,
-}: AmbassadorSectionProps) {
-  const ambassadorState = useAmbassador(ambassadorData);
+}: PartnerSectionProps) {
+  const partnerState = usePartner(partnerData);
 
   return (
     <div style={{ marginTop: '10px' }}>
-      <AmbassadorDashboard
-        ambassadorData={ambassadorData}
+      <PartnerDashboard
+        partnerData={partnerData}
         profile={profile}
         isOwner
-        ambassadorState={ambassadorState}
+        partnerState={partnerState}
       />
     </div>
   );
