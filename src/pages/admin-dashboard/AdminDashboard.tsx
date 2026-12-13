@@ -15,7 +15,7 @@ import AdminMessages from '../../components/admin/messages/AdminMessages';
 import AdminNotifications from '../../components/admin/notifications/AdminNotifications';
 import AdminReminders from '../../components/admin/reminders/AdminReminders';
 import SendInvite from '../../components/admin/partners/SendInvite';
-import PartnerList from '../../components/admin/partners/PartnerList';
+import { PartnerList } from '@/components/admin/partners/PartnerList';
 import AdminActivityLog from '../../components/admin/history/AdminActivityLog';
 import AdminFooter from '../../components/admin/footer/AdminFooter';
 
