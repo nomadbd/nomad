@@ -27,6 +27,7 @@ import ProductList from './components/products/ProductList';
 import CartOverlay from './components/cart/CartOverlay';
 import AuthOverlay from './components/auth/AuthOverlay';
 import AuthForm from './components/auth/AuthForm';
+import ScreenDebugOverlay from '@/components/ui/ScreenDebugOverlay';
 
 const AmbassadorJoin = lazy(
   () => import('./components/ambassador/join/AmbassadorJoin')
@@ -583,6 +584,8 @@ const App: React.FC = () => {
             isOpen={isAuthOpen}
             onClose={() => setIsAuthOpen(false)}
           />
+
+          <ScreenDebugOverlay />
         </Router>
       </CartProvider>
     </LoadingProvider>
