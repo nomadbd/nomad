@@ -1,4 +1,4 @@
-import AmbassadorDashboard from '@/components/ambassador/dashboard/AmbassadorDashboard';
+import AmbassadorDashboard from './PartnerDashboard';
 import { useAmbassador } from '@/components/ambassador/dashboard/useAmbassador';
 
 interface PartnerSectionProps {
