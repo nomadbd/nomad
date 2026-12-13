@@ -51,8 +51,11 @@ export function PartnerList({
           status,
           avatar_url,
           created_at,
-          ambassador (
+          affiliate_partners!affiliate_partners_user_id_fkey (
             id,
+            user_id,
+            display_name,
+            email,
             assigned_slug,
             total_sales,
             total_earned,
@@ -61,39 +64,42 @@ export function PartnerList({
             unpaid_balance,
             pending_balance,
             is_active,
-            ambassador_products (
-              id,
-              is_visible
+            status,
+            created_at,
+            affiliate_partner_products (
+              id
             )
           )
         `)
-        .ilike('role', 'ambassador')
+        .in('role', ['partner', 'ambassador'])
         .order('created_at', { ascending: false });
 
       if (error) throw error;
 
       if (data) {
         const formattedData: PartnerProfile[] = data.map((item: any) => {
-          const ambData = Array.isArray(item.ambassador) ? item.ambassador[0] : item.ambassador;
-          const productsList = ambData?.ambassador_products || [];
+          const partnerRow = Array.isArray(item.affiliate_partners)
+            ? item.affiliate_partners[0]
+            : item.affiliate_partners;
+          const productsList = partnerRow?.affiliate_partner_products || [];
 
           return {
             id: item.id,
-            partner_id: ambData?.id || item.id,
-            ambassador_id: ambData?.id || item.id,
-            name: item.name || 'Unnamed Partner',
-            email: item.email || 'No Email',
-            status: ambData?.is_active ? 'ACTIVE' : 'INACTIVE',
-            is_active: ambData?.is_active ?? true,
+            partner_id: partnerRow?.id || item.id,
+            ambassador_id: partnerRow?.id || item.id,
+            name: partnerRow?.display_name || item.name || 'Unnamed Partner',
+            email: partnerRow?.email || item.email || 'No Email',
+            status: partnerRow?.is_active ? 'ACTIVE' : 'INACTIVE',
+            is_active: partnerRow?.is_active ?? true,
             avatar_url: item.avatar_url || null,
-            assigned_slug: ambData?.assigned_slug || '',
-            created_at: item.created_at || '',
-            total_sales: ambData?.total_sales || 0,
-            total_earned: ambData?.total_earned || 0,
-            commission_rate: ambData?.commission_rate || 0,
-            discount_percent: ambData?.discount_percent || 0,
-            unpaid_balance: ambData?.unpaid_balance || 0,
-            pending_balance: ambData?.pending_balance || 0,
+            assigned_slug: partnerRow?.assigned_slug || '',
+            created_at: partnerRow?.created_at || item.created_at || '',
+            total_sales: partnerRow?.total_sales || 0,
+            total_earned: partnerRow?.total_earned || 0,
+            commission_rate: partnerRow?.commission_rate || 0,
+            discount_percent: partnerRow?.discount_percent || 0,
+            unpaid_balance: partnerRow?.unpaid_balance || 0,
+            pending_balance: partnerRow?.pending_balance || 0,
             assigned_products_count: productsList.length,
           };
         });
