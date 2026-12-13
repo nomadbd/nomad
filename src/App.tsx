@@ -17,7 +17,7 @@ import {
 import { useSession } from './hooks/useSession';
 
 import ProfilePage from './components/profile/ProfilePage';
-import AdminDashboard from './pages/admin-dasboard/AdminDashboard';
+import AdminDashboard from './pages/admin-dashboard/AdminDashboard';
 import PolicyPage from './pages/policy/PolicyPage';
 
 import Header from './components/header/Header';
