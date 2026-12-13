@@ -2,23 +2,23 @@ import { useState } from 'react';
 import { supabase } from '@/supabaseClient';
 import { FeedbackState, SettingsFieldErrors } from '@/components/profile/profileTypes';
 
-interface UseAmbassadorSettingsParams {
+interface UseAffiliatePartnerSettingsParams {
   profile: any;
-  isAmbassador: boolean;
+  isAffiliatePartner: boolean;
   currentSlug: string;
   payoutMethod: string;
   resetFormFields: () => void;
   fetchUserData: () => Promise<void>;
 }
 
-export function useAmbassadorSettings({
+export function useAffiliatePartnerSettings({
   profile,
-  isAmbassador,
+  isAffiliatePartner,
   currentSlug,
   payoutMethod,
   resetFormFields,
   fetchUserData,
-}: UseAmbassadorSettingsParams) {
+}: UseAffiliatePartnerSettingsParams) {
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -180,8 +180,8 @@ export function useAmbassadorSettings({
         otherChanges = true;
       }
 
-      if (isAmbassador && profile?.id) {
-        const updatesToAmb: any = {};
+      if (isAffiliatePartner && profile?.id) {
+        const updatesToPartner: any = {};
 
         const getFallbackSlug = (name?: string) => {
           if (!name?.trim()) {
@@ -203,7 +203,7 @@ export function useAmbassadorSettings({
 
         if (targetSlug && targetSlug !== currentSlug) {
           const { data: existing } = await supabase
-            .from('ambassador')
+            .from('affiliate_partners')
             .select('id, user_id')
             .eq('assigned_slug', targetSlug)
             .neq('user_id', profile.id)
@@ -216,26 +216,26 @@ export function useAmbassadorSettings({
             return;
           }
 
-          updatesToAmb.assigned_slug = targetSlug;
+          updatesToPartner.assigned_slug = targetSlug;
         }
 
         if (newPayoutNumber.trim()) {
-          updatesToAmb.payout_details = `${payoutMethod}: ${newPayoutNumber.trim()}`;
+          updatesToPartner.payout_details = `${payoutMethod}: ${newPayoutNumber.trim()}`;
         }
 
-        if (Object.keys(updatesToAmb).length > 0) {
-          const { data: ambassadorUpdate, error: ambassadorError } =
+        if (Object.keys(updatesToPartner).length > 0) {
+          const { data: partnerUpdate, error: partnerError } =
             await supabase
-              .from('ambassador')
-              .update(updatesToAmb)
+              .from('affiliate_partners')
+              .update(updatesToPartner)
               .eq('user_id', profile.id)
               .select();
 
-          if (ambassadorError) {
-            throw ambassadorError;
+          if (partnerError) {
+            throw partnerError;
           }
 
-          if (!ambassadorUpdate || ambassadorUpdate.length === 0) {
+          if (!partnerUpdate || partnerUpdate.length === 0) {
             setSettingsFeedback({
               type: 'error',
               text: 'Update failed. Please check database permissions.',
