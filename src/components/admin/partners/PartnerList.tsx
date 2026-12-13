@@ -71,7 +71,7 @@ export function PartnerList({
             )
           )
         `)
-        .in('role', ['partner', 'ambassador'])
+        .eq('role', 'partner')
         .order('created_at', { ascending: false });
 
       if (error) throw error;
