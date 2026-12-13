@@ -1,18 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/supabaseClient';
-import PartnerSkeleton from './PartnerSkeleton';
 import ProductManager from './ProductManager';
-import PayoutManager from '@/components/admin/partners/payouts/PayoutManager';
-
-import {
-  PartnerCard,
-  PartnerBottomSheet,
-  PartnerTabs,
-  PartnerFilterBar,
-  PartnerSalesSheet,
-  PartnerProfile,
-} from './_components';
+import PayoutManager from './PayoutManager';
+import PartnerCard from './PartnerCard';
+import PartnerBottomSheet from './PartnerBottomSheet';
+import PartnerTabs from './PartnerTabs';
+import PartnerFilterBar from './PartnerFilterBar';
+import PartnerSalesSheet from './PartnerSalesSheet';
+import { PartnerProfile } from './PartnerProfile';
 
 interface PartnerListProps {
   searchQuery?: string;
@@ -188,9 +184,7 @@ export default function PartnerList({
             <PartnerFilterBar sortOrder={sortOrder} setSortOrder={setSortOrder} />
           )}
 
-          {loading ? (
-            <PartnerSkeleton />
-          ) : errorMessage ? (
+          {loading ? null : errorMessage ? (
             <div style={{ backgroundColor: '#110505', border: '1px solid #441111', color: '#ff6b6b', padding: '12px', borderRadius: '6px', fontSize: '11px', fontFamily: 'monospace' }}>
               ERROR: {errorMessage}
             </div>
