@@ -19,7 +19,7 @@ export const ExpiredNotice: React.FC<ExpiredNoticeProps> = ({
 }) => {
   return (
     <div style={containerStyle}>
-      <div 
+      <div
         style={{
           width: '100%',
           maxWidth: '420px',
