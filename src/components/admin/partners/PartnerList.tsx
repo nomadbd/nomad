@@ -8,12 +8,19 @@ import { PartnerBottomSheet } from './PartnerBottomSheet';
 import { PartnerTabs } from './PartnerTabs';
 import { PartnerFilterBar } from './PartnerFilterBar';
 import { PartnerSalesSheet } from './PartnerSalesSheet';
+import {
+  PartnerApplicationsInbox,
+  InvitePrefillPayload,
+} from './PartnerApplicationsInbox';
 
 interface PartnerListProps {
   searchQuery?: string;
   isFilterOpen?: boolean;
   isApplicationsOpen?: boolean;
   onCloseApplications?: () => void;
+  onStartInvite?: (payload: InvitePrefillPayload) => void;
+  lastInvitedApplicationId?: string | null;
+  onInviteHandled?: () => void;
   onOpenChat?: (partnerId: string, partnerEmail: string) => void;
 }
 
@@ -22,6 +29,9 @@ export function PartnerList({
   isFilterOpen = true,
   isApplicationsOpen = false,
   onCloseApplications,
+  onStartInvite,
+  lastInvitedApplicationId,
+  onInviteHandled,
   onOpenChat,
 }: PartnerListProps) {
   const navigate = useNavigate();
@@ -31,7 +41,7 @@ export function PartnerList({
   const [pendingPayoutCount, setPendingPayoutCount] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [actionLoading] = useState<string | null>(null);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
 
   const [bottomSheetPartner, setBottomSheetPartner] = useState<PartnerProfile | null>(null);
@@ -186,38 +196,17 @@ export function PartnerList({
       />
 
       {isApplicationsOpen && (
-        <div
-          style={{
-            backgroundColor: '#09090b',
-            border: '1px solid #27272a',
-            borderRadius: '8px',
-            padding: '14px 16px',
-            marginBottom: '12px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            fontSize: '11px',
+        <PartnerApplicationsInbox
+          searchQuery={searchQuery}
+          onClose={onCloseApplications}
+          lastInvitedApplicationId={lastInvitedApplicationId}
+          onInviteHandled={onInviteHandled}
+          onStartInvite={(payload) => {
+            if (onStartInvite) {
+              onStartInvite(payload);
+            }
           }}
-        >
-          <span>PARTNER APPLICATIONS INBOX</span>
-          {onCloseApplications && (
-            <button
-              type="button"
-              onClick={onCloseApplications}
-              style={{
-                background: 'transparent',
-                border: '1px solid #27272a',
-                color: '#ffffff',
-                padding: '4px 10px',
-                borderRadius: '4px',
-                fontSize: '10px',
-                cursor: 'pointer',
-              }}
-            >
-              CLOSE
-            </button>
-          )}
-        </div>
+        />
       )}
 
       {activeSubTab === 'PAYOUTS' ? (
