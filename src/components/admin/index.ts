@@ -8,3 +8,4 @@ export { default as AdminProducts } from './products/AdminProducts';
 export { default as AdminStaff } from './staff/AdminStaff';
 export { default as BannerManager } from './banners/BannerManager';
 export { default as StaffProfile } from './staff/StaffProfile';
+export * from './partners';
