@@ -6,7 +6,7 @@ import {
 } from '@/utils/pushManager';
 import { isReservedSlug } from '@/reservedSlugs';
 
-interface AmbassadorSettingsProps {
+interface AffiliatePartnerSettingsProps {
   profile: any;
   avatarUrl: string | null;
   uploadingAvatar: boolean;
@@ -100,7 +100,7 @@ const LoadingDots = ({
   </span>
 );
 
-export default function AmbassadorSettings({
+export default function AffiliatePartnerSettings({
   profile,
   avatarUrl,
   uploadingAvatar,
@@ -133,7 +133,7 @@ export default function AmbassadorSettings({
   fieldErrors = {},
   clearFieldError,
   loading = false,
-}: AmbassadorSettingsProps) {
+}: AffiliatePartnerSettingsProps) {
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushLoading, setPushLoading] = useState(true);
   const [pushStatus, setPushStatus] = useState<{
