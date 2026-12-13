@@ -1,15 +1,11 @@
-import { useState } from 'react';
-import OrderHistory from '@/components/orders/OrderHistory';
-import ProfileHeader from '@/components/profile/ProfileHeader';
-import NotificationsView from '@/components/profile/NotificationsView';
-import CommunicationView from '@/components/profile/CommunicationView';
+import React, { useState } from 'react';
 import ImageCropModal from '@/components/ui/ImageCropModal';
 import CustomerSettings from '@/components/profile/customer/CustomerSettings';
 import CustomerProfileSheet from '@/components/profile/customer/CustomerProfileSheet';
 import DeleteAccountModal from '@/components/profile/customer/DeleteAccountModal';
-import AmbassadorSection from '@/components/profile/ambassador/AmbassadorSection';
-import AmbassadorSettings from '@/components/profile/ambassador/AmbassadorSettings';
-import AmbassadorProfileSheet from '@/components/profile/ambassador/AmbassadorProfileSheet';
+import PartnerSection from '@/components/profile/partners/PartnerSection';
+import AffiliatePartnerSettings from '@/components/profile/partners/AffiliatePartnerSettings';
+import PartnerProfileSheet from '@/components/profile/partners/PartnerProfileSheet';
 import { getInitials } from '@/components/profile/profileTypes';
 import { useProfileController } from '@/components/profile/useProfileController';
 
@@ -19,8 +15,12 @@ export default function ProfilePage() {
 
   const currentView = ctrl.activeView ?? ctrl.view ?? 'profile';
   const setView = ctrl.handleSetActiveView ?? ctrl.changeView ?? (() => {});
-  const activeSettings = ctrl.isAmbassadorActive
-    ? ctrl.ambassadorSettings ?? ctrl
+  const isPartnerActive = ctrl.isPartnerActive ?? ctrl.isAmbassadorActive;
+  const isPartner = ctrl.isPartner ?? ctrl.isAmbassador;
+  const partnerMode = ctrl.partnerMode ?? ctrl.portalMode;
+  const partnerData = ctrl.partnerData ?? ctrl.ambassadorData;
+  const activeSettings = isPartnerActive
+    ? ctrl.partnerSettings ?? ctrl.ambassadorSettings ?? ctrl
     : ctrl.customerSettings ?? ctrl;
 
   return (
@@ -70,7 +70,8 @@ export default function ProfilePage() {
         selectedImageSrc={
           ctrl.avatar?.selectedImageSrc ?? ctrl.selectedImageSrc
         }
-        isAmbassadorActive={ctrl.isAmbassadorActive}
+        isPartnerActive={isPartnerActive}
+        isAmbassadorActive={isPartnerActive}
         onClose={() =>
           (ctrl.avatar?.setCropModalOpen ?? ctrl.setCropModalOpen)?.(false)
         }
@@ -79,12 +80,13 @@ export default function ProfilePage() {
         }
       />
 
-      {ctrl.isAmbassadorActive ? (
-        <AmbassadorProfileSheet
+      {isPartnerActive ? (
+        <PartnerProfileSheet
           isOpen={isDetailsSheetOpen}
           onClose={() => setIsDetailsSheetOpen(false)}
           profile={ctrl.profile}
-          ambassadorData={ctrl.ambassadorData}
+          partnerData={partnerData}
+          ambassadorData={partnerData}
           avatarUrl={ctrl.avatarUrl}
           getInitials={getInitials}
         />
@@ -117,8 +119,8 @@ export default function ProfilePage() {
             }}
           />
         ) : currentView === 'settings' ? (
-          ctrl.isAmbassadorActive ? (
-            <AmbassadorSettings
+          isPartnerActive ? (
+            <AffiliatePartnerSettings
               profile={ctrl.profile}
               avatarUrl={ctrl.avatarUrl}
               uploadingAvatar={
@@ -202,8 +204,10 @@ export default function ProfilePage() {
             <ProfileHeader
               profile={ctrl.profile}
               avatarUrl={ctrl.avatarUrl}
-              isAmbassador={ctrl.isAmbassador}
-              isAmbassadorActive={ctrl.isAmbassadorActive}
+              isPartner={isPartner}
+              isPartnerActive={isPartnerActive}
+              isAmbassador={isPartner}
+              isAmbassadorActive={isPartnerActive}
               togglePortalMode={ctrl.togglePortalMode}
               getInitials={getInitials}
               onChangeView={setView}
@@ -217,9 +221,11 @@ export default function ProfilePage() {
             />
 
             {!ctrl.loading &&
-              (ctrl.portalMode === 'ambassador' && ctrl.isAmbassador ? (
-                <AmbassadorSection
-                  ambassadorData={ctrl.ambassadorData}
+              ((partnerMode === 'partner' || partnerMode === 'ambassador') &&
+              isPartner ? (
+                <PartnerSection
+                  partnerData={partnerData}
+                  ambassadorData={partnerData}
                   profile={ctrl.profile}
                 />
               ) : (
