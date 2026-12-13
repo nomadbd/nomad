@@ -4,7 +4,7 @@ import ProfileHeader from '@/components/profile/ProfileHeader';
 import CustomerSettings from '@/components/profile/customer/CustomerSettings';
 import CustomerProfileSheet from '@/components/profile/customer/CustomerProfileSheet';
 import DeleteAccountModal from '@/components/profile/customer/DeleteAccountModal';
-import OrderHistory from '@/components/profile/customer/OrderHistory';
+import OrderHistory from '@/components/orders/OrderHistory';
 import NotificationsView from '@/components/profile/NotificationsView';
 import CommunicationView from '@/components/profile/CommunicationView';
 import PartnerSection from '@/components/profile/partners/PartnerSection';
