@@ -1,6 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { PlusIcon, SearchIcon, FilterIcon, MenuIcon, CloseIcon, SettingsIcon } from '../../components/icons';
+import { InboxIcon } from '../../components/icons/InboxIcon';
 import type { TabType } from '../AdminDashboard';
 
 interface AdminHeaderProps {
@@ -13,6 +14,8 @@ interface AdminHeaderProps {
   activeTab: TabType;
   isAddOpen: boolean;
   onToggleAdd: () => void;
+  isApplicationsOpen?: boolean;
+  onToggleApplications?: () => void;
   onToggleSearch: () => void;
   isFilterOpen: boolean;
   onToggleFilter: () => void;
@@ -32,6 +35,8 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
   activeTab,
   isAddOpen,
   onToggleAdd,
+  isApplicationsOpen = false,
+  onToggleApplications,
   onToggleSearch,
   isFilterOpen,
   onToggleFilter,
@@ -107,6 +112,17 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
           <div className={styles.headerActions}>
             {!menuOpen && (
               <>
+                {activeTab === 'partners' && onToggleApplications && (
+                  <button
+                    type="button"
+                    className={`${styles.nomadActionBtn} ${isApplicationsOpen ? styles.nomadActionBtnActive : ''}`}
+                    onClick={onToggleApplications}
+                    title="Partner Applications"
+                  >
+                    <InboxIcon size={18} color={isApplicationsOpen ? '#ffffff' : '#888888'} />
+                  </button>
+                )}
+
                 {(activeTab === 'products' || activeTab === 'banners' || activeTab === 'partners' || activeTab === 'messages' || activeTab === 'staff' || activeTab === 'reminders') && (
                   <button
                     type="button"
