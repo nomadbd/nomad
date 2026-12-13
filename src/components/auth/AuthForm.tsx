@@ -1,16 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { supabase } from '@/supabaseClient';
+import { VisibilityIcon } from '@/components/icons/VisibilityIcon';
 
 export default function AuthForm({ isRecoveryPage = false }) {
   const [view, setView] = useState<'login' | 'signup' | 'forgot' | 'update'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
   const location = useLocation();
 
   useEffect(() => {
+    setShowPassword(false);
+
     if (isRecoveryPage) {
       setView('update');
       setEmail('');
@@ -35,14 +39,20 @@ export default function AuthForm({ isRecoveryPage = false }) {
   }, [isRecoveryPage]);
 
   const inputStyle: React.CSSProperties = {
-    width: '100%', 
-    padding: '12px 0', 
-    backgroundColor: 'transparent', 
-    border: 'none', 
-    borderBottom: '1px solid #ffffff', 
-    color: '#ffffff', 
-    marginBottom: '20px', 
+    width: '100%',
+    padding: '12px 0',
+    backgroundColor: 'transparent',
+    border: 'none',
+    borderBottom: '1px solid #ffffff',
+    color: '#ffffff',
+    marginBottom: '20px',
     outline: 'none',
+    boxSizing: 'border-box',
+  };
+
+  const passwordInputStyle: React.CSSProperties = {
+    ...inputStyle,
+    paddingRight: '32px',
   };
 
   const handleAuth = async (e: React.FormEvent) => {
@@ -82,80 +92,102 @@ export default function AuthForm({ isRecoveryPage = false }) {
   };
 
   return (
-    <div style={{ 
-      width: '100%', 
+    <div style={{
+      width: '100%',
       maxWidth: '320px',
-      color: '#ffffff', 
-      fontFamily: 'sans-serif', 
-      margin: 'auto', 
+      color: '#ffffff',
+      fontFamily: 'sans-serif',
+      margin: 'auto',
       paddingTop: isRecoveryPage ? '130px' : '100px',
       paddingLeft: '20px',
       paddingRight: '20px',
       boxSizing: 'border-box'
     }}>
 
-      <h2 style={{ 
-        letterSpacing: '6px', 
-        marginBottom: '50px', 
-        fontWeight: '200', 
-        textAlign: 'center' 
+      <h2 style={{
+        letterSpacing: '6px',
+        marginBottom: '50px',
+        fontWeight: '200',
+        textAlign: 'center'
       }}>NOMAD</h2>
 
       <form onSubmit={handleAuth}>
         {view !== 'update' && (
-          <input 
-            type="email" 
-            placeholder="EMAIL" 
-            value={email} 
-            onChange={(e) => setEmail(e.target.value)} 
-            required 
-            style={inputStyle} 
-            autoComplete="email" 
+          <input
+            type="email"
+            placeholder="EMAIL"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            style={inputStyle}
+            autoComplete="email"
           />
         )}
 
         {view !== 'forgot' && (
-          <input 
-            type="password" 
-            placeholder={view === 'update' ? "NEW PASSWORD" : "PASSWORD"} 
-            value={password} 
-            onChange={(e) => setPassword(e.target.value)} 
-            required 
-            style={inputStyle} 
-            autoComplete={view === 'update' ? "new-password" : "current-password"} 
-          />
+          <div style={{ position: 'relative', width: '100%' }}>
+            <input
+              type={showPassword ? 'text' : 'password'}
+              placeholder={view === 'update' ? "NEW PASSWORD" : "PASSWORD"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              style={passwordInputStyle}
+              autoComplete={view === 'update' ? "new-password" : "current-password"}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-pressed={showPassword}
+              style={{
+                position: 'absolute',
+                right: '0',
+                top: '10px',
+                background: 'transparent',
+                border: 'none',
+                cursor: 'pointer',
+                padding: '2px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <VisibilityIcon visible={showPassword} size={18} />
+            </button>
+          </div>
         )}
 
-        <button 
-          type="submit" 
-          disabled={loading} 
-          style={{ 
-            width: '100%', 
-            padding: '14px', 
-            backgroundColor: '#fff', 
-            color: '#000', 
-            border: 'none', 
-            cursor: 'pointer', 
-            fontSize: '10px', 
+        <button
+          type="submit"
+          disabled={loading}
+          style={{
+            width: '100%',
+            padding: '14px',
+            backgroundColor: '#fff',
+            color: '#000',
+            border: 'none',
+            cursor: 'pointer',
+            fontSize: '10px',
             letterSpacing: '2px',
             marginTop: isRecoveryPage ? '40px' : '10px'
           }}
         >
-          {loading ? 'PROCESSING...' : 
-           view === 'login' ? 'SIGN IN' : 
-           view === 'signup' ? 'SIGN UP' : 
+          {loading ? 'PROCESSING...' :
+           view === 'login' ? 'SIGN IN' :
+           view === 'signup' ? 'SIGN UP' :
            view === 'update' ? 'UPDATE PASSWORD' : 'SEND RESET LINK'}
         </button>
       </form>
 
       {message && (
-        <div style={{ 
-          textAlign: 'center', 
-          marginTop: '25px', 
-          color: message.isError ? '#ff4d4d' : '#4dff4d', 
-          fontSize: '10px', 
-          letterSpacing: '1px', 
-          textTransform: 'uppercase' 
+        <div style={{
+          textAlign: 'center',
+          marginTop: '25px',
+          color: message.isError ? '#ff4d4d' : '#4dff4d',
+          fontSize: '10px',
+          letterSpacing: '1px',
+          textTransform: 'uppercase'
         }}>
           {message.text}
         </div>
@@ -165,11 +197,11 @@ export default function AuthForm({ isRecoveryPage = false }) {
         <div style={{ textAlign: 'center', marginTop: '20px', fontSize: '10px', cursor: 'pointer', letterSpacing: '1px' }}>
           {view === 'login' && (
             <>
-              <p onClick={() => { setView('signup'); setMessage(null); }}>NEED AN ACCOUNT? SIGN UP</p>
-              <p onClick={() => { setView('forgot'); setMessage(null); }} style={{ marginTop: '10px' }}>FORGOT PASSWORD?</p>
+              <p onClick={() => { setView('signup'); setMessage(null); setShowPassword(false); }}>NEED AN ACCOUNT? SIGN UP</p>
+              <p onClick={() => { setView('forgot'); setMessage(null); setShowPassword(false); }} style={{ marginTop: '10px' }}>FORGOT PASSWORD?</p>
             </>
           )}
-          {view !== 'login' && <p onClick={() => { setView('login'); setMessage(null); }}>BACK TO LOGIN</p>}
+          {view !== 'login' && <p onClick={() => { setView('login'); setMessage(null); setShowPassword(false); }}>BACK TO LOGIN</p>}
         </div>
       )}
     </div>
