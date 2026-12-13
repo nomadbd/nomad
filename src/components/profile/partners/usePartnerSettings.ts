@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { supabase } from '@/supabaseClient';
 import { FeedbackState, SettingsFieldErrors } from '@/components/profile/profileTypes';
 
@@ -308,4 +308,16 @@ export function useAffiliatePartnerSettings({
     handleDeleteAccount,
     handleUpdate,
   };
+}
+
+export function usePartnerSettings(
+  params: Omit<UseAffiliatePartnerSettingsParams, 'isAffiliatePartner'> & {
+    isAffiliatePartner?: boolean;
+    isPartner?: boolean;
+  }
+) {
+  return useAffiliatePartnerSettings({
+    ...params,
+    isAffiliatePartner: Boolean(params.isAffiliatePartner ?? params.isPartner),
+  });
 }
