@@ -1,24 +1,24 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/supabaseClient';
 
-interface AmbassadorProfileSheetProps {
+interface PartnerProfileSheetProps {
   isOpen: boolean;
   onClose: () => void;
   profile: any;
-  ambassadorData?: any;
+  partnerData?: any;
   avatarUrl: string | null;
   getInitials: (name?: string, email?: string) => string;
 }
 
-export default function AmbassadorProfileSheet({
+export default function PartnerProfileSheet({
   isOpen,
   onClose,
   profile,
-  ambassadorData,
+  partnerData,
   avatarUrl,
   getInitials,
-}: AmbassadorProfileSheetProps) {
-  const [ambassadorStats, setAmbassadorStats] = useState({ totalSold: 0 });
+}: PartnerProfileSheetProps) {
+  const [partnerStats, setPartnerStats] = useState({ totalSold: 0 });
 
   useEffect(() => {
     if (isOpen) {
@@ -31,15 +31,15 @@ export default function AmbassadorProfileSheet({
     return () => {
       document.body.style.overflow = 'unset';
     };
-  }, [isOpen, profile?.id, ambassadorData?.id]);
+  }, [isOpen, profile?.id, partnerData?.id]);
 
   const fetchSummaryData = async () => {
-    if (!profile?.id && !ambassadorData?.id) return;
+    if (!profile?.id && !partnerData?.id) return;
 
     try {
-      const ambId = ambassadorData?.id || profile?.id;
+      const partnerId = partnerData?.id || profile?.id;
 
-      const { data: ambOrders, error } = await supabase
+      const { data: partnerOrders, error } = await supabase
         .from('orders')
         .select(`
           id,
@@ -48,13 +48,13 @@ export default function AmbassadorProfileSheet({
             quantity
           )
         `)
-        .eq('ambassador_id', ambId);
+        .eq('partner_id', partnerId);
 
       if (error) throw error;
 
-      if (ambOrders) {
+      if (partnerOrders) {
         let totalSold = 0;
-        ambOrders.forEach((ord: any) => {
+        partnerOrders.forEach((ord: any) => {
           if (Array.isArray(ord.order_items)) {
             totalSold += ord.order_items.reduce(
               (acc: number, item: any) => acc + (Number(item.quantity) || 1),
@@ -62,10 +62,10 @@ export default function AmbassadorProfileSheet({
             );
           }
         });
-        setAmbassadorStats({ totalSold });
+        setPartnerStats({ totalSold });
       }
     } catch (err) {
-      console.error('Error fetching ambassador stats:', err);
+      console.error('Error fetching partner stats:', err);
     }
   };
 
@@ -78,8 +78,8 @@ export default function AmbassadorProfileSheet({
       })
     : 'N/A';
 
-  const ambassadorSince = ambassadorData?.created_at
-    ? new Date(ambassadorData.created_at).toLocaleDateString('en-US', {
+  const partnerSince = partnerData?.created_at
+    ? new Date(partnerData.created_at).toLocaleDateString('en-US', {
         month: 'short',
         year: 'numeric',
       })
@@ -182,7 +182,7 @@ export default function AmbassadorProfileSheet({
                 marginTop: '2px',
               }}
             >
-              Ambassador Partner
+              Affiliate Partner
             </span>
           </div>
         </div>
@@ -222,10 +222,10 @@ export default function AmbassadorProfileSheet({
                 letterSpacing: '0.5px',
               }}
             >
-              Ambassador Since
+              Partner Since
             </span>
             <p style={{ margin: '3px 0 0 0', fontSize: '14px', color: '#DDDDDD' }}>
-              {ambassadorSince}
+              {partnerSince}
             </p>
           </div>
 
@@ -248,8 +248,8 @@ export default function AmbassadorProfileSheet({
                 fontWeight: '500',
               }}
             >
-              {ambassadorStats.totalSold}{' '}
-              {ambassadorStats.totalSold === 1 ? 'item' : 'items'}
+              {partnerStats.totalSold}{' '}
+              {partnerStats.totalSold === 1 ? 'item' : 'items'}
             </p>
           </div>
         </div>
