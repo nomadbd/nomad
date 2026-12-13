@@ -36,6 +36,10 @@ const PartnerPortal = lazy(
   () => import('./pages/partner-join/PartnerPortal')
 );
 
+const PartnerApplicationForm = lazy(
+  () => import('./pages/partner-join/PartnerApplicationForm')
+);
+
 export function toCategorySlug(value: string): string {
   return value
     .trim()
@@ -164,7 +168,7 @@ const AppContent: React.FC<AppContentProps> = ({
   const isProfileRoute =
     location.pathname === '/profile' ||
     location.pathname.startsWith('/profile/');
-  const isPolicyRoute = location.pathname.startsWith('/policy/');
+  const isPartnerApplyRoute = location.pathname === '/partner/apply';
   const isHomeRoute = location.pathname === '/';
   const isCategoryRoute = Boolean(matchedCategory);
   const isSingleUnknownSlug =
@@ -203,6 +207,7 @@ const AppContent: React.FC<AppContentProps> = ({
   const showFooter =
     !isAdminRoute &&
     !isProfileRoute &&
+    !isPartnerApplyRoute &&
     location.pathname !== '/update-password' &&
     pathSegments[0] !== 'vip' &&
     !hideSlugFooter;
@@ -393,6 +398,24 @@ const AppContent: React.FC<AppContentProps> = ({
               <Route
                 path="/policy/:slug"
                 element={<PolicyPage />}
+              />
+
+              <Route
+                path="/partner/apply"
+                element={
+                  <main
+                    style={{
+                      minHeight: 'calc(100vh - 70px)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      padding: '32px 16px',
+                      boxSizing: 'border-box',
+                    }}
+                  >
+                    <PartnerApplicationForm />
+                  </main>
+                }
               />
 
               <Route
