@@ -8,7 +8,7 @@ import OrderHistory from '@/components/orders/OrderHistory';
 import NotificationsView from '@/components/profile/NotificationsView';
 import CommunicationView from '@/components/profile/CommunicationView';
 import PartnerSection from '@/components/profile/partners/PartnerSection';
-import AffiliatePartnerSettings from '@/components/profile/partners/AffiliatePartnerSettings';
+import PartnerSettings from '@/components/profile/partners/PartnerSettings';
 import PartnerProfileSheet from '@/components/profile/partners/PartnerProfileSheet';
 import { getInitials } from '@/components/profile/profileTypes';
 import { useProfileController } from '@/components/profile/useProfileController';
@@ -124,7 +124,7 @@ export default function ProfilePage() {
           />
         ) : currentView === 'settings' ? (
           isPartnerActive ? (
-            <AffiliatePartnerSettings
+            <PartnerSettings
               profile={ctrl.profile}
               avatarUrl={ctrl.avatarUrl}
               uploadingAvatar={
