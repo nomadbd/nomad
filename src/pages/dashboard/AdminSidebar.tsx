@@ -39,7 +39,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { id: 'messages', label: 'MESSAGES' },
     { id: 'notifications', label: 'NOTIFICATIONS' },
     { id: 'reminders', label: 'REMINDERS' },
-    { id: 'ambassadors', label: 'PARTNERS' },
+    { id: 'partners', label: 'PARTNERS' },
     { id: 'staff', label: 'STAFF' },
     { id: 'customers', label: 'CUSTOMERS' },
     { id: 'footer', label: 'FOOTER' },
