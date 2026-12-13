@@ -16,7 +16,7 @@ import {
   AdminNotifications
 } from '../../components/admin';
 import AdminReminders from '../../components/admin/reminders/AdminReminders';
-import { SendInvite, AmbassadorList } from '../../components/admin/ambassadors';
+import { SendInvite, PartnerList } from '../../components/admin/partners';
 import AdminActivityLog from '../../components/admin/history/AdminActivityLog';
 import AdminFooter from '../../components/admin/footer/AdminFooter';
 
@@ -422,22 +422,22 @@ export const AdminDashboard: React.FC = () => {
           )}
           {activeTab === 'ambassadors' && (
             <>
-              <AmbassadorList
-                key="ambassadors-list"
+              <PartnerList
+                key="partners-list"
                 searchQuery={searchQuery}
                 isFilterOpen={isFilterOpen}
-                onOpenChat={(ambassadorId, ambassadorEmail) => {
+                onOpenChat={(partnerId, partnerEmail) => {
                   handleTabChange('messages');
                   setActiveChat({
-                    id: ambassadorId,
+                    id: partnerId,
                     userName: '',
-                    userEmail: ambassadorEmail,
+                    userEmail: partnerEmail,
                     role: 'AMBASSADOR',
                   });
                 }}
               />
               <SendInvite
-                key="ambassadors-invite"
+                key="partners-invite"
                 isOpen={isAddOpen}
                 onClose={() => setIsAddOpen(false)}
               />
