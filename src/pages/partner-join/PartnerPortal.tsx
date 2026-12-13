@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { supabase } from '@/supabaseClient';
-import PartnerJoin from './partner-join/PartnerJoin';
+import PartnerJoin from './PartnerJoin';
 import PartnerDashboard from '@/components/profile/partners/PartnerDashboard';
 
 export default function PartnerPortal() {
@@ -11,14 +11,19 @@ export default function PartnerPortal() {
   const [currentUser, setCurrentUser] = useState<any>(null);
 
   useEffect(() => {
+    let isMounted = true;
+
     async function init() {
       if (!slug) {
-        setLoading(false);
+        if (isMounted) setLoading(false);
         return;
       }
 
-      const { data: { user } } = await supabase.auth.getUser();
-      setCurrentUser(user);
+      if (isMounted) setLoading(true);
+
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
 
       const cleanSlug = slug.trim().toLowerCase();
       const { data, error } = await supabase
@@ -27,21 +32,30 @@ export default function PartnerPortal() {
         .or(`token.ilike.${cleanSlug},assigned_slug.ilike.${cleanSlug}`)
         .maybeSingle();
 
+      if (!isMounted) return;
+
       if (error) {
         console.error('Error fetching partner data:', error);
       }
 
+      setCurrentUser(user);
       setPartnerData(data);
       setLoading(false);
     }
 
     init();
+
+    return () => {
+      isMounted = false;
+    };
   }, [slug]);
 
   if (loading) {
     return (
       <div style={statusContainerStyle}>
-        <p style={{ letterSpacing: '3px', fontSize: '11px', color: '#888888' }}>VERIFYING ACCESS...</p>
+        <p style={{ letterSpacing: '3px', fontSize: '11px', color: '#888888' }}>
+          VERIFYING ACCESS...
+        </p>
       </div>
     );
   }
@@ -50,8 +64,24 @@ export default function PartnerPortal() {
     return (
       <div style={statusContainerStyle}>
         <div style={cardStyle}>
-          <h2 style={{ fontSize: '14px', letterSpacing: '2px', color: '#ef4444', margin: 0 }}>INVITATION NOT FOUND</h2>
-          <p style={{ color: '#888888', fontSize: '11px', marginTop: '12px', lineHeight: '1.6' }}>
+          <h2
+            style={{
+              fontSize: '14px',
+              letterSpacing: '2px',
+              color: '#ef4444',
+              margin: 0,
+            }}
+          >
+            INVITATION NOT FOUND
+          </h2>
+          <p
+            style={{
+              color: '#888888',
+              fontSize: '11px',
+              marginTop: '12px',
+              lineHeight: '1.6',
+            }}
+          >
             The invitation link or storefront you accessed is invalid or does not exist.
           </p>
         </div>
@@ -60,14 +90,31 @@ export default function PartnerPortal() {
   }
 
   if (!partnerData.is_registered) {
-    const isExpired = partnerData.expires_at && new Date(partnerData.expires_at) < new Date();
+    const isExpired =
+      partnerData.expires_at && new Date(partnerData.expires_at) < new Date();
 
     if (isExpired) {
       return (
         <div style={statusContainerStyle}>
           <div style={cardStyle}>
-            <h2 style={{ fontSize: '14px', letterSpacing: '2px', color: '#ef4444', margin: 0 }}>INVITATION EXPIRED</h2>
-            <p style={{ color: '#888888', fontSize: '11px', marginTop: '12px', lineHeight: '1.6' }}>
+            <h2
+              style={{
+                fontSize: '14px',
+                letterSpacing: '2px',
+                color: '#ef4444',
+                margin: 0,
+              }}
+            >
+              INVITATION EXPIRED
+            </h2>
+            <p
+              style={{
+                color: '#888888',
+                fontSize: '11px',
+                marginTop: '12px',
+                lineHeight: '1.6',
+              }}
+            >
               This VIP invitation link has expired. Please request a new invitation link from the administrator.
             </p>
           </div>
@@ -75,10 +122,16 @@ export default function PartnerPortal() {
       );
     }
 
-    return <AmbassadorJoin initialInviteData={partnerData} />;
+    return <PartnerJoin initialInviteData={partnerData} />;
   }
 
-  const isOwner = false;
+  const isOwner = Boolean(
+    currentUser &&
+      ((partnerData.user_id && currentUser.id === partnerData.user_id) ||
+        (partnerData.email &&
+          currentUser.email &&
+          partnerData.email.toLowerCase() === currentUser.email.toLowerCase()))
+  );
 
   return (
     <PartnerDashboard
@@ -88,7 +141,7 @@ export default function PartnerPortal() {
       partnerState={{
         unpaidBalance: partnerData.unpaid_balance || 0,
         totalEarned: partnerData.total_earned || 0,
-        slug: partnerData.assigned_slug
+        slug: partnerData.assigned_slug,
       }}
     />
   );
