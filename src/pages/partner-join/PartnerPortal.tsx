@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { supabase } from '@/supabaseClient';
-import AmbassadorJoin from '../components/ambassador/join/AmbassadorJoin';
+import PartnerJoin from './partner-join/PartnerJoin';
 import PartnerDashboard from '@/components/profile/partners/PartnerDashboard';
 
 export default function PartnerPortal() {
