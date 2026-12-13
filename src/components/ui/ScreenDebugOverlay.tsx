@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
+import { useLocation } from 'react-router-dom';
 import { supabase } from '@/supabaseClient';
 
 interface DebugIssue {
@@ -8,19 +9,124 @@ interface DebugIssue {
 }
 
 export default function ScreenDebugOverlay() {
+  const location = useLocation();
   const [issues, setIssues] = useState<DebugIssue[]>([]);
   const [diagInfo, setDiagInfo] = useState<string>('');
   const [minimized, setMinimized] = useState<boolean>(false);
 
-  const pushIssue = (source: string, message: string, detail?: string) => {
-    setIssues((prev) => {
-      const exists = prev.some(
-        (item) => item.source === source && item.message === message
+  const pushIssue = useCallback(
+    (source: string, message: string, detail?: string) => {
+      setIssues((prev) => {
+        const exists = prev.some(
+          (item) => item.source === source && item.message === message
+        );
+        if (exists) return prev;
+        return [...prev, { source, message, detail }];
+      });
+    },
+    []
+  );
+
+  const runDiagnostics = useCallback(async () => {
+    try {
+      const {
+        data: { user },
+        error: authErr,
+      } = await supabase.auth.getUser();
+
+      if (authErr) {
+        pushIssue('Auth', authErr.message, authErr.code);
+        return;
+      }
+
+      if (!user) {
+        setDiagInfo('');
+        return;
+      }
+
+      const { data: prof, error: profErr } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      if (profErr) {
+        pushIssue('profiles query', profErr.message, profErr.code);
+      }
+
+      const { data: partner, error: partnerErr } = await supabase
+        .from('affiliate_partners')
+        .select('*')
+        .eq('user_id', user.id)
+        .maybeSingle();
+
+      if (partnerErr) {
+        pushIssue(
+          'affiliate_partners query',
+          partnerErr.message,
+          partnerErr.code
+        );
+      }
+
+      const recordObj = (prof || {}) as Record<string, unknown>;
+      const partnerObj = (partner || {}) as Record<string, unknown>;
+
+      const roleCandidate =
+        recordObj.role ?? recordObj.user_role ?? recordObj.account_role;
+      const roleVal =
+        roleCandidate !== undefined && roleCandidate !== null
+          ? String(roleCandidate)
+          : 'none';
+
+      const hasStatusField = Object.prototype.hasOwnProperty.call(
+        partnerObj,
+        'status'
       );
-      if (exists) return prev;
-      return [...prev, { source, message, detail }];
-    });
-  };
+      const rawStatus = hasStatusField ? partnerObj.status : undefined;
+      const fallbackActive =
+        partnerObj.is_active ?? partnerObj.is_registered ?? partnerObj.active;
+
+      const partnerStateLabel = !partner
+        ? 'NO_ROW'
+        : hasStatusField
+          ? String(rawStatus ?? 'null')
+          : fallbackActive !== undefined
+            ? `active:${String(fallbackActive)}`
+            : 'row_present';
+
+      const summaryParts = [
+        `uid:${user.id.slice(0, 8)}`,
+        `role:${roleVal}`,
+        `partner:${partnerStateLabel}`,
+      ];
+
+      if ('destination' in recordObj && recordObj.destination) {
+        summaryParts.push(`dest:${String(recordObj.destination)}`);
+      }
+
+      setDiagInfo(summaryParts.join(' | '));
+
+      if (!partner && !partnerErr) {
+        pushIssue(
+          'Partner Record',
+          'affiliate_partners টেবিলে এই user_id এর কোনো row পাওয়া যায়নি বা RLS আটকেছে।'
+        );
+      } else if (
+        partner &&
+        hasStatusField &&
+        rawStatus !== undefined &&
+        rawStatus !== null &&
+        String(rawStatus).toLowerCase() !== 'active'
+      ) {
+        pushIssue(
+          'Partner Status',
+          `affiliate_partners.status হলো "${String(rawStatus)}", কিন্তু "active" আশা করা হচ্ছে।`
+        );
+      }
+    } catch (e: any) {
+      pushIssue('Diagnostic Check', e?.message || String(e));
+    }
+  }, [pushIssue]);
 
   useEffect(() => {
     const onError = (event: ErrorEvent) => {
@@ -42,79 +148,17 @@ export default function ScreenDebugOverlay() {
     window.addEventListener('error', onError);
     window.addEventListener('unhandledrejection', onRejection);
 
-    const runChecks = async () => {
-      try {
-        const {
-          data: { user },
-          error: authErr,
-        } = await supabase.auth.getUser();
-
-        if (authErr) {
-          pushIssue('Auth', authErr.message);
-        }
-
-        if (!user) {
-          setDiagInfo('Auth: No logged-in user');
-          return;
-        }
-
-        const { data: prof, error: profErr } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('id', user.id)
-          .maybeSingle();
-
-        if (profErr) {
-          pushIssue('profiles query', profErr.message, profErr.code);
-        }
-
-        const { data: partner, error: partnerErr } = await supabase
-          .from('affiliate_partners')
-          .select('*')
-          .eq('user_id', user.id)
-          .maybeSingle();
-
-        if (partnerErr) {
-          pushIssue(
-            'affiliate_partners query',
-            partnerErr.message,
-            partnerErr.code
-          );
-        }
-
-        const roleVal = prof?.role ?? 'none';
-        const destVal = prof?.destination ?? 'none';
-        const partnerStatus = partner ? partner.status : 'NO_ROW';
-
-        setDiagInfo(
-          `uid:${user.id.slice(0, 8)} | role:${roleVal} | dest:${destVal} | partner:${partnerStatus}`
-        );
-
-        if (!partner) {
-          pushIssue(
-            'Root Cause',
-            'affiliate_partners টেবিলে এই user_id এর কোনো row পাওয়া যায়নি বা RLS আটকেছে।'
-          );
-        } else if (partner.status !== 'active') {
-          pushIssue(
-            'Root Cause',
-            `affiliate_partners.status হলো "${String(partner.status)}", কিন্তু কোড "active" আশা করছে।`
-          );
-        }
-      } catch (e: any) {
-        pushIssue('Diagnostic Check', e?.message || String(e));
-      }
-    };
-
-    runChecks();
-
     return () => {
       window.removeEventListener('error', onError);
       window.removeEventListener('unhandledrejection', onRejection);
     };
-  }, []);
+  }, [pushIssue]);
 
-  if (issues.length === 0 && !diagInfo) return null;
+  useEffect(() => {
+    runDiagnostics();
+  }, [location.pathname, runDiagnostics]);
+
+  if (issues.length === 0) return null;
 
   return (
     <div
@@ -146,6 +190,23 @@ export default function ScreenDebugOverlay() {
           DEBUG ({issues.length})
         </strong>
         <div style={{ display: 'flex', gap: '6px' }}>
+          <button
+            type="button"
+            onClick={() => {
+              setIssues([]);
+              runDiagnostics();
+            }}
+            style={{
+              background: '#27272a',
+              color: '#fff',
+              border: '1px solid #3f3f46',
+              borderRadius: '6px',
+              padding: '2px 8px',
+              fontSize: '10px',
+            }}
+          >
+            Re-check
+          </button>
           <button
             type="button"
             onClick={() => setMinimized((v) => !v)}
