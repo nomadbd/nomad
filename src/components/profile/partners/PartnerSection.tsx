@@ -1,5 +1,5 @@
-import PartnerDashboard from '@/components/partners/PartnerDashboard';
-import { usePartner } from '@/components/partners/usePartner';
+import AmbassadorDashboard from '@/components/ambassador/dashboard/AmbassadorDashboard';
+import { useAmbassador } from '@/components/ambassador/dashboard/useAmbassador';
 
 interface PartnerSectionProps {
   partnerData: any;
@@ -10,15 +10,15 @@ export default function PartnerSection({
   partnerData,
   profile,
 }: PartnerSectionProps) {
-  const partnerState = usePartner(partnerData);
+  const partnerState = useAmbassador(partnerData);
 
   return (
     <div style={{ marginTop: '10px' }}>
-      <PartnerDashboard
-        partnerData={partnerData}
+      <AmbassadorDashboard
+        ambassadorData={partnerData}
         profile={profile}
         isOwner
-        partnerState={partnerState}
+        ambassadorState={partnerState}
       />
     </div>
   );
