@@ -12,12 +12,16 @@ import { PartnerSalesSheet } from './PartnerSalesSheet';
 interface PartnerListProps {
   searchQuery?: string;
   isFilterOpen?: boolean;
+  isApplicationsOpen?: boolean;
+  onCloseApplications?: () => void;
   onOpenChat?: (partnerId: string, partnerEmail: string) => void;
 }
 
 export function PartnerList({
   searchQuery = '',
   isFilterOpen = true,
+  isApplicationsOpen = false,
+  onCloseApplications,
   onOpenChat,
 }: PartnerListProps) {
   const navigate = useNavigate();
@@ -180,6 +184,41 @@ export function PartnerList({
         partnerCount={partners.length}
         pendingPayoutCount={pendingPayoutCount}
       />
+
+      {isApplicationsOpen && (
+        <div
+          style={{
+            backgroundColor: '#09090b',
+            border: '1px solid #27272a',
+            borderRadius: '8px',
+            padding: '14px 16px',
+            marginBottom: '12px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            fontSize: '11px',
+          }}
+        >
+          <span>PARTNER APPLICATIONS INBOX</span>
+          {onCloseApplications && (
+            <button
+              type="button"
+              onClick={onCloseApplications}
+              style={{
+                background: 'transparent',
+                border: '1px solid #27272a',
+                color: '#ffffff',
+                padding: '4px 10px',
+                borderRadius: '4px',
+                fontSize: '10px',
+                cursor: 'pointer',
+              }}
+            >
+              CLOSE
+            </button>
+          )}
+        </div>
+      )}
 
       {activeSubTab === 'PAYOUTS' ? (
         <PayoutManager isFilterOpen={isFilterOpen} />
