@@ -33,7 +33,7 @@ const PartnerJoin = lazy(
 );
 
 const PartnerPortal = lazy(
-  () => import('./pages/PartnerPortal')
+  () => import('./pages/partner-join/PartnerPortal')
 );
 
 export function toCategorySlug(value: string): string {
