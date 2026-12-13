@@ -1,0 +1,262 @@
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { supabase } from '@/supabaseClient';
+import PartnerSkeleton from './PartnerSkeleton';
+import ProductManager from './ProductManager';
+import PayoutManager from '@/components/admin/partners/payouts/PayoutManager';
+
+import {
+  PartnerCard,
+  PartnerBottomSheet,
+  PartnerTabs,
+  PartnerFilterBar,
+  PartnerSalesSheet,
+  PartnerProfile,
+} from './_components';
+
+interface PartnerListProps {
+  searchQuery?: string;
+  isFilterOpen?: boolean;
+  onOpenChat?: (partnerId: string, partnerEmail: string) => void;
+}
+
+export default function PartnerList({
+  searchQuery = '',
+  isFilterOpen = true,
+  onOpenChat,
+}: PartnerListProps) {
+  const navigate = useNavigate();
+
+  const [activeSubTab, setActiveSubTab] = useState<'PARTNERS' | 'PAYOUTS'>('PARTNERS');
+  const [partners, setPartners] = useState<PartnerProfile[]>([]);
+  const [pendingPayoutCount, setPendingPayoutCount] = useState<number>(0);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+
+  const [bottomSheetPartner, setBottomSheetPartner] = useState<PartnerProfile | null>(null);
+  const [selectedPartnerForProducts, setSelectedPartnerForProducts] = useState<PartnerProfile | null>(null);
+  const [selectedPartnerForSales, setSelectedPartnerForSales] = useState<PartnerProfile | null>(null);
+
+  const [sortOrder, setSortOrder] = useState<'NEWEST' | 'OLDEST'>('NEWEST');
+
+  const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
+
+  const fetchPartnersAndStats = async () => {
+    setLoading(true);
+    setErrorMessage(null);
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select(`
+          id,
+          name,
+          email,
+          status,
+          avatar_url,
+          created_at,
+          ambassador (
+            id,
+            assigned_slug,
+            total_sales,
+            total_earned,
+            commission_rate,
+            discount_percent,
+            unpaid_balance,
+            pending_balance,
+            is_active,
+            ambassador_products (
+              id,
+              is_visible
+            )
+          )
+        `)
+        .ilike('role', 'ambassador')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      if (data) {
+        const formattedData: PartnerProfile[] = data.map((item: any) => {
+          const ambData = Array.isArray(item.ambassador) ? item.ambassador[0] : item.ambassador;
+          const productsList = ambData?.ambassador_products || [];
+
+          return {
+            id: item.id,
+            partner_id: ambData?.id || item.id,
+            ambassador_id: ambData?.id || item.id,
+            name: item.name || 'Unnamed Partner',
+            email: item.email || 'No Email',
+            status: ambData?.is_active ? 'ACTIVE' : 'INACTIVE',
+            is_active: ambData?.is_active ?? true,
+            avatar_url: item.avatar_url || null,
+            assigned_slug: ambData?.assigned_slug || '',
+            created_at: item.created_at || '',
+            total_sales: ambData?.total_sales || 0,
+            total_earned: ambData?.total_earned || 0,
+            commission_rate: ambData?.commission_rate || 0,
+            discount_percent: ambData?.discount_percent || 0,
+            unpaid_balance: ambData?.unpaid_balance || 0,
+            pending_balance: ambData?.pending_balance || 0,
+            assigned_products_count: productsList.length,
+          };
+        });
+        setPartners(formattedData);
+      }
+
+      const { count } = await supabase
+        .from('payout_requests')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'PENDING');
+
+      setPendingPayoutCount(count || 0);
+    } catch (err: any) {
+      console.error('Error fetching data:', err.message);
+      setErrorMessage(err.message || 'Failed to fetch partners.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchPartnersAndStats();
+  }, []);
+
+  const handleSendMessage = (partner: PartnerProfile) => {
+    setBottomSheetPartner(null);
+    if (onOpenChat) {
+      onOpenChat(partner.id, partner.email);
+    } else {
+      navigate(`/admin?tab=messages&userId=${partner.id}`);
+    }
+  };
+
+  const handleOpenEmail = (email: string) => {
+    if (!email || email === 'No Email') {
+      alert('Email not available');
+      return;
+    }
+    window.location.href = `mailto:${email}`;
+  };
+
+  const handleCopyLink = (e: React.MouseEvent, fullUrl: string, slug: string) => {
+    e.stopPropagation();
+    navigator.clipboard.writeText(fullUrl);
+    setCopiedSlug(slug);
+    setTimeout(() => setCopiedSlug(null), 2000);
+  };
+
+  const handleStatusUpdated = (updatedPartner: PartnerProfile) => {
+    fetchPartnersAndStats();
+    if (bottomSheetPartner) {
+      setBottomSheetPartner(updatedPartner);
+    }
+  };
+
+  const filteredPartners = partners
+    .filter((partner) => {
+      if (searchQuery && searchQuery.trim() !== '') {
+        const query = searchQuery.trim().toLowerCase();
+        const matchesName = partner.name?.toLowerCase().includes(query);
+        const matchesEmail = partner.email?.toLowerCase().includes(query);
+        const matchesSlug = partner.assigned_slug?.toLowerCase().includes(query);
+        if (!matchesName && !matchesEmail && !matchesSlug) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      const dateA = new Date(a.created_at || 0).getTime();
+      const dateB = new Date(b.created_at || 0).getTime();
+      return sortOrder === 'OLDEST' ? dateA - dateB : dateB - dateA;
+    });
+
+  return (
+    <div style={{ width: '100%', color: '#ffffff', fontFamily: 'monospace, sans-serif' }}>
+      <PartnerTabs
+        activeSubTab={activeSubTab}
+        setActiveSubTab={setActiveSubTab}
+        partnerCount={partners.length}
+        pendingPayoutCount={pendingPayoutCount}
+      />
+
+      {activeSubTab === 'PAYOUTS' ? (
+        <PayoutManager isFilterOpen={isFilterOpen} />
+      ) : (
+        <>
+          {isFilterOpen && (
+            <PartnerFilterBar sortOrder={sortOrder} setSortOrder={setSortOrder} />
+          )}
+
+          {loading ? (
+            <PartnerSkeleton />
+          ) : errorMessage ? (
+            <div style={{ backgroundColor: '#110505', border: '1px solid #441111', color: '#ff6b6b', padding: '12px', borderRadius: '6px', fontSize: '11px', fontFamily: 'monospace' }}>
+              ERROR: {errorMessage}
+            </div>
+          ) : filteredPartners.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '40px', color: '#555', fontSize: '11px', fontFamily: 'monospace', backgroundColor: '#09090b', border: '1px solid #1f1f23', borderRadius: '8px' }}>
+              NO PARTNERS FOUND MATCHING CRITERIA.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {filteredPartners.map((partner) => (
+                <PartnerCard
+                  key={partner.id}
+                  partner={partner}
+                  baseUrl={baseUrl}
+                  actionLoading={actionLoading}
+                  copiedSlug={copiedSlug}
+                  onSelect={setBottomSheetPartner}
+                  onOpenProducts={setSelectedPartnerForProducts}
+                  onOpenSalesBreakdown={(selected) => setSelectedPartnerForSales(selected)}
+                  onOpenPayouts={() => setActiveSubTab('PAYOUTS')}
+                  onCopyLink={handleCopyLink}
+                />
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      {bottomSheetPartner && (
+        <PartnerBottomSheet
+          partner={bottomSheetPartner}
+          onClose={() => setBottomSheetPartner(null)}
+          onSendMessage={handleSendMessage}
+          onOpenEmail={handleOpenEmail}
+          onOpenProducts={(partner) => {
+            setBottomSheetPartner(null);
+            setSelectedPartnerForProducts(partner);
+          }}
+          onOpenPayouts={() => {
+            setBottomSheetPartner(null);
+            setActiveSubTab('PAYOUTS');
+          }}
+          onToggleStatus={handleStatusUpdated}
+          onUpdateSuccess={fetchPartnersAndStats}
+        />
+      )}
+
+      {selectedPartnerForProducts && (
+        <ProductManager
+          partnerId={selectedPartnerForProducts.partner_id}
+          ambassadorId={selectedPartnerForProducts.ambassador_id}
+          partnerName={selectedPartnerForProducts.name}
+          partnerSlug={selectedPartnerForProducts.assigned_slug}
+          onClose={() => {
+            setSelectedPartnerForProducts(null);
+            fetchPartnersAndStats();
+          }}
+        />
+      )}
+
+      {selectedPartnerForSales && (
+        <PartnerSalesSheet
+          partner={selectedPartnerForSales}
+          onClose={() => setSelectedPartnerForSales(null)}
+        />
+      )}
+    </div>
+  );
+}
