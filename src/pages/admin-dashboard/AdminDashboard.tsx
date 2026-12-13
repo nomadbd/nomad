@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import styles from './AdminDashboard.module.css';
 import { supabase } from '@/supabaseClient';
 
-import AdminOverview from '../../components/admin/overview/AdminOverview';
+import AdminOverview from '@/components/admin/overview/AdminOverview';
 import AdminOrders from '../../components/admin/orders/AdminOrders';
 import AdminProducts from '../../components/admin/products/AdminProducts';
 import AdminStaff from '../../components/admin/staff/AdminStaff';
