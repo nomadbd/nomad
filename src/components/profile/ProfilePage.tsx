@@ -4,7 +4,7 @@ import CustomerSettings from '@/components/profile/customer/CustomerSettings';
 import CustomerProfileSheet from '@/components/profile/customer/CustomerProfileSheet';
 import DeleteAccountModal from '@/components/profile/customer/DeleteAccountModal';
 import PartnerSection from '@/components/profile/partners/PartnerSection';
-import AffiliatePartnerSettings from '@/components/profile/partners/AffiliatePartnerSettings';
+import PartnerSettings from '@/components/profile/partners/PartnerSettings';
 import PartnerProfileSheet from '@/components/profile/partners/PartnerProfileSheet';
 import { getInitials } from '@/components/profile/profileTypes';
 import { useProfileController } from '@/components/profile/useProfileController';
