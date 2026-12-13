@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { supabase } from '@/supabaseClient';
 import AmbassadorJoin from '../join/AmbassadorJoin';
-import AmbassadorDashboard from '../dashboard/AmbassadorDashboard';
+import AmbassadorDashboard from '@/src/components/profiles/partners/PartnerDashboard';
 
 export default function AmbassadorPortal() {
   const { slug } = useParams<{ slug: string }>();
