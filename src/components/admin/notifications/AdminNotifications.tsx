@@ -20,23 +20,19 @@ type CategoryType = 'INFO' | 'PROMO' | 'SYSTEM' | 'ALERT' | null;
 export default function AdminNotifications() {
   const [view, setView] = useState<'create' | 'logs'>('create');
 
-  // Modal & User States
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [, setLoadingUsers] = useState(false);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
 
-  // Filter States
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
 
-  // Form States
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [type, setType] = useState<CategoryType>(null);
   const [link, setLink] = useState('');
 
-  // Button Status State
   const [btnState, setBtnState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [btnErrorText, setBtnErrorText] = useState('');
 
@@ -141,14 +137,14 @@ export default function AdminNotifications() {
 
       let targetAudience = 'SPECIFIC';
       const totalUsers = allUsers.length;
-      const totalAmbassadors = allUsers.filter(u => (u.role || '').toUpperCase() === 'AMBASSADOR').length;
+      const totalPartners = allUsers.filter(u => (u.role || '').toUpperCase() === 'PARTNER').length;
       const totalCustomers = allUsers.filter(u => (u.role || '').toUpperCase() === 'CUSTOMER').length;
       const totalInternal = allUsers.filter(u => ['SUPER_ADMIN', 'ADMIN', 'STAFF'].includes((u.role || '').toUpperCase())).length;
 
       if (totalUsers > 0 && selectedUserIds.length === totalUsers) {
         targetAudience = 'ALL';
-      } else if (roleFilter === 'AMBASSADOR' && selectedUserIds.length === totalAmbassadors && totalAmbassadors > 0) {
-        targetAudience = 'AMBASSADOR';
+      } else if (roleFilter === 'PARTNER' && selectedUserIds.length === totalPartners && totalPartners > 0) {
+        targetAudience = 'PARTNER';
       } else if (roleFilter === 'CUSTOMER' && selectedUserIds.length === totalCustomers && totalCustomers > 0) {
         targetAudience = 'CUSTOMER';
       } else if (roleFilter === 'INTERNAL' && selectedUserIds.length === totalInternal && totalInternal > 0) {
@@ -231,7 +227,6 @@ export default function AdminNotifications() {
         textarea::-webkit-scrollbar-thumb, .sheet-scroll::-webkit-scrollbar-thumb { background: #222222; }
       `}</style>
 
-      {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px' }}>
         <span style={{ fontSize: '11px', fontWeight: '700', letterSpacing: '2px', color: '#FFF' }}>DISPATCH</span>
 
@@ -260,10 +255,8 @@ export default function AdminNotifications() {
         </button>
       </div>
 
-      {/* Main Form */}
       <form onSubmit={handleSend} style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
 
-        {/* RECIPIENTS SECTION */}
         <div>
           <span style={{ display: 'block', fontSize: '9px', color: mutedText, fontWeight: '700', letterSpacing: '1.5px', marginBottom: '8px' }}>
             RECIPIENTS
@@ -338,7 +331,6 @@ export default function AdminNotifications() {
           </div>
         </div>
 
-        {/* CATEGORY SELECTOR */}
         <div>
           <span style={{ display: 'block', fontSize: '9px', color: mutedText, fontWeight: '700', letterSpacing: '1.5px', marginBottom: '8px' }}>
             CATEGORY
@@ -372,7 +364,6 @@ export default function AdminNotifications() {
           </div>
         </div>
 
-        {/* Title Input */}
         <input
           type="text"
           placeholder="Notification title..."
@@ -381,7 +372,6 @@ export default function AdminNotifications() {
           style={underlineInputStyle}
         />
 
-        {/* Message Input */}
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
             <span style={{ fontSize: '9px', color: mutedText, fontWeight: '700', letterSpacing: '1.5px' }}>MESSAGE</span>
@@ -396,7 +386,6 @@ export default function AdminNotifications() {
           />
         </div>
 
-        {/* Action Link */}
         <input
           type="url"
           placeholder="Action link (optional)"
@@ -405,7 +394,6 @@ export default function AdminNotifications() {
           style={underlineInputStyle}
         />
 
-        {/* LIVE MOBILE PREVIEW CARD */}
         <div>
           <span style={{ display: 'block', fontSize: '9px', color: mutedText, fontWeight: '700', letterSpacing: '1.5px', marginBottom: '8px' }}>
             PREVIEW
@@ -440,7 +428,6 @@ export default function AdminNotifications() {
           </div>
         </div>
 
-        {/* Action Button */}
         <button
           type="submit"
           disabled={btnState !== 'idle'}
@@ -469,7 +456,6 @@ export default function AdminNotifications() {
 
       </form>
 
-      {/* RECIPIENT SELECTOR MODAL */}
       {isModalOpen && (
         <div style={{
           position: 'fixed',
@@ -500,7 +486,7 @@ export default function AdminNotifications() {
             />
 
             <div style={{ display: 'flex', gap: '6px', overflowX: 'auto' }}>
-              {['ALL', 'CUSTOMER', 'AMBASSADOR', 'INTERNAL'].map((role) => {
+              {['ALL', 'CUSTOMER', 'PARTNER', 'INTERNAL'].map((role) => {
                 const active = roleFilter === role;
                 return (
                   <button
