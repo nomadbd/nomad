@@ -105,6 +105,7 @@ export const AdminDashboard: React.FC = () => {
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [isFilterOpen, setIsFilterOpen] = useState<boolean>(false);
   const [isAddOpen, setIsAddOpen] = useState<boolean>(false);
+  const [isApplicationsOpen, setIsApplicationsOpen] = useState<boolean>(false);
   const [isLogisticsSettingsOpen, setIsLogisticsSettingsOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -141,6 +142,7 @@ export const AdminDashboard: React.FC = () => {
     setMenuOpen(false);
     setIsSearchOpen(false);
     setIsAddOpen(false);
+    setIsApplicationsOpen(false);
     setIsLogisticsSettingsOpen(false);
     setSearchQuery('');
     setActiveChat(null);
@@ -309,6 +311,8 @@ export const AdminDashboard: React.FC = () => {
           activeTab={activeTab}
           isAddOpen={isAddOpen}
           onToggleAdd={() => setIsAddOpen(!isAddOpen)}
+          isApplicationsOpen={isApplicationsOpen}
+          onToggleApplications={() => setIsApplicationsOpen(prev => !prev)}
           onToggleSearch={() => setIsSearchOpen(!isSearchOpen)}
           isFilterOpen={isFilterOpen}
           onToggleFilter={() => setIsFilterOpen(!isFilterOpen)}
@@ -425,6 +429,8 @@ export const AdminDashboard: React.FC = () => {
                 key="partners-list"
                 searchQuery={searchQuery}
                 isFilterOpen={isFilterOpen}
+                isApplicationsOpen={isApplicationsOpen}
+                onCloseApplications={() => setIsApplicationsOpen(false)}
                 onOpenChat={(partnerId, partnerEmail) => {
                   handleTabChange('messages');
                   setActiveChat({
