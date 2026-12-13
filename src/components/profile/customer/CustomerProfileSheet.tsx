@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { supabase } from '@/supabaseClient';
 
 interface CustomerProfileSheetProps {
@@ -25,11 +26,11 @@ export default function CustomerProfileSheet({
       document.body.style.overflow = 'hidden';
       fetchSummaryData();
     } else {
-      document.body.style.overflow = 'unset';
+      document.body.style.overflow = '';
     }
 
     return () => {
-      document.body.style.overflow = 'unset';
+      document.body.style.overflow = '';
     };
   }, [isOpen, profile?.id, profile?.email]);
 
@@ -102,7 +103,7 @@ export default function CustomerProfileSheet({
     }
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const memberSince = profile?.created_at
     ? new Date(profile.created_at).toLocaleDateString('en-US', {
@@ -111,7 +112,7 @@ export default function CustomerProfileSheet({
       })
     : 'N/A';
 
-  return (
+  return createPortal(
     <div
       onClick={onClose}
       style={{
@@ -121,12 +122,10 @@ export default function CustomerProfileSheet({
         right: 0,
         bottom: 0,
         backgroundColor: 'rgba(0, 0, 0, 0.8)',
-        backdropFilter: 'blur(4px)',
         zIndex: 9999,
         display: 'flex',
         justifyContent: 'center',
         alignItems: 'flex-end',
-        touchAction: 'none',
       }}
     >
       <div
@@ -284,6 +283,7 @@ export default function CustomerProfileSheet({
         </div>
 
         <button
+          type="button"
           onClick={onClose}
           style={{
             marginTop: '6px',
@@ -301,6 +301,7 @@ export default function CustomerProfileSheet({
           Close
         </button>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
