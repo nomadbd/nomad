@@ -6,8 +6,10 @@ const animatedProfiles = new Set<string>();
 interface ProfileHeaderProps {
   profile: any;
   avatarUrl: string | null;
-  isAmbassador: boolean;
-  isAmbassadorActive: boolean;
+  isPartner?: boolean;
+  isPartnerActive?: boolean;
+  isAmbassador?: boolean;
+  isAmbassadorActive?: boolean;
   togglePortalMode: () => void;
   getInitials: (name?: string, email?: string) => string;
   onChangeView: (
@@ -28,6 +30,8 @@ interface ProfileHeaderProps {
 export default function ProfileHeader({
   profile,
   avatarUrl,
+  isPartner,
+  isPartnerActive,
   isAmbassador,
   isAmbassadorActive,
   togglePortalMode,
@@ -44,6 +48,9 @@ export default function ProfileHeader({
   hasUnreadNotif,
   loading = false,
 }: ProfileHeaderProps) {
+  const partnerFlag = Boolean(isPartner ?? isAmbassador);
+  const partnerActiveFlag = Boolean(isPartnerActive ?? isAmbassadorActive);
+
   const name = profile?.name || 'PROFILE';
   const profileKey = profile?.id || profile?.email || 'default_user';
 
@@ -124,7 +131,7 @@ export default function ProfileHeader({
   }
 
   const handleIconClick = () => {
-    if (isAmbassadorActive) {
+    if (partnerActiveFlag) {
       if (onOpenCommunication) {
         onOpenCommunication();
       } else if (onOpenMessages) {
@@ -140,14 +147,14 @@ export default function ProfileHeader({
   const msgCount =
     unreadMessagesCount !== undefined
       ? unreadMessagesCount
-      : isAmbassadorActive
+      : partnerActiveFlag
         ? unreadCount
         : 0;
 
   const notifCount =
     unreadNotifCount !== undefined
       ? unreadNotifCount
-      : !isAmbassadorActive
+      : !partnerActiveFlag
         ? unreadCount
         : 0;
 
@@ -205,19 +212,19 @@ export default function ProfileHeader({
         }}
       >
         <div
-          onClick={isAmbassador ? togglePortalMode : undefined}
+          onClick={partnerFlag ? togglePortalMode : undefined}
           title={
-            isAmbassador ? 'Click to switch profile mode' : 'Profile Picture'
+            partnerFlag ? 'Click to switch profile mode' : 'Profile Picture'
           }
           style={{
             width: '40px',
             height: '40px',
             borderRadius: '50%',
             backgroundColor: '#121212',
-            border: isAmbassadorActive
+            border: partnerActiveFlag
               ? '1.5px solid #FFFFFF'
               : '1px solid #27272A',
-            boxShadow: isAmbassadorActive
+            boxShadow: partnerActiveFlag
               ? '0 0 8px rgba(255, 255, 255, 0.2)'
               : 'none',
             display: 'flex',
@@ -227,13 +234,13 @@ export default function ProfileHeader({
             fontSize: '13px',
             color: '#FFFFFF',
             flexShrink: 0,
-            cursor: isAmbassador ? 'pointer' : 'default',
+            cursor: partnerFlag ? 'pointer' : 'default',
             userSelect: 'none',
             transition: 'all 0.2s ease',
             overflow: 'hidden',
           }}
         >
-          {avatarUrl && isAmbassadorActive ? (
+          {avatarUrl && partnerActiveFlag ? (
             <img
               src={avatarUrl}
               alt="Avatar"
@@ -282,7 +289,7 @@ export default function ProfileHeader({
             {showGreeting ? 'WELCOME' : name}
           </h2>
 
-          {isAmbassadorActive ? (
+          {partnerActiveFlag ? (
             <div
               style={{
                 display: 'flex',
@@ -321,7 +328,7 @@ export default function ProfileHeader({
                   maxWidth: '100%',
                 }}
               >
-                AMBASSADOR
+                PARTNER
               </span>
             </div>
           ) : (
@@ -373,15 +380,15 @@ export default function ProfileHeader({
             outline: 'none',
             position: 'relative',
           }}
-          title={isAmbassadorActive ? 'Communication' : 'Notifications'}
+          title={partnerActiveFlag ? 'Communication' : 'Notifications'}
         >
-          {isAmbassadorActive ? (
+          {partnerActiveFlag ? (
             <MessageIcon width={17} height={17} stroke="#FFFFFF" />
           ) : (
             <NotificationIcon width={17} height={17} stroke="#FFFFFF" />
           )}
 
-          {isAmbassadorActive ? (
+          {partnerActiveFlag ? (
             msgCount > 0 && (
               <span
                 style={{
