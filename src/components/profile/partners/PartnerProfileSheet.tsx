@@ -94,13 +94,13 @@ export default function PartnerProfileSheet({
         left: 0,
         right: 0,
         bottom: 0,
+        height: '100dvh',
         backgroundColor: 'rgba(0, 0, 0, 0.8)',
         backdropFilter: 'blur(4px)',
         zIndex: 9999,
         display: 'flex',
         justifyContent: 'center',
         alignItems: 'flex-end',
-        touchAction: 'none',
       }}
     >
       <div
@@ -113,12 +113,13 @@ export default function PartnerProfileSheet({
           borderTopRightRadius: '20px',
           border: '1px solid #222222',
           borderBottom: 'none',
-          padding: '20px 24px 28px 24px',
+          padding: '20px 24px calc(28px + env(safe-area-inset-bottom, 0px)) 24px',
           display: 'flex',
           flexDirection: 'column',
           gap: '20px',
-          maxHeight: '85vh',
+          maxHeight: '88dvh',
           overflowY: 'auto',
+          WebkitOverflowScrolling: 'touch',
           overscrollBehavior: 'contain',
           boxSizing: 'border-box',
         }}
@@ -130,6 +131,7 @@ export default function PartnerProfileSheet({
             backgroundColor: '#27272A',
             borderRadius: '2px',
             margin: '0 auto',
+            flexShrink: 0,
           }}
         />
 
@@ -187,7 +189,7 @@ export default function PartnerProfileSheet({
           </div>
         </div>
 
-        <div style={{ height: '1px', backgroundColor: '#18181B', width: '100%' }} />
+        <div style={{ height: '1px', backgroundColor: '#18181B', width: '100%', flexShrink: 0 }} />
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
@@ -207,6 +209,7 @@ export default function PartnerProfileSheet({
                 fontSize: '14px',
                 color: '#DDDDDD',
                 fontFamily: 'monospace',
+                wordBreak: 'break-all',
               }}
             >
               {profile?.email || 'N/A'}
@@ -267,6 +270,7 @@ export default function PartnerProfileSheet({
             fontWeight: '500',
             fontSize: '13px',
             cursor: 'pointer',
+            flexShrink: 0,
           }}
         >
           Close
