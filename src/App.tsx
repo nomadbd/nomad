@@ -32,8 +32,8 @@ const AmbassadorJoin = lazy(
   () => import('./components/ambassador/join/AmbassadorJoin')
 );
 
-const AmbassadorPortal = lazy(
-  () => import('./components/ambassador/portal/AmbassadorPortal')
+const PartnerPortal = lazy(
+  () => import('./pages/PartnerPortal')
 );
 
 export function toCategorySlug(value: string): string {
@@ -180,10 +180,10 @@ const AppContent: React.FC<AppContentProps> = ({
 
     setHideSlugFooter(true);
 
-    const checkAmbassadorStatus = async () => {
+    const checkPartnerStatus = async () => {
       const cleanSlug = firstSegment.trim().toLowerCase();
       const { data } = await supabase
-        .from('ambassador')
+        .from('affiliate_partners')
         .select('is_registered')
         .or(`token.ilike.${cleanSlug},assigned_slug.ilike.${cleanSlug}`)
         .maybeSingle();
@@ -192,7 +192,7 @@ const AppContent: React.FC<AppContentProps> = ({
       setHideSlugFooter(!data || !data.is_registered);
     };
 
-    checkAmbassadorStatus();
+    checkPartnerStatus();
 
     return () => {
       isMounted = false;
@@ -338,7 +338,7 @@ const AppContent: React.FC<AppContentProps> = ({
       );
     }
 
-    return <AmbassadorPortal />;
+    return <PartnerPortal />;
   };
 
   return (
