@@ -3,18 +3,16 @@ import { useNavigate } from 'react-router-dom';
 import styles from './AdminDashboard.module.css';
 import { supabase } from '@/supabaseClient';
 
-import {
-  AdminOverview,
-  AdminOrders,
-  AdminProducts,
-  AdminStaff,
-  AdminCustomers,
-  AdminLogistics,
-  BannerManager,
-  StaffProfile,
-  AdminMessages,
-  AdminNotifications
-} from '../../components/admin';
+import AdminOverview from '../../components/admin/overview/AdminOverview';
+import AdminOrders from '../../components/admin/orders/AdminOrders';
+import AdminProducts from '../../components/admin/products/AdminProducts';
+import AdminStaff from '../../components/admin/staff/AdminStaff';
+import AdminCustomers from '../../components/admin/customers/AdminCustomers';
+import AdminLogistics from '../../components/admin/logistics/AdminLogistics';
+import BannerManager from '../../components/admin/banners/BannerManager';
+import StaffProfile from '../../components/admin/staff/StaffProfile';
+import AdminMessages from '../../components/admin/messages/AdminMessages';
+import AdminNotifications from '../../components/admin/notifications/AdminNotifications';
 import AdminReminders from '../../components/admin/reminders/AdminReminders';
 import { SendInvite, PartnerList } from '../../components/admin/partners';
 import AdminActivityLog from '../../components/admin/history/AdminActivityLog';
