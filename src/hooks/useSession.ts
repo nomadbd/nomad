@@ -11,6 +11,66 @@ export const useSession = () => {
 
   const currentUserIdRef = useRef<string | null>(null);
   const hasInitializedRef = useRef<boolean>(false);
+  const syncedInviteTokensRef = useRef<Set<string>>(new Set());
+
+  const syncPendingPartnerInvite = useCallback(async (activeSession: Session | null) => {
+    const user = activeSession?.user;
+    if (!user?.id) return;
+
+    const inviteToken =
+      typeof user.user_metadata?.invite_token === 'string'
+        ? user.user_metadata.invite_token.trim()
+        : '';
+
+    if (!inviteToken) return;
+
+    const syncKey = `${user.id}:${inviteToken}`;
+    if (syncedInviteTokensRef.current.has(syncKey)) return;
+
+    try {
+      const { data: inviteRow } = await supabase
+        .from('affiliate_partners')
+        .select('id, is_registered, display_name')
+        .eq('token', inviteToken)
+        .maybeSingle();
+
+      if (!inviteRow || inviteRow.is_registered) {
+        syncedInviteTokensRef.current.add(syncKey);
+        return;
+      }
+
+      const metaName =
+        typeof user.user_metadata?.full_name === 'string' &&
+        user.user_metadata.full_name.trim()
+          ? user.user_metadata.full_name.trim()
+          : inviteRow.display_name || null;
+
+      const { data: rpcRes, error: rpcErr } = await supabase.rpc(
+        'complete_partner_registration',
+        {
+          invite_token: inviteToken,
+          new_user_id: user.id,
+          user_email: user.email || null,
+          user_name: metaName,
+        }
+      );
+
+      if (!rpcErr && rpcRes?.success) {
+        await supabase
+          .from('affiliate_partners')
+          .update({
+            is_registered: true,
+            status: 'completed',
+            claimed_at: new Date().toISOString(),
+          })
+          .eq('id', inviteRow.id);
+
+        syncedInviteTokensRef.current.add(syncKey);
+      }
+    } catch (err) {
+      console.error('Error syncing partner invite:', err);
+    }
+  }, []);
 
   const fetchUserRole = useCallback(async (userId: string): Promise<string | null> => {
     try {
@@ -53,6 +113,9 @@ export const useSession = () => {
       if (showLoader && !isSameUser) {
         setLoading(true);
       }
+
+      await syncPendingPartnerInvite(nextSession);
+      if (!isMounted) return;
 
       const resolvedRole = await fetchUserRole(nextUserId);
       if (!isMounted) return;
@@ -106,7 +169,7 @@ export const useSession = () => {
       isMounted = false;
       subscription.unsubscribe();
     };
-  }, [fetchUserRole]);
+  }, [fetchUserRole, syncPendingPartnerInvite]);
 
   const normalizedRole = role ? role.toUpperCase().trim() : null;
   const isStaff = Boolean(normalizedRole && STAFF_ROLES.includes(normalizedRole));
