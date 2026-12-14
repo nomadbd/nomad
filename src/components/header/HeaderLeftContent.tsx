@@ -1,5 +1,5 @@
 import React from 'react';
-import { HomeIcon } from '@/components/icons';
+import { HomeIcon, BackIcon } from '@/components/icons';
 import { HEADER_CONSTANTS } from './header.constants';
 
 interface HeaderLeftContentProps {
@@ -18,6 +18,7 @@ interface HeaderLeftContentProps {
   readonly currentCategory: string;
   readonly activeCategoryCount?: number;
   readonly onNavigateHome: () => void;
+  readonly hasInviteReturn?: boolean;
 }
 
 export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
@@ -35,6 +36,7 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
   currentCategory,
   activeCategoryCount,
   onNavigateHome,
+  hasInviteReturn = false,
 }) => {
   if (isCartOpen && isCheckingOut) {
     return (
@@ -152,7 +154,7 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
             e.stopPropagation();
             onNavigateHome();
           }}
-          aria-label="Home"
+          aria-label={hasInviteReturn ? 'Back to invitation' : 'Home'}
           style={{
             background: 'none',
             border: 'none',
@@ -168,7 +170,11 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
             flexShrink: 0,
           }}
         >
-          <HomeIcon stroke="#c8c8c8" size={19} />
+          {hasInviteReturn ? (
+            <BackIcon stroke="#c8c8c8" size={19} />
+          ) : (
+            <HomeIcon stroke="#c8c8c8" size={19} />
+          )}
         </button>
 
         <span
