@@ -6,6 +6,7 @@ import {
   Navigate,
   useLocation,
   useNavigate,
+  useParams,
 } from 'react-router-dom';
 
 import { supabase } from './supabaseClient';
@@ -100,6 +101,126 @@ const syncSearchUrlState = (open: boolean, query: string) => {
   }
 };
 
+const InviteTokenRoute: React.FC = () => {
+  const { token } = useParams<{ token: string }>();
+  const [inviteData, setInviteData] = useState<any>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [notFound, setNotFound] = useState<boolean>(false);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadInvite() {
+      const cleanToken = (token || '').trim();
+      if (!cleanToken) {
+        if (isMounted) {
+          setNotFound(true);
+          setLoading(false);
+        }
+        return;
+      }
+
+      if (isMounted) {
+        setLoading(true);
+        setNotFound(false);
+      }
+
+      const { data, error } = await supabase
+        .from('affiliate_partners')
+        .select('*')
+        .eq('token', cleanToken)
+        .maybeSingle();
+
+      if (!isMounted) return;
+
+      if (error || !data) {
+        setNotFound(true);
+        setInviteData(null);
+      } else {
+        setInviteData(data);
+      }
+      setLoading(false);
+    }
+
+    loadInvite();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [token]);
+
+  if (loading) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          backgroundColor: '#000000',
+          color: '#888888',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: '11px',
+          letterSpacing: '3px',
+          fontFamily: 'monospace, sans-serif',
+        }}
+      >
+        VERIFYING INVITATION...
+      </div>
+    );
+  }
+
+  if (notFound || !inviteData) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          backgroundColor: '#000000',
+          color: '#ffffff',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '20px',
+          fontFamily: 'monospace, sans-serif',
+        }}
+      >
+        <div
+          style={{
+            width: '100%',
+            maxWidth: '380px',
+            border: '1px solid #1a1a1a',
+            backgroundColor: '#050505',
+            padding: '32px 24px',
+            textAlign: 'center',
+          }}
+        >
+          <h2
+            style={{
+              fontSize: '14px',
+              letterSpacing: '2px',
+              color: '#ef4444',
+              margin: 0,
+            }}
+          >
+            INVITATION NOT FOUND
+          </h2>
+          <p
+            style={{
+              color: '#888888',
+              fontSize: '11px',
+              marginTop: '12px',
+              lineHeight: '1.6',
+            }}
+          >
+            This private invitation link is invalid or does not exist.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return <PartnerJoin initialInviteData={inviteData} />;
+};
+
 interface CategorySummary {
   name: string;
   slug: string;
@@ -147,7 +268,7 @@ const AppContent: React.FC<AppContentProps> = ({
   const [isSearchScrolled, setIsSearchScrolled] = useState<boolean>(false);
   const [searchBlurSignal, setSearchBlurSignal] = useState<number>(0);
   const [categoryMenuOffset, setCategoryMenuOffset] = useState<number>(0);
-  const [hideSlugFooter, setHideSlugFooter] = useState<boolean>(false);
+  const [hideSlugChrome, setHideSlugChrome] = useState<boolean>(false);
 
   const pathSegments = location.pathname.split('/').filter(Boolean);
   const firstSegment = pathSegments[0]
@@ -164,6 +285,8 @@ const AppContent: React.FC<AppContentProps> = ({
   const isProfileRoute =
     location.pathname === '/profile' ||
     location.pathname.startsWith('/profile/');
+  const isInviteRoute =
+    pathSegments[0] === 'invite' || pathSegments[0] === 'vip';
   const isHomeRoute = location.pathname === '/';
   const isCategoryRoute = Boolean(matchedCategory);
   const isSingleUnknownSlug =
@@ -173,22 +296,31 @@ const AppContent: React.FC<AppContentProps> = ({
     let isMounted = true;
 
     if (!isSingleUnknownSlug || !firstSegment) {
-      setHideSlugFooter(false);
+      setHideSlugChrome(false);
       return;
     }
 
-    setHideSlugFooter(true);
+    setHideSlugChrome(true);
 
     const checkPartnerStatus = async () => {
       const cleanSlug = firstSegment.trim().toLowerCase();
-      const { data } = await supabase
-        .from('affiliate_partners')
-        .select('is_registered')
-        .or(`token.ilike.${cleanSlug},assigned_slug.ilike.${cleanSlug}`)
-        .maybeSingle();
+
+      const [byTokenRes, bySlugRes] = await Promise.all([
+        supabase
+          .from('affiliate_partners')
+          .select('is_registered')
+          .eq('token', cleanSlug)
+          .maybeSingle(),
+        supabase
+          .from('affiliate_partners')
+          .select('is_registered')
+          .eq('assigned_slug', cleanSlug)
+          .maybeSingle(),
+      ]);
 
       if (!isMounted) return;
-      setHideSlugFooter(!data || !data.is_registered);
+      const partnerRecord = byTokenRes.data || bySlugRes.data || null;
+      setHideSlugChrome(!partnerRecord || !partnerRecord.is_registered);
     };
 
     checkPartnerStatus();
@@ -198,14 +330,18 @@ const AppContent: React.FC<AppContentProps> = ({
     };
   }, [isSingleUnknownSlug, firstSegment]);
 
-  const showHeader = !isAdminRoute && !isProfileRoute;
+  const showHeader =
+    !isAdminRoute &&
+    !isProfileRoute &&
+    !isInviteRoute &&
+    !hideSlugChrome;
+
   const showFooter =
     !isAdminRoute &&
     !isProfileRoute &&
+    !isInviteRoute &&
     location.pathname !== '/update-password' &&
-    pathSegments[0] !== 'vip' &&
-    pathSegments[0] !== 'invite' &&
-    !hideSlugFooter;
+    !hideSlugChrome;
 
   useEffect(() => {
     setSearchInCategoryOnly(Boolean(matchedCategory));
@@ -414,12 +550,12 @@ const AppContent: React.FC<AppContentProps> = ({
 
               <Route
                 path="/invite/:token"
-                element={<PartnerJoin initialInviteData={null} />}
+                element={<InviteTokenRoute />}
               />
 
               <Route
                 path="/vip/:token"
-                element={<PartnerJoin initialInviteData={null} />}
+                element={<InviteTokenRoute />}
               />
 
               <Route
