@@ -49,7 +49,10 @@ const SendInvite: React.FC<SendInviteProps> = ({
   }, [isOpen]);
 
   const dismissKeyboard = () => {
-    if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+    if (
+      typeof document !== 'undefined' &&
+      document.activeElement instanceof HTMLElement
+    ) {
       document.activeElement.blur();
     }
   };
@@ -141,21 +144,20 @@ const SendInvite: React.FC<SendInviteProps> = ({
       const inviteUrl = `${getAppOrigin()}/invite/${token}`;
       const message = buildInviteMessage(inviteUrl, days);
 
-      // পরবর্তী ইনভাইটের জন্য নতুন টোকেন প্রস্তুত রাখা
-      setLiveToken(generateRandomInviteToken(16));
-
       if (typeof navigator !== 'undefined' && navigator.share) {
         try {
           await navigator.share({
             title: 'NOMAD | Partner Invitation',
             text: message,
           });
+          setLiveToken(generateRandomInviteToken(16));
           setShareStatus('SHARED');
           notifyInviteDone();
           return;
         } catch (shareErr: any) {
           if (shareErr?.name === 'AbortError') {
             await copyTextToClipboard(message);
+            setLiveToken(generateRandomInviteToken(16));
             setShareStatus('COPIED');
             notifyInviteDone();
             return;
@@ -164,6 +166,7 @@ const SendInvite: React.FC<SendInviteProps> = ({
       }
 
       await copyTextToClipboard(message);
+      setLiveToken(generateRandomInviteToken(16));
       setShareStatus('COPIED');
       notifyInviteDone();
     } catch (err: any) {
@@ -274,10 +277,16 @@ const SendInvite: React.FC<SendInviteProps> = ({
         </div>
 
         {hasAnyInput && (
-          <div className={styles.previewCard} role="region" aria-label="Live Invite Preview">
+          <div
+            className={styles.previewCard}
+            role="region"
+            aria-label="Live Invite Preview"
+          >
             <div className={styles.previewTopBar}>
               <span className={styles.previewBadge}>PREVIEW</span>
-              {shareStatus && <span className={styles.statusTag}>{shareStatus}</span>}
+              {shareStatus && (
+                <span className={styles.statusTag}>{shareStatus}</span>
+              )}
             </div>
 
             <div className={styles.metricsRow}>
