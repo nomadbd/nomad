@@ -3,20 +3,7 @@
   max-width: 640px;
   margin: 0 auto;
   color: #ffffff;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
   box-sizing: border-box;
-  animation: pageFadeUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes pageFadeUp {
-  from {
-    opacity: 0;
-    transform: translateY(18px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 .eyebrow {
@@ -222,35 +209,6 @@
   flex-direction: column;
   gap: 10px;
   margin-top: 4px;
-}
-
-.submitBtn {
-  width: 100%;
-  padding: 13px 32px;
-  background-color: #ffffff;
-  color: #000000;
-  border: 1px solid #ffffff;
-  border-radius: 0px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 2.4px;
-  text-transform: uppercase;
-  cursor: pointer;
-  box-shadow: 0 4px 15px rgba(255, 255, 255, 0.1);
-  transition: opacity 0.2s ease, transform 0.15s ease;
-}
-
-.submitBtn:hover:not(:disabled) {
-  opacity: 0.92;
-}
-
-.submitBtn:active:not(:disabled) {
-  transform: scale(0.99);
-}
-
-.submitBtn:disabled {
-  opacity: 0.28;
-  cursor: not-allowed;
 }
 
 .errorBox {
