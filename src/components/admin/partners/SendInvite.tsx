@@ -20,6 +20,7 @@ const SendInvite: React.FC<SendInviteProps> = ({
   const [commissionRate, setCommissionRate] = useState<number | string>('');
   const [discountPercent, setDiscountPercent] = useState<number | string>('');
 
+  const [isConfirming, setIsConfirming] = useState<boolean>(false);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
@@ -29,6 +30,7 @@ const SendInvite: React.FC<SendInviteProps> = ({
 
     setErrorMessage(null);
     setShareFeedback(null);
+    setIsConfirming(false);
     setValidityDays('');
     setCommissionRate('');
     setDiscountPercent('');
@@ -39,7 +41,7 @@ const SendInvite: React.FC<SendInviteProps> = ({
     if (onInviteSuccess) onInviteSuccess();
   };
 
-  const createInviteRecord = async () => {
+  const validateInputs = () => {
     if (!validityDays || Number(validityDays) <= 0) {
       throw new Error('PLEASE ENTER VALIDITY DAYS');
     }
@@ -51,6 +53,28 @@ const SendInvite: React.FC<SendInviteProps> = ({
     if (discountPercent === '' || Number(discountPercent) < 0) {
       throw new Error('PLEASE ENTER DISCOUNT PERCENT');
     }
+  };
+
+  const handleRequestConfirmation = () => {
+    setErrorMessage(null);
+    setShareFeedback(null);
+
+    try {
+      validateInputs();
+      setIsConfirming(true);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'PLEASE CHECK INPUT VALUES');
+    }
+  };
+
+  const handleCancelConfirmation = () => {
+    if (isGenerating) return;
+    setIsConfirming(false);
+    setErrorMessage(null);
+  };
+
+  const createInviteRecord = async () => {
+    validateInputs();
 
     const days = Number(validityDays);
     const token = generateRandomInviteToken(16);
@@ -91,13 +115,14 @@ const SendInvite: React.FC<SendInviteProps> = ({
     return { token, inviteUrl, message };
   };
 
-  const handleGenerateAndShare = async () => {
+  const handleConfirmedShare = async () => {
     setErrorMessage(null);
     setShareFeedback(null);
     setIsGenerating(true);
 
     try {
       const { inviteUrl, message } = await createInviteRecord();
+      setIsConfirming(false);
 
       if (typeof navigator !== 'undefined' && navigator.share) {
         try {
@@ -126,6 +151,7 @@ const SendInvite: React.FC<SendInviteProps> = ({
       notifyInviteDone();
     } catch (err: any) {
       console.error('Invite Generation Error:', err);
+      setIsConfirming(false);
       setErrorMessage(err.message || 'FAILED TO GENERATE INVITATION LINK');
     } finally {
       setIsGenerating(false);
@@ -150,11 +176,13 @@ const SendInvite: React.FC<SendInviteProps> = ({
         <input
           type="number"
           className={styles.minimalInput}
-          placeholder="Validity (Days) *"
+          placeholder="Validity (Days)"
           value={validityDays}
-          onChange={(e) => setValidityDays(e.target.value)}
+          onChange={(e) => {
+            setValidityDays(e.target.value);
+            if (isConfirming) setIsConfirming(false);
+          }}
           min="1"
-          required
           autoComplete="off"
         />
 
@@ -162,52 +190,79 @@ const SendInvite: React.FC<SendInviteProps> = ({
           <input
             type="number"
             className={styles.minimalInput}
-            placeholder="Commission (%) *"
+            placeholder="Commission (%)"
             value={commissionRate}
-            onChange={(e) => setCommissionRate(e.target.value)}
+            onChange={(e) => {
+              setCommissionRate(e.target.value);
+              if (isConfirming) setIsConfirming(false);
+            }}
             min="0"
             step="0.01"
-            required
             autoComplete="off"
           />
 
           <input
             type="number"
             className={styles.minimalInput}
-            placeholder="Discount (%) *"
+            placeholder="Discount (%)"
             value={discountPercent}
-            onChange={(e) => setDiscountPercent(e.target.value)}
+            onChange={(e) => {
+              setDiscountPercent(e.target.value);
+              if (isConfirming) setIsConfirming(false);
+            }}
             min="0"
             step="0.01"
-            required
             autoComplete="off"
           />
         </div>
 
-        <div className={styles.shareActionRow}>
-          <div className={styles.shareMeta}>
-            <span className={styles.shareLabel}>GENERATE & SHARE LINK</span>
-            <span className={styles.shareSubtext}>
-              Creates random private link & copies invite message
-            </span>
+        {!isConfirming ? (
+          <div className={styles.shareActionRow}>
+            <div className={styles.shareMeta}>
+              <span className={styles.shareLabel}>GENERATE & SHARE LINK</span>
+              <span className={styles.shareSubtext}>
+                Creates random private link & copies invite message
+              </span>
+            </div>
+            <button
+              type="button"
+              className={styles.shareBtn}
+              onClick={handleRequestConfirmation}
+              disabled={isGenerating}
+              title="Review & Share Invitation"
+            >
+              <ShareIcon size={13} color="currentColor" />
+              <span>SHARE</span>
+            </button>
           </div>
-          <button
-            type="button"
-            className={styles.shareBtn}
-            onClick={handleGenerateAndShare}
-            disabled={isGenerating}
-            title="Generate & Share Invitation"
-          >
-            {isGenerating ? (
-              '...'
-            ) : (
-              <>
-                <ShareIcon size={13} color="currentColor" />
-                <span>SHARE</span>
-              </>
-            )}
-          </button>
-        </div>
+        ) : (
+          <div className={styles.confirmBox} role="region" aria-label="Confirm Invite">
+            <div className={styles.confirmTitle}>CONFIRM INVITE GENERATION</div>
+            <div className={styles.confirmSummary}>
+              <span>VALIDITY: {Number(validityDays)} DAYS</span>
+              <span>COMMISSION: {Number(commissionRate)}%</span>
+              <span>DISCOUNT: {Number(discountPercent)}%</span>
+            </div>
+            <div className={styles.confirmActions}>
+              <button
+                type="button"
+                className={styles.cancelBtn}
+                onClick={handleCancelConfirmation}
+                disabled={isGenerating}
+              >
+                CANCEL
+              </button>
+              <button
+                type="button"
+                className={styles.confirmBtn}
+                onClick={handleConfirmedShare}
+                disabled={isGenerating}
+              >
+                {isGenerating ? 'GENERATING...' : 'CONFIRM & SHARE'}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );
