@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '@/supabaseClient';
-import { SendIcon, CloseIcon } from '@/components/icons';
-import { InvitePrefillPayload } from './PartnerApplicationsInbox';
+import { SendIcon, CloseIcon, ShareIcon } from '@/components/icons';
+import { InvitePrefillPayload } from './PartnerProfilesInbox';
 import styles from './SendInvite.module.css';
 
 interface SendInviteProps {
@@ -11,6 +11,8 @@ interface SendInviteProps {
   onInviteSent?: () => void;
   onInviteSuccess?: () => void;
 }
+
+type InviteActionType = 'email' | 'whatsapp' | 'share';
 
 const SendInvite: React.FC<SendInviteProps> = ({
   isOpen = true,
@@ -26,24 +28,40 @@ const SendInvite: React.FC<SendInviteProps> = ({
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
 
-  const [loadingAction, setLoadingAction] = useState<'email' | 'whatsapp' | null>(null);
+  const [loadingAction, setLoadingAction] = useState<InviteActionType | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [activeConflict, setActiveConflict] = useState<{ type: 'email' | 'whatsapp'; message: string } | null>(null);
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+  const [activeConflict, setActiveConflict] = useState<{
+    type: InviteActionType;
+    message: string;
+  } | null>(null);
+
+  const isFinalAccessInvite = Boolean(prefillData?.isProfileSubmitted);
 
   useEffect(() => {
     if (!isOpen) return;
 
     setErrorMessage(null);
+    setShareFeedback(null);
     setActiveConflict(null);
 
     if (prefillData) {
       setRecipientName(prefillData.recipientName || '');
       setEmail(prefillData.email || '');
       setPhone(prefillData.phone || '');
+      if (prefillData.commissionRate !== undefined) {
+        setCommissionRate(prefillData.commissionRate);
+      }
+      if (prefillData.discountPercent !== undefined) {
+        setDiscountPercent(prefillData.discountPercent);
+      }
     } else {
       setRecipientName('');
       setEmail('');
       setPhone('');
+      setValidityDays('');
+      setCommissionRate('');
+      setDiscountPercent('');
     }
   }, [isOpen, prefillData]);
 
@@ -52,7 +70,10 @@ const SendInvite: React.FC<SendInviteProps> = ({
     if (onInviteSuccess) onInviteSuccess();
   };
 
-  const executeInviteSend = async (actionType: 'email' | 'whatsapp', forceSend: boolean = false) => {
+  const executeInviteSend = async (
+    actionType: InviteActionType,
+    forceSend: boolean = false
+  ) => {
     if (!recipientName.trim()) {
       throw new Error('RECIPIENT NAME IS REQUIRED');
     }
@@ -71,10 +92,13 @@ const SendInvite: React.FC<SendInviteProps> = ({
 
     const name = recipientName.trim();
     const rawSlug = prefillData?.preferredSlug?.trim() || name;
-    const token = rawSlug.toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const token = rawSlug
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-+|-+$/g, '');
 
     if (!token) {
-      throw new Error('PLEASE ENTER A VALID NAME');
+      throw new Error('PLEASE ENTER A VALID NAME OR SLUG');
     }
 
     const days = Number(validityDays);
@@ -88,26 +112,41 @@ const SendInvite: React.FC<SendInviteProps> = ({
         .eq('email', trimmedEmail)
         .maybeSingle();
 
-      if (existingProfile && String(existingProfile.role || '').toUpperCase() === 'PARTNER') {
+      if (
+        existingProfile &&
+        String(existingProfile.role || '').toUpperCase() === 'PARTNER'
+      ) {
         throw new Error('THIS EMAIL IS ALREADY AN ACTIVE PARTNER!');
       }
     }
 
-    const primaryIdentifier = trimmedEmail || trimmedPhone;
+    const primaryIdentifier = trimmedEmail || trimmedPhone || token;
 
     if (!forceSend) {
       const { data: existingRecord } = await supabase
         .from('affiliate_partners')
-        .select('expires_at, is_active')
-        .eq('token', token)
+        .select('id, expires_at, is_active, is_registered')
+        .eq('assigned_slug', token)
         .maybeSingle();
 
-      if (existingRecord && existingRecord.expires_at) {
-        const isStillActive = new Date(existingRecord.expires_at) > new Date();
-        if (isStillActive) {
+      if (existingRecord) {
+        if (
+          existingRecord.is_registered &&
+          existingRecord.id !== prefillData?.partnerId
+        ) {
+          throw new Error(
+            `THE SLUG "/${token}" IS ALREADY CLAIMED BY A REGISTERED PARTNER.`
+          );
+        }
+
+        const isStillActive =
+          existingRecord.expires_at &&
+          new Date(existingRecord.expires_at) > new Date();
+
+        if (isStillActive && existingRecord.id !== prefillData?.partnerId) {
           setActiveConflict({
             type: actionType,
-            message: `AN ACTIVE INVITE ALREADY EXISTS FOR "${name.toUpperCase()}". OVERWRITE?`,
+            message: `AN ACTIVE INVITE ALREADY EXISTS FOR "/${token.toUpperCase()}". OVERWRITE?`,
           });
           return null;
         }
@@ -117,35 +156,67 @@ const SendInvite: React.FC<SendInviteProps> = ({
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + days);
 
-    const { error } = await supabase
-      .from('affiliate_partners')
-      .upsert(
-        {
-          display_name: name,
-          recipient_identifier: primaryIdentifier,
-          email: trimmedEmail || null,
-          phone: trimmedPhone || null,
-          assigned_slug: token,
-          token: token,
-          commission_rate: Number(commissionRate),
-          discount_percent: Number(discountPercent),
-          is_registered: false,
-          is_active: true,
-          invite_sent_at: new Date().toISOString(),
-          expires_at: expiresAt.toISOString(),
-        },
-        { onConflict: 'token' }
-      );
+    const nextStatus = isFinalAccessInvite ? 'invite_ready' : 'profile_pending';
 
-    if (error) throw error;
+    const payload = {
+      display_name: name,
+      recipient_identifier: primaryIdentifier,
+      email: trimmedEmail || null,
+      phone: trimmedPhone || null,
+      assigned_slug: token,
+      token: token,
+      commission_rate: Number(commissionRate),
+      discount_percent: Number(discountPercent),
+      is_registered: false,
+      is_active: true,
+      status: nextStatus,
+      invite_sent_at: new Date().toISOString(),
+      expires_at: expiresAt.toISOString(),
+    };
 
-    const currentOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://nomadbd.vercel.app';
+    if (prefillData?.partnerId) {
+      const { error: updateErr } = await supabase
+        .from('affiliate_partners')
+        .update(payload)
+        .eq('id', prefillData.partnerId);
+
+      if (updateErr) throw updateErr;
+    } else {
+      const { error: upsertErr } = await supabase
+        .from('affiliate_partners')
+        .upsert(payload, { onConflict: 'assigned_slug' });
+
+      if (upsertErr) throw upsertErr;
+    }
+
+    if (prefillData?.profileRecordId) {
+      await supabase
+        .from('partner_invite_profiles')
+        .update({
+          status: 'INVITE_SENT',
+          reviewed_at: new Date().toISOString(),
+        })
+        .eq('id', prefillData.profileRecordId);
+    }
+
+    const currentOrigin =
+      typeof window !== 'undefined'
+        ? window.location.origin
+        : 'https://nomadbd.vercel.app';
     const inviteUrl = `${currentOrigin}/${token}`;
-    const message = `NOMAD\nPARTNER INVITATION\n\nDear ${name},\n\nWe would be honored to invite you to join the NOMAD Partner Circle.\n\nTo review the details and decide if you would like to accept, please access your private link:\n${inviteUrl}\n\nNote: This link will remain active for ${days} days.\n\nWarm regards,\nNOMAD`;
 
-    const targetIdentifier = actionType === 'email' ? trimmedEmail : trimmedPhone;
+    const message = isFinalAccessInvite
+      ? `NOMAD\nPARTNER ACCESS APPROVED\n\nDear ${name},\n\nYour partner profile has been confirmed. Your private access link is now active:\n${inviteUrl}\n\nSign in or complete your registration to enter the NOMAD Partner Circle.\nNote: This link will remain active for ${days} days.\n\nWarm regards,\nNOMAD`
+      : `NOMAD\nPARTNER INVITATION\n\nDear ${name},\n\nWe would be honored to invite you to join the NOMAD Partner Circle.\n\nTo review the details and submit your partner profile, please access your private link:\n${inviteUrl}\n\nNote: This link will remain active for ${days} days.\n\nWarm regards,\nNOMAD`;
 
-    return { name, token, message, targetIdentifier };
+    const targetIdentifier =
+      actionType === 'email'
+        ? trimmedEmail
+        : actionType === 'whatsapp'
+        ? trimmedPhone
+        : '';
+
+    return { name, token, inviteUrl, message, targetIdentifier };
   };
 
   const handleSendEmail = async (e?: React.FormEvent, force: boolean = false) => {
@@ -156,6 +227,7 @@ const SendInvite: React.FC<SendInviteProps> = ({
     }
 
     setErrorMessage(null);
+    setShareFeedback(null);
     setActiveConflict(null);
     setLoadingAction('email');
 
@@ -164,9 +236,13 @@ const SendInvite: React.FC<SendInviteProps> = ({
       if (!result) return;
 
       const { message, targetIdentifier } = result;
-      const subject = 'NOMAD | Partner Invitation';
+      const subject = isFinalAccessInvite
+        ? 'NOMAD | Partner Access Approved'
+        : 'NOMAD | Partner Invitation';
 
-      window.location.href = `mailto:${targetIdentifier}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
+      window.location.href = `mailto:${targetIdentifier}?subject=${encodeURIComponent(
+        subject
+      )}&body=${encodeURIComponent(message)}`;
 
       notifyInviteDone();
       if (onClose) onClose();
@@ -178,7 +254,10 @@ const SendInvite: React.FC<SendInviteProps> = ({
     }
   };
 
-  const handleSendWhatsApp = async (e?: React.FormEvent, force: boolean = false) => {
+  const handleSendWhatsApp = async (
+    e?: React.FormEvent,
+    force: boolean = false
+  ) => {
     if (e) e.preventDefault();
     if (!phone.trim()) {
       setErrorMessage('PLEASE ENTER A PHONE NUMBER');
@@ -186,6 +265,7 @@ const SendInvite: React.FC<SendInviteProps> = ({
     }
 
     setErrorMessage(null);
+    setShareFeedback(null);
     setActiveConflict(null);
     setLoadingAction('whatsapp');
 
@@ -195,9 +275,14 @@ const SendInvite: React.FC<SendInviteProps> = ({
 
       const { message, targetIdentifier } = result;
       const cleanPhone = targetIdentifier.replace(/[^0-9+]/g, '');
-      const formattedPhone = cleanPhone.startsWith('0') ? `88${cleanPhone}` : cleanPhone;
+      const formattedPhone = cleanPhone.startsWith('0')
+        ? `88${cleanPhone}`
+        : cleanPhone;
 
-      window.open(`https://wa.me/${formattedPhone}?text=${encodeURIComponent(message)}`, '_blank');
+      window.open(
+        `https://wa.me/${formattedPhone}?text=${encodeURIComponent(message)}`,
+        '_blank'
+      );
 
       notifyInviteDone();
       if (onClose) onClose();
@@ -209,22 +294,84 @@ const SendInvite: React.FC<SendInviteProps> = ({
     }
   };
 
+  const handleShareInvite = async (force: boolean = false) => {
+    setErrorMessage(null);
+    setShareFeedback(null);
+    setActiveConflict(null);
+    setLoadingAction('share');
+
+    try {
+      const result = await executeInviteSend('share', force);
+      if (!result) return;
+
+      const { message, inviteUrl } = result;
+
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        try {
+          await navigator.share({
+            title: 'NOMAD | Partner Invitation',
+            text: message,
+            url: inviteUrl,
+          });
+          notifyInviteDone();
+          if (onClose) onClose();
+          return;
+        } catch (shareErr: any) {
+          if (shareErr?.name === 'AbortError') {
+            notifyInviteDone();
+            return;
+          }
+        }
+      }
+
+      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(message);
+      }
+
+      setShareFeedback(
+        `INVITATION MESSAGE & LINK COPIED (${inviteUrl}). READY TO PASTE ANYWHERE.`
+      );
+      notifyInviteDone();
+    } catch (err: any) {
+      console.error('Share Invite Error:', err);
+      setErrorMessage(err.message || 'FAILED TO GENERATE SHAREABLE INVITATION');
+    } finally {
+      setLoadingAction(null);
+    }
+  };
+
   if (!isOpen) return null;
 
   return (
     <div className={styles.inviteModalOverlay} onClick={onClose}>
-      <div className={styles.inviteWrapper} onClick={(e) => e.stopPropagation()}>
+      <div
+        className={styles.inviteWrapper}
+        onClick={(e) => e.stopPropagation()}
+      >
         {onClose && (
-          <button type="button" className={styles.closeModalBtn} onClick={onClose} title="Close">
+          <button
+            type="button"
+            className={styles.closeModalBtn}
+            onClick={onClose}
+            title="Close"
+          >
             <CloseIcon size={14} color="currentColor" />
           </button>
         )}
 
         <div className={styles.inviteHeader}>
-          <h2 className={styles.inviteTitle}>PARTNER INVITATION</h2>
+          <h2 className={styles.inviteTitle}>
+            {isFinalAccessInvite
+              ? 'FINAL ACCESS INVITATION'
+              : 'PARTNER INVITATION'}
+          </h2>
         </div>
 
         {errorMessage && <div className={styles.errorBox}>{errorMessage}</div>}
+
+        {shareFeedback && (
+          <div className={styles.shareSuccessBox}>{shareFeedback}</div>
+        )}
 
         {activeConflict && (
           <div className={styles.conflictBox}>
@@ -233,8 +380,11 @@ const SendInvite: React.FC<SendInviteProps> = ({
               type="button"
               className={styles.forceSendBtn}
               onClick={() => {
-                if (activeConflict.type === 'email') handleSendEmail(undefined, true);
-                if (activeConflict.type === 'whatsapp') handleSendWhatsApp(undefined, true);
+                if (activeConflict.type === 'email')
+                  handleSendEmail(undefined, true);
+                if (activeConflict.type === 'whatsapp')
+                  handleSendWhatsApp(undefined, true);
+                if (activeConflict.type === 'share') handleShareInvite(true);
               }}
             >
               <span>OVERWRITE & SEND ANYWAY</span>
@@ -294,7 +444,10 @@ const SendInvite: React.FC<SendInviteProps> = ({
             />
           </div>
 
-          <form onSubmit={(e) => handleSendEmail(e, false)} className={styles.inputActionRow}>
+          <form
+            onSubmit={(e) => handleSendEmail(e, false)}
+            className={styles.inputActionRow}
+          >
             <input
               type="email"
               className={styles.minimalInput}
@@ -309,11 +462,18 @@ const SendInvite: React.FC<SendInviteProps> = ({
               title="Send via Email"
               disabled={loadingAction === 'email'}
             >
-              {loadingAction === 'email' ? '...' : <SendIcon size={14} color="currentColor" />}
+              {loadingAction === 'email' ? (
+                '...'
+              ) : (
+                <SendIcon size={14} color="currentColor" />
+              )}
             </button>
           </form>
 
-          <form onSubmit={(e) => handleSendWhatsApp(e, false)} className={styles.inputActionRow}>
+          <form
+            onSubmit={(e) => handleSendWhatsApp(e, false)}
+            className={styles.inputActionRow}
+          >
             <input
               type="tel"
               inputMode="tel"
@@ -329,9 +489,38 @@ const SendInvite: React.FC<SendInviteProps> = ({
               title="Send via WhatsApp"
               disabled={loadingAction === 'whatsapp'}
             >
-              {loadingAction === 'whatsapp' ? '...' : <SendIcon size={14} color="currentColor" />}
+              {loadingAction === 'whatsapp' ? (
+                '...'
+              ) : (
+                <SendIcon size={14} color="currentColor" />
+              )}
             </button>
           </form>
+
+          <div className={styles.shareActionRow}>
+            <div className={styles.shareMeta}>
+              <span className={styles.shareLabel}>DIRECT SHARE / COPY</span>
+              <span className={styles.shareSubtext}>
+                Generate link & full invitation message
+              </span>
+            </div>
+            <button
+              type="button"
+              className={styles.shareBtn}
+              onClick={() => handleShareInvite(false)}
+              disabled={loadingAction === 'share'}
+              title="Share or Copy Invitation"
+            >
+              {loadingAction === 'share' ? (
+                '...'
+              ) : (
+                <>
+                  <ShareIcon size={13} color="currentColor" />
+                  <span>SHARE</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </div>
     </div>
