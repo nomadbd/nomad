@@ -144,7 +144,6 @@ const SendInvite: React.FC<SendInviteProps> = ({
           await navigator.share({
             title: 'NOMAD | Partner Invitation',
             text: message,
-            url: inviteUrl,
           });
           setShareStatus('SHARED');
           notifyInviteDone();
