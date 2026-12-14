@@ -370,6 +370,37 @@ export function PartnerList({
     setErrorMessage(null);
 
     try {
+      const {
+        data: { user: actorUser },
+      } = await supabase.auth.getUser();
+
+      const { error: auditErr } = await supabase.from('audit_logs').insert({
+        entity_type: 'INVITE_LINKS',
+        action_type: 'DELETE_INVITE',
+        performed_by: actorUser?.id ?? null,
+        user_id: actorUser?.id ?? null,
+        changes: {
+          old: {
+            id: invite.id,
+            token: invite.token,
+            path: `/invite/${invite.token}`,
+            assigned_slug: invite.assigned_slug,
+            commission_rate: invite.commission_rate,
+            discount_percent: invite.discount_percent,
+            locked_device_id: invite.locked_device_id,
+            created_by: invite.created_by ?? null,
+            created_at: invite.created_at,
+          },
+        },
+        metadata: {
+          invite_path: `/invite/${invite.token}`,
+          created_by: invite.created_by ?? null,
+          created_at: invite.created_at,
+        },
+      });
+
+      if (auditErr) throw auditErr;
+
       const { error } = await supabase
         .from('affiliate_partners')
         .delete()
