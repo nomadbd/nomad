@@ -420,7 +420,13 @@ export const AdminDashboard: React.FC = () => {
             />
           )}
           {activeTab === 'partners' && (
-            <>
+            isAddOpen ? (
+              <SendInvite
+                key="partners-invite"
+                isOpen={true}
+                onClose={() => setIsAddOpen(false)}
+              />
+            ) : (
               <PartnerList
                 key="partners-list"
                 searchQuery={searchQuery}
@@ -435,12 +441,7 @@ export const AdminDashboard: React.FC = () => {
                   });
                 }}
               />
-              <SendInvite
-                key="partners-invite"
-                isOpen={isAddOpen}
-                onClose={() => setIsAddOpen(false)}
-              />
-            </>
+            )
           )}
           {activeTab === 'staff' && (
             <AdminStaff
