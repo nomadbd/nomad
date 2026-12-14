@@ -9,6 +9,18 @@ import { ConciergeModal } from './ConciergeModal';
 import { JoinFooter } from './JoinFooter';
 import PartnerProfileForm from './PartnerProfileForm';
 
+interface PolicySection {
+  heading?: string;
+  body?: string;
+}
+
+interface PolicyDoc {
+  slug: string;
+  title: string;
+  subtitle?: string;
+  sections?: PolicySection[];
+}
+
 const toTitleCase = (str: string) => {
   if (!str) return '';
   return str
@@ -51,6 +63,14 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
   const [hasUnread, setHasUnread] = useState(false);
   const isConciergeOpenRef = useRef(isConciergeOpen);
 
+  // Policy modal state (from policy_pages: 'terms-and-conditions' | 'privacy-policy')
+  const [activePolicySlug, setActivePolicySlug] = useState<
+    'terms-and-conditions' | 'privacy-policy' | null
+  >(null);
+  const [policyDoc, setPolicyDoc] = useState<PolicyDoc | null>(null);
+  const [policyLoading, setPolicyLoading] = useState(false);
+  const [policyError, setPolicyError] = useState<string | null>(null);
+
   const [viewportStyle, setViewportStyle] = useState<React.CSSProperties>({});
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
@@ -92,6 +112,46 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
     setIsPageMounted(true);
   }, []);
 
+  const handleOpenPolicy = async (
+    slug: 'terms-and-conditions' | 'privacy-policy'
+  ) => {
+    setActivePolicySlug(slug);
+    setPolicyLoading(true);
+    setPolicyError(null);
+    setPolicyDoc(null);
+
+    try {
+      const { data, error } = await supabase
+        .from('policy_pages')
+        .select('slug, title, subtitle, sections')
+        .eq('slug', slug)
+        .eq('is_published', true)
+        .maybeSingle();
+
+      if (error) throw error;
+      if (!data) {
+        throw new Error('POLICY NOT FOUND');
+      }
+
+      setPolicyDoc({
+        slug: data.slug,
+        title: data.title,
+        subtitle: data.subtitle,
+        sections: Array.isArray(data.sections) ? data.sections : [],
+      });
+    } catch (err: any) {
+      setPolicyError(err?.message || 'FAILED TO LOAD POLICY');
+    } finally {
+      setPolicyLoading(false);
+    }
+  };
+
+  const handleClosePolicy = () => {
+    setActivePolicySlug(null);
+    setPolicyDoc(null);
+    setPolicyError(null);
+  };
+
   const scrollToBottom = (smooth = false) => {
     requestAnimationFrame(() => {
       if (chatContainerRef.current) {
@@ -104,7 +164,8 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
   };
 
   useEffect(() => {
-    const isModalActive = isConciergeOpen || isJoinSheetOpen;
+    const isModalActive =
+      isConciergeOpen || isJoinSheetOpen || Boolean(activePolicySlug);
     if (!isModalActive) return;
 
     const scrollY = window.scrollY;
@@ -144,7 +205,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
         window.visualViewport.removeEventListener('scroll', updateViewport);
       }
     };
-  }, [isConciergeOpen, isJoinSheetOpen]);
+  }, [isConciergeOpen, isJoinSheetOpen, activePolicySlug]);
 
   const handleOpenJoinSheet = () => {
     setIsJoinSheetOpen(true);
@@ -567,23 +628,43 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
       <div
         style={{
           ...mainWrapperStyle,
-          transform: isPageMounted ? 'translateY(0)' : 'translateY(35px)',
+          transform: isPageMounted ? 'translateY(0)' : 'translateY(24px)',
           opacity: isPageMounted ? 1 : 0,
           transition:
-            'transform 0.7s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.7s ease',
+            'transform 0.65s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.65s ease',
         }}
       >
         {isProfileStepRequired ? (
-          <PartnerProfileForm
-            inviteData={inviteData}
-            onSubmitted={(submittedSlug) => {
-              setInviteData((prev: any) => ({
-                ...prev,
-                status: 'invite_ready',
-                assigned_slug: submittedSlug || prev?.assigned_slug,
-              }));
-            }}
-          />
+          <>
+            <PartnerProfileForm
+              inviteData={inviteData}
+              onSubmitted={(submittedSlug) => {
+                setInviteData((prev: any) => ({
+                  ...prev,
+                  status: 'invite_ready',
+                  assigned_slug: submittedSlug || prev?.assigned_slug,
+                }));
+              }}
+            />
+
+            <div style={policyLinksRowStyle}>
+              <button
+                type="button"
+                style={policyLinkBtnStyle}
+                onClick={() => handleOpenPolicy('terms-and-conditions')}
+              >
+                TERMS
+              </button>
+              <span style={policyDotStyle}>·</span>
+              <button
+                type="button"
+                style={policyLinkBtnStyle}
+                onClick={() => handleOpenPolicy('privacy-policy')}
+              >
+                PRIVACY
+              </button>
+            </div>
+          </>
         ) : (
           <>
             <HeroHeader displayName={headerDisplayName} />
@@ -609,59 +690,116 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
                 JOIN CIRCLE
               </button>
             </div>
+
+            <JoinFooter
+              handleOpenConcierge={handleOpenConcierge}
+              hasUnread={hasUnread}
+            />
           </>
         )}
-
-        <JoinFooter
-          handleOpenConcierge={handleOpenConcierge}
-          hasUnread={hasUnread}
-        />
       </div>
 
-      {!isProfileStepRequired && (
-        <JoinSheet
-          isJoinSheetOpen={isJoinSheetOpen}
-          isJoinSheetAnimating={isJoinSheetAnimating}
-          viewportStyle={viewportStyle}
-          handleCloseJoinSheet={handleCloseJoinSheet}
-          mode={mode}
-          setMode={setMode}
-          isCheckingEmail={isCheckingEmail}
-          accountFound={accountFound}
-          errorMessage={errorMessage}
-          successMessage={successMessage}
-          handleSubmit={handleSubmit}
-          fullName={fullName}
-          setFullName={setFullName}
-          defaultTitleName={defaultTitleName}
-          email={email}
-          setEmail={setEmail}
-          defaultEmail={defaultEmail}
-          password={password}
-          setPassword={setPassword}
-          submitting={submitting}
-        />
+      {activePolicySlug && (
+        <div style={policyBackdropStyle} onClick={handleClosePolicy}>
+          <div
+            style={policyModalStyle}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={policyModalHeaderStyle}>
+              <div>
+                <div style={policyModalEyebrowStyle}>NOMAD LEGAL</div>
+                <h2 style={policyModalTitleStyle}>
+                  {policyDoc?.title ||
+                    (activePolicySlug === 'terms-and-conditions'
+                      ? 'TERMS & CONDITIONS'
+                      : 'PRIVACY POLICY')}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={handleClosePolicy}
+                style={policyCloseBtnStyle}
+              >
+                CLOSE
+              </button>
+            </div>
+
+            {policyDoc?.subtitle && (
+              <p style={policyModalSubtitleStyle}>{policyDoc.subtitle}</p>
+            )}
+
+            <div style={policyScrollBodyStyle}>
+              {policyLoading && (
+                <div style={policyMetaTextStyle}>LOADING...</div>
+              )}
+
+              {policyError && (
+                <div style={policyErrorTextStyle}>{policyError}</div>
+              )}
+
+              {!policyLoading &&
+                !policyError &&
+                policyDoc?.sections?.map((sec, idx) => (
+                  <div key={idx} style={policySectionStyle}>
+                    {sec.heading && (
+                      <h3 style={policySectionHeadingStyle}>{sec.heading}</h3>
+                    )}
+                    {sec.body && (
+                      <p style={policySectionBodyStyle}>{sec.body}</p>
+                    )}
+                  </div>
+                ))}
+            </div>
+          </div>
+        </div>
       )}
 
-      <ConciergeModal
-        isConciergeOpen={isConciergeOpen}
-        isModalAnimating={isModalAnimating}
-        viewportStyle={viewportStyle}
-        handleCloseConcierge={handleCloseConcierge}
-        email={email}
-        defaultEmail={defaultEmail}
-        customSupportEmail={customSupportEmail}
-        setCustomSupportEmail={setCustomSupportEmail}
-        chatContainerRef={chatContainerRef}
-        textareaRef={textareaRef}
-        isLoadingMessages={isLoadingMessages}
-        messages={messages}
-        supportMsg={supportMsg}
-        setSupportMsg={setSupportMsg}
-        handleSendSupportMessage={handleSendSupportMessage}
-        isSendingSupport={isSendingSupport}
-        scrollToBottom={scrollToBottom}
-      />
+      {!isProfileStepRequired && (
+        <>
+          <JoinSheet
+            isJoinSheetOpen={isJoinSheetOpen}
+            isJoinSheetAnimating={isJoinSheetAnimating}
+            viewportStyle={viewportStyle}
+            handleCloseJoinSheet={handleCloseJoinSheet}
+            mode={mode}
+            setMode={setMode}
+            isCheckingEmail={isCheckingEmail}
+            accountFound={accountFound}
+            errorMessage={errorMessage}
+            successMessage={successMessage}
+            handleSubmit={handleSubmit}
+            fullName={fullName}
+            setFullName={setFullName}
+            defaultTitleName={defaultTitleName}
+            email={email}
+            setEmail={setEmail}
+            defaultEmail={defaultEmail}
+            password={password}
+            setPassword={setPassword}
+            submitting={submitting}
+          />
+
+          <ConciergeModal
+            isConciergeOpen={isConciergeOpen}
+            isModalAnimating={isModalAnimating}
+            viewportStyle={viewportStyle}
+            handleCloseConcierge={handleCloseConcierge}
+            email={email}
+            defaultEmail={defaultEmail}
+            customSupportEmail={customSupportEmail}
+            setCustomSupportEmail={setCustomSupportEmail}
+            chatContainerRef={chatContainerRef}
+            textareaRef={textareaRef}
+            isLoadingMessages={isLoadingMessages}
+            messages={messages}
+            supportMsg={supportMsg}
+            setSupportMsg={setSupportMsg}
+            handleSendSupportMessage={handleSendSupportMessage}
+            isSendingSupport={isSendingSupport}
+            scrollToBottom={scrollToBottom}
+          />
+        </>
+      )}
     </div>
   );
 }
@@ -703,4 +841,145 @@ const pillButtonStyle: React.CSSProperties = {
   justifyContent: 'center',
   transition: 'transform 0.15s ease, opacity 0.15s ease',
   boxShadow: '0 4px 15px rgba(255, 255, 255, 0.1)',
+};
+
+const policyLinksRowStyle: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: '10px',
+  marginTop: '4px',
+};
+
+const policyLinkBtnStyle: React.CSSProperties = {
+  background: 'transparent',
+  border: 'none',
+  color: '#71717a',
+  fontSize: '10px',
+  fontWeight: 700,
+  letterSpacing: '1.8px',
+  textTransform: 'uppercase',
+  cursor: 'pointer',
+  padding: '4px 2px',
+};
+
+const policyDotStyle: React.CSSProperties = {
+  color: '#3f3f46',
+  fontSize: '10px',
+};
+
+const policyBackdropStyle: React.CSSProperties = {
+  position: 'fixed',
+  inset: 0,
+  backgroundColor: 'rgba(0, 0, 0, 0.82)',
+  backdropFilter: 'blur(6px)',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: '20px',
+  zIndex: 999,
+};
+
+const policyModalStyle: React.CSSProperties = {
+  width: '100%',
+  maxWidth: '560px',
+  maxHeight: '82vh',
+  backgroundColor: '#09090b',
+  border: '1px solid #27272a',
+  borderRadius: '10px',
+  padding: '22px',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '12px',
+  color: '#e5e5e5',
+};
+
+const policyModalHeaderStyle: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'flex-start',
+  justifyContent: 'space-between',
+  gap: '12px',
+};
+
+const policyModalEyebrowStyle: React.CSSProperties = {
+  fontSize: '9px',
+  fontWeight: 700,
+  letterSpacing: '2px',
+  color: '#71717a',
+  marginBottom: '4px',
+};
+
+const policyModalTitleStyle: React.CSSProperties = {
+  margin: 0,
+  fontSize: '16px',
+  fontWeight: 600,
+  letterSpacing: '1px',
+  color: '#ffffff',
+};
+
+const policyCloseBtnStyle: React.CSSProperties = {
+  background: 'transparent',
+  border: '1px solid #27272a',
+  color: '#d4d4d8',
+  fontSize: '9px',
+  fontWeight: 700,
+  letterSpacing: '1.5px',
+  padding: '6px 10px',
+  borderRadius: '9999px',
+  cursor: 'pointer',
+};
+
+const policyModalSubtitleStyle: React.CSSProperties = {
+  margin: 0,
+  fontSize: '11px',
+  lineHeight: 1.5,
+  color: '#a1a1aa',
+  paddingBottom: '8px',
+  borderBottom: '1px solid #18181b',
+};
+
+const policyScrollBodyStyle: React.CSSProperties = {
+  overflowY: 'auto',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '16px',
+  paddingRight: '4px',
+};
+
+const policySectionStyle: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '6px',
+};
+
+const policySectionHeadingStyle: React.CSSProperties = {
+  margin: 0,
+  fontSize: '11px',
+  fontWeight: 700,
+  letterSpacing: '1.2px',
+  color: '#ffffff',
+};
+
+const policySectionBodyStyle: React.CSSProperties = {
+  margin: 0,
+  fontSize: '12px',
+  lineHeight: 1.65,
+  color: '#d4d4d8',
+  whiteSpace: 'pre-line',
+};
+
+const policyMetaTextStyle: React.CSSProperties = {
+  fontSize: '11px',
+  letterSpacing: '1.5px',
+  color: '#71717a',
+  textAlign: 'center',
+  padding: '20px 0',
+};
+
+const policyErrorTextStyle: React.CSSProperties = {
+  fontSize: '11px',
+  letterSpacing: '1px',
+  color: '#f87171',
+  textAlign: 'center',
+  padding: '20px 0',
 };
