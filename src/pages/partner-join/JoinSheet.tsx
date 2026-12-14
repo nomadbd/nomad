@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { CloseIcon } from '@/components/icons';
 
 interface JoinSheetProps {
@@ -46,6 +46,21 @@ export const JoinSheet: React.FC<JoinSheetProps> = ({
   setPassword,
   submitting,
 }) => {
+  const [contentVisible, setContentVisible] = useState(false);
+
+  useEffect(() => {
+    if (!isJoinSheetOpen) {
+      setContentVisible(false);
+      return;
+    }
+
+    const frame = requestAnimationFrame(() => {
+      setContentVisible(isJoinSheetAnimating);
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [isJoinSheetOpen, isJoinSheetAnimating]);
+
   if (!isJoinSheetOpen) return null;
 
   return (
@@ -67,7 +82,7 @@ export const JoinSheet: React.FC<JoinSheetProps> = ({
           transform: isJoinSheetAnimating
             ? 'translateY(0)'
             : 'translateY(100%)',
-          transition: 'transform 0.35s cubic-bezier(0.16, 1, 0.3, 1)',
+          transition: 'transform 0.38s cubic-bezier(0.16, 1, 0.3, 1)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -75,7 +90,7 @@ export const JoinSheet: React.FC<JoinSheetProps> = ({
           <div>
             <span
               style={{
-                fontSize: '9px',
+                fontSize: '10px',
                 letterSpacing: '2.2px',
                 color: '#a1a1aa',
                 fontWeight: 700,
@@ -90,7 +105,7 @@ export const JoinSheet: React.FC<JoinSheetProps> = ({
                 letterSpacing: '2.6px',
                 fontWeight: 300,
                 color: '#ffffff',
-                margin: 0,
+                margin: '2px 0 0',
               }}
             >
               PARTNER CIRCLE
@@ -112,7 +127,16 @@ export const JoinSheet: React.FC<JoinSheetProps> = ({
           </button>
         </div>
 
-        <div style={{ padding: '20px 24px 28px 24px', overflowY: 'auto' }}>
+        <div
+          style={{
+            padding: '20px 24px 28px 24px',
+            overflowY: 'auto',
+            opacity: contentVisible ? 1 : 0,
+            transform: contentVisible ? 'translateY(0)' : 'translateY(14px)',
+            transition:
+              'opacity 0.42s cubic-bezier(0.16, 1, 0.3, 1), transform 0.42s cubic-bezier(0.16, 1, 0.3, 1)',
+          }}
+        >
           <div
             style={{
               display: 'flex',
@@ -190,8 +214,11 @@ export const JoinSheet: React.FC<JoinSheetProps> = ({
                 width: '100%',
                 maxHeight: mode === 'signup' ? '60px' : '0px',
                 opacity: mode === 'signup' ? 1 : 0,
+                transform:
+                  mode === 'signup' ? 'translateY(0)' : 'translateY(8px)',
                 overflow: 'hidden',
-                transition: 'max-height 0.3s ease, opacity 0.25s ease',
+                transition:
+                  'max-height 0.3s ease, opacity 0.28s ease, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
               }}
             >
               <input
@@ -241,10 +268,10 @@ export const JoinSheet: React.FC<JoinSheetProps> = ({
               type="submit"
               disabled={submitting || isCheckingEmail}
               style={{
-                ...pillButtonStyle,
+                ...submitActionButtonStyle,
                 width: '100%',
                 marginTop: '10px',
-                opacity: submitting || isCheckingEmail ? 0.6 : 1,
+                opacity: submitting || isCheckingEmail ? 0.35 : 1,
                 cursor:
                   submitting || isCheckingEmail ? 'not-allowed' : 'pointer',
               }}
@@ -317,6 +344,7 @@ const tabButtonStyle: React.CSSProperties = {
   borderBottom: '1.5px solid transparent',
   marginBottom: '-1px',
   outline: 'none',
+  fontFamily: 'inherit',
 };
 
 const underlineInputStyle: React.CSSProperties = {
@@ -329,24 +357,28 @@ const underlineInputStyle: React.CSSProperties = {
   fontSize: '13px',
   fontWeight: 400,
   letterSpacing: '0.5px',
+  fontFamily: 'inherit',
   outline: 'none',
+  borderRadius: 0,
   boxSizing: 'border-box',
+  transition: 'border-color 0.2s ease',
 };
 
-const pillButtonStyle: React.CSSProperties = {
-  padding: '13px 32px',
+const submitActionButtonStyle: React.CSSProperties = {
+  padding: '14px 20px',
   backgroundColor: '#ffffff',
   color: '#000000',
   border: '1px solid #ffffff',
-  borderRadius: '9999px',
+  borderRadius: '0px',
   fontWeight: 700,
   cursor: 'pointer',
-  fontSize: '10px',
-  letterSpacing: '2.4px',
+  fontSize: '11px',
+  letterSpacing: '2.2px',
   textTransform: 'uppercase',
+  fontFamily: 'inherit',
   outline: 'none',
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  boxShadow: '0 4px 15px rgba(255, 255, 255, 0.1)',
+  transition: 'opacity 0.2s ease, transform 0.15s ease',
 };
