@@ -8,6 +8,7 @@ import { JoinSheet } from './JoinSheet';
 import { ConciergeModal } from './ConciergeModal';
 import { JoinFooter } from './JoinFooter';
 import PartnerProfileForm from './PartnerProfileForm';
+import BackIcon from '@/components/icons/BackIcon';
 
 interface PolicySection {
   heading?: string;
@@ -666,17 +667,42 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
             color: policyDoc?.text_color || '#e5e5e5',
           }}
         >
-          <div style={fullPolicyInnerStyle}>
-            <div style={fullPolicyTopBarStyle}>
+          <header
+            style={{
+              ...policyTopHeaderStyle,
+              backgroundColor: policyDoc?.background_color || '#000000',
+            }}
+          >
+            <div style={policyTopHeaderInnerStyle}>
               <button
                 type="button"
                 onClick={handleBackFromPolicy}
-                style={fullPolicyBackBtnStyle}
+                aria-label="Back to invitation"
+                style={{
+                  ...policyIconBtnStyle,
+                  color: policyDoc?.accent_color || '#ffffff',
+                }}
               >
-                ← BACK TO INVITATION
+                <BackIcon />
               </button>
-            </div>
 
+              <span
+                style={{
+                  ...policyTopTitleStyle,
+                  color: policyDoc?.accent_color || '#ffffff',
+                }}
+              >
+                {policyDoc?.title ||
+                  (activePolicySlug === 'terms-and-conditions'
+                    ? 'TERMS & CONDITIONS'
+                    : 'PRIVACY POLICY')}
+              </span>
+
+              <span style={policyTopSpacerStyle} />
+            </div>
+          </header>
+
+          <div style={fullPolicyInnerStyle}>
             <div style={fullPolicyHeaderStyle}>
               <div style={fullPolicyEyebrowStyle}>NOMAD LEGAL</div>
               <h1
@@ -925,9 +951,49 @@ const policyDotStyle: React.CSSProperties = {
 const fullPolicyPageStyle: React.CSSProperties = {
   minHeight: '100vh',
   width: '100%',
-  padding: '32px 20px 64px',
+  padding: '0 20px 64px',
   boxSizing: 'border-box',
   fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif',
+};
+
+const policyTopHeaderStyle: React.CSSProperties = {
+  position: 'sticky',
+  top: 0,
+  zIndex: 20,
+  margin: '0 -20px 28px',
+  padding: '14px 20px',
+  borderBottom: '1px solid #18181b',
+};
+
+const policyTopHeaderInnerStyle: React.CSSProperties = {
+  maxWidth: '680px',
+  margin: '0 auto',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: '12px',
+};
+
+const policyIconBtnStyle: React.CSSProperties = {
+  background: 'transparent',
+  border: 'none',
+  padding: '4px',
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  cursor: 'pointer',
+};
+
+const policyTopTitleStyle: React.CSSProperties = {
+  fontSize: '11px',
+  fontWeight: 700,
+  letterSpacing: '2px',
+  textTransform: 'uppercase',
+  textAlign: 'center',
+};
+
+const policyTopSpacerStyle: React.CSSProperties = {
+  width: '24px',
 };
 
 const fullPolicyInnerStyle: React.CSSProperties = {
@@ -937,24 +1003,6 @@ const fullPolicyInnerStyle: React.CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: '24px',
-};
-
-const fullPolicyTopBarStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'flex-start',
-};
-
-const fullPolicyBackBtnStyle: React.CSSProperties = {
-  background: 'transparent',
-  border: '1px solid #27272a',
-  color: '#d4d4d8',
-  fontSize: '10px',
-  fontWeight: 700,
-  letterSpacing: '1.6px',
-  padding: '8px 14px',
-  borderRadius: '9999px',
-  cursor: 'pointer',
 };
 
 const fullPolicyHeaderStyle: React.CSSProperties = {
