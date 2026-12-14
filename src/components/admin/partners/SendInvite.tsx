@@ -111,6 +111,10 @@ const SendInvite: React.FC<SendInviteProps> = ({
       const expiresAt = new Date();
       expiresAt.setDate(expiresAt.getDate() + days);
 
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
       const payload = {
         display_name: null,
         recipient_identifier: token,
@@ -125,6 +129,7 @@ const SendInvite: React.FC<SendInviteProps> = ({
         status: 'profile_pending',
         invite_sent_at: new Date().toISOString(),
         expires_at: expiresAt.toISOString(),
+        created_by: user?.id ?? null,
       };
 
       const { error: insertErr } = await supabase
