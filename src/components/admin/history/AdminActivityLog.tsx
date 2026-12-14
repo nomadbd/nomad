@@ -4,6 +4,7 @@ import { supabase } from '@/supabaseClient';
 interface ProfileMini {
   name?: string | null;
   designation?: string | null;
+  avatar_url?: string | null;
 }
 
 interface AuditLogItem {
@@ -21,6 +22,68 @@ interface AuditLogItem {
 interface AdminActivityLogProps {
   searchQuery?: string;
   selectedEntity?: string;
+}
+
+function LogAvatar({
+  name,
+  avatarUrl,
+  size = 28,
+}: {
+  name: string;
+  avatarUrl?: string | null;
+  size?: number;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [avatarUrl]);
+
+  const cleanUrl = avatarUrl?.trim() || null;
+  const initial = (name || '?').trim().charAt(0).toUpperCase() || '?';
+
+  if (cleanUrl && !imgFailed) {
+    return (
+      <img
+        src={cleanUrl}
+        alt={name}
+        onError={() => setImgFailed(true)}
+        style={{
+          width: `${size}px`,
+          height: `${size}px`,
+          borderRadius: '9999px',
+          objectFit: 'cover',
+          border: '1px solid rgba(255, 255, 255, 0.18)',
+          flexShrink: 0,
+          display: 'inline-block',
+          backgroundColor: '#18181b',
+        }}
+      />
+    );
+  }
+
+  return (
+    <span
+      aria-hidden="true"
+      style={{
+        width: `${size}px`,
+        height: `${size}px`,
+        borderRadius: '9999px',
+        backgroundColor: 'rgba(255, 255, 255, 0.08)',
+        border: '1px solid rgba(255, 255, 255, 0.15)',
+        color: '#f8fafc',
+        fontSize: `${Math.max(9, Math.floor(size * 0.45))}px`,
+        fontWeight: 700,
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+        lineHeight: 1,
+      }}
+    >
+      {initial}
+    </span>
+  );
 }
 
 export default function AdminActivityLog({
@@ -68,7 +131,8 @@ export default function AdminActivityLog({
           *,
           profiles:user_id (
             name,
-            designation
+            designation,
+            avatar_url
           )
         `
         )
@@ -94,13 +158,17 @@ export default function AdminActivityLog({
       if (profileIds.size > 0) {
         const { data: profs } = await supabase
           .from('profiles')
-          .select('id, name, designation')
+          .select('id, name, designation, avatar_url')
           .in('id', Array.from(profileIds));
 
         if (profs) {
           const map: Record<string, ProfileMini> = {};
           profs.forEach((p: any) => {
-            map[p.id] = { name: p.name, designation: p.designation };
+            map[p.id] = {
+              name: p.name,
+              designation: p.designation,
+              avatar_url: p.avatar_url,
+            };
           });
           setCreatorMap(map);
         }
@@ -134,6 +202,7 @@ export default function AdminActivityLog({
     return {
       name: profileObj?.name || 'UNKNOWN USER',
       designation: profileObj?.designation || 'N/A',
+      avatar_url: profileObj?.avatar_url || null,
     };
   };
 
@@ -200,6 +269,7 @@ export default function AdminActivityLog({
             const deleter = getDeleterProfile(log);
             const adminName = deleter.name || 'UNKNOWN USER';
             const adminDesignation = deleter.designation || 'N/A';
+            const adminAvatar = deleter.avatar_url || null;
 
             const oldData = log.changes?.old || log.changes || {};
             const isInviteDelete =
@@ -275,11 +345,22 @@ export default function AdminActivityLog({
                             <strong>Created At:</strong> {formatDateTime(oldData.created_at)}
                           </div>
                         )}
-                        <div>
-                          <strong>Created By:</strong>{' '}
-                          {creatorProfile
-                            ? `${creatorProfile.name || 'UNNAMED'} (${creatorProfile.designation || 'N/A'})`
-                            : oldData.created_by || 'UNKNOWN'}
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                          <strong>Created By:</strong>
+                          {creatorProfile ? (
+                            <>
+                              <LogAvatar
+                                name={creatorProfile.name || 'UNNAMED'}
+                                avatarUrl={creatorProfile.avatar_url}
+                                size={16}
+                              />
+                              <span>
+                                {creatorProfile.name || 'UNNAMED'} ({creatorProfile.designation || 'N/A'})
+                              </span>
+                            </>
+                          ) : (
+                            <span>{oldData.created_by || 'UNKNOWN'}</span>
+                          )}
                         </div>
                       </>
                     )}
@@ -291,12 +372,23 @@ export default function AdminActivityLog({
                   </div>
                 )}
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', paddingTop: '12px', borderTop: '1px solid rgba(255, 255, 255, 0.04)' }}>
-                  <div style={{ fontSize: '13px', fontWeight: 600, color: '#f8fafc', textTransform: 'uppercase' }}>
-                    {adminName}
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                    {adminDesignation}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                    paddingTop: '12px',
+                    borderTop: '1px solid rgba(255, 255, 255, 0.04)',
+                  }}
+                >
+                  <LogAvatar name={adminName} avatarUrl={adminAvatar} size={30} />
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                    <div style={{ fontSize: '13px', fontWeight: 600, color: '#f8fafc', textTransform: 'uppercase' }}>
+                      {adminName}
+                    </div>
+                    <div style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                      {adminDesignation}
+                    </div>
                   </div>
                 </div>
               </div>
