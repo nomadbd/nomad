@@ -5,7 +5,7 @@ import { supabase } from '@/supabaseClient';
 
 import AdminOverview from '@/components/admin/overview/AdminOverview';
 import AdminOrders from '@/components/admin/orders/AdminOrders';
-import AdminProducts from '../../components/admin/products/AdminProducts';
+import AdminProducts from '@/components/admin/products/AdminProducts';
 import AdminStaff from '../../components/admin/staff/AdminStaff';
 import AdminCustomers from '../../components/admin/customers/AdminCustomers';
 import AdminLogistics from '../../components/admin/logistics/AdminLogistics';
