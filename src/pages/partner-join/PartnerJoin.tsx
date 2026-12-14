@@ -15,6 +15,7 @@ import { JoinFooter } from './JoinFooter';
 import PartnerProfileForm, {
   PartnerProfileSubmitPayload,
 } from './PartnerProfileForm';
+import onboardingStyles from './PartnerOnboarding.module.css';
 
 const INVITE_RETURN_STORAGE_KEY = 'nomad_invite_return_to';
 
@@ -435,7 +436,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
   };
 
   if (guardLoading) {
-    return <div style={containerStyle} />;
+    return <div style={containerStyle} className={onboardingStyles.partnerFont} />;
   }
 
   if (isExpired) {
@@ -453,7 +454,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
 
   if (!guardAllowed) {
     return (
-      <div style={containerStyle}>
+      <div style={containerStyle} className={onboardingStyles.partnerFont}>
         <div
           style={{
             ...mainWrapperStyle,
@@ -474,7 +475,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
   }
 
   return (
-    <div style={containerStyle}>
+    <div style={containerStyle} className={onboardingStyles.partnerFont}>
       <div
         style={{
           ...mainWrapperStyle,
@@ -510,7 +511,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
               <button
                 type="button"
                 onClick={handleOpenJoinSheet}
-                style={pillButtonStyle}
+                className={onboardingStyles.primaryBtn}
               >
                 JOIN CIRCLE
               </button>
@@ -558,8 +559,6 @@ const containerStyle: React.CSSProperties = {
   alignItems: 'center',
   justifyContent: 'center',
   padding: '40px 20px',
-  fontFamily:
-    "'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif",
   boxSizing: 'border-box',
 };
 
@@ -597,23 +596,4 @@ const blockedBoxStyle: React.CSSProperties = {
   fontWeight: 600,
   letterSpacing: '0.8px',
   lineHeight: 1.5,
-};
-
-const pillButtonStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '14px 20px',
-  backgroundColor: '#ffffff',
-  color: '#000000',
-  border: '1px solid #ffffff',
-  borderRadius: '0px',
-  fontWeight: 700,
-  cursor: 'pointer',
-  fontSize: '11px',
-  letterSpacing: '2.2px',
-  textTransform: 'uppercase',
-  outline: 'none',
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  transition: 'transform 0.15s ease, opacity 0.2s ease',
 };
