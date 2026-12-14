@@ -162,6 +162,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
     email: submittedEmail,
     phone: submittedPhone,
   }: PartnerProfileSubmitPayload) => {
+    window.scrollTo(0, 0);
     setIsPageMounted(false);
     setInviteData((prev: any) => ({
       ...prev,
@@ -494,7 +495,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
                 width: '100%',
                 display: 'flex',
                 justifyContent: 'center',
-                marginTop: '10px',
+                marginTop: '4px',
               }}
             >
               <button
@@ -590,20 +591,20 @@ const blockedBoxStyle: React.CSSProperties = {
 };
 
 const pillButtonStyle: React.CSSProperties = {
-  padding: '13px 34px',
+  width: '100%',
+  padding: '14px 20px',
   backgroundColor: '#ffffff',
   color: '#000000',
   border: '1px solid #ffffff',
-  borderRadius: '9999px',
+  borderRadius: '0px',
   fontWeight: 700,
   cursor: 'pointer',
-  fontSize: '10px',
-  letterSpacing: '2.4px',
+  fontSize: '11px',
+  letterSpacing: '2.2px',
   textTransform: 'uppercase',
   outline: 'none',
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
   transition: 'transform 0.15s ease, opacity 0.2s ease',
-  boxShadow: '0 4px 15px rgba(255, 255, 255, 0.1)',
 };
