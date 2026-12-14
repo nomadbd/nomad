@@ -101,6 +101,12 @@ const syncSearchUrlState = (open: boolean, query: string) => {
   }
 };
 
+const silentBlackScreenStyle: React.CSSProperties = {
+  minHeight: '100vh',
+  width: '100%',
+  backgroundColor: '#000000',
+};
+
 const InviteTokenRoute: React.FC = () => {
   const { token } = useParams<{ token: string }>();
   const [inviteData, setInviteData] = useState<any>(null);
@@ -118,11 +124,6 @@ const InviteTokenRoute: React.FC = () => {
           setLoading(false);
         }
         return;
-      }
-
-      if (isMounted) {
-        setLoading(true);
-        setNotFound(false);
       }
 
       const { data, error } = await supabase
@@ -150,23 +151,7 @@ const InviteTokenRoute: React.FC = () => {
   }, [token]);
 
   if (loading) {
-    return (
-      <div
-        style={{
-          minHeight: '100vh',
-          backgroundColor: '#000000',
-          color: '#888888',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontSize: '11px',
-          letterSpacing: '3px',
-          fontFamily: 'monospace, sans-serif',
-        }}
-      >
-        VERIFYING INVITATION...
-      </div>
-    );
+    return <div style={silentBlackScreenStyle} />;
   }
 
   if (notFound || !inviteData) {
@@ -268,7 +253,7 @@ const AppContent: React.FC<AppContentProps> = ({
   const [isSearchScrolled, setIsSearchScrolled] = useState<boolean>(false);
   const [searchBlurSignal, setSearchBlurSignal] = useState<number>(0);
   const [categoryMenuOffset, setCategoryMenuOffset] = useState<number>(0);
-  const [hideSlugChrome, setHideSlugChrome] = useState<boolean>(false);
+  const [hideSlugChrome, setHideSlugChrome] = useState<boolean>(true);
 
   const pathSegments = location.pathname.split('/').filter(Boolean);
   const firstSegment = pathSegments[0]
@@ -289,13 +274,17 @@ const AppContent: React.FC<AppContentProps> = ({
     pathSegments[0] === 'invite' || pathSegments[0] === 'vip';
   const isHomeRoute = location.pathname === '/';
   const isCategoryRoute = Boolean(matchedCategory);
-  const isSingleUnknownSlug =
-    pathSegments.length === 1 && categoriesLoaded && !matchedCategory;
+  const isSingleSlugRoute = pathSegments.length === 1;
 
   useEffect(() => {
     let isMounted = true;
 
-    if (!isSingleUnknownSlug || !firstSegment) {
+    if (!isSingleSlugRoute || !firstSegment || isInviteRoute) {
+      setHideSlugChrome(false);
+      return;
+    }
+
+    if (matchedCategory) {
       setHideSlugChrome(false);
       return;
     }
@@ -328,20 +317,20 @@ const AppContent: React.FC<AppContentProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [isSingleUnknownSlug, firstSegment]);
+  }, [isSingleSlugRoute, firstSegment, isInviteRoute, matchedCategory]);
 
   const showHeader =
     !isAdminRoute &&
     !isProfileRoute &&
     !isInviteRoute &&
-    !hideSlugChrome;
+    !(isSingleSlugRoute && hideSlugChrome);
 
   const showFooter =
     !isAdminRoute &&
     !isProfileRoute &&
     !isInviteRoute &&
     location.pathname !== '/update-password' &&
-    !hideSlugChrome;
+    !(isSingleSlugRoute && hideSlugChrome);
 
   useEffect(() => {
     setSearchInCategoryOnly(Boolean(matchedCategory));
@@ -410,19 +399,7 @@ const AppContent: React.FC<AppContentProps> = ({
     syncSearchUrlState(false, '');
   };
 
-  const renderLoader = () => {
-    return (
-      <div
-        aria-hidden="true"
-        style={{
-          width: '100%',
-          minHeight: '100%',
-          backgroundColor: '#000',
-          opacity: 0,
-        }}
-      />
-    );
-  };
+  const renderLoader = () => <div style={silentBlackScreenStyle} />;
 
   const headerProps = {
     onSearchOpen: handleOpenSearch,
@@ -461,7 +438,7 @@ const AppContent: React.FC<AppContentProps> = ({
   };
 
   const isWaitingForInitialData =
-    sessionLoading || (!categoriesLoaded && pathSegments.length === 1);
+    sessionLoading || (!categoriesLoaded && isSingleSlugRoute && !isInviteRoute);
 
   const activeTopPadding = showHeader ? 70 + categoryMenuOffset : 0;
 
@@ -491,7 +468,7 @@ const AppContent: React.FC<AppContentProps> = ({
                 paddingTop: 0,
                 opacity: isWaitingForInitialData ? 0 : 1,
                 pointerEvents: isWaitingForInitialData ? 'none' : 'auto',
-                transition: 'opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
+                transition: 'opacity 0.25s ease',
               }
             : {
                 minHeight: '100vh',
@@ -500,8 +477,7 @@ const AppContent: React.FC<AppContentProps> = ({
                 paddingTop: `${activeTopPadding}px`,
                 opacity: isWaitingForInitialData ? 0 : 1,
                 pointerEvents: isWaitingForInitialData ? 'none' : 'auto',
-                transition:
-                  'padding-top 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
+                transition: 'opacity 0.25s ease',
               }
         }
       >
@@ -526,10 +502,7 @@ const AppContent: React.FC<AppContentProps> = ({
                 }
               />
 
-              <Route
-                path="/policy/:slug"
-                element={<PolicyPage />}
-              />
+              <Route path="/policy/:slug" element={<PolicyPage />} />
 
               <Route
                 path="/profile"
@@ -548,15 +521,9 @@ const AppContent: React.FC<AppContentProps> = ({
                 }
               />
 
-              <Route
-                path="/invite/:token"
-                element={<InviteTokenRoute />}
-              />
+              <Route path="/invite/:token" element={<InviteTokenRoute />} />
 
-              <Route
-                path="/vip/:token"
-                element={<InviteTokenRoute />}
-              />
+              <Route path="/vip/:token" element={<InviteTokenRoute />} />
 
               <Route
                 path="/admin"
@@ -580,10 +547,7 @@ const AppContent: React.FC<AppContentProps> = ({
                 element={<AuthForm isRecoveryPage={true} />}
               />
 
-              <Route
-                path="/:slug"
-                element={renderSingleSegmentRoute()}
-              />
+              <Route path="/:slug" element={renderSingleSegmentRoute()} />
 
               <Route
                 path="*"
