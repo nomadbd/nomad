@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '@/supabaseClient';
+import * as reservedSlugModule from '@/reservedSlug';
 import styles from './PartnerProfileForm.module.css';
 import onboardingStyles from './PartnerOnboarding.module.css';
 
@@ -27,6 +28,23 @@ function normalizeSlug(raw: string): string {
     .trim()
     .replace(/[^a-z0-9-]+/g, '-')
     .replace(/^-+|-+$/g, '');
+}
+
+function checkLocalReservedSlug(slug: string): boolean {
+  const mod = reservedSlugModule as Record<string, any>;
+  if (typeof mod.isReservedSlug === 'function') {
+    return Boolean(mod.isReservedSlug(slug));
+  }
+  if (Array.isArray(mod.RESERVED_SLUGS)) {
+    return mod.RESERVED_SLUGS.map((s: string) => s.toLowerCase()).includes(slug);
+  }
+  if (Array.isArray(mod.reservedSlugs)) {
+    return mod.reservedSlugs.map((s: string) => s.toLowerCase()).includes(slug);
+  }
+  if (Array.isArray(mod.default)) {
+    return mod.default.map((s: string) => s.toLowerCase()).includes(slug);
+  }
+  return false;
 }
 
 export default function PartnerProfileForm({
@@ -66,6 +84,14 @@ export default function PartnerProfileForm({
       return false;
     }
 
+    if (checkLocalReservedSlug(clean)) {
+      setSlugTaken(true);
+      setSlugStatusMessage(
+        'এই স্লাগটি সংরক্ষিত অথবা ইতিমধ্যে ব্যবহৃত, অনুগ্রহ করে অন্যটা দিয়ে চেষ্টা করুন।'
+      );
+      return false;
+    }
+
     setCheckingSlug(true);
     try {
       const { data, error } = await supabase.rpc(
@@ -85,7 +111,9 @@ export default function PartnerProfileForm({
       if (data && data.available === false) {
         setSlugTaken(true);
         setSlugStatusMessage(
-          'এই স্লাগটি ইতিমধ্যে ব্যবহৃত হয়েছে, অনুগ্রহ করে অন্যটা দিয়ে চেষ্টা করুন।'
+          data.reason === 'RESERVED'
+            ? 'এই স্লাগটি সংরক্ষিত, অনুগ্রহ করে অন্যটা দিয়ে চেষ্টা করুন।'
+            : 'এই স্লাগটি ইতিমধ্যে ব্যবহৃত হয়েছে, অনুগ্রহ করে অন্যটা দিয়ে চেষ্টা করুন।'
         );
         return false;
       }
@@ -107,6 +135,15 @@ export default function PartnerProfileForm({
     if (clean.length < 2) {
       setSlugTaken(false);
       setSlugStatusMessage(null);
+      setCheckingSlug(false);
+      return;
+    }
+
+    if (checkLocalReservedSlug(clean)) {
+      setSlugTaken(true);
+      setSlugStatusMessage(
+        'এই স্লাগটি সংরক্ষিত অথবা ইতিমধ্যে ব্যবহৃত, অনুগ্রহ করে অন্যটা দিয়ে চেষ্টা করুন।'
+      );
       setCheckingSlug(false);
       return;
     }
@@ -168,7 +205,7 @@ export default function PartnerProfileForm({
     try {
       const isAvailable = await verifySlugAvailability(cleanSlug);
       if (!isAvailable) {
-        setErrorMessage('এই স্লাগটি ইতিমধ্যে ব্যবহৃত হয়েছে, অন্যটা দিয়ে চেষ্টা করুন।');
+        setErrorMessage('এই স্লাগটি ইতিমধ্যে ব্যবহৃত বা সংরক্ষিত, অন্যটা দিয়ে চেষ্টা করুন।');
         setSubmitting(false);
         return;
       }
