@@ -23,7 +23,9 @@ const SendInvite: React.FC<SendInviteProps> = ({
   const [isConfirming, setIsConfirming] = useState<boolean>(false);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+  const [generatedInviteUrl, setGeneratedInviteUrl] = useState<string | null>(null);
+  const [generatedMessage, setGeneratedMessage] = useState<string | null>(null);
+  const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
 
   const commissionInputRef = useRef<HTMLInputElement | null>(null);
   const discountInputRef = useRef<HTMLInputElement | null>(null);
@@ -32,7 +34,9 @@ const SendInvite: React.FC<SendInviteProps> = ({
     if (!isOpen) return;
 
     setErrorMessage(null);
-    setShareFeedback(null);
+    setGeneratedInviteUrl(null);
+    setGeneratedMessage(null);
+    setCopiedNotice(null);
     setIsConfirming(false);
     setValidityDays('');
     setCommissionRate('');
@@ -67,7 +71,7 @@ const SendInvite: React.FC<SendInviteProps> = ({
   const handleRequestConfirmation = () => {
     dismissKeyboard();
     setErrorMessage(null);
-    setShareFeedback(null);
+    setCopiedNotice(null);
 
     try {
       validateInputs();
@@ -88,6 +92,7 @@ const SendInvite: React.FC<SendInviteProps> = ({
 
     const days = Number(validityDays);
     const token = generateRandomInviteToken(16);
+    const provisionalSlug = `pending-${token.toLowerCase().slice(0, 10)}`;
 
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + days);
@@ -97,7 +102,7 @@ const SendInvite: React.FC<SendInviteProps> = ({
       recipient_identifier: token,
       email: null,
       phone: null,
-      assigned_slug: null,
+      assigned_slug: provisionalSlug,
       token,
       commission_rate: Number(commissionRate),
       discount_percent: Number(discountPercent),
@@ -125,15 +130,25 @@ const SendInvite: React.FC<SendInviteProps> = ({
     return { token, inviteUrl, message };
   };
 
+  const copyTextToClipboard = async (text: string) => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+    return false;
+  };
+
   const handleConfirmedShare = async () => {
     dismissKeyboard();
     setErrorMessage(null);
-    setShareFeedback(null);
+    setCopiedNotice(null);
     setIsGenerating(true);
 
     try {
       const { inviteUrl, message } = await createInviteRecord();
       setIsConfirming(false);
+      setGeneratedInviteUrl(inviteUrl);
+      setGeneratedMessage(message);
 
       if (typeof navigator !== 'undefined' && navigator.share) {
         try {
@@ -142,23 +157,21 @@ const SendInvite: React.FC<SendInviteProps> = ({
             text: message,
             url: inviteUrl,
           });
+          setCopiedNotice('INVITATION SHARED & READY.');
           notifyInviteDone();
           return;
         } catch (shareErr: any) {
           if (shareErr?.name === 'AbortError') {
+            await copyTextToClipboard(message);
+            setCopiedNotice('LINK & INVITE MESSAGE COPIED TO CLIPBOARD.');
             notifyInviteDone();
             return;
           }
         }
       }
 
-      if (typeof navigator !== 'undefined' && navigator.clipboard) {
-        await navigator.clipboard.writeText(message);
-      }
-
-      setShareFeedback(
-        `PRIVATE INVITE LINK & MESSAGE COPIED (${inviteUrl}). READY TO SHARE.`
-      );
+      await copyTextToClipboard(message);
+      setCopiedNotice('LINK & INVITE MESSAGE COPIED TO CLIPBOARD.');
       notifyInviteDone();
     } catch (err: any) {
       console.error('Invite Generation Error:', err);
@@ -167,6 +180,27 @@ const SendInvite: React.FC<SendInviteProps> = ({
     } finally {
       setIsGenerating(false);
     }
+  };
+
+  const handleCopyAgain = async () => {
+    if (!generatedMessage) return;
+    try {
+      await copyTextToClipboard(generatedMessage);
+      setCopiedNotice('COPIED AGAIN TO CLIPBOARD.');
+    } catch {
+      setCopiedNotice('PLEASE COPY THE LINK BELOW MANUALLY.');
+    }
+  };
+
+  const handleResetForNewInvite = () => {
+    setGeneratedInviteUrl(null);
+    setGeneratedMessage(null);
+    setCopiedNotice(null);
+    setErrorMessage(null);
+    setIsConfirming(false);
+    setValidityDays('');
+    setCommissionRate('');
+    setDiscountPercent('');
   };
 
   const handleKeyDown = (
@@ -187,17 +221,22 @@ const SendInvite: React.FC<SendInviteProps> = ({
 
   if (!isOpen) return null;
 
+  const previewDays = Number(validityDays) || 0;
+  const previewCommission = Number(commissionRate) || 0;
+  const previewDiscount = Number(discountPercent) || 0;
+  const appOrigin =
+    typeof window !== 'undefined'
+      ? window.location.origin
+      : 'https://nomadbd.vercel.app';
+
   return (
     <section className={styles.inviteSection} aria-label="Partner Invitation">
       <div className={styles.inviteHeader}>
         <h2 className={styles.inviteTitle}>PARTNER INVITATION</h2>
+        <span className={styles.statusPill}>PROFILE PENDING</span>
       </div>
 
       {errorMessage && <div className={styles.errorBox}>{errorMessage}</div>}
-
-      {shareFeedback && (
-        <div className={styles.shareSuccessBox}>{shareFeedback}</div>
-      )}
 
       <div className={styles.formGroupContainer}>
         <input
@@ -259,7 +298,7 @@ const SendInvite: React.FC<SendInviteProps> = ({
             <div className={styles.shareMeta}>
               <span className={styles.shareLabel}>GENERATE & SHARE LINK</span>
               <span className={styles.shareSubtext}>
-                Creates random private link & copies invite message
+                Preview terms before creating a private partner link
               </span>
             </div>
             <button
@@ -267,20 +306,44 @@ const SendInvite: React.FC<SendInviteProps> = ({
               className={styles.shareBtn}
               onClick={handleRequestConfirmation}
               disabled={isGenerating}
-              title="Review & Share Invitation"
+              title="Preview & Share Invitation"
             >
               <ShareIcon size={13} color="currentColor" />
-              <span>SHARE</span>
+              <span>PREVIEW</span>
             </button>
           </div>
         ) : (
-          <div className={styles.confirmBox} role="region" aria-label="Confirm Invite">
-            <div className={styles.confirmTitle}>CONFIRM INVITE GENERATION</div>
-            <div className={styles.confirmSummary}>
-              <span>VALIDITY: {Number(validityDays)} DAYS</span>
-              <span>COMMISSION: {Number(commissionRate)}%</span>
-              <span>DISCOUNT: {Number(discountPercent)}%</span>
+          <div className={styles.previewCard} role="region" aria-label="Invite Preview">
+            <div className={styles.previewTopBar}>
+              <span className={styles.previewBadge}>INVITE PREVIEW</span>
+              <span className={styles.previewHint}>REVIEW BEFORE SENDING</span>
             </div>
+
+            <div className={styles.metricsGrid}>
+              <div className={styles.metricItem}>
+                <span className={styles.metricLabel}>VALIDITY</span>
+                <span className={styles.metricValue}>{previewDays} DAYS</span>
+              </div>
+              <div className={styles.metricItem}>
+                <span className={styles.metricLabel}>COMMISSION</span>
+                <span className={styles.metricValue}>{previewCommission}%</span>
+              </div>
+              <div className={styles.metricItem}>
+                <span className={styles.metricLabel}>DISCOUNT</span>
+                <span className={styles.metricValue}>{previewDiscount}%</span>
+              </div>
+            </div>
+
+            <div className={styles.messageBox}>
+              <div className={styles.messageLine}>NOMAD · PARTNER INVITATION</div>
+              <div className={styles.messageLine}>
+                Private onboarding link active for {previewDays} days.
+              </div>
+              <div className={styles.messageLinkPreview}>
+                {appOrigin}/invite/&lt;token&gt;
+              </div>
+            </div>
+
             <div className={styles.confirmActions}>
               <button
                 type="button"
@@ -296,7 +359,37 @@ const SendInvite: React.FC<SendInviteProps> = ({
                 onClick={handleConfirmedShare}
                 disabled={isGenerating}
               >
-                {isGenerating ? 'GENERATING...' : 'CONFIRM & SHARE'}
+                {isGenerating ? 'CREATING...' : 'CONFIRM & SHARE'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {generatedInviteUrl && (
+          <div className={styles.generatedCard} role="status">
+            <div className={styles.generatedHeader}>
+              <span className={styles.generatedTitle}>INVITE LINK READY</span>
+              {copiedNotice && (
+                <span className={styles.copiedTag}>{copiedNotice}</span>
+              )}
+            </div>
+
+            <div className={styles.urlBox}>{generatedInviteUrl}</div>
+
+            <div className={styles.generatedActions}>
+              <button
+                type="button"
+                className={styles.secondaryActionBtn}
+                onClick={handleCopyAgain}
+              >
+                COPY INVITE
+              </button>
+              <button
+                type="button"
+                className={styles.primaryActionBtn}
+                onClick={handleResetForNewInvite}
+              >
+                NEW INVITE
               </button>
             </div>
           </div>
