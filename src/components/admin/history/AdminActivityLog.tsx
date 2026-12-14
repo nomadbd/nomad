@@ -1,18 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/supabaseClient';
 
+interface ProfileMini {
+  name?: string | null;
+  designation?: string | null;
+}
+
 interface AuditLogItem {
   id: string;
   entity_type: string;
   action_type: string;
-  changes?: Record<string, { old: any; new: any }> | null;
+  changes?: Record<string, any> | null;
   metadata?: Record<string, any> | null;
   created_at: string;
   user_id?: string | null;
-  profiles?: {
-    name?: string | null;
-    designation?: string | null;
-  } | { name?: string | null; designation?: string | null }[] | null;
+  performed_by?: string | null;
+  profiles?: ProfileMini | ProfileMini[] | null;
 }
 
 interface AdminActivityLogProps {
@@ -20,8 +23,12 @@ interface AdminActivityLogProps {
   selectedEntity?: string;
 }
 
-export default function AdminActivityLog({ searchQuery = '', selectedEntity = 'ALL' }: AdminActivityLogProps) {
+export default function AdminActivityLog({
+  searchQuery = '',
+  selectedEntity = 'ALL',
+}: AdminActivityLogProps) {
   const [logs, setLogs] = useState<AuditLogItem[]>([]);
+  const [creatorMap, setCreatorMap] = useState<Record<string, ProfileMini>>({});
   const [loading, setLoading] = useState<boolean>(true);
   const [debugError, setDebugError] = useState<string | null>(null);
 
@@ -34,7 +41,11 @@ export default function AdminActivityLog({ searchQuery = '', selectedEntity = 'A
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'audit_logs' },
         (payload) => {
-          if (payload.new && payload.new.action_type && payload.new.action_type.toUpperCase().includes('DELETE')) {
+          if (
+            payload.new &&
+            payload.new.action_type &&
+            String(payload.new.action_type).toUpperCase().includes('DELETE')
+          ) {
             fetchDeletionLogs();
           }
         }
@@ -52,13 +63,15 @@ export default function AdminActivityLog({ searchQuery = '', selectedEntity = 'A
     try {
       const { data, error } = await supabase
         .from('audit_logs')
-        .select(`
+        .select(
+          `
           *,
           profiles:user_id (
             name,
             designation
           )
-        `)
+        `
+        )
         .ilike('action_type', '%DELETE%')
         .order('created_at', { ascending: false })
         .limit(100);
@@ -67,7 +80,31 @@ export default function AdminActivityLog({ searchQuery = '', selectedEntity = 'A
         throw new Error(`Supabase Error [${error.code}]: ${error.message}`);
       }
 
-      setLogs((data as unknown as AuditLogItem[]) || []);
+      const rows = (data as unknown as AuditLogItem[]) || [];
+      setLogs(rows);
+
+      const profileIds = new Set<string>();
+      rows.forEach((row) => {
+        if (row.performed_by) profileIds.add(row.performed_by);
+        if (row.user_id) profileIds.add(row.user_id);
+        const oldObj = row.changes?.old || row.changes || {};
+        if (oldObj?.created_by) profileIds.add(String(oldObj.created_by));
+      });
+
+      if (profileIds.size > 0) {
+        const { data: profs } = await supabase
+          .from('profiles')
+          .select('id, name, designation')
+          .in('id', Array.from(profileIds));
+
+        if (profs) {
+          const map: Record<string, ProfileMini> = {};
+          profs.forEach((p: any) => {
+            map[p.id] = { name: p.name, designation: p.designation };
+          });
+          setCreatorMap(map);
+        }
+      }
     } catch (err: any) {
       setDebugError(err.message || 'Unknown error occurred while fetching deletion logs.');
     } finally {
@@ -77,6 +114,7 @@ export default function AdminActivityLog({ searchQuery = '', selectedEntity = 'A
 
   const formatDateTime = (dateStr: string) => {
     const d = new Date(dateStr);
+    if (Number.isNaN(d.getTime())) return 'N/A';
     return d.toLocaleString('en-GB', {
       day: '2-digit',
       month: 'short',
@@ -87,17 +125,30 @@ export default function AdminActivityLog({ searchQuery = '', selectedEntity = 'A
     });
   };
 
+  const getDeleterProfile = (log: AuditLogItem): ProfileMini => {
+    const actorId = log.performed_by || log.user_id;
+    if (actorId && creatorMap[actorId]) {
+      return creatorMap[actorId];
+    }
+    const profileObj = Array.isArray(log.profiles) ? log.profiles[0] : log.profiles;
+    return {
+      name: profileObj?.name || 'UNKNOWN USER',
+      designation: profileObj?.designation || 'N/A',
+    };
+  };
+
   const filteredLogs = logs.filter((log) => {
     const q = searchQuery.toLowerCase().trim();
     const actionMatch = (log.action_type || '').toLowerCase().includes(q);
     const entityMatch = (log.entity_type || '').toLowerCase().includes(q);
-
-    const profileObj = Array.isArray(log.profiles) ? log.profiles[0] : log.profiles;
-    const userName = (profileObj?.name || '').toLowerCase();
+    const deleter = getDeleterProfile(log);
+    const userName = (deleter?.name || '').toLowerCase();
     const userMatch = userName.includes(q);
 
     const matchesSearch = !q || actionMatch || entityMatch || userMatch;
-    const matchesEntity = selectedEntity === 'ALL' || log.entity_type === selectedEntity;
+    const matchesEntity =
+      selectedEntity === 'ALL' ||
+      (log.entity_type || '').toUpperCase() === selectedEntity.toUpperCase();
 
     return matchesSearch && matchesEntity;
   });
@@ -116,8 +167,21 @@ export default function AdminActivityLog({ searchQuery = '', selectedEntity = 'A
       }}
     >
       {debugError && (
-        <div style={{ backgroundColor: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)', borderRadius: '10px', padding: '14px', marginBottom: '16px', color: '#f87171', fontSize: '11px', wordBreak: 'break-all' }}>
-          <strong style={{ display: 'block', marginBottom: '4px', textTransform: 'uppercase' }}>⚠️ Debug Error:</strong>
+        <div
+          style={{
+            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+            border: '1px solid rgba(239, 68, 68, 0.3)',
+            borderRadius: '10px',
+            padding: '14px',
+            marginBottom: '16px',
+            color: '#f87171',
+            fontSize: '11px',
+            wordBreak: 'break-all',
+          }}
+        >
+          <strong style={{ display: 'block', marginBottom: '4px', textTransform: 'uppercase' }}>
+            ⚠️ Debug Error:
+          </strong>
           {debugError}
         </div>
       )}
@@ -133,11 +197,19 @@ export default function AdminActivityLog({ searchQuery = '', selectedEntity = 'A
           </div>
         ) : (
           filteredLogs.map((log) => {
-            const profileObj = Array.isArray(log.profiles) ? log.profiles[0] : log.profiles;
-            const adminName = profileObj?.name || 'UNKNOWN USER';
-            const adminDesignation = profileObj?.designation || 'N/A';
+            const deleter = getDeleterProfile(log);
+            const adminName = deleter.name || 'UNKNOWN USER';
+            const adminDesignation = deleter.designation || 'N/A';
 
             const oldData = log.changes?.old || log.changes || {};
+            const isInviteDelete =
+              (log.entity_type || '').toUpperCase().includes('INVITE') ||
+              (log.action_type || '').toUpperCase().includes('INVITE');
+
+            const creatorProfile =
+              oldData?.created_by && creatorMap[String(oldData.created_by)]
+                ? creatorMap[String(oldData.created_by)]
+                : null;
 
             return (
               <div
@@ -167,7 +239,7 @@ export default function AdminActivityLog({ searchQuery = '', selectedEntity = 'A
                         color: '#f87171',
                         border: '1px solid rgba(239, 68, 68, 0.25)',
                         textTransform: 'uppercase',
-                        letterSpacing: '0.5px'
+                        letterSpacing: '0.5px',
                       }}
                     >
                       {log.action_type}
@@ -183,7 +255,35 @@ export default function AdminActivityLog({ searchQuery = '', selectedEntity = 'A
 
                 {oldData && typeof oldData === 'object' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12px', color: '#cbd5e1', padding: '4px 0' }}>
-                    <div style={{ color: '#64748b', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: 600, marginBottom: '2px' }}>Deleted Item Data:</div>
+                    <div style={{ color: '#64748b', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: 600, marginBottom: '2px' }}>
+                      Deleted Item Data:
+                    </div>
+
+                    {isInviteDelete && (
+                      <>
+                        {(oldData.path || oldData.token) && (
+                          <div>
+                            <strong>Invite Link:</strong>{' '}
+                            {oldData.path || `/invite/${oldData.token}`}
+                          </div>
+                        )}
+                        <div>
+                          <strong>Terms:</strong> COMM {oldData.commission_rate ?? 0}% · DISC {oldData.discount_percent ?? 0}%
+                        </div>
+                        {oldData.created_at && (
+                          <div>
+                            <strong>Created At:</strong> {formatDateTime(oldData.created_at)}
+                          </div>
+                        )}
+                        <div>
+                          <strong>Created By:</strong>{' '}
+                          {creatorProfile
+                            ? `${creatorProfile.name || 'UNNAMED'} (${creatorProfile.designation || 'N/A'})`
+                            : oldData.created_by || 'UNKNOWN'}
+                        </div>
+                      </>
+                    )}
+
                     {oldData.content && <div><strong>Content:</strong> {oldData.content}</div>}
                     {oldData.reference && <div style={{ color: '#38bdf8' }}><strong>Reference:</strong> {oldData.reference}</div>}
                     {oldData.name && <div><strong>Name:</strong> {oldData.name}</div>}
