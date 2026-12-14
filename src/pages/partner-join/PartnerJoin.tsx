@@ -8,7 +8,7 @@ import { ExpiredNotice } from './ExpiredNotice';
 import { JoinSheet } from './JoinSheet';
 import { ConciergeModal } from './ConciergeModal';
 import { JoinFooter } from './JoinFooter';
-import PartnerProfileForm from './PartnerProfileForm';
+import PartnerProfileForm, { PartnerProfileSubmitPayload } from './PartnerProfileForm';
 
 const INVITE_RETURN_STORAGE_KEY = 'nomad_invite_return_to';
 
@@ -111,6 +111,25 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
       );
     } catch {}
     navigate(`/policy/${slug}`);
+  };
+
+  const handleProfileSubmitted = ({
+    preferredSlug,
+    fullName: submittedName,
+    email: submittedEmail,
+    phone: submittedPhone,
+  }: PartnerProfileSubmitPayload) => {
+    setInviteData((prev: any) => ({
+      ...prev,
+      status: 'invite_ready',
+      assigned_slug: preferredSlug || prev?.assigned_slug,
+      full_name: submittedName,
+      display_name: submittedName,
+      email: submittedEmail,
+      phone: submittedPhone ?? prev?.phone,
+    }));
+    setFullName(toTitleCase(submittedName));
+    setEmail(submittedEmail);
   };
 
   const scrollToBottom = (smooth = false) => {
@@ -598,13 +617,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
           <>
             <PartnerProfileForm
               inviteData={inviteData}
-              onSubmitted={(submittedSlug) => {
-                setInviteData((prev: any) => ({
-                  ...prev,
-                  status: 'invite_ready',
-                  assigned_slug: submittedSlug || prev?.assigned_slug,
-                }));
-              }}
+              onSubmitted={handleProfileSubmitted}
             />
 
             <div style={policyLinksRowStyle}>
@@ -759,7 +772,7 @@ const policyLinksRowStyle: React.CSSProperties = {
 const policyLinkBtnStyle: React.CSSProperties = {
   background: 'transparent',
   border: 'none',
-  color: '#71717a',
+  color: '#a1a1aa',
   fontSize: '10px',
   fontWeight: 700,
   letterSpacing: '1.8px',
@@ -769,6 +782,6 @@ const policyLinkBtnStyle: React.CSSProperties = {
 };
 
 const policyDotStyle: React.CSSProperties = {
-  color: '#3f3f46',
+  color: '#71717a',
   fontSize: '10px',
 };
