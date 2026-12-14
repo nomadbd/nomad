@@ -10,6 +10,7 @@ import { HeroHeader } from './HeroHeader';
 import { BenefitCards } from './BenefitCards';
 import { ExpiredNotice } from './ExpiredNotice';
 import { JoinSheet } from './JoinSheet';
+import { JoinFooter } from './JoinFooter';
 import PartnerProfileForm, {
   PartnerProfileSubmitPayload,
 } from './PartnerProfileForm';
@@ -507,23 +508,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
           </>
         )}
 
-        <div style={policyLinksRowStyle}>
-          <button
-            type="button"
-            style={policyLinkBtnStyle}
-            onClick={() => handleOpenPolicyRoute('terms-and-conditions')}
-          >
-            TERMS
-          </button>
-          <span style={policyDotStyle}>·</span>
-          <button
-            type="button"
-            style={policyLinkBtnStyle}
-            onClick={() => handleOpenPolicyRoute('privacy-policy')}
-          >
-            PRIVACY
-          </button>
-        </div>
+        <JoinFooter onOpenPolicy={handleOpenPolicyRoute} />
       </div>
 
       {!isProfileStepRequired && (
@@ -621,29 +606,4 @@ const pillButtonStyle: React.CSSProperties = {
   justifyContent: 'center',
   transition: 'transform 0.15s ease, opacity 0.2s ease',
   boxShadow: '0 4px 15px rgba(255, 255, 255, 0.1)',
-};
-
-const policyLinksRowStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: '10px',
-  marginTop: '4px',
-};
-
-const policyLinkBtnStyle: React.CSSProperties = {
-  background: 'transparent',
-  border: 'none',
-  color: '#a1a1aa',
-  fontSize: '10px',
-  fontWeight: 700,
-  letterSpacing: '1.8px',
-  textTransform: 'uppercase',
-  cursor: 'pointer',
-  padding: '4px 2px',
-};
-
-const policyDotStyle: React.CSSProperties = {
-  color: '#71717a',
-  fontSize: '10px',
 };
