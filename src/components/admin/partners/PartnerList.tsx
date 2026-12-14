@@ -19,7 +19,7 @@ interface CreatorProfileInfo {
   id: string;
   name: string | null;
   role: string | null;
-  designation?: string | null;
+  designation: string | null;
 }
 
 interface InviteLinkRecord {
@@ -42,22 +42,29 @@ interface InviteLinkRecord {
   creator?: CreatorProfileInfo | null;
 }
 
-function formatCreatedDate(iso?: string | null): string {
-  if (!iso) return 'UNKNOWN DATE';
+function formatCreatedDateTime(iso?: string | null): string {
+  if (!iso) return 'UNKNOWN TIME';
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return 'UNKNOWN DATE';
-  return d.toLocaleDateString('en-GB', {
+  if (Number.isNaN(d.getTime())) return 'UNKNOWN TIME';
+  return d.toLocaleString('en-GB', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   });
 }
 
-function formatCreatorLabel(creator?: CreatorProfileInfo | null): string {
-  if (!creator) return 'UNKNOWN';
+function formatCreatorNameAndDesignation(creator?: CreatorProfileInfo | null): {
+  name: string;
+  designation: string;
+} {
+  if (!creator) {
+    return { name: 'UNKNOWN', designation: 'NO DESIGNATION' };
+  }
   const name = (creator.name || 'UNNAMED').trim();
-  const title = (creator.designation || creator.role || '').trim();
-  return title ? `${name} (${title.toUpperCase()})` : name;
+  const designation = (creator.designation || creator.role || 'STAFF').trim();
+  return { name, designation };
 }
 
 function getInviteUsageLabel(invite: InviteLinkRecord): {
@@ -201,7 +208,7 @@ export function PartnerList({
     if (creatorIds.length > 0) {
       const { data: profilesData, error: profilesErr } = await supabase
         .from('profiles')
-        .select('id, name, role')
+        .select('id, name, role, designation')
         .in('id', creatorIds);
 
       if (!profilesErr && profilesData) {
@@ -462,6 +469,7 @@ export function PartnerList({
           invite.assigned_slug?.toLowerCase().includes(query) ||
           invite.status?.toLowerCase().includes(query) ||
           invite.creator?.name?.toLowerCase().includes(query) ||
+          invite.creator?.designation?.toLowerCase().includes(query) ||
           invite.creator?.role?.toLowerCase().includes(query)
         );
       }
@@ -553,6 +561,7 @@ export function PartnerList({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {filteredInviteLinks.map((invite) => {
                     const badge = getInviteUsageLabel(invite);
+                    const creatorInfo = formatCreatorNameAndDesignation(invite.creator);
                     const isBlocked =
                       invite.is_active === false || invite.status === 'blocked';
                     const shortToken =
@@ -623,13 +632,6 @@ export function PartnerList({
                           {invite.locked_device_id
                             ? `${invite.locked_device_id.slice(0, 8)}...`
                             : 'NONE'}
-                        </div>
-
-                        <div style={{ fontSize: '10px', color: '#d4d4d8' }}>
-                          CREATED: {formatCreatedDate(invite.created_at)} · BY:{' '}
-                          <span style={{ color: '#f4f4f5', fontWeight: 700 }}>
-                            {formatCreatorLabel(invite.creator)}
-                          </span>
                         </div>
 
                         <div
@@ -711,6 +713,33 @@ export function PartnerList({
                           >
                             {actionLoading === invite.id ? '...' : 'DELETE'}
                           </button>
+                        </div>
+
+                        <div
+                          style={{
+                            borderTop: '1px solid rgba(255,255,255,0.08)',
+                            paddingTop: '6px',
+                            marginTop: '1px',
+                            fontSize: '10px',
+                            color: '#d4d4d8',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '2px',
+                          }}
+                        >
+                          <div>
+                            BY:{' '}
+                            <span style={{ color: '#f4f4f5', fontWeight: 700 }}>
+                              {creatorInfo.name}
+                            </span>{' '}
+                            ·{' '}
+                            <span style={{ color: '#d4d4d8', fontWeight: 600 }}>
+                              {creatorInfo.designation}
+                            </span>
+                          </div>
+                          <div style={{ color: '#d4d4d8' }}>
+                            TIME: {formatCreatedDateTime(invite.created_at)}
+                          </div>
                         </div>
                       </div>
                     );
