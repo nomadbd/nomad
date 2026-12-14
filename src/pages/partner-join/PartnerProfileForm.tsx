@@ -27,7 +27,7 @@ export default function PartnerProfileForm({
 }: PartnerProfileFormProps) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [whatsapp, setWhatsapp] = useState('');
+  const [phone, setPhone] = useState('');
   const [preferredSlug, setPreferredSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
   const [guidelinesAccepted, setGuidelinesAccepted] = useState(false);
@@ -62,12 +62,12 @@ export default function PartnerProfileForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting || !guidelinesAccepted) return;
+    if (submitting) return;
     setErrorMessage(null);
 
     const cleanName = fullName.trim();
     const cleanEmail = email.trim().toLowerCase();
-    const cleanWhatsapp = whatsapp.trim();
+    const cleanPhone = phone.trim();
     const cleanSlug = normalizeSlug(preferredSlug);
 
     if (!cleanName) {
@@ -78,12 +78,12 @@ export default function PartnerProfileForm({
       setErrorMessage('VALID EMAIL ADDRESS IS REQUIRED');
       return;
     }
-    if (!cleanWhatsapp) {
-      setErrorMessage('WHATSAPP NUMBER IS REQUIRED');
+    if (cleanSlug.length < 2) {
+      setErrorMessage('PREFERRED STORE SLUG MUST BE AT LEAST 2 CHARACTERS');
       return;
     }
-    if (cleanSlug.length < 2) {
-      setErrorMessage('STORE SLUG MUST BE AT LEAST 2 CHARACTERS');
+    if (!guidelinesAccepted) {
+      setErrorMessage('PLEASE ACCEPT THE PARTNER GUIDELINES TO CONTINUE');
       return;
     }
 
@@ -96,7 +96,7 @@ export default function PartnerProfileForm({
           p_invite_token: inviteData.token,
           p_full_name: cleanName,
           p_email: cleanEmail,
-          p_phone: cleanWhatsapp,
+          p_phone: cleanPhone || null,
           p_preferred_slug: cleanSlug,
           p_platform_name: null,
           p_platform_url: null,
@@ -126,9 +126,11 @@ export default function PartnerProfileForm({
 
   return (
     <div className={styles.formShell}>
-      <div className={styles.eyebrow}>PRIVATE INVITATION • STEP 01</div>
+      <div className={styles.eyebrow} style={{ color: '#d4d4d8' }}>
+        PRIVATE INVITATION • STEP 01
+      </div>
       <h1 className={styles.title}>You’re Invited to NOMAD Partner Circle</h1>
-      <p className={styles.description}>
+      <p className={styles.description} style={{ color: '#d4d4d8' }}>
         You have received a private invitation to join NOMAD as an Affiliate
         Partner. Enter your details and choose your storefront slug below to
         continue.
@@ -137,12 +139,17 @@ export default function PartnerProfileForm({
       <form onSubmit={handleSubmit} className={styles.formStack} noValidate>
         <div className={styles.twoCols}>
           <div className={styles.field}>
-            <label htmlFor="partner-profile-name" className={styles.label}>
-              Full Name *
+            <label
+              htmlFor="partner-profile-name"
+              className={styles.label}
+              style={{ color: '#e4e4e7' }}
+            >
+              Full Name
             </label>
             <input
               id="partner-profile-name"
               type="text"
+              autoComplete="name"
               className={styles.input}
               placeholder="Your full name"
               value={fullName}
@@ -152,12 +159,17 @@ export default function PartnerProfileForm({
           </div>
 
           <div className={styles.field}>
-            <label htmlFor="partner-profile-email" className={styles.label}>
-              Email Address *
+            <label
+              htmlFor="partner-profile-email"
+              className={styles.label}
+              style={{ color: '#e4e4e7' }}
+            >
+              Email Address
             </label>
             <input
               id="partner-profile-email"
               type="email"
+              autoComplete="email"
               className={styles.input}
               placeholder="name@example.com"
               value={email}
@@ -172,30 +184,52 @@ export default function PartnerProfileForm({
 
         <div className={styles.twoCols}>
           <div className={styles.field}>
-            <label htmlFor="partner-profile-whatsapp" className={styles.label}>
-              WhatsApp *
+            <label
+              htmlFor="partner-profile-phone"
+              className={styles.label}
+              style={{ color: '#d4d4d8' }}
+            >
+              Phone{' '}
+              <span
+                style={{
+                  color: '#a1a1aa',
+                  fontSize: '10px',
+                  fontWeight: 500,
+                  letterSpacing: '0.08em',
+                  textTransform: 'none',
+                }}
+              >
+                (Optional)
+              </span>
             </label>
             <input
-              id="partner-profile-whatsapp"
+              id="partner-profile-phone"
               type="tel"
+              autoComplete="tel"
               className={styles.input}
-              placeholder="+8801XXXXXXXXX"
-              value={whatsapp}
+              placeholder="+880 1XXX-XXXXXX"
+              value={phone}
               onChange={(e) => {
-                setWhatsapp(e.target.value);
+                setPhone(e.target.value);
                 if (errorMessage) setErrorMessage(null);
               }}
-              required
             />
           </div>
 
           <div className={styles.field}>
-            <label htmlFor="partner-profile-slug" className={styles.label}>
-              Preferred Store Slug *
+            <label
+              htmlFor="partner-profile-slug"
+              className={styles.label}
+              style={{ color: '#e4e4e7' }}
+            >
+              Preferred Store Slug
             </label>
             <input
               id="partner-profile-slug"
               type="text"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               className={styles.input}
               placeholder="e.g. your-store"
               value={preferredSlug}
@@ -205,7 +239,12 @@ export default function PartnerProfileForm({
           </div>
         </div>
 
-        <div className={styles.slugBox}>{storePreviewUrl}</div>
+        <div
+          className={styles.slugBox}
+          style={{ color: '#e4e4e7', wordBreak: 'break-word' }}
+        >
+          {storePreviewUrl}
+        </div>
 
         <div className={styles.guidelinesBlock}>
           <div
@@ -215,8 +254,16 @@ export default function PartnerProfileForm({
           >
             <div className={styles.guidelinesCollapseInner}>
               <div className={styles.guidelinesPanel}>
-                <div className={styles.guidelinesHeading}>PARTNER GUIDELINES</div>
-                <ul className={styles.guidelinesList}>
+                <div
+                  className={styles.guidelinesHeading}
+                  style={{ color: '#e4e4e7' }}
+                >
+                  PARTNER GUIDELINES
+                </div>
+                <ul
+                  className={styles.guidelinesList}
+                  style={{ color: '#d4d4d8' }}
+                >
                   <li>
                     Provide accurate contact details and your own active channels.
                   </li>
@@ -244,7 +291,10 @@ export default function PartnerProfileForm({
                   if (errorMessage) setErrorMessage(null);
                 }}
               />
-              <span className={styles.termsText}>
+              <span
+                className={styles.termsText}
+                style={{ color: '#d4d4d8' }}
+              >
                 I agree to follow the NOMAD Partner Guidelines.
               </span>
             </label>
@@ -252,6 +302,7 @@ export default function PartnerProfileForm({
             <button
               type="button"
               className={styles.guidelinesToggle}
+              style={{ color: '#e4e4e7' }}
               onClick={() => setShowGuidelines((prev) => !prev)}
             >
               {showGuidelines ? 'HIDE' : 'GUIDELINES'}
