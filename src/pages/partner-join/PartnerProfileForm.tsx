@@ -2,6 +2,13 @@ import React, { useState } from 'react';
 import { supabase } from '@/supabaseClient';
 import styles from './PartnerProfileForm.module.css';
 
+export interface PartnerProfileSubmitPayload {
+  preferredSlug: string;
+  fullName: string;
+  email: string;
+  phone?: string | null;
+}
+
 export interface PartnerProfileFormProps {
   inviteData: {
     id?: string;
@@ -10,7 +17,7 @@ export interface PartnerProfileFormProps {
     commission_rate?: number | null;
     discount_percent?: number | null;
   };
-  onSubmitted?: (preferredSlug: string) => void;
+  onSubmitted?: (payload: PartnerProfileSubmitPayload) => void;
 }
 
 function normalizeSlug(raw: string): string {
@@ -114,7 +121,12 @@ export default function PartnerProfileForm({
 
       const finalSlug = normalizeSlug(rpcRes.preferred_slug || cleanSlug);
       if (onSubmitted) {
-        onSubmitted(finalSlug);
+        onSubmitted({
+          preferredSlug: finalSlug,
+          fullName: cleanName,
+          email: cleanEmail,
+          phone: cleanPhone || null,
+        });
       }
     } catch (err: any) {
       setErrorMessage(
