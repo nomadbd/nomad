@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { supabase } from '@/supabaseClient';
 import styles from './PartnerProfileForm.module.css';
 
@@ -31,9 +31,16 @@ export default function PartnerProfileForm({
   const [preferredSlug, setPreferredSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
   const [guidelinesAccepted, setGuidelinesAccepted] = useState(false);
+  const [showGuidelines, setShowGuidelines] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(raf);
+  }, []);
 
   const activeSlug = normalizeSlug(
     preferredSlug || (!slugTouched ? fullName : '')
@@ -61,7 +68,7 @@ export default function PartnerProfileForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting) return;
+    if (submitting || !guidelinesAccepted) return;
     setErrorMessage(null);
 
     const cleanName = fullName.trim();
@@ -83,10 +90,6 @@ export default function PartnerProfileForm({
     }
     if (cleanSlug.length < 2) {
       setErrorMessage('STORE SLUG MUST BE AT LEAST 2 CHARACTERS');
-      return;
-    }
-    if (!guidelinesAccepted) {
-      setErrorMessage('PLEASE ACCEPT THE PARTNER GUIDELINES TO CONTINUE');
       return;
     }
 
@@ -128,11 +131,16 @@ export default function PartnerProfileForm({
   };
 
   return (
-    <div className={styles.formShell}>
+    <div
+      className={`${styles.formShell} ${
+        mounted ? styles.fadeUpVisible : styles.fadeUpHidden
+      }`}
+    >
       <div className={styles.eyebrow}>PRIVATE INVITATION • STEP 01</div>
       <h1 className={styles.title}>You’re Invited to NOMAD Partner Circle</h1>
       <p className={styles.description}>
-        You have received a private invitation to join NOMAD Partner Circle. If you want to join, enter your details and choose your storefront slug below.
+        You have received a private invitation to join NOMAD Partner Circle.
+        Enter your details and choose your storefront slug below to continue.
       </p>
 
       <form onSubmit={handleSubmit} className={styles.formStack} noValidate>
@@ -208,36 +216,51 @@ export default function PartnerProfileForm({
 
         <div className={styles.slugBox}>{storePreviewUrl}</div>
 
-        <label className={styles.termsLabel}>
-          <input
-            type="checkbox"
-            className={styles.checkbox}
-            checked={guidelinesAccepted}
-            onChange={(e) => {
-              setGuidelinesAccepted(e.target.checked);
-              if (errorMessage) setErrorMessage(null);
-            }}
-          />
-          <span className={styles.termsText}>
-            I want to join NOMAD Partner Circle and agree to the partner
-            guidelines.
-          </span>
-        </label>
+        <div className={styles.guidelinesBlock}>
+          <div className={styles.termsRow}>
+            <label className={styles.termsLabel}>
+              <input
+                type="checkbox"
+                className={styles.checkbox}
+                checked={guidelinesAccepted}
+                onChange={(e) => {
+                  setGuidelinesAccepted(e.target.checked);
+                  if (errorMessage) setErrorMessage(null);
+                }}
+              />
+              <span className={styles.termsText}>
+                I agree to follow the NOMAD Partner Guidelines.
+              </span>
+            </label>
 
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '10px',
-            marginTop: '4px',
-          }}
-        >
+            <button
+              type="button"
+              className={styles.guidelinesToggle}
+              onClick={() => setShowGuidelines((prev) => !prev)}
+            >
+              {showGuidelines ? 'HIDE' : 'GUIDELINES'}
+            </button>
+          </div>
+
+          {showGuidelines && (
+            <div className={styles.guidelinesPanel}>
+              <div className={styles.guidelinesHeading}>PARTNER GUIDELINES</div>
+              <ul className={styles.guidelinesList}>
+                <li>Provide accurate contact details and your own active channels.</li>
+                <li>Choose a clean storefront slug that represents your space respectfully.</li>
+                <li>Keep promotions authentic, transparent, and aligned with NOMAD standards.</li>
+              </ul>
+            </div>
+          )}
+        </div>
+
+        <div className={styles.submitGroup}>
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || !guidelinesAccepted}
             className={styles.submitBtn}
           >
-            {submitting ? 'SAVING...' : 'SUBMIT & SET STORE SLUG'}
+            {submitting ? 'SAVING...' : 'SUBMIT'}
           </button>
 
           {errorMessage && (
