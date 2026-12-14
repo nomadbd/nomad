@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/supabaseClient';
 import { ShareIcon } from '@/components/icons';
 import { generateRandomInviteToken } from '@/utils/inviteToken';
@@ -25,6 +25,9 @@ const SendInvite: React.FC<SendInviteProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
 
+  const commissionInputRef = useRef<HTMLInputElement | null>(null);
+  const discountInputRef = useRef<HTMLInputElement | null>(null);
+
   useEffect(() => {
     if (!isOpen) return;
 
@@ -35,6 +38,12 @@ const SendInvite: React.FC<SendInviteProps> = ({
     setCommissionRate('');
     setDiscountPercent('');
   }, [isOpen]);
+
+  const dismissKeyboard = () => {
+    if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  };
 
   const notifyInviteDone = () => {
     if (onInviteSent) onInviteSent();
@@ -56,6 +65,7 @@ const SendInvite: React.FC<SendInviteProps> = ({
   };
 
   const handleRequestConfirmation = () => {
+    dismissKeyboard();
     setErrorMessage(null);
     setShareFeedback(null);
 
@@ -116,6 +126,7 @@ const SendInvite: React.FC<SendInviteProps> = ({
   };
 
   const handleConfirmedShare = async () => {
+    dismissKeyboard();
     setErrorMessage(null);
     setShareFeedback(null);
     setIsGenerating(true);
@@ -158,6 +169,22 @@ const SendInvite: React.FC<SendInviteProps> = ({
     }
   };
 
+  const handleKeyDown = (
+    e: React.KeyboardEvent<HTMLInputElement>,
+    nextAction: 'commission' | 'discount' | 'confirm'
+  ) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+
+    if (nextAction === 'commission') {
+      commissionInputRef.current?.focus();
+    } else if (nextAction === 'discount') {
+      discountInputRef.current?.focus();
+    } else {
+      handleRequestConfirmation();
+    }
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -175,6 +202,8 @@ const SendInvite: React.FC<SendInviteProps> = ({
       <div className={styles.formGroupContainer}>
         <input
           type="number"
+          inputMode="numeric"
+          enterKeyHint="next"
           className={styles.minimalInput}
           placeholder="Validity (Days)"
           value={validityDays}
@@ -182,13 +211,17 @@ const SendInvite: React.FC<SendInviteProps> = ({
             setValidityDays(e.target.value);
             if (isConfirming) setIsConfirming(false);
           }}
+          onKeyDown={(e) => handleKeyDown(e, 'commission')}
           min="1"
           autoComplete="off"
         />
 
         <div className={styles.twoColRow}>
           <input
+            ref={commissionInputRef}
             type="number"
+            inputMode="decimal"
+            enterKeyHint="next"
             className={styles.minimalInput}
             placeholder="Commission (%)"
             value={commissionRate}
@@ -196,13 +229,17 @@ const SendInvite: React.FC<SendInviteProps> = ({
               setCommissionRate(e.target.value);
               if (isConfirming) setIsConfirming(false);
             }}
+            onKeyDown={(e) => handleKeyDown(e, 'discount')}
             min="0"
             step="0.01"
             autoComplete="off"
           />
 
           <input
+            ref={discountInputRef}
             type="number"
+            inputMode="decimal"
+            enterKeyHint="done"
             className={styles.minimalInput}
             placeholder="Discount (%)"
             value={discountPercent}
@@ -210,6 +247,7 @@ const SendInvite: React.FC<SendInviteProps> = ({
               setDiscountPercent(e.target.value);
               if (isConfirming) setIsConfirming(false);
             }}
+            onKeyDown={(e) => handleKeyDown(e, 'confirm')}
             min="0"
             step="0.01"
             autoComplete="off"
