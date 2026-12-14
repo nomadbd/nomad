@@ -21,22 +21,22 @@ export const PartnerTabs: React.FC<PartnerTabsProps> = ({
 }) => {
   const totalCount = partnerCount ?? ambassadorCount ?? 0;
 
-  const baseTabStyle = (isActive: boolean): React.CSSProperties => ({
-    backgroundColor: isActive ? 'rgba(41, 151, 255, 0.08)' : 'transparent',
-    color: isActive ? '#ffffff' : '#71717a',
-    border: 'none',
-    borderBottom: isActive ? '2px solid #2997ff' : '2px solid transparent',
-    borderRadius: '6px 6px 0 0',
-    padding: '8px 10px',
+  const getTabStyle = (isActive: boolean): React.CSSProperties => ({
+    backgroundColor: isActive ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
+    color: isActive ? '#ffffff' : '#d4d4d8',
+    border: isActive ? '1px solid #ffffff' : '1px solid transparent',
+    borderRadius: '9999px',
+    padding: '6px 12px',
     fontSize: '10px',
     fontFamily: 'monospace',
-    fontWeight: 'bold',
-    letterSpacing: '0.9px',
+    fontWeight: isActive ? 'bold' : 'normal',
+    letterSpacing: '0.8px',
     cursor: 'pointer',
     display: 'inline-flex',
     alignItems: 'center',
     gap: '6px',
     whiteSpace: 'nowrap',
+    flexShrink: 0,
     transition: 'all 0.2s ease',
   });
 
@@ -44,18 +44,22 @@ export const PartnerTabs: React.FC<PartnerTabsProps> = ({
     <div
       style={{
         display: 'flex',
-        flexWrap: 'wrap',
+        flexDirection: 'row',
+        flexWrap: 'nowrap',
         alignItems: 'center',
-        gap: '10px',
+        gap: '8px',
+        overflowX: 'auto',
+        scrollbarWidth: 'none',
+        msOverflowStyle: 'none',
         borderBottom: '1px solid #1f1f23',
         marginBottom: '16px',
-        paddingBottom: '4px',
+        paddingBottom: '10px',
       }}
     >
       <button
         type="button"
         onClick={() => setActiveSubTab('PARTNERS')}
-        style={baseTabStyle(activeSubTab === 'PARTNERS')}
+        style={getTabStyle(activeSubTab === 'PARTNERS')}
       >
         <span>PARTNERS ({totalCount})</span>
       </button>
@@ -63,9 +67,9 @@ export const PartnerTabs: React.FC<PartnerTabsProps> = ({
       <button
         type="button"
         onClick={() => setActiveSubTab('PAYOUTS')}
-        style={baseTabStyle(activeSubTab === 'PAYOUTS')}
+        style={getTabStyle(activeSubTab === 'PAYOUTS')}
       >
-        <span>PAYOUT REQUESTS</span>
+        <span>PAYOUTS</span>
         {pendingPayoutCount > 0 && (
           <span
             style={{
@@ -85,7 +89,7 @@ export const PartnerTabs: React.FC<PartnerTabsProps> = ({
       <button
         type="button"
         onClick={() => setActiveSubTab('INVITES')}
-        style={baseTabStyle(activeSubTab === 'INVITES')}
+        style={getTabStyle(activeSubTab === 'INVITES')}
       >
         <span>INVITES ({inviteCount})</span>
       </button>
