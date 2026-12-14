@@ -1,82 +1,77 @@
 import React from 'react';
 
 interface JoinFooterProps {
-  handleOpenConcierge: () => void;
-  hasUnread: boolean;
+  onOpenPolicy: (slug: 'terms-and-conditions' | 'privacy-policy') => void;
 }
 
-export const JoinFooter: React.FC<JoinFooterProps> = ({ handleOpenConcierge, hasUnread }) => {
+export const JoinFooter: React.FC<JoinFooterProps> = ({ onOpenPolicy }) => {
   return (
-    <div style={footerStyle}>
+    <footer style={footerStyle}>
       <div style={footerLinksContainerStyle}>
         <button
           type="button"
-          onClick={handleOpenConcierge}
-          style={{
-            ...footerLinkStyle,
-            position: 'relative',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '5px'
-          }}
+          onClick={() => onOpenPolicy('terms-and-conditions')}
+          style={footerLinkStyle}
         >
-          CONCIERGE
-          {hasUnread && (
-            <span
-              style={{
-                width: '6px',
-                height: '6px',
-                backgroundColor: '#ef4444',
-                borderRadius: '50%',
-                display: 'inline-block',
-                boxShadow: '0 0 6px #ef4444'
-              }}
-            />
-          )}
+          TERMS
         </button>
-        <span style={dotStyle}>•</span>
-        <a href="/terms" style={footerLinkStyle}>TERMS</a>
-        <span style={dotStyle}>•</span>
-        <a href="/privacy" style={footerLinkStyle}>PRIVACY POLICY</a>
+        <span style={dotStyle}>·</span>
+        <button
+          type="button"
+          onClick={() => onOpenPolicy('privacy-policy')}
+          style={footerLinkStyle}
+        >
+          PRIVACY
+        </button>
       </div>
-      <p style={{ color: '#555555', fontSize: '8px', letterSpacing: '2px', margin: 0, fontWeight: 300 }}>
+      <p style={copyrightStyle}>
         © 2026 NOMAD. ALL RIGHTS RESERVED.
       </p>
-    </div>
+    </footer>
   );
 };
 
 const footerStyle: React.CSSProperties = {
-  marginTop: '16px',
+  marginTop: '12px',
   paddingTop: '16px',
   borderTop: '1px solid rgba(255, 255, 255, 0.08)',
   textAlign: 'center',
   display: 'flex',
   flexDirection: 'column',
-  gap: '12px'
+  gap: '10px',
+  width: '100%',
 };
 
 const footerLinksContainerStyle: React.CSSProperties = {
   display: 'flex',
   justifyContent: 'center',
   alignItems: 'center',
-  gap: '8px',
-  flexWrap: 'nowrap'
+  gap: '10px',
 };
 
 const footerLinkStyle: React.CSSProperties = {
-  color: '#888888',
-  fontSize: '9px',
-  letterSpacing: '1.2px',
-  textDecoration: 'none',
-  background: 'none',
+  background: 'transparent',
   border: 'none',
+  color: '#a1a1aa',
+  fontSize: '10px',
+  fontWeight: 700,
+  letterSpacing: '1.8px',
+  textTransform: 'uppercase',
   cursor: 'pointer',
-  padding: 0,
-  whiteSpace: 'nowrap'
+  padding: '4px 2px',
+  transition: 'color 0.2s ease',
 };
 
 const dotStyle: React.CSSProperties = {
-  color: 'rgba(255, 255, 255, 0.2)',
-  fontSize: '8px'
+  color: '#71717a',
+  fontSize: '10px',
+};
+
+const copyrightStyle: React.CSSProperties = {
+  color: '#52525b',
+  fontSize: '9px',
+  letterSpacing: '2px',
+  margin: 0,
+  fontWeight: 500,
+  textTransform: 'uppercase',
 };
