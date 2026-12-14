@@ -111,7 +111,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
     if (defaultEmail && !email) {
       setEmail(defaultEmail);
     }
-  }, [inviteData, defaultTitleName, defaultEmail]);
+  }, [inviteData, defaultTitleName, defaultEmail, fullName, email]);
 
   useEffect(() => {
     let active = true;
@@ -290,18 +290,13 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
     const isTimeExpired =
       inviteData.expires_at && new Date(inviteData.expires_at) < new Date();
 
-    const targetEmail = (email.trim() || defaultEmail).toLowerCase();
-    if (targetEmail) {
-      checkEmailExistence(targetEmail);
-    }
-
     if (isTimeExpired || inviteData.is_registered) {
       setIsExpired(true);
       if (inviteData.reissue_requested) setReissueSubmitted(true);
     } else {
       setIsExpired(false);
     }
-  }, [inviteData, defaultEmail]);
+  }, [inviteData]);
 
   useEffect(() => {
     const activeEmail = (email.trim() || defaultEmail).toLowerCase();
