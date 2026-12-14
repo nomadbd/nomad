@@ -204,6 +204,7 @@ const AppContent: React.FC<AppContentProps> = ({
     !isProfileRoute &&
     location.pathname !== '/update-password' &&
     pathSegments[0] !== 'vip' &&
+    pathSegments[0] !== 'invite' &&
     !hideSlugFooter;
 
   useEffect(() => {
@@ -409,6 +410,11 @@ const AppContent: React.FC<AppContentProps> = ({
                     <Navigate to="/" replace />
                   )
                 }
+              />
+
+              <Route
+                path="/invite/:token"
+                element={<PartnerJoin initialInviteData={null} />}
               />
 
               <Route
