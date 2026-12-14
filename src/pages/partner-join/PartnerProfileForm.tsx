@@ -6,14 +6,9 @@ export interface PartnerProfileFormProps {
   inviteData: {
     id?: string;
     token: string;
-    assigned_slug: string;
-    display_name?: string | null;
-    email?: string | null;
-    phone?: string | null;
+    assigned_slug?: string | null;
     commission_rate?: number | null;
     discount_percent?: number | null;
-    source_type?: string | null;
-    source_note?: string | null;
   };
   onSubmitted?: (preferredSlug: string) => void;
 }
@@ -30,21 +25,9 @@ export default function PartnerProfileForm({
   inviteData,
   onSubmitted,
 }: PartnerProfileFormProps) {
-  const adminName = (inviteData?.display_name || '').trim();
-  const adminEmail = (inviteData?.email || '').trim();
-  const adminPhone = (inviteData?.phone || '').trim();
-  const initialSlug = normalizeSlug(inviteData?.assigned_slug || '');
-
-  const sourceLabel =
-    (inviteData?.source_type || '').trim() ||
-    'Direct NOMAD Admin Invitation';
-  const sourcePurposeNote =
-    (inviteData?.source_note || '').trim() ||
-    'Your details were entered solely to deliver this private invitation and suggest a storefront slug. Joining is optional—if you do not wish to participate, you may safely leave this page without submitting.';
-
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
+  const [whatsapp, setWhatsapp] = useState('');
   const [preferredSlug, setPreferredSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
   const [guidelinesAccepted, setGuidelinesAccepted] = useState(false);
@@ -53,20 +36,20 @@ export default function PartnerProfileForm({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submittedSlug, setSubmittedSlug] = useState<string | null>(null);
 
-  const fallbackSlugSource =
-    preferredSlug || initialSlug || fullName || adminName;
-  const effectiveSlug = normalizeSlug(fallbackSlugSource);
+  const activeSlug = normalizeSlug(
+    preferredSlug || (!slugTouched ? fullName : '')
+  );
 
   const origin =
     typeof window !== 'undefined'
       ? window.location.origin
       : 'https://nomadbd.vercel.app';
-  const storePreviewUrl = `${origin}/${effectiveSlug || 'your-store'}`;
+  const storePreviewUrl = `${origin}/${activeSlug || 'your-store'}`;
 
   const handleNameChange = (value: string) => {
     setFullName(value);
     if (errorMessage) setErrorMessage(null);
-    if (!slugTouched && !initialSlug) {
+    if (!slugTouched) {
       setPreferredSlug(normalizeSlug(value));
     }
   };
@@ -82,27 +65,29 @@ export default function PartnerProfileForm({
     if (submitting) return;
     setErrorMessage(null);
 
-    const cleanName = (fullName || adminName).trim();
-    const cleanEmail = (email || adminEmail).trim().toLowerCase();
-    const cleanPhone = (phone || adminPhone).trim();
-    const cleanSlug = normalizeSlug(preferredSlug || initialSlug || cleanName);
+    const cleanName = fullName.trim();
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanWhatsapp = whatsapp.trim();
+    const cleanSlug = normalizeSlug(preferredSlug);
 
     if (!cleanName) {
-      setErrorMessage('FULL NAME IS REQUIRED TO JOIN');
+      setErrorMessage('FULL NAME IS REQUIRED');
       return;
     }
     if (!cleanEmail || !cleanEmail.includes('@')) {
-      setErrorMessage('VALID EMAIL ADDRESS IS REQUIRED TO JOIN');
+      setErrorMessage('VALID EMAIL ADDRESS IS REQUIRED');
+      return;
+    }
+    if (!cleanWhatsapp) {
+      setErrorMessage('WHATSAPP NUMBER IS REQUIRED');
       return;
     }
     if (cleanSlug.length < 2) {
-      setErrorMessage('PREFERRED STORE SLUG MUST BE AT LEAST 2 CHARACTERS');
+      setErrorMessage('STORE SLUG MUST BE AT LEAST 2 CHARACTERS');
       return;
     }
     if (!guidelinesAccepted) {
-      setErrorMessage(
-        'PLEASE ACCEPT THE INVITATION & PARTNER GUIDELINES TO CONTINUE'
-      );
+      setErrorMessage('PLEASE ACCEPT THE PARTNER GUIDELINES TO CONTINUE');
       return;
     }
 
@@ -112,10 +97,10 @@ export default function PartnerProfileForm({
       const { data: rpcRes, error: rpcError } = await supabase.rpc(
         'submit_invited_partner_profile',
         {
-          p_invite_token: inviteData.token || inviteData.assigned_slug,
+          p_invite_token: inviteData.token,
           p_full_name: cleanName,
           p_email: cleanEmail,
-          p_phone: cleanPhone || null,
+          p_phone: cleanWhatsapp,
           p_preferred_slug: cleanSlug,
           p_platform_name: null,
           p_platform_url: null,
@@ -128,10 +113,10 @@ export default function PartnerProfileForm({
 
       if (rpcError) throw rpcError;
       if (!rpcRes?.success) {
-        throw new Error(rpcRes?.message || 'FAILED TO SUBMIT PARTNER PROFILE');
+        throw new Error(rpcRes?.message || 'FAILED TO SUBMIT PROFILE');
       }
 
-      const finalSlug = rpcRes.preferred_slug || cleanSlug;
+      const finalSlug = normalizeSlug(rpcRes.preferred_slug || cleanSlug);
       setSubmittedSlug(finalSlug);
       if (onSubmitted) {
         onSubmitted(finalSlug);
@@ -150,43 +135,17 @@ export default function PartnerProfileForm({
       <div className={styles.eyebrow}>PRIVATE INVITATION • STEP 01</div>
       <h1 className={styles.title}>You’re Invited to NOMAD Partner Circle</h1>
       <p className={styles.description}>
-        You have received a private invitation from NOMAD. If you would like to join the circle, submit your details below—joining is completely optional and you may close this page anytime if you prefer not to participate.
+        You have received a private invitation to join NOMAD Partner Circle. If you want to join, enter your details and choose your storefront slug below.
       </p>
-
-      <div
-        style={{
-          backgroundColor: '#0c0c0f',
-          border: '1px solid #222228',
-          borderRadius: '8px',
-          padding: '12px 14px',
-          marginBottom: '16px',
-          fontSize: '11px',
-          lineHeight: '1.55',
-          color: '#a1a1aa',
-        }}
-      >
-        <div
-          style={{
-            fontFamily: 'monospace',
-            fontSize: '10px',
-            letterSpacing: '0.8px',
-            textTransform: 'uppercase',
-            color: '#e4e4e7',
-            marginBottom: '4px',
-          }}
-        >
-          INVITATION SOURCE & PRIVACY NOTICE · {sourceLabel}
-        </div>
-        <div>{sourcePurposeNote}</div>
-      </div>
 
       {submittedSlug ? (
         <div className={styles.successBox}>
-          <h2 className={styles.successHeading}>INVITATION RESPONSE RECEIVED</h2>
+          <h2 className={styles.successHeading}>STOREFRONT SLUG SET</h2>
           <p className={styles.successBody}>
-            Thank you for choosing to join. Your details and preferred slug{' '}
-            <strong style={{ color: '#ffffff' }}>/{submittedSlug}</strong> have
-            been recorded for the next step of your private invitation.
+            Your details and storefront slug{' '}
+            <strong style={{ color: '#ffffff' }}>/{submittedSlug}</strong> are
+            ready. Continue to register or log in to activate your partner
+            storefront.
           </p>
         </div>
       ) : (
@@ -200,7 +159,7 @@ export default function PartnerProfileForm({
                 id="partner-profile-name"
                 type="text"
                 className={styles.input}
-                placeholder={adminName || 'Your full name'}
+                placeholder="Your full name"
                 value={fullName}
                 onChange={(e) => handleNameChange(e.target.value)}
                 required
@@ -215,7 +174,7 @@ export default function PartnerProfileForm({
                 id="partner-profile-email"
                 type="email"
                 className={styles.input}
-                placeholder={adminEmail || 'name@example.com'}
+                placeholder="name@example.com"
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
@@ -228,19 +187,20 @@ export default function PartnerProfileForm({
 
           <div className={styles.twoCols}>
             <div className={styles.field}>
-              <label htmlFor="partner-profile-phone" className={styles.label}>
-                Phone / WhatsApp
+              <label htmlFor="partner-profile-whatsapp" className={styles.label}>
+                WhatsApp *
               </label>
               <input
-                id="partner-profile-phone"
+                id="partner-profile-whatsapp"
                 type="tel"
                 className={styles.input}
-                placeholder={adminPhone || '+8801XXXXXXXXX'}
-                value={phone}
+                placeholder="+8801XXXXXXXXX"
+                value={whatsapp}
                 onChange={(e) => {
-                  setPhone(e.target.value);
+                  setWhatsapp(e.target.value);
                   if (errorMessage) setErrorMessage(null);
                 }}
+                required
               />
             </div>
 
@@ -252,7 +212,7 @@ export default function PartnerProfileForm({
                 id="partner-profile-slug"
                 type="text"
                 className={styles.input}
-                placeholder={initialSlug || 'e.g. your-brand'}
+                placeholder="e.g. your-store"
                 value={preferredSlug}
                 onChange={(e) => handleSlugChange(e.target.value)}
                 required
@@ -273,9 +233,8 @@ export default function PartnerProfileForm({
               }}
             />
             <span className={styles.termsText}>
-              I want to join NOMAD Partner Circle voluntarily, consent to using
-              the details I provide for this invitation, and agree to the
-              partner guidelines.
+              I want to join NOMAD Partner Circle and agree to the partner
+              guidelines.
             </span>
           </label>
 
@@ -292,7 +251,7 @@ export default function PartnerProfileForm({
               disabled={submitting}
               className={styles.submitBtn}
             >
-              {submitting ? 'SUBMITTING...' : 'JOIN & SUBMIT DETAILS'}
+              {submitting ? 'SAVING...' : 'SUBMIT & SET STORE SLUG'}
             </button>
 
             {errorMessage && (
