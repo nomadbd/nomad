@@ -24,3 +24,4 @@ export * from './ChevronDownIcon';
 export * from './StockIcon';
 export * from './PinIcon';
 export * from './HomeIcon';
+export * from './InboxIcon';
