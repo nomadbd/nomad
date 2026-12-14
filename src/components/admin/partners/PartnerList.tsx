@@ -197,6 +197,7 @@ export function PartnerList({
 
     if (error) {
       console.error('Error fetching invite links:', error.message);
+      setErrorMessage(error.message || 'Failed to fetch invite links.');
       return;
     }
 
@@ -371,6 +372,20 @@ export function PartnerList({
         data: { user: actorUser },
       } = await supabase.auth.getUser();
 
+      const { data: deletedRows, error } = await supabase
+        .from('affiliate_partners')
+        .delete()
+        .eq('id', invite.id)
+        .select('id');
+
+      if (error) throw error;
+
+      if (!deletedRows || deletedRows.length === 0) {
+        throw new Error(
+          'DELETE WAS NOT APPLIED IN DATABASE (CHECK RLS DELETE POLICY ON AFFILIATE_PARTNERS).'
+        );
+      }
+
       const { error: auditErr } = await supabase.from('audit_logs').insert({
         entity_type: 'INVITE_LINKS',
         action_type: 'DELETE_INVITE',
@@ -396,14 +411,9 @@ export function PartnerList({
         },
       });
 
-      if (auditErr) throw auditErr;
-
-      const { error } = await supabase
-        .from('affiliate_partners')
-        .delete()
-        .eq('id', invite.id);
-
-      if (error) throw error;
+      if (auditErr) {
+        console.warn('Audit log insert warning:', auditErr.message);
+      }
 
       setInviteLinks((prev) => prev.filter((item) => item.id !== invite.id));
       setPendingDeleteInvite(null);
@@ -914,8 +924,7 @@ export function PartnerList({
               <span style={{ color: '#ffffff', fontWeight: 700 }}>
                 /invite/{pendingDeleteInvite.token.slice(0, 8)}...
               </span>
-              ? This action cannot be undone, though the deletion will be recorded in
-              Activity Logs.
+              ? This action cannot be undone.
             </div>
 
             <div
