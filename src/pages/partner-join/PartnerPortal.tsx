@@ -82,7 +82,7 @@ export default function PartnerPortal() {
               lineHeight: '1.6',
             }}
           >
-            The invitation link or storefront you accessed is invalid or does not exist.
+            The private invitation link or storefront you accessed is invalid or does not exist.
           </p>
         </div>
       </div>
@@ -91,7 +91,8 @@ export default function PartnerPortal() {
 
   if (!partnerData.is_registered) {
     const isExpired =
-      partnerData.expires_at && new Date(partnerData.expires_at) < new Date();
+      partnerData.is_active === false ||
+      (partnerData.expires_at && new Date(partnerData.expires_at) < new Date());
 
     if (isExpired) {
       return (
@@ -115,7 +116,7 @@ export default function PartnerPortal() {
                 lineHeight: '1.6',
               }}
             >
-              This VIP invitation link has expired. Please request a new invitation link from the administrator.
+              This private invitation link has expired. Please request a new invitation link from the administrator.
             </p>
           </div>
         </div>
