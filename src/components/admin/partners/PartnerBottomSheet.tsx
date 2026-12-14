@@ -5,7 +5,6 @@ import { supabase } from '@/supabaseClient';
 import { ActivityLogs } from './ActivityLogs';
 import { logAuditActivity } from '@/utils/auditLogger';
 import ConfirmModal from '@/components/ui/ConfirmModal';
-import Toast from '@/components/ui/Toast';
 
 interface PartnerBottomSheetProps {
   partner: PartnerProfile;
@@ -45,7 +44,8 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
   const [showConfirmModal, setShowConfirmModal] = useState<boolean>(false);
-  const [toastMsg, setToastMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+  const [rateFeedback, setRateFeedback] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+  const [statusFeedback, setStatusFeedback] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   const hasChanges = commissionRate !== '' || discountPercent !== '';
 
@@ -53,6 +53,10 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
     setCurrentView('main');
     setDisplayCommission(partner.commission_rate ?? 0);
     setDisplayDiscount(partner.discount_percent ?? 0);
+    setCommissionRate('');
+    setDiscountPercent('');
+    setRateFeedback(null);
+    setStatusFeedback(null);
   }, [partner]);
 
   const getInitials = (name: string) => {
@@ -65,25 +69,37 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
   };
 
   const handleSaveRates = async () => {
-    setIsSaving(true);
+    setRateFeedback(null);
 
     const commNum = Number(commissionRate);
     const discNum = Number(discountPercent);
+
+    if (commissionRate !== '' && (Number.isNaN(commNum) || commNum < 0 || commNum > 100)) {
+      setRateFeedback({ text: 'Commission must be between 0% and 100%.', type: 'error' });
+      return;
+    }
+
+    if (discountPercent !== '' && (Number.isNaN(discNum) || discNum < 0 || discNum > 100)) {
+      setRateFeedback({ text: 'Customer discount must be between 0% and 100%.', type: 'error' });
+      return;
+    }
 
     const isCommChanged = commissionRate !== '' && commNum !== displayCommission;
     const isDiscChanged = discountPercent !== '' && discNum !== displayDiscount;
 
     if (!isCommChanged && !isDiscChanged) {
-      setIsSaving(false);
+      setRateFeedback({ text: 'No changes detected in rates.', type: 'error' });
       return;
     }
+
+    setIsSaving(true);
 
     const finalCommission = isCommChanged ? commNum : displayCommission;
     const finalDiscount = isDiscChanged ? discNum : displayDiscount;
 
     try {
       const { error } = await supabase
-        .from('ambassador')
+        .from('affiliate_partners')
         .update({
           commission_rate: finalCommission,
           discount_percent: finalDiscount,
@@ -108,7 +124,7 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
       }
 
       await logAuditActivity({
-        entityType: 'ambassador',
+        entityType: 'partner',
         entityId: targetDbId,
         actionType: 'RATE_UPDATE',
         fieldName,
@@ -122,27 +138,28 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
       setCommissionRate('');
       setDiscountPercent('');
 
-      setToastMsg({ text: 'Rates updated successfully!', type: 'success' });
+      setRateFeedback({ text: 'Rates updated successfully.', type: 'success' });
 
       if (onUpdateSuccess) {
         onUpdateSuccess();
       }
     } catch (err: any) {
       console.error('Error updating rates:', err.message);
-      setToastMsg({ text: err.message || 'Failed to update rates.', type: 'error' });
+      setRateFeedback({ text: err.message || 'Failed to update rates.', type: 'error' });
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleToggleStatus = async () => {
+    setStatusFeedback(null);
     setIsSaving(true);
 
     const nextIsActive = !isActive;
 
     try {
       const { error } = await supabase
-        .from('ambassador')
+        .from('affiliate_partners')
         .update({
           is_active: nextIsActive,
           updated_at: new Date().toISOString(),
@@ -152,7 +169,7 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
       if (error) throw error;
 
       await logAuditActivity({
-        entityType: 'ambassador',
+        entityType: 'partner',
         entityId: targetDbId,
         actionType: 'STATUS_CHANGE',
         fieldName: 'is_active',
@@ -161,8 +178,8 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
         reason: nextIsActive ? 'Account Reactivated' : 'Account Deactivated',
       });
 
-      setToastMsg({
-        text: `Account ${nextIsActive ? 'activated' : 'deactivated'} successfully!`,
+      setStatusFeedback({
+        text: `Account ${nextIsActive ? 'activated' : 'deactivated'} successfully.`,
         type: 'success',
       });
 
@@ -178,7 +195,7 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
       }
     } catch (err: any) {
       console.error('Error toggling status:', err.message);
-      setToastMsg({ text: err.message || 'Failed to update status.', type: 'error' });
+      setStatusFeedback({ text: err.message || 'Failed to update status.', type: 'error' });
     } finally {
       setIsSaving(false);
       setShowConfirmModal(false);
@@ -187,14 +204,6 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
 
   return (
     <>
-      {toastMsg && (
-        <Toast
-          message={toastMsg.text}
-          type={toastMsg.type}
-          onClose={() => setToastMsg(null)}
-        />
-      )}
-
       <ConfirmModal
         isOpen={showConfirmModal}
         title={isBlocked ? 'Activate Partner Account' : 'Deactivate Partner Account'}
@@ -534,7 +543,10 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
                         min="0"
                         max="100"
                         value={commissionRate}
-                        onChange={(e) => setCommissionRate(e.target.value)}
+                        onChange={(e) => {
+                          setCommissionRate(e.target.value);
+                          if (rateFeedback) setRateFeedback(null);
+                        }}
                         placeholder={String(displayCommission)}
                         style={{
                           width: '100%',
@@ -561,7 +573,10 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
                         min="0"
                         max="100"
                         value={discountPercent}
-                        onChange={(e) => setDiscountPercent(e.target.value)}
+                        onChange={(e) => {
+                          setDiscountPercent(e.target.value);
+                          if (rateFeedback) setRateFeedback(null);
+                        }}
                         placeholder={String(displayDiscount)}
                         style={{
                           width: '100%',
@@ -579,11 +594,37 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
                       />
                     </div>
                   </div>
+
+                  {rateFeedback && (
+                    <div
+                      style={{
+                        fontSize: '11px',
+                        fontFamily: 'monospace',
+                        padding: '8px 10px',
+                        borderRadius: '8px',
+                        backgroundColor:
+                          rateFeedback.type === 'error'
+                            ? 'rgba(239, 68, 68, 0.12)'
+                            : 'rgba(34, 197, 94, 0.12)',
+                        border: `1px solid ${
+                          rateFeedback.type === 'error'
+                            ? 'rgba(239, 68, 68, 0.35)'
+                            : 'rgba(34, 197, 94, 0.35)'
+                        }`,
+                        color: rateFeedback.type === 'error' ? '#f87171' : '#4ade80',
+                      }}
+                    >
+                      {rateFeedback.text}
+                    </div>
+                  )}
                 </div>
 
                 <button
                   type="button"
-                  onClick={() => setShowConfirmModal(true)}
+                  onClick={() => {
+                    setStatusFeedback(null);
+                    setShowConfirmModal(true);
+                  }}
                   disabled={isSaving}
                   style={{
                     backgroundColor: '#121215',
@@ -603,6 +644,29 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
                 >
                   {isBlocked ? 'Activate Partner Account' : 'Deactivate Partner Account'}
                 </button>
+
+                {statusFeedback && (
+                  <div
+                    style={{
+                      fontSize: '11px',
+                      fontFamily: 'monospace',
+                      padding: '8px 10px',
+                      borderRadius: '8px',
+                      backgroundColor:
+                        statusFeedback.type === 'error'
+                          ? 'rgba(239, 68, 68, 0.12)'
+                          : 'rgba(34, 197, 94, 0.12)',
+                      border: `1px solid ${
+                        statusFeedback.type === 'error'
+                          ? 'rgba(239, 68, 68, 0.35)'
+                          : 'rgba(34, 197, 94, 0.35)'
+                      }`,
+                      color: statusFeedback.type === 'error' ? '#f87171' : '#4ade80',
+                    }}
+                  >
+                    {statusFeedback.text}
+                  </div>
+                )}
               </div>
             </>
           )}
