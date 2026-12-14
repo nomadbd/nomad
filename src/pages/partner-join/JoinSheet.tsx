@@ -44,7 +44,7 @@ export const JoinSheet: React.FC<JoinSheetProps> = ({
   defaultEmail,
   password,
   setPassword,
-  submitting
+  submitting,
 }) => {
   if (!isJoinSheetOpen) return null;
 
@@ -53,67 +53,147 @@ export const JoinSheet: React.FC<JoinSheetProps> = ({
       style={{
         ...modalBackdropStyle,
         opacity: isJoinSheetAnimating ? 1 : 0,
-        transition: 'opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1)'
+        transition: 'opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
       }}
       onClick={handleCloseJoinSheet}
     >
       <div
         style={{
           ...bottomSheetBoxStyle,
-          height: viewportStyle.height ? `calc(${viewportStyle.height} - 40px)` : 'auto',
+          height: viewportStyle.height
+            ? `calc(${viewportStyle.height} - 40px)`
+            : 'auto',
           maxHeight: '90vh',
-          transform: isJoinSheetAnimating ? 'translateY(0)' : 'translateY(100%)',
-          transition: 'transform 0.35s cubic-bezier(0.16, 1, 0.3, 1)'
+          transform: isJoinSheetAnimating
+            ? 'translateY(0)'
+            : 'translateY(100%)',
+          transition: 'transform 0.35s cubic-bezier(0.16, 1, 0.3, 1)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
         <div style={modalHeaderStyle}>
           <div>
-            <span style={{ fontSize: '8px', letterSpacing: '2.5px', color: '#666666', fontWeight: 600, display: 'block' }}>MEMBERSHIP ACCESS</span>
-            <h3 style={{ fontSize: '13px', letterSpacing: '3px', fontWeight: 300, color: '#ffffff', margin: 0 }}>PARTNER CIRCLE</h3>
+            <span
+              style={{
+                fontSize: '8px',
+                letterSpacing: '2.5px',
+                color: '#a1a1aa',
+                fontWeight: 600,
+                display: 'block',
+              }}
+            >
+              MEMBERSHIP ACCESS
+            </span>
+            <h3
+              style={{
+                fontSize: '13px',
+                letterSpacing: '3px',
+                fontWeight: 300,
+                color: '#ffffff',
+                margin: 0,
+              }}
+            >
+              PARTNER CIRCLE
+            </h3>
           </div>
           <button
             type="button"
             onClick={handleCloseJoinSheet}
-            style={{ background: 'none', border: 'none', color: '#ffffff', cursor: 'pointer', padding: '6px' }}
+            aria-label="Close"
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#ffffff',
+              cursor: 'pointer',
+              padding: '6px',
+            }}
           >
             <CloseIcon />
           </button>
         </div>
 
         <div style={{ padding: '20px 24px 28px 24px', overflowY: 'auto' }}>
-          <div style={{ display: 'flex', borderBottom: '1px solid rgba(255, 255, 255, 0.15)', marginBottom: '16px' }}>
+          <div
+            style={{
+              display: 'flex',
+              borderBottom: '1px solid rgba(255, 255, 255, 0.15)',
+              marginBottom: '16px',
+            }}
+          >
             <button
               type="button"
-              style={{ ...tabButtonStyle, borderBottomColor: mode === 'signup' ? '#ffffff' : 'transparent', color: mode === 'signup' ? '#ffffff' : '#666666' }}
+              style={{
+                ...tabButtonStyle,
+                borderBottomColor:
+                  mode === 'signup' ? '#ffffff' : 'transparent',
+                color: mode === 'signup' ? '#ffffff' : '#8e8e93',
+              }}
               onClick={() => setMode('signup')}
             >
               SIGN UP
             </button>
             <button
               type="button"
-              style={{ ...tabButtonStyle, borderBottomColor: mode === 'login' ? '#ffffff' : 'transparent', color: mode === 'login' ? '#ffffff' : '#666666' }}
+              style={{
+                ...tabButtonStyle,
+                borderBottomColor: mode === 'login' ? '#ffffff' : 'transparent',
+                color: mode === 'login' ? '#ffffff' : '#8e8e93',
+              }}
               onClick={() => setMode('login')}
             >
               LOG IN
             </button>
           </div>
 
-          <div style={{ height: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', letterSpacing: '1.5px', fontWeight: 500, textAlign: 'center', marginBottom: '12px' }}>
-            {isCheckingEmail && <span style={{ color: '#60a5fa' }}>VERIFYING ACCOUNT...</span>}
-            {!isCheckingEmail && accountFound === true && <span style={{ color: '#4ade80' }}>✓ EXISTING ACCOUNT DETECTED</span>}
-            {errorMessage && <span style={{ color: '#f87171' }}>{errorMessage}</span>}
-            {!errorMessage && successMessage && <span style={{ color: '#4ade80', lineHeight: '1.4' }}>{successMessage}</span>}
+          <div
+            style={{
+              height: '24px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '10px',
+              letterSpacing: '1.5px',
+              fontWeight: 500,
+              textAlign: 'center',
+              marginBottom: '12px',
+            }}
+          >
+            {isCheckingEmail && (
+              <span style={{ color: '#60a5fa' }}>VERIFYING ACCOUNT...</span>
+            )}
+            {!isCheckingEmail && accountFound === true && (
+              <span style={{ color: '#4ade80' }}>
+                ✓ EXISTING ACCOUNT DETECTED
+              </span>
+            )}
+            {errorMessage && (
+              <span style={{ color: '#f87171' }}>{errorMessage}</span>
+            )}
+            {!errorMessage && successMessage && (
+              <span style={{ color: '#4ade80', lineHeight: '1.4' }}>
+                {successMessage}
+              </span>
+            )}
           </div>
 
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px', alignItems: 'center' }}>
-            <div style={{
-              width: '100%',
-              maxHeight: mode === 'signup' ? '60px' : '0px',
-              opacity: mode === 'signup' ? 1 : 0,
-              overflow: 'hidden',
-              transition: 'max-height 0.3s ease, opacity 0.25s ease'
-            }}>
+          <form
+            onSubmit={handleSubmit}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px',
+              alignItems: 'center',
+            }}
+          >
+            <div
+              style={{
+                width: '100%',
+                maxHeight: mode === 'signup' ? '60px' : '0px',
+                opacity: mode === 'signup' ? 1 : 0,
+                overflow: 'hidden',
+                transition: 'max-height 0.3s ease, opacity 0.25s ease',
+              }}
+            >
               <input
                 type="text"
                 name="partner_name_field"
@@ -121,7 +201,7 @@ export const JoinSheet: React.FC<JoinSheetProps> = ({
                 style={underlineInputStyle}
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder={defaultTitleName || "Full Name"}
+                placeholder={defaultTitleName || 'Full Name'}
                 disabled={submitting}
               />
             </div>
@@ -135,7 +215,7 @@ export const JoinSheet: React.FC<JoinSheetProps> = ({
                 style={underlineInputStyle}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder={defaultEmail || "Email Address"}
+                placeholder={defaultEmail || 'Email Address'}
                 disabled={submitting}
               />
             </div>
@@ -148,7 +228,9 @@ export const JoinSheet: React.FC<JoinSheetProps> = ({
                 style={underlineInputStyle}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={mode === 'signup' ? 'Create Password' : 'Password'}
+                placeholder={
+                  mode === 'signup' ? 'Create Password' : 'Password'
+                }
                 required
                 minLength={6}
                 disabled={submitting}
@@ -162,8 +244,9 @@ export const JoinSheet: React.FC<JoinSheetProps> = ({
                 ...pillButtonStyle,
                 width: '100%',
                 marginTop: '10px',
-                opacity: (submitting || isCheckingEmail) ? 0.6 : 1,
-                cursor: (submitting || isCheckingEmail) ? 'not-allowed' : 'pointer'
+                opacity: submitting || isCheckingEmail ? 0.6 : 1,
+                cursor:
+                  submitting || isCheckingEmail ? 'not-allowed' : 'pointer',
               }}
             >
               {submitting
@@ -191,7 +274,7 @@ const modalBackdropStyle: React.CSSProperties = {
   display: 'flex',
   alignItems: 'flex-end',
   justifyContent: 'center',
-  overflow: 'hidden'
+  overflow: 'hidden',
 };
 
 const bottomSheetBoxStyle: React.CSSProperties = {
@@ -203,7 +286,7 @@ const bottomSheetBoxStyle: React.CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   boxSizing: 'border-box',
-  overflow: 'hidden'
+  overflow: 'hidden',
 };
 
 const modalHeaderStyle: React.CSSProperties = {
@@ -216,7 +299,7 @@ const modalHeaderStyle: React.CSSProperties = {
   top: 0,
   backgroundColor: '#0a0a0a',
   zIndex: 20,
-  flexShrink: 0
+  flexShrink: 0,
 };
 
 const tabButtonStyle: React.CSSProperties = {
@@ -231,7 +314,7 @@ const tabButtonStyle: React.CSSProperties = {
   border: 'none',
   borderBottom: '1.5px solid transparent',
   marginBottom: '-1px',
-  outline: 'none'
+  outline: 'none',
 };
 
 const underlineInputStyle: React.CSSProperties = {
@@ -239,13 +322,13 @@ const underlineInputStyle: React.CSSProperties = {
   padding: '12px 0',
   backgroundColor: 'transparent',
   border: 'none',
-  borderBottom: '1px solid rgba(255, 255, 255, 0.2)',
+  borderBottom: '1px solid rgba(255, 255, 255, 0.25)',
   color: '#ffffff',
   fontSize: '13px',
-  fontWeight: 300,
+  fontWeight: 400,
   letterSpacing: '0.5px',
   outline: 'none',
-  boxSizing: 'border-box'
+  boxSizing: 'border-box',
 };
 
 const pillButtonStyle: React.CSSProperties = {
@@ -263,5 +346,5 @@ const pillButtonStyle: React.CSSProperties = {
   alignItems: 'center',
   justifyContent: 'center',
   transition: 'transform 0.15s ease, opacity 0.15s ease',
-  boxShadow: '0 4px 15px rgba(255, 255, 255, 0.1)'
+  boxShadow: '0 4px 15px rgba(255, 255, 255, 0.1)',
 };
