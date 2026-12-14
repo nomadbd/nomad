@@ -4,7 +4,7 @@ import { ShareIcon } from '@/components/icons';
 export interface PartnerProfile {
   id: string;
   partner_id?: string;
-  ambassador_id: string;
+  ambassador_id?: string;
   name: string;
   email: string;
   status: string;
@@ -45,20 +45,35 @@ export const PartnerCard: React.FC<PartnerCardProps> = ({
   onOpenPayouts,
   onCopyLink,
 }) => {
+  const normalizedStatus = (partner.status || '').toUpperCase().trim();
+
   const isBlocked =
     typeof partner.is_active === 'boolean'
       ? !partner.is_active
-      : partner.status?.toUpperCase() === 'BLOCKED' ||
-        partner.status?.toUpperCase() === 'DEACTIVATED' ||
-        partner.status?.toUpperCase() === 'INACTIVE';
+      : normalizedStatus === 'BLOCKED' ||
+        normalizedStatus === 'DEACTIVATED' ||
+        normalizedStatus === 'INACTIVE';
 
-  const fullLink = partner.assigned_slug ? `${baseUrl}/${partner.assigned_slug}` : '';
+  const statusLabel =
+    actionLoading === partner.id
+      ? 'UPDATING...'
+      : isBlocked
+      ? 'DEACTIVATED'
+      : ['PROFILE_PENDING', 'PROFILE_SUBMITTED', 'INVITE_READY'].includes(
+          normalizedStatus
+        )
+      ? normalizedStatus
+      : 'ACTIVE';
+
+  const fullLink = partner.assigned_slug
+    ? `${baseUrl}/${partner.assigned_slug}`
+    : '';
   const shortDisplayLink = partner.assigned_slug
     ? `${baseUrl.replace(/^https?:\/\//, '')}/${partner.assigned_slug}`
     : 'N/A';
 
   const getInitials = (name: string) => {
-    if (!name) return 'PA';
+    if (!name) return 'NP';
     const parts = name.trim().split(' ').filter(Boolean);
     if (parts.length >= 2) {
       return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
@@ -73,11 +88,12 @@ export const PartnerCard: React.FC<PartnerCardProps> = ({
     if (navigator.share) {
       try {
         await navigator.share({
-          title: partner.name,
-          text: `${partner.name}'s Partner Store`,
+          title: `${partner.name} · NOMAD Partner Circle`,
+          text: `${partner.name} — NOMAD Partner Circle`,
           url: fullLink,
         });
-      } catch (err) {
+      } catch {
+        // User cancelled or share failed
       }
     } else {
       onCopyLink(e, fullLink, partner.assigned_slug);
@@ -96,10 +112,24 @@ export const PartnerCard: React.FC<PartnerCardProps> = ({
         gap: '14px',
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '12px',
+        }}
+      >
         <div
           onClick={() => onSelect(partner)}
-          style={{ cursor: 'pointer', flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '10px' }}
+          style={{
+            cursor: 'pointer',
+            flex: 1,
+            minWidth: 0,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+          }}
         >
           {partner.avatar_url ? (
             <img
@@ -169,8 +199,14 @@ export const PartnerCard: React.FC<PartnerCardProps> = ({
         <div
           onClick={() => onToggleStatus?.(partner)}
           style={{
-            backgroundColor: isBlocked ? 'rgba(239, 68, 68, 0.1)' : 'rgba(34, 197, 94, 0.1)',
-            border: `1px solid ${isBlocked ? 'rgba(239, 68, 68, 0.25)' : 'rgba(34, 197, 94, 0.25)'}`,
+            backgroundColor: isBlocked
+              ? 'rgba(239, 68, 68, 0.1)'
+              : 'rgba(34, 197, 94, 0.1)',
+            border: `1px solid ${
+              isBlocked
+                ? 'rgba(239, 68, 68, 0.25)'
+                : 'rgba(34, 197, 94, 0.25)'
+            }`,
             color: isBlocked ? '#ef4444' : '#22c55e',
             fontSize: '10px',
             fontWeight: '600',
@@ -185,12 +221,25 @@ export const PartnerCard: React.FC<PartnerCardProps> = ({
             flexShrink: 0,
           }}
         >
-          <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: isBlocked ? '#ef4444' : '#22c55e' }} />
-          {actionLoading === partner.id ? 'UPDATING...' : isBlocked ? 'DEACTIVATED' : 'ACTIVE'}
+          <span
+            style={{
+              width: '6px',
+              height: '6px',
+              borderRadius: '50%',
+              backgroundColor: isBlocked ? '#ef4444' : '#22c55e',
+            }}
+          />
+          {statusLabel}
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(2, 1fr)',
+          gap: '8px',
+        }}
+      >
         <div
           onClick={() => onOpenSalesBreakdown?.(partner)}
           style={{
@@ -201,10 +250,26 @@ export const PartnerCard: React.FC<PartnerCardProps> = ({
             cursor: 'pointer',
           }}
         >
-          <div style={{ fontSize: '8px', color: '#71717a', fontFamily: 'monospace', letterSpacing: '0.8px', textTransform: 'uppercase' }}>
+          <div
+            style={{
+              fontSize: '8px',
+              color: '#71717a',
+              fontFamily: 'monospace',
+              letterSpacing: '0.8px',
+              textTransform: 'uppercase',
+            }}
+          >
             TOTAL SALES
           </div>
-          <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#ffffff', marginTop: '4px', fontFamily: 'monospace' }}>
+          <div
+            style={{
+              fontSize: '13px',
+              fontWeight: 'bold',
+              color: '#ffffff',
+              marginTop: '4px',
+              fontFamily: 'monospace',
+            }}
+          >
             ৳{(partner.total_sales || 0).toLocaleString()}
           </div>
         </div>
@@ -219,13 +284,36 @@ export const PartnerCard: React.FC<PartnerCardProps> = ({
             cursor: 'pointer',
           }}
         >
-          <div style={{ fontSize: '8px', color: '#71717a', fontFamily: 'monospace', letterSpacing: '0.8px', textTransform: 'uppercase' }}>
+          <div
+            style={{
+              fontSize: '8px',
+              color: '#71717a',
+              fontFamily: 'monospace',
+              letterSpacing: '0.8px',
+              textTransform: 'uppercase',
+            }}
+          >
             EARNINGS
           </div>
-          <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#22c55e', marginTop: '4px', fontFamily: 'monospace' }}>
+          <div
+            style={{
+              fontSize: '13px',
+              fontWeight: 'bold',
+              color: '#22c55e',
+              marginTop: '4px',
+              fontFamily: 'monospace',
+            }}
+          >
             ৳{(partner.total_earned || 0).toLocaleString()}
             {partner.commission_rate ? (
-              <span style={{ fontSize: '9px', color: '#71717a', fontWeight: 'normal', marginLeft: '4px' }}>
+              <span
+                style={{
+                  fontSize: '9px',
+                  color: '#71717a',
+                  fontWeight: 'normal',
+                  marginLeft: '4px',
+                }}
+              >
                 ({partner.commission_rate}%)
               </span>
             ) : null}
@@ -242,10 +330,26 @@ export const PartnerCard: React.FC<PartnerCardProps> = ({
             cursor: 'pointer',
           }}
         >
-          <div style={{ fontSize: '8px', color: '#71717a', fontFamily: 'monospace', letterSpacing: '0.8px', textTransform: 'uppercase' }}>
+          <div
+            style={{
+              fontSize: '8px',
+              color: '#71717a',
+              fontFamily: 'monospace',
+              letterSpacing: '0.8px',
+              textTransform: 'uppercase',
+            }}
+          >
             UNPAID BAL
           </div>
-          <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#eab308', marginTop: '4px', fontFamily: 'monospace' }}>
+          <div
+            style={{
+              fontSize: '13px',
+              fontWeight: 'bold',
+              color: '#eab308',
+              marginTop: '4px',
+              fontFamily: 'monospace',
+            }}
+          >
             ৳{(partner.unpaid_balance || 0).toLocaleString()}
           </div>
         </div>
@@ -260,11 +364,36 @@ export const PartnerCard: React.FC<PartnerCardProps> = ({
             cursor: 'pointer',
           }}
         >
-          <div style={{ fontSize: '8px', color: '#71717a', fontFamily: 'monospace', letterSpacing: '0.8px', textTransform: 'uppercase' }}>
+          <div
+            style={{
+              fontSize: '8px',
+              color: '#71717a',
+              fontFamily: 'monospace',
+              letterSpacing: '0.8px',
+              textTransform: 'uppercase',
+            }}
+          >
             PRODUCTS
           </div>
-          <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#ffffff', marginTop: '4px', fontFamily: 'monospace' }}>
-            {partner.assigned_products_count || 0} <span style={{ fontSize: '9px', color: '#71717a', fontWeight: 'normal' }}>items</span>
+          <div
+            style={{
+              fontSize: '13px',
+              fontWeight: 'bold',
+              color: '#ffffff',
+              marginTop: '4px',
+              fontFamily: 'monospace',
+            }}
+          >
+            {partner.assigned_products_count || 0}{' '}
+            <span
+              style={{
+                fontSize: '9px',
+                color: '#71717a',
+                fontWeight: 'normal',
+              }}
+            >
+              items
+            </span>
           </div>
         </div>
       </div>
@@ -319,7 +448,9 @@ export const PartnerCard: React.FC<PartnerCardProps> = ({
             }}
             title="Share Link"
           >
-            <ShareIcon style={{ width: '14px', height: '14px', color: '#ffffff' }} />
+            <ShareIcon
+              style={{ width: '14px', height: '14px', color: '#ffffff' }}
+            />
           </button>
         </div>
       )}
