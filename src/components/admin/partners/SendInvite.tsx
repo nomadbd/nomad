@@ -11,6 +11,15 @@ interface SendInviteProps {
   onInviteSuccess?: () => void;
 }
 
+const formatCompactInvitePath = (token: string | null): string => {
+  if (!token) return '/invite/....';
+  const clean = token.trim();
+  if (clean.length > 10) {
+    return `/invite/${clean.slice(0, 6)}...`;
+  }
+  return `/invite/${clean}....`;
+};
+
 const SendInvite: React.FC<SendInviteProps> = ({
   isOpen = true,
   onInviteSent,
@@ -20,7 +29,7 @@ const SendInvite: React.FC<SendInviteProps> = ({
   const [commissionRate, setCommissionRate] = useState<number | string>('');
   const [discountPercent, setDiscountPercent] = useState<number | string>('');
 
-  const [previewToken, setPreviewToken] = useState<string | null>(null);
+  const [liveToken, setLiveToken] = useState<string>('');
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [shareStatus, setShareStatus] = useState<string | null>(null);
@@ -33,7 +42,7 @@ const SendInvite: React.FC<SendInviteProps> = ({
 
     setErrorMessage(null);
     setShareStatus(null);
-    setPreviewToken(null);
+    setLiveToken(generateRandomInviteToken(16));
     setValidityDays('');
     setCommissionRate('');
     setDiscountPercent('');
@@ -72,20 +81,6 @@ const SendInvite: React.FC<SendInviteProps> = ({
   const buildInviteMessage = (inviteUrl: string, days: number) =>
     `NOMAD\nPARTNER INVITATION\n\nHello,\n\nYou have received a private invitation to join the NOMAD Partner Circle.\n\nTo set your profile and choose your storefront slug, open your private link:\n${inviteUrl}\n\nNote: This link will remain active for ${days} days.\n\nWarm regards,\nNOMAD`;
 
-  const handleOpenPreview = () => {
-    dismissKeyboard();
-    setErrorMessage(null);
-    setShareStatus(null);
-
-    try {
-      validateInputs();
-      const freshToken = generateRandomInviteToken(16);
-      setPreviewToken(freshToken);
-    } catch (err: any) {
-      setErrorMessage(err.message || 'PLEASE CHECK INPUT VALUES');
-    }
-  };
-
   const copyTextToClipboard = async (text: string) => {
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);
@@ -94,17 +89,23 @@ const SendInvite: React.FC<SendInviteProps> = ({
     return false;
   };
 
-  const handleShareFromPreview = async () => {
+  const handleShareInvite = async () => {
     dismissKeyboard();
     setErrorMessage(null);
     setShareStatus(null);
-    setIsGenerating(true);
 
     try {
       validateInputs();
+    } catch (err: any) {
+      setErrorMessage(err.message || 'PLEASE CHECK INPUT VALUES');
+      return;
+    }
 
+    setIsGenerating(true);
+
+    try {
       const days = Number(validityDays);
-      const token = previewToken || generateRandomInviteToken(16);
+      const token = liveToken || generateRandomInviteToken(16);
       const provisionalSlug = `pending-${token.toLowerCase().slice(0, 10)}`;
 
       const expiresAt = new Date();
@@ -134,6 +135,9 @@ const SendInvite: React.FC<SendInviteProps> = ({
 
       const inviteUrl = `${getAppOrigin()}/invite/${token}`;
       const message = buildInviteMessage(inviteUrl, days);
+
+      // পরবর্তী ইনভাইটের জন্য নতুন টোকেন প্রস্তুত রাখা
+      setLiveToken(generateRandomInviteToken(16));
 
       if (typeof navigator !== 'undefined' && navigator.share) {
         try {
@@ -168,7 +172,7 @@ const SendInvite: React.FC<SendInviteProps> = ({
 
   const handleKeyDown = (
     e: React.KeyboardEvent<HTMLInputElement>,
-    nextAction: 'commission' | 'discount' | 'preview'
+    nextAction: 'commission' | 'discount' | 'share'
   ) => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
@@ -178,18 +182,29 @@ const SendInvite: React.FC<SendInviteProps> = ({
     } else if (nextAction === 'discount') {
       discountInputRef.current?.focus();
     } else {
-      handleOpenPreview();
+      dismissKeyboard();
     }
   };
 
   if (!isOpen) return null;
 
-  const previewDays = Number(validityDays) || 0;
-  const previewCommission = Number(commissionRate) || 0;
-  const previewDiscount = Number(discountPercent) || 0;
-  const previewInviteUrl = previewToken
-    ? `${getAppOrigin()}/invite/${previewToken}`
-    : '';
+  const hasAnyInput =
+    String(validityDays).trim() !== '' ||
+    String(commissionRate).trim() !== '' ||
+    String(discountPercent).trim() !== '';
+
+  const previewValidity =
+    Number(validityDays) > 0 ? `${Number(validityDays)}D` : '--';
+  const previewCommission =
+    commissionRate !== '' && Number(commissionRate) >= 0
+      ? `${Number(commissionRate)}%`
+      : '--';
+  const previewDiscount =
+    discountPercent !== '' && Number(discountPercent) >= 0
+      ? `${Number(discountPercent)}%`
+      : '--';
+
+  const compactLinkDisplay = formatCompactInvitePath(liveToken);
 
   return (
     <section className={styles.inviteSection} aria-label="Partner Invitation">
@@ -209,10 +224,7 @@ const SendInvite: React.FC<SendInviteProps> = ({
           value={validityDays}
           onChange={(e) => {
             setValidityDays(e.target.value);
-            if (previewToken) {
-              setPreviewToken(null);
-              setShareStatus(null);
-            }
+            setShareStatus(null);
           }}
           onKeyDown={(e) => handleKeyDown(e, 'commission')}
           min="1"
@@ -230,10 +242,7 @@ const SendInvite: React.FC<SendInviteProps> = ({
             value={commissionRate}
             onChange={(e) => {
               setCommissionRate(e.target.value);
-              if (previewToken) {
-                setPreviewToken(null);
-                setShareStatus(null);
-              }
+              setShareStatus(null);
             }}
             onKeyDown={(e) => handleKeyDown(e, 'discount')}
             min="0"
@@ -251,70 +260,52 @@ const SendInvite: React.FC<SendInviteProps> = ({
             value={discountPercent}
             onChange={(e) => {
               setDiscountPercent(e.target.value);
-              if (previewToken) {
-                setPreviewToken(null);
-                setShareStatus(null);
-              }
+              setShareStatus(null);
             }}
-            onKeyDown={(e) => handleKeyDown(e, 'preview')}
+            onKeyDown={(e) => handleKeyDown(e, 'share')}
             min="0"
             step="0.01"
             autoComplete="off"
           />
         </div>
 
-        {!previewToken ? (
-          <div className={styles.shareActionRow}>
-            <div className={styles.shareMeta}>
-              <span className={styles.shareLabel}>GENERATE & SHARE LINK</span>
-              <span className={styles.shareSubtext}>
-                Preview link and terms before sharing
-              </span>
-            </div>
-            <button
-              type="button"
-              className={styles.shareBtn}
-              onClick={handleOpenPreview}
-              disabled={isGenerating}
-              title="Preview Invitation"
-            >
-              <ShareIcon size={13} color="currentColor" />
-              <span>PREVIEW</span>
-            </button>
-          </div>
-        ) : (
-          <div className={styles.previewCard} role="region" aria-label="Invite Preview">
+        {hasAnyInput && (
+          <div className={styles.previewCard} role="region" aria-label="Live Invite Preview">
             <div className={styles.previewTopBar}>
               <span className={styles.previewBadge}>PREVIEW</span>
               {shareStatus && <span className={styles.statusTag}>{shareStatus}</span>}
             </div>
 
-            <div className={styles.metricsGrid}>
+            <div className={styles.metricsRow}>
               <div className={styles.metricItem}>
                 <span className={styles.metricLabel}>VALIDITY</span>
-                <span className={styles.metricValue}>{previewDays} DAYS</span>
+                <span className={styles.metricValue}>{previewValidity}</span>
               </div>
               <div className={styles.metricItem}>
                 <span className={styles.metricLabel}>COMMISSION</span>
-                <span className={styles.metricValue}>{previewCommission}%</span>
+                <span className={styles.metricValue}>{previewCommission}</span>
               </div>
               <div className={styles.metricItem}>
                 <span className={styles.metricLabel}>DISCOUNT</span>
-                <span className={styles.metricValue}>{previewDiscount}%</span>
+                <span className={styles.metricValue}>{previewDiscount}</span>
               </div>
             </div>
 
             <div className={styles.linkShareRow}>
-              <div className={styles.linkTextBox}>{previewInviteUrl}</div>
+              <span className={styles.compactLinkText}>{compactLinkDisplay}</span>
               <button
                 type="button"
                 className={styles.iconShareBtn}
-                onClick={handleShareFromPreview}
+                onClick={handleShareInvite}
                 disabled={isGenerating}
-                title="Create & Share Invite Link"
-                aria-label="Create and share invite link"
+                title="Generate & Share Invite"
+                aria-label="Generate and share invite"
               >
-                {isGenerating ? '...' : <ShareIcon size={14} color="currentColor" />}
+                {isGenerating ? (
+                  '...'
+                ) : (
+                  <ShareIcon size={14} color="currentColor" />
+                )}
               </button>
             </div>
           </div>
