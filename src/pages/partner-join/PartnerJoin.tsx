@@ -56,13 +56,15 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const rawDisplayName = inviteData?.display_name || 'GUEST';
+  const rawDisplayName =
+    inviteData?.display_name || inviteData?.full_name || 'PARTNER';
   const headerDisplayName = rawDisplayName.toUpperCase();
   const defaultTitleName = toTitleCase(rawDisplayName);
 
   const defaultEmail = (
     inviteData?.email ||
-    (inviteData?.recipient_identifier && inviteData?.recipient_identifier.includes('@')
+    (inviteData?.recipient_identifier &&
+    inviteData?.recipient_identifier.includes('@')
       ? inviteData.recipient_identifier
       : '')
   ).toLowerCase();
@@ -236,7 +238,11 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
   }, [email, defaultEmail]);
 
   const fetchMessages = async () => {
-    const activeEmail = (email.trim() || defaultEmail || customSupportEmail.trim()).toLowerCase();
+    const activeEmail = (
+      email.trim() ||
+      defaultEmail ||
+      customSupportEmail.trim()
+    ).toLowerCase();
     const token = inviteData?.token;
 
     if (!token && !activeEmail) return;
@@ -253,7 +259,9 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
         );
       }
 
-      const { data, error } = await query.order('created_at', { ascending: true });
+      const { data, error } = await query.order('created_at', {
+        ascending: true,
+      });
 
       if (!error && data) {
         setMessages(data);
@@ -261,7 +269,8 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
         const lastMsg = data[data.length - 1];
         if (
           lastMsg &&
-          (lastMsg.sender_role === 'admin' || lastMsg.sender_role === 'support') &&
+          (lastMsg.sender_role === 'admin' ||
+            lastMsg.sender_role === 'support') &&
           !isConciergeOpenRef.current
         ) {
           setHasUnread(true);
@@ -295,7 +304,11 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
   }, [email, defaultEmail, customSupportEmail, inviteData]);
 
   useEffect(() => {
-    const activeEmail = (email.trim() || defaultEmail || customSupportEmail.trim()).toLowerCase();
+    const activeEmail = (
+      email.trim() ||
+      defaultEmail ||
+      customSupportEmail.trim()
+    ).toLowerCase();
     const token = inviteData?.token || '';
 
     if (!token && !activeEmail) return;
@@ -332,7 +345,8 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
             });
 
             const isAdmin =
-              newMsg.sender_role === 'admin' || newMsg.sender_role === 'support';
+              newMsg.sender_role === 'admin' ||
+              newMsg.sender_role === 'support';
 
             if (isAdmin && !isConciergeOpenRef.current) {
               setHasUnread(true);
@@ -459,10 +473,13 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
 
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('request_partner_invite_reissue', {
-        invite_token: inviteData.token,
-        user_message: reissueMsg,
-      });
+      const { data, error } = await supabase.rpc(
+        'request_partner_invite_reissue',
+        {
+          invite_token: inviteData.token,
+          user_message: reissueMsg,
+        }
+      );
 
       if (error || !data?.success) {
         setErrorMessage(data?.message || 'FAILED TO SUBMIT REQUEST');
@@ -481,9 +498,14 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
     if (!supportMsg.trim() || isSendingSupport) return;
 
     setIsSendingSupport(true);
-    const activeEmail = (email.trim() || defaultEmail || customSupportEmail.trim()).toLowerCase();
+    const activeEmail = (
+      email.trim() ||
+      defaultEmail ||
+      customSupportEmail.trim()
+    ).toLowerCase();
     const currentText = supportMsg.trim();
-    const targetChannelId = inviteData?.token || activeEmail || 'general_inquiry';
+    const targetChannelId =
+      inviteData?.token || activeEmail || 'general_inquiry';
 
     try {
       const newMessagePayload = {
@@ -557,7 +579,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
             onSubmitted={(submittedSlug) => {
               setInviteData((prev: any) => ({
                 ...prev,
-                status: 'profile_submitted',
+                status: 'invite_ready',
                 assigned_slug: submittedSlug || prev?.assigned_slug,
               }));
             }}
