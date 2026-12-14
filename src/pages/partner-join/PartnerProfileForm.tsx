@@ -129,8 +129,9 @@ export default function PartnerProfileForm({
       <div className={styles.eyebrow}>PRIVATE INVITATION • STEP 01</div>
       <h1 className={styles.title}>You’re Invited to NOMAD Partner Circle</h1>
       <p className={styles.description}>
-        You have received a private invitation to join NOMAD Partner Circle.
-        Enter your details and choose your storefront slug below to continue.
+        You have received a private invitation to join NOMAD as an Affiliate
+        Partner. Enter your details and choose your storefront slug below to
+        continue.
       </p>
 
       <form onSubmit={handleSubmit} className={styles.formStack} noValidate>
