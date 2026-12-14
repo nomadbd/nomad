@@ -103,14 +103,28 @@ export function useProfileController() {
         .eq('user_id', user.id)
         .maybeSingle();
 
-      if (pData && pData.status === 'active') {
-        setIsPartner(true);
-        setPartnerData(pData);
-        setCurrentSlug(pData.assigned_slug || '');
+      const validPartnerStatuses = ['active', 'completed'];
+      const hasPartnerRecord =
+        Boolean(pData) &&
+        pData.is_active !== false &&
+        validPartnerStatuses.includes(String(pData.status || '').toLowerCase());
+      const hasPartnerRole =
+        String(profileData?.role || '').toUpperCase() === 'PARTNER';
 
-        if (pData.payout_details) {
+      if (hasPartnerRecord || hasPartnerRole) {
+        setIsPartner(true);
+        setPartnerData(pData || null);
+        setCurrentSlug(pData?.assigned_slug || '');
+
+        if (pData?.payout_details) {
           setCurrentPayoutDetails(pData.payout_details);
           setPayoutMethod(parsePayoutMethod(pData.payout_details));
+        }
+
+        const savedMode = localStorage.getItem('portalMode');
+        if (savedMode !== 'customer') {
+          setPartnerMode('partner');
+          localStorage.setItem('portalMode', 'partner');
         }
       } else {
         setIsPartner(false);
