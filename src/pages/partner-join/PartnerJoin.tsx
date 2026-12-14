@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '@/supabaseClient';
 import {
   verifyAndLockInviteDevice,
+  markInviteCompleted,
   InviteBlockReason,
 } from '@/utils/inviteDeviceGuard';
 import { PartnerJoinProps } from './types';
@@ -361,6 +362,10 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
             );
           }
 
+          if (inviteData?.id) {
+            await markInviteCompleted(inviteData.id);
+          }
+
           window.location.reload();
         }
       } else {
@@ -388,6 +393,10 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
           throw new Error(
             rpcRes?.message || rpcErr?.message || 'REGISTRATION FAILED'
           );
+        }
+
+        if (inviteData?.id) {
+          await markInviteCompleted(inviteData.id);
         }
 
         window.location.reload();
@@ -429,6 +438,19 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
     return <div style={containerStyle} />;
   }
 
+  if (isExpired) {
+    return (
+      <ExpiredNotice
+        isPageMounted={isPageMounted}
+        reissueSubmitted={reissueSubmitted}
+        reissueMsg={reissueMsg}
+        setReissueMsg={setReissueMsg}
+        handleReissueRequest={handleReissueRequest}
+        submitting={submitting}
+      />
+    );
+  }
+
   if (!guardAllowed) {
     return (
       <div style={containerStyle}>
@@ -448,19 +470,6 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
           </div>
         </div>
       </div>
-    );
-  }
-
-  if (isExpired) {
-    return (
-      <ExpiredNotice
-        isPageMounted={isPageMounted}
-        reissueSubmitted={reissueSubmitted}
-        reissueMsg={reissueMsg}
-        setReissueMsg={setReissueMsg}
-        handleReissueRequest={handleReissueRequest}
-        submitting={submitting}
-      />
     );
   }
 
