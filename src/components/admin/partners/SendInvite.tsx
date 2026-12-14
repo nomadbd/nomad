@@ -229,153 +229,148 @@ const SendInvite: React.FC<SendInviteProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className={styles.inviteModalOverlay} onClick={onClose}>
-      <div
-        className={styles.inviteWrapper}
-        onClick={(e) => e.stopPropagation()}
-      >
+    <section className={styles.inviteSection} aria-label="Partner Invitation">
+      <div className={styles.inviteHeader}>
+        <h2 className={styles.inviteTitle}>PARTNER INVITATION</h2>
         {onClose && (
           <button
             type="button"
-            className={styles.closeModalBtn}
+            className={styles.backBtn}
             onClick={onClose}
-            title="Close"
+            title="Back to Partners"
           >
-            <CloseIcon size={14} color="currentColor" />
+            <CloseIcon size={12} color="currentColor" />
+            <span>BACK</span>
           </button>
         )}
+      </div>
 
-        <div className={styles.inviteHeader}>
-          <h2 className={styles.inviteTitle}>PARTNER INVITATION</h2>
-        </div>
+      {errorMessage && <div className={styles.errorBox}>{errorMessage}</div>}
 
-        {errorMessage && <div className={styles.errorBox}>{errorMessage}</div>}
+      {shareFeedback && (
+        <div className={styles.shareSuccessBox}>{shareFeedback}</div>
+      )}
 
-        {shareFeedback && (
-          <div className={styles.shareSuccessBox}>{shareFeedback}</div>
-        )}
+      <div className={styles.formGroupContainer}>
+        <input
+          type="text"
+          className={styles.minimalInput}
+          placeholder="Optional Label / Name (Leave blank for anonymous link)"
+          value={recipientName}
+          onChange={(e) => setRecipientName(e.target.value)}
+          autoComplete="off"
+        />
 
-        <div className={styles.formGroupContainer}>
+        <input
+          type="number"
+          className={styles.minimalInput}
+          placeholder="Validity (Days) *"
+          value={validityDays}
+          onChange={(e) => setValidityDays(e.target.value)}
+          min="1"
+          required
+          autoComplete="off"
+        />
+
+        <div className={styles.twoColRow}>
           <input
-            type="text"
+            type="number"
             className={styles.minimalInput}
-            placeholder="Optional Label / Name (Leave blank for anonymous link)"
-            value={recipientName}
-            onChange={(e) => setRecipientName(e.target.value)}
+            placeholder="Commission (%) *"
+            value={commissionRate}
+            onChange={(e) => setCommissionRate(e.target.value)}
+            min="0"
+            step="0.01"
+            required
             autoComplete="off"
           />
 
           <input
             type="number"
             className={styles.minimalInput}
-            placeholder="Validity (Days) *"
-            value={validityDays}
-            onChange={(e) => setValidityDays(e.target.value)}
-            min="1"
+            placeholder="Discount (%) *"
+            value={discountPercent}
+            onChange={(e) => setDiscountPercent(e.target.value)}
+            min="0"
+            step="0.01"
             required
             autoComplete="off"
           />
+        </div>
 
-          <div className={styles.twoColRow}>
-            <input
-              type="number"
-              className={styles.minimalInput}
-              placeholder="Commission (%) *"
-              value={commissionRate}
-              onChange={(e) => setCommissionRate(e.target.value)}
-              min="0"
-              step="0.01"
-              required
-              autoComplete="off"
-            />
+        <form onSubmit={handleSendEmail} className={styles.inputActionRow}>
+          <input
+            type="email"
+            className={styles.minimalInput}
+            placeholder="Optional Email (Only if sending via mail app)"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="off"
+          />
+          <button
+            type="submit"
+            className={styles.sendIconBtn}
+            title="Send via Email"
+            disabled={loadingAction === 'email'}
+          >
+            {loadingAction === 'email' ? (
+              '...'
+            ) : (
+              <SendIcon size={14} color="currentColor" />
+            )}
+          </button>
+        </form>
 
-            <input
-              type="number"
-              className={styles.minimalInput}
-              placeholder="Discount (%) *"
-              value={discountPercent}
-              onChange={(e) => setDiscountPercent(e.target.value)}
-              min="0"
-              step="0.01"
-              required
-              autoComplete="off"
-            />
+        <form onSubmit={handleSendWhatsApp} className={styles.inputActionRow}>
+          <input
+            type="tel"
+            inputMode="tel"
+            className={styles.minimalInput}
+            placeholder="Optional WhatsApp (Only if sending via WhatsApp)"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            autoComplete="off"
+          />
+          <button
+            type="submit"
+            className={styles.sendIconBtn}
+            title="Send via WhatsApp"
+            disabled={loadingAction === 'whatsapp'}
+          >
+            {loadingAction === 'whatsapp' ? (
+              '...'
+            ) : (
+              <SendIcon size={14} color="currentColor" />
+            )}
+          </button>
+        </form>
+
+        <div className={styles.shareActionRow}>
+          <div className={styles.shareMeta}>
+            <span className={styles.shareLabel}>GENERATE & SHARE LINK</span>
+            <span className={styles.shareSubtext}>
+              Creates random private link & copies invite message
+            </span>
           </div>
-
-          <form onSubmit={handleSendEmail} className={styles.inputActionRow}>
-            <input
-              type="email"
-              className={styles.minimalInput}
-              placeholder="Optional Email (Only if sending via mail app)"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              autoComplete="off"
-            />
-            <button
-              type="submit"
-              className={styles.sendIconBtn}
-              title="Send via Email"
-              disabled={loadingAction === 'email'}
-            >
-              {loadingAction === 'email' ? (
-                '...'
-              ) : (
-                <SendIcon size={14} color="currentColor" />
-              )}
-            </button>
-          </form>
-
-          <form onSubmit={handleSendWhatsApp} className={styles.inputActionRow}>
-            <input
-              type="tel"
-              inputMode="tel"
-              className={styles.minimalInput}
-              placeholder="Optional WhatsApp (Only if sending via WhatsApp)"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              autoComplete="off"
-            />
-            <button
-              type="submit"
-              className={styles.sendIconBtn}
-              title="Send via WhatsApp"
-              disabled={loadingAction === 'whatsapp'}
-            >
-              {loadingAction === 'whatsapp' ? (
-                '...'
-              ) : (
-                <SendIcon size={14} color="currentColor" />
-              )}
-            </button>
-          </form>
-
-          <div className={styles.shareActionRow}>
-            <div className={styles.shareMeta}>
-              <span className={styles.shareLabel}>GENERATE & SHARE LINK</span>
-              <span className={styles.shareSubtext}>
-                Creates random private link & copies invite message
-              </span>
-            </div>
-            <button
-              type="button"
-              className={styles.shareBtn}
-              onClick={handleShareInvite}
-              disabled={loadingAction === 'share'}
-              title="Generate & Share Invitation"
-            >
-              {loadingAction === 'share' ? (
-                '...'
-              ) : (
-                <>
-                  <ShareIcon size={13} color="currentColor" />
-                  <span>SHARE</span>
-                </>
-              )}
-            </button>
-          </div>
+          <button
+            type="button"
+            className={styles.shareBtn}
+            onClick={handleShareInvite}
+            disabled={loadingAction === 'share'}
+            title="Generate & Share Invitation"
+          >
+            {loadingAction === 'share' ? (
+              '...'
+            ) : (
+              <>
+                <ShareIcon size={13} color="currentColor" />
+                <span>SHARE</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
-    </div>
+    </section>
   );
 };
 
