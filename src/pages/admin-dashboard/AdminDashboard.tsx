@@ -16,7 +16,7 @@ import AdminNotifications from '../../components/admin/notifications/AdminNotifi
 import AdminReminders from '../../components/admin/reminders/AdminReminders';
 import SendInvite from '../../components/admin/partners/SendInvite';
 import { PartnerList } from '@/components/admin/partners/PartnerList';
-import { InvitePrefillPayload } from '@/components/admin/partners/PartnerApplicationsInbox';
+import { InvitePrefillPayload } from '@/components/admin/partners/PartnerProfilesInbox';
 import AdminActivityLog from '../../components/admin/history/AdminActivityLog';
 import AdminFooter from '../../components/admin/footer/AdminFooter';
 
@@ -108,8 +108,8 @@ export const AdminDashboard: React.FC = () => {
   const [isAddOpen, setIsAddOpen] = useState<boolean>(false);
   const [isApplicationsOpen, setIsApplicationsOpen] = useState<boolean>(false);
   const [invitePrefill, setInvitePrefill] = useState<InvitePrefillPayload | null>(null);
-  const [pendingInviteAppId, setPendingInviteAppId] = useState<string | null>(null);
-  const [lastInvitedApplicationId, setLastInvitedApplicationId] = useState<string | null>(null);
+  const [pendingInviteProfileId, setPendingInviteProfileId] = useState<string | null>(null);
+  const [lastInvitedProfileId, setLastInvitedProfileId] = useState<string | null>(null);
   const [isLogisticsSettingsOpen, setIsLogisticsSettingsOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -148,7 +148,7 @@ export const AdminDashboard: React.FC = () => {
     setIsAddOpen(false);
     setIsApplicationsOpen(false);
     setInvitePrefill(null);
-    setPendingInviteAppId(null);
+    setPendingInviteProfileId(null);
     setIsLogisticsSettingsOpen(false);
     setSearchQuery('');
     setActiveChat(null);
@@ -318,7 +318,7 @@ export const AdminDashboard: React.FC = () => {
           isAddOpen={isAddOpen}
           onToggleAdd={() => {
             setInvitePrefill(null);
-            setPendingInviteAppId(null);
+            setPendingInviteProfileId(null);
             setIsAddOpen(!isAddOpen);
           }}
           isApplicationsOpen={isApplicationsOpen}
@@ -441,11 +441,11 @@ export const AdminDashboard: React.FC = () => {
                 isFilterOpen={isFilterOpen}
                 isApplicationsOpen={isApplicationsOpen}
                 onCloseApplications={() => setIsApplicationsOpen(false)}
-                lastInvitedApplicationId={lastInvitedApplicationId}
-                onInviteHandled={() => setLastInvitedApplicationId(null)}
+                lastInvitedProfileId={lastInvitedProfileId}
+                onInviteHandled={() => setLastInvitedProfileId(null)}
                 onStartInvite={(payload) => {
                   setInvitePrefill(payload);
-                  setPendingInviteAppId(payload.applicationId);
+                  setPendingInviteProfileId(payload.profileRecordId);
                   setIsAddOpen(true);
                 }}
                 onOpenChat={(partnerId, partnerEmail) => {
@@ -463,15 +463,15 @@ export const AdminDashboard: React.FC = () => {
                 isOpen={isAddOpen}
                 prefillData={invitePrefill}
                 onInviteSent={() => {
-                  if (pendingInviteAppId) {
-                    setLastInvitedApplicationId(pendingInviteAppId);
-                    setPendingInviteAppId(null);
+                  if (pendingInviteProfileId) {
+                    setLastInvitedProfileId(pendingInviteProfileId);
+                    setPendingInviteProfileId(null);
                   }
                 }}
                 onClose={() => {
                   setIsAddOpen(false);
                   setInvitePrefill(null);
-                  setPendingInviteAppId(null);
+                  setPendingInviteProfileId(null);
                 }}
               />
             </>
