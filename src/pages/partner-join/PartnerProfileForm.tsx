@@ -144,7 +144,7 @@ export default function PartnerProfileForm({
 
   return (
     <div className={styles.formShell}>
-      <div className={styles.eyebrow}>PRIVATE INVITATION • STEP 01</div>
+      <div className={styles.eyebrow}>STEP 01 • PARTNER PROFILE</div>
       <h1 className={styles.title}>You’re Invited to NOMAD Partner Circle</h1>
       <p className={styles.description}>
         You have received a private invitation to join NOMAD as an Affiliate
