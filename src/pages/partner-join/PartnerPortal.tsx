@@ -21,39 +21,25 @@ export default function PartnerPortal() {
 
       if (isMounted) setLoading(true);
 
-      const cleanSlug = slug.trim().toLowerCase();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
 
-      const [
-        {
-          data: { user },
-        },
-        byTokenRes,
-        bySlugRes,
-      ] = await Promise.all([
-        supabase.auth.getUser(),
-        supabase
-          .from('affiliate_partners')
-          .select('*')
-          .eq('token', cleanSlug)
-          .maybeSingle(),
-        supabase
-          .from('affiliate_partners')
-          .select('*')
-          .eq('assigned_slug', cleanSlug)
-          .maybeSingle(),
-      ]);
+      const cleanSlug = slug.trim().toLowerCase();
+      const { data, error } = await supabase
+        .from('affiliate_partners')
+        .select('*')
+        .or(`token.ilike.${cleanSlug},assigned_slug.ilike.${cleanSlug}`)
+        .maybeSingle();
 
       if (!isMounted) return;
 
-      const resolvedData = byTokenRes.data || bySlugRes.data || null;
-      const resolvedError = byTokenRes.error || bySlugRes.error;
-
-      if (resolvedError && !resolvedData) {
-        console.error('Error fetching partner data:', resolvedError);
+      if (error) {
+        console.error('Error fetching partner data:', error);
       }
 
       setCurrentUser(user);
-      setPartnerData(resolvedData);
+      setPartnerData(data);
       setLoading(false);
     }
 
@@ -96,8 +82,7 @@ export default function PartnerPortal() {
               lineHeight: '1.6',
             }}
           >
-            This private invitation link or storefront is invalid or does not
-            exist.
+            The private invitation link or storefront you accessed is invalid or does not exist.
           </p>
         </div>
       </div>
@@ -131,8 +116,7 @@ export default function PartnerPortal() {
                 lineHeight: '1.6',
               }}
             >
-              This private invitation link has expired. Please request a new
-              invitation link from the administrator.
+              This private invitation link has expired. Please request a new invitation link from the administrator.
             </p>
           </div>
         </div>
@@ -166,7 +150,7 @@ export default function PartnerPortal() {
 
 const statusContainerStyle: React.CSSProperties = {
   minHeight: '100vh',
-  backgroundColor: '#000000',
+  backgroundColor: '#030303',
   color: '#ffffff',
   display: 'flex',
   alignItems: 'center',
