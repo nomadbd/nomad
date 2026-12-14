@@ -9,7 +9,8 @@ export interface PartnerProfile {
   email: string;
   status: string;
   is_active?: boolean;
-  assigned_slug: string;
+  assigned_slug?: string | null;
+  token?: string | null;
   avatar_url?: string | null;
   created_at?: string;
   total_sales?: number;
@@ -31,7 +32,7 @@ interface PartnerCardProps {
   onOpenProducts: (partner: PartnerProfile) => void;
   onOpenSalesBreakdown?: (partner: PartnerProfile) => void;
   onOpenPayouts?: () => void;
-  onCopyLink: (e: React.MouseEvent, fullUrl: string, slug: string) => void;
+  onCopyLink: (e: React.MouseEvent, fullUrl: string, key: string) => void;
 }
 
 export const PartnerCard: React.FC<PartnerCardProps> = ({
@@ -59,17 +60,17 @@ export const PartnerCard: React.FC<PartnerCardProps> = ({
       ? 'UPDATING...'
       : isBlocked
       ? 'DEACTIVATED'
-      : ['PROFILE_PENDING', 'PROFILE_SUBMITTED', 'INVITE_READY'].includes(
-          normalizedStatus
-        )
-      ? normalizedStatus
       : 'ACTIVE';
 
-  const fullLink = partner.assigned_slug
-    ? `${baseUrl}/${partner.assigned_slug}`
+  const linkPath = partner.assigned_slug
+    ? `/${partner.assigned_slug}`
+    : partner.token
+    ? `/invite/${partner.token}`
     : '';
-  const shortDisplayLink = partner.assigned_slug
-    ? `${baseUrl.replace(/^https?:\/\//, '')}/${partner.assigned_slug}`
+
+  const fullLink = linkPath ? `${baseUrl}${linkPath}` : '';
+  const shortDisplayLink = linkPath
+    ? `${baseUrl.replace(/^https?:\/\//, '')}${linkPath}`
     : 'N/A';
 
   const getInitials = (name: string) => {
@@ -85,6 +86,8 @@ export const PartnerCard: React.FC<PartnerCardProps> = ({
     e.stopPropagation();
     if (!fullLink) return;
 
+    const copyKey = partner.assigned_slug || partner.token || partner.id;
+
     if (navigator.share) {
       try {
         await navigator.share({
@@ -96,7 +99,7 @@ export const PartnerCard: React.FC<PartnerCardProps> = ({
         // User cancelled or share failed
       }
     } else {
-      onCopyLink(e, fullLink, partner.assigned_slug);
+      onCopyLink(e, fullLink, copyKey);
     }
   };
 
@@ -398,7 +401,7 @@ export const PartnerCard: React.FC<PartnerCardProps> = ({
         </div>
       </div>
 
-      {partner.assigned_slug && (
+      {fullLink && (
         <div
           style={{
             display: 'flex',
