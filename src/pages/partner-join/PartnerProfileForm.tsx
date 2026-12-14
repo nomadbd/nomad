@@ -1,275 +1,264 @@
-import React, { useEffect, useState } from 'react';
-import { supabase } from '@/supabaseClient';
-import styles from './PartnerProfileForm.module.css';
-
-export interface PartnerProfileFormProps {
-  inviteData: {
-    id?: string;
-    token: string;
-    assigned_slug?: string | null;
-    commission_rate?: number | null;
-    discount_percent?: number | null;
-  };
-  onSubmitted?: (preferredSlug: string) => void;
+.formShell {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  color: #ffffff;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  box-sizing: border-box;
+  animation: pageFadeUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-function normalizeSlug(raw: string): string {
-  return raw
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9-]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+@keyframes pageFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-export default function PartnerProfileForm({
-  inviteData,
-  onSubmitted,
-}: PartnerProfileFormProps) {
-  const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [whatsapp, setWhatsapp] = useState('');
-  const [preferredSlug, setPreferredSlug] = useState('');
-  const [slugTouched, setSlugTouched] = useState(false);
-  const [guidelinesAccepted, setGuidelinesAccepted] = useState(false);
-  const [showGuidelines, setShowGuidelines] = useState(false);
-  const [mounted, setMounted] = useState(false);
+.eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  color: #71717a;
+  margin-bottom: 10px;
+}
 
-  const [submitting, setSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+.title {
+  font-size: 26px;
+  font-weight: 300;
+  letter-spacing: 0.6px;
+  line-height: 1.25;
+  margin: 0 0 10px;
+  color: #ffffff;
+}
 
-  useEffect(() => {
-    const raf = requestAnimationFrame(() => setMounted(true));
-    return () => cancelAnimationFrame(raf);
-  }, []);
+.description {
+  font-size: 13px;
+  line-height: 1.65;
+  color: #a1a1aa;
+  margin: 0 0 32px;
+}
 
-  const activeSlug = normalizeSlug(
-    preferredSlug || (!slugTouched ? fullName : '')
-  );
+.formStack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
 
-  const origin =
-    typeof window !== 'undefined'
-      ? window.location.origin
-      : 'https://nomadbd.vercel.app';
-  const storePreviewUrl = `${origin}/${activeSlug || 'your-store'}`;
+.twoCols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
 
-  const handleNameChange = (value: string) => {
-    setFullName(value);
-    if (errorMessage) setErrorMessage(null);
-    if (!slugTouched) {
-      setPreferredSlug(normalizeSlug(value));
-    }
-  };
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 
-  const handleSlugChange = (value: string) => {
-    setSlugTouched(true);
-    if (errorMessage) setErrorMessage(null);
-    setPreferredSlug(normalizeSlug(value));
-  };
+.label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  color: #71717a;
+}
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (submitting || !guidelinesAccepted) return;
-    setErrorMessage(null);
+.input {
+  width: 100%;
+  background-color: transparent;
+  border: none;
+  border-bottom: 1px solid #27272a;
+  padding: 10px 0;
+  color: #ffffff;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  border-radius: 0;
+  box-sizing: border-box;
+  transition: border-color 0.2s ease;
+}
 
-    const cleanName = fullName.trim();
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanWhatsapp = whatsapp.trim();
-    const cleanSlug = normalizeSlug(preferredSlug);
+.input::placeholder {
+  color: #52525b;
+}
 
-    if (!cleanName) {
-      setErrorMessage('FULL NAME IS REQUIRED');
-      return;
-    }
-    if (!cleanEmail || !cleanEmail.includes('@')) {
-      setErrorMessage('VALID EMAIL ADDRESS IS REQUIRED');
-      return;
-    }
-    if (!cleanWhatsapp) {
-      setErrorMessage('WHATSAPP NUMBER IS REQUIRED');
-      return;
-    }
-    if (cleanSlug.length < 2) {
-      setErrorMessage('STORE SLUG MUST BE AT LEAST 2 CHARACTERS');
-      return;
-    }
+.input:focus {
+  border-bottom-color: #ffffff;
+}
 
-    setSubmitting(true);
+.slugBox {
+  font-size: 11px;
+  font-family: monospace;
+  color: #a1a1aa;
+  background-color: #09090b;
+  border: 1px solid #18181b;
+  padding: 10px 12px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
 
-    try {
-      const { data: rpcRes, error: rpcError } = await supabase.rpc(
-        'submit_invited_partner_profile',
-        {
-          p_invite_token: inviteData.token,
-          p_full_name: cleanName,
-          p_email: cleanEmail,
-          p_phone: cleanWhatsapp,
-          p_preferred_slug: cleanSlug,
-          p_platform_name: null,
-          p_platform_url: null,
-          p_channel_type: null,
-          p_audience_size: null,
-          p_location: null,
-          p_notes: null,
-        }
-      );
+.guidelinesBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
 
-      if (rpcError) throw rpcError;
-      if (!rpcRes?.success) {
-        throw new Error(rpcRes?.message || 'FAILED TO SUBMIT PROFILE');
-      }
+/* Smooth expand & collapse (open and close both smooth) */
+.guidelinesCollapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    grid-template-rows 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.28s ease,
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
 
-      const finalSlug = normalizeSlug(rpcRes.preferred_slug || cleanSlug);
-      if (onSubmitted) {
-        onSubmitted(finalSlug);
-      }
-    } catch (err: any) {
-      setErrorMessage(
-        err?.message ? err.message.toUpperCase() : 'FAILED TO SUBMIT PROFILE'
-      );
-      setSubmitting(false);
-    }
-  };
+.guidelinesCollapseOpen {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+}
 
-  return (
-    <div
-      className={`${styles.formShell} ${
-        mounted ? styles.fadeUpVisible : styles.fadeUpHidden
-      }`}
-    >
-      <div className={styles.eyebrow}>PRIVATE INVITATION • STEP 01</div>
-      <h1 className={styles.title}>You’re Invited to NOMAD Partner Circle</h1>
-      <p className={styles.description}>
-        You have received a private invitation to join NOMAD Partner Circle.
-        Enter your details and choose your storefront slug below to continue.
-      </p>
+.guidelinesCollapseInner {
+  overflow: hidden;
+  min-height: 0;
+}
 
-      <form onSubmit={handleSubmit} className={styles.formStack} noValidate>
-        <div className={styles.twoCols}>
-          <div className={styles.field}>
-            <label htmlFor="partner-profile-name" className={styles.label}>
-              Full Name *
-            </label>
-            <input
-              id="partner-profile-name"
-              type="text"
-              className={styles.input}
-              placeholder="Your full name"
-              value={fullName}
-              onChange={(e) => handleNameChange(e.target.value)}
-              required
-            />
-          </div>
+.guidelinesPanel {
+  background-color: #09090b;
+  border: 1px solid #1f1f23;
+  border-radius: 8px;
+  padding: 12px 14px;
+}
 
-          <div className={styles.field}>
-            <label htmlFor="partner-profile-email" className={styles.label}>
-              Email Address *
-            </label>
-            <input
-              id="partner-profile-email"
-              type="email"
-              className={styles.input}
-              placeholder="name@example.com"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                if (errorMessage) setErrorMessage(null);
-              }}
-              required
-            />
-          </div>
-        </div>
+.guidelinesHeading {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  color: #e4e4e7;
+  margin-bottom: 6px;
+}
 
-        <div className={styles.twoCols}>
-          <div className={styles.field}>
-            <label htmlFor="partner-profile-whatsapp" className={styles.label}>
-              WhatsApp *
-            </label>
-            <input
-              id="partner-profile-whatsapp"
-              type="tel"
-              className={styles.input}
-              placeholder="+8801XXXXXXXXX"
-              value={whatsapp}
-              onChange={(e) => {
-                setWhatsapp(e.target.value);
-                if (errorMessage) setErrorMessage(null);
-              }}
-              required
-            />
-          </div>
+.guidelinesList {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #a1a1aa;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
 
-          <div className={styles.field}>
-            <label htmlFor="partner-profile-slug" className={styles.label}>
-              Preferred Store Slug *
-            </label>
-            <input
-              id="partner-profile-slug"
-              type="text"
-              className={styles.input}
-              placeholder="e.g. your-store"
-              value={preferredSlug}
-              onChange={(e) => handleSlugChange(e.target.value)}
-              required
-            />
-          </div>
-        </div>
+.termsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 
-        <div className={styles.slugBox}>{storePreviewUrl}</div>
+.termsLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  flex: 1;
+}
 
-        <div className={styles.guidelinesBlock}>
-          <div className={styles.termsRow}>
-            <label className={styles.termsLabel}>
-              <input
-                type="checkbox"
-                className={styles.checkbox}
-                checked={guidelinesAccepted}
-                onChange={(e) => {
-                  setGuidelinesAccepted(e.target.checked);
-                  if (errorMessage) setErrorMessage(null);
-                }}
-              />
-              <span className={styles.termsText}>
-                I agree to follow the NOMAD Partner Guidelines.
-              </span>
-            </label>
+.checkbox {
+  width: 15px;
+  height: 15px;
+  accent-color: #ffffff;
+  cursor: pointer;
+  flex-shrink: 0;
+}
 
-            <button
-              type="button"
-              className={styles.guidelinesToggle}
-              onClick={() => setShowGuidelines((prev) => !prev)}
-            >
-              {showGuidelines ? 'HIDE' : 'GUIDELINES'}
-            </button>
-          </div>
+.termsText {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #a1a1aa;
+}
 
-          {showGuidelines && (
-            <div className={styles.guidelinesPanel}>
-              <div className={styles.guidelinesHeading}>PARTNER GUIDELINES</div>
-              <ul className={styles.guidelinesList}>
-                <li>Provide accurate contact details and your own active channels.</li>
-                <li>Choose a clean storefront slug that represents your space respectfully.</li>
-                <li>Keep promotions authentic, transparent, and aligned with NOMAD standards.</li>
-              </ul>
-            </div>
-          )}
-        </div>
+.guidelinesToggle {
+  background: transparent;
+  border: 1px solid #27272a;
+  color: #d4d4d8;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  padding: 5px 9px;
+  border-radius: 9999px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
 
-        <div className={styles.submitGroup}>
-          <button
-            type="submit"
-            disabled={submitting || !guidelinesAccepted}
-            className={styles.submitBtn}
-          >
-            {submitting ? 'SAVING...' : 'SUBMIT'}
-          </button>
+.guidelinesToggle:hover {
+  border-color: #ffffff;
+  color: #ffffff;
+}
 
-          {errorMessage && (
-            <div className={styles.errorBox} role="alert">
-              {errorMessage}
-            </div>
-          )}
-        </div>
-      </form>
-    </div>
-  );
+.submitGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.submitBtn {
+  width: 100%;
+  padding: 14px 20px;
+  background-color: #ffffff;
+  color: #000000;
+  border: 1px solid #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2.2px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: opacity 0.2s ease, transform 0.15s ease;
+}
+
+.submitBtn:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.submitBtn:active:not(:disabled) {
+  transform: scale(0.995);
+}
+
+.submitBtn:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+}
+
+.errorBox {
+  background-color: #140505;
+  border: 1px solid #4c1414;
+  color: #f87171;
+  padding: 11px 14px;
+  font-size: 11px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+@media (max-width: 600px) {
+  .twoCols {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .title {
+    font-size: 22px;
+  }
 }
