@@ -51,7 +51,9 @@ export default function ProfileHeader({
   const partnerFlag = Boolean(isPartner ?? isAmbassador);
   const partnerActiveFlag = Boolean(isPartnerActive ?? isAmbassadorActive);
 
-  const name = profile?.name || 'PROFILE';
+  const resolvedName =
+    profile?.name?.trim() || profile?.full_name?.trim() || '';
+  const displayTitle = resolvedName || (loading ? '' : 'MEMBER');
   const profileKey = profile?.id || profile?.email || 'default_user';
 
   const hasAlreadyAnimated = animatedProfiles.has(profileKey);
@@ -251,7 +253,7 @@ export default function ProfileHeader({
               }}
             />
           ) : (
-            getInitials(name, profile?.email)
+            getInitials(resolvedName || profile?.email, profile?.email)
           )}
         </div>
 
@@ -286,7 +288,7 @@ export default function ProfileHeader({
               ...titleTransitionStyle,
             }}
           >
-            {showGreeting ? 'WELCOME' : name}
+            {showGreeting ? 'WELCOME' : displayTitle}
           </h2>
 
           {partnerActiveFlag ? (
@@ -470,7 +472,12 @@ export default function ProfileHeader({
           }}
           title="Settings"
         >
-          <SettingsIcon width={17} height={17} stroke="#FFFFFF" strokeWidth={1.5} />
+          <SettingsIcon
+            width={17}
+            height={17}
+            stroke="#FFFFFF"
+            strokeWidth={1.5}
+          />
         </button>
       </div>
     </div>
