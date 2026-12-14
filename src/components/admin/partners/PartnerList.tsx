@@ -20,6 +20,7 @@ interface CreatorProfileInfo {
   name: string | null;
   role: string | null;
   designation: string | null;
+  avatar_url?: string | null;
 }
 
 interface InviteLinkRecord {
@@ -58,13 +59,76 @@ function formatCreatedDateTime(iso?: string | null): string {
 function formatCreatorNameAndDesignation(creator?: CreatorProfileInfo | null): {
   name: string;
   designation: string;
+  avatarUrl: string | null;
 } {
   if (!creator) {
-    return { name: 'UNKNOWN', designation: 'NO DESIGNATION' };
+    return { name: 'UNKNOWN', designation: 'NO DESIGNATION', avatarUrl: null };
   }
   const name = (creator.name || 'UNNAMED').trim();
   const designation = (creator.designation || creator.role || 'STAFF').trim();
-  return { name, designation };
+  const avatarUrl = creator.avatar_url?.trim() || null;
+  return { name, designation, avatarUrl };
+}
+
+function CreatorAvatar({
+  name,
+  avatarUrl,
+  size = 16,
+}: {
+  name: string;
+  avatarUrl?: string | null;
+  size?: number;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [avatarUrl]);
+
+  const initial = (name || '?').trim().charAt(0).toUpperCase() || '?';
+
+  if (avatarUrl && !imgFailed) {
+    return (
+      <img
+        src={avatarUrl}
+        alt={name}
+        onError={() => setImgFailed(true)}
+        style={{
+          width: `${size}px`,
+          height: `${size}px`,
+          borderRadius: '9999px',
+          objectFit: 'cover',
+          border: '1px solid rgba(255,255,255,0.22)',
+          flexShrink: 0,
+          display: 'inline-block',
+          backgroundColor: '#18181b',
+        }}
+      />
+    );
+  }
+
+  return (
+    <span
+      aria-hidden="true"
+      style={{
+        width: `${size}px`,
+        height: `${size}px`,
+        borderRadius: '9999px',
+        backgroundColor: 'rgba(255,255,255,0.1)',
+        border: '1px solid rgba(255,255,255,0.18)',
+        color: '#f4f4f5',
+        fontSize: `${Math.max(8, Math.floor(size * 0.55))}px`,
+        fontWeight: 700,
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+        lineHeight: 1,
+      }}
+    >
+      {initial}
+    </span>
+  );
 }
 
 function getInviteUsageLabel(invite: InviteLinkRecord): {
@@ -210,7 +274,7 @@ export function PartnerList({
     if (creatorIds.length > 0) {
       const { data: profilesData, error: profilesErr } = await supabase
         .from('profiles')
-        .select('id, name, role, designation')
+        .select('id, name, role, designation, avatar_url')
         .in('id', creatorIds);
 
       if (!profilesErr && profilesData) {
@@ -764,15 +828,27 @@ export function PartnerList({
                             color: '#d4d4d8',
                             display: 'flex',
                             flexDirection: 'column',
-                            gap: '2px',
+                            gap: '3px',
                           }}
                         >
-                          <div>
-                            BY:{' '}
+                          <div
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                              flexWrap: 'wrap',
+                            }}
+                          >
+                            <span>BY:</span>
+                            <CreatorAvatar
+                              name={creatorInfo.name}
+                              avatarUrl={creatorInfo.avatarUrl}
+                              size={16}
+                            />
                             <span style={{ color: '#f4f4f5', fontWeight: 700 }}>
                               {creatorInfo.name}
-                            </span>{' '}
-                            ·{' '}
+                            </span>
+                            <span>·</span>
                             <span style={{ color: '#d4d4d8', fontWeight: 600 }}>
                               {creatorInfo.designation}
                             </span>
@@ -937,15 +1013,31 @@ export function PartnerList({
                 color: '#d4d4d8',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '3px',
+                gap: '4px',
               }}
             >
-              <div>
-                CREATED BY:{' '}
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span>CREATED BY:</span>
+                <CreatorAvatar
+                  name={formatCreatorNameAndDesignation(pendingDeleteInvite.creator).name}
+                  avatarUrl={
+                    formatCreatorNameAndDesignation(pendingDeleteInvite.creator).avatarUrl
+                  }
+                  size={15}
+                />
                 <span style={{ color: '#f4f4f5', fontWeight: 700 }}>
                   {formatCreatorNameAndDesignation(pendingDeleteInvite.creator).name}
-                </span>{' '}
-                · {formatCreatorNameAndDesignation(pendingDeleteInvite.creator).designation}
+                </span>
+                <span>
+                  · {formatCreatorNameAndDesignation(pendingDeleteInvite.creator).designation}
+                </span>
               </div>
               <div>CREATED: {formatCreatedDateTime(pendingDeleteInvite.created_at)}</div>
             </div>
