@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '@/supabaseClient';
-import { SendIcon, CloseIcon, ShareIcon } from '@/components/icons';
+import { ShareIcon } from '@/components/icons';
 import { generateRandomInviteToken } from '@/utils/inviteToken';
 import styles from './SendInvite.module.css';
 
@@ -11,24 +11,16 @@ interface SendInviteProps {
   onInviteSuccess?: () => void;
 }
 
-type InviteActionType = 'email' | 'whatsapp' | 'share';
-
 const SendInvite: React.FC<SendInviteProps> = ({
   isOpen = true,
-  onClose,
   onInviteSent,
   onInviteSuccess,
 }) => {
-  const [recipientName, setRecipientName] = useState('');
   const [validityDays, setValidityDays] = useState<number | string>('');
   const [commissionRate, setCommissionRate] = useState<number | string>('');
   const [discountPercent, setDiscountPercent] = useState<number | string>('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
 
-  const [loadingAction, setLoadingAction] = useState<InviteActionType | null>(
-    null
-  );
+  const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
 
@@ -37,9 +29,6 @@ const SendInvite: React.FC<SendInviteProps> = ({
 
     setErrorMessage(null);
     setShareFeedback(null);
-    setRecipientName('');
-    setEmail('');
-    setPhone('');
     setValidityDays('');
     setCommissionRate('');
     setDiscountPercent('');
@@ -50,7 +39,7 @@ const SendInvite: React.FC<SendInviteProps> = ({
     if (onInviteSuccess) onInviteSuccess();
   };
 
-  const executeInviteSend = async (actionType: InviteActionType) => {
+  const createInviteRecord = async () => {
     if (!validityDays || Number(validityDays) <= 0) {
       throw new Error('PLEASE ENTER VALIDITY DAYS');
     }
@@ -64,19 +53,16 @@ const SendInvite: React.FC<SendInviteProps> = ({
     }
 
     const days = Number(validityDays);
-    const cleanName = recipientName.trim() || null;
-    const trimmedEmail = email.trim().toLowerCase() || null;
-    const trimmedPhone = phone.trim() || null;
     const token = generateRandomInviteToken(16);
 
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + days);
 
     const payload = {
-      display_name: cleanName,
-      recipient_identifier: trimmedEmail || trimmedPhone || token,
-      email: trimmedEmail,
-      phone: trimmedPhone,
+      display_name: null,
+      recipient_identifier: token,
+      email: null,
+      phone: null,
       assigned_slug: null,
       token,
       commission_rate: Number(commissionRate),
@@ -100,97 +86,18 @@ const SendInvite: React.FC<SendInviteProps> = ({
         : 'https://nomadbd.vercel.app';
     const inviteUrl = `${currentOrigin}/invite/${token}`;
 
-    const greeting = cleanName ? `Dear ${cleanName},` : 'Hello,';
-    const message = `NOMAD\nPARTNER INVITATION\n\n${greeting}\n\nYou have received a private invitation to join the NOMAD Partner Circle.\n\nTo set your profile and choose your storefront slug, open your private link:\n${inviteUrl}\n\nNote: This link will remain active for ${days} days.\n\nWarm regards,\nNOMAD`;
+    const message = `NOMAD\nPARTNER INVITATION\n\nHello,\n\nYou have received a private invitation to join the NOMAD Partner Circle.\n\nTo set your profile and choose your storefront slug, open your private link:\n${inviteUrl}\n\nNote: This link will remain active for ${days} days.\n\nWarm regards,\nNOMAD`;
 
-    const targetIdentifier =
-      actionType === 'email'
-        ? trimmedEmail || ''
-        : actionType === 'whatsapp'
-        ? trimmedPhone || ''
-        : '';
-
-    return { token, inviteUrl, message, targetIdentifier };
+    return { token, inviteUrl, message };
   };
 
-  const handleSendEmail = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!email.trim()) {
-      setErrorMessage('PLEASE ENTER AN EMAIL ADDRESS TO SEND VIA EMAIL');
-      return;
-    }
-
+  const handleGenerateAndShare = async () => {
     setErrorMessage(null);
     setShareFeedback(null);
-    setLoadingAction('email');
+    setIsGenerating(true);
 
     try {
-      const result = await executeInviteSend('email');
-      if (!result) return;
-
-      const { message, targetIdentifier } = result;
-      const subject = 'NOMAD | Partner Invitation';
-
-      window.location.href = `mailto:${targetIdentifier}?subject=${encodeURIComponent(
-        subject
-      )}&body=${encodeURIComponent(message)}`;
-
-      notifyInviteDone();
-      if (onClose) onClose();
-    } catch (err: any) {
-      console.error('Email Invite Error:', err);
-      setErrorMessage(err.message || 'FAILED TO PROCESS EMAIL INVITATION');
-    } finally {
-      setLoadingAction(null);
-    }
-  };
-
-  const handleSendWhatsApp = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!phone.trim()) {
-      setErrorMessage('PLEASE ENTER A WHATSAPP NUMBER TO SEND VIA WHATSAPP');
-      return;
-    }
-
-    setErrorMessage(null);
-    setShareFeedback(null);
-    setLoadingAction('whatsapp');
-
-    try {
-      const result = await executeInviteSend('whatsapp');
-      if (!result) return;
-
-      const { message, targetIdentifier } = result;
-      const cleanPhone = targetIdentifier.replace(/[^0-9+]/g, '');
-      const formattedPhone = cleanPhone.startsWith('0')
-        ? `88${cleanPhone}`
-        : cleanPhone;
-
-      window.open(
-        `https://wa.me/${formattedPhone}?text=${encodeURIComponent(message)}`,
-        '_blank'
-      );
-
-      notifyInviteDone();
-      if (onClose) onClose();
-    } catch (err: any) {
-      console.error('WhatsApp Invite Error:', err);
-      setErrorMessage(err.message || 'FAILED TO PROCESS WHATSAPP INVITATION');
-    } finally {
-      setLoadingAction(null);
-    }
-  };
-
-  const handleShareInvite = async () => {
-    setErrorMessage(null);
-    setShareFeedback(null);
-    setLoadingAction('share');
-
-    try {
-      const result = await executeInviteSend('share');
-      if (!result) return;
-
-      const { message, inviteUrl } = result;
+      const { inviteUrl, message } = await createInviteRecord();
 
       if (typeof navigator !== 'undefined' && navigator.share) {
         try {
@@ -200,7 +107,6 @@ const SendInvite: React.FC<SendInviteProps> = ({
             url: inviteUrl,
           });
           notifyInviteDone();
-          if (onClose) onClose();
           return;
         } catch (shareErr: any) {
           if (shareErr?.name === 'AbortError') {
@@ -215,14 +121,14 @@ const SendInvite: React.FC<SendInviteProps> = ({
       }
 
       setShareFeedback(
-        `PRIVATE INVITE LINK & MESSAGE COPIED (${inviteUrl}). READY TO SHARE ANYWHERE.`
+        `PRIVATE INVITE LINK & MESSAGE COPIED (${inviteUrl}). READY TO SHARE.`
       );
       notifyInviteDone();
     } catch (err: any) {
-      console.error('Share Invite Error:', err);
-      setErrorMessage(err.message || 'FAILED TO GENERATE SHAREABLE INVITATION');
+      console.error('Invite Generation Error:', err);
+      setErrorMessage(err.message || 'FAILED TO GENERATE INVITATION LINK');
     } finally {
-      setLoadingAction(null);
+      setIsGenerating(false);
     }
   };
 
@@ -232,17 +138,6 @@ const SendInvite: React.FC<SendInviteProps> = ({
     <section className={styles.inviteSection} aria-label="Partner Invitation">
       <div className={styles.inviteHeader}>
         <h2 className={styles.inviteTitle}>PARTNER INVITATION</h2>
-        {onClose && (
-          <button
-            type="button"
-            className={styles.backBtn}
-            onClick={onClose}
-            title="Back to Partners"
-          >
-            <CloseIcon size={12} color="currentColor" />
-            <span>BACK</span>
-          </button>
-        )}
       </div>
 
       {errorMessage && <div className={styles.errorBox}>{errorMessage}</div>}
@@ -252,15 +147,6 @@ const SendInvite: React.FC<SendInviteProps> = ({
       )}
 
       <div className={styles.formGroupContainer}>
-        <input
-          type="text"
-          className={styles.minimalInput}
-          placeholder="Optional Label / Name (Leave blank for anonymous link)"
-          value={recipientName}
-          onChange={(e) => setRecipientName(e.target.value)}
-          autoComplete="off"
-        />
-
         <input
           type="number"
           className={styles.minimalInput}
@@ -298,53 +184,6 @@ const SendInvite: React.FC<SendInviteProps> = ({
           />
         </div>
 
-        <form onSubmit={handleSendEmail} className={styles.inputActionRow}>
-          <input
-            type="email"
-            className={styles.minimalInput}
-            placeholder="Optional Email (Only if sending via mail app)"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="off"
-          />
-          <button
-            type="submit"
-            className={styles.sendIconBtn}
-            title="Send via Email"
-            disabled={loadingAction === 'email'}
-          >
-            {loadingAction === 'email' ? (
-              '...'
-            ) : (
-              <SendIcon size={14} color="currentColor" />
-            )}
-          </button>
-        </form>
-
-        <form onSubmit={handleSendWhatsApp} className={styles.inputActionRow}>
-          <input
-            type="tel"
-            inputMode="tel"
-            className={styles.minimalInput}
-            placeholder="Optional WhatsApp (Only if sending via WhatsApp)"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            autoComplete="off"
-          />
-          <button
-            type="submit"
-            className={styles.sendIconBtn}
-            title="Send via WhatsApp"
-            disabled={loadingAction === 'whatsapp'}
-          >
-            {loadingAction === 'whatsapp' ? (
-              '...'
-            ) : (
-              <SendIcon size={14} color="currentColor" />
-            )}
-          </button>
-        </form>
-
         <div className={styles.shareActionRow}>
           <div className={styles.shareMeta}>
             <span className={styles.shareLabel}>GENERATE & SHARE LINK</span>
@@ -355,11 +194,11 @@ const SendInvite: React.FC<SendInviteProps> = ({
           <button
             type="button"
             className={styles.shareBtn}
-            onClick={handleShareInvite}
-            disabled={loadingAction === 'share'}
+            onClick={handleGenerateAndShare}
+            disabled={isGenerating}
             title="Generate & Share Invitation"
           >
-            {loadingAction === 'share' ? (
+            {isGenerating ? (
               '...'
             ) : (
               <>
