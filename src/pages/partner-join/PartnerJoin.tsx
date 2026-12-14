@@ -7,6 +7,7 @@ import { ExpiredNotice } from './ExpiredNotice';
 import { JoinSheet } from './JoinSheet';
 import { ConciergeModal } from './ConciergeModal';
 import { JoinFooter } from './JoinFooter';
+import PartnerProfileForm from './PartnerProfileForm';
 
 const toTitleCase = (str: string) => {
   if (!str) return '';
@@ -18,7 +19,7 @@ const toTitleCase = (str: string) => {
 };
 
 export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
-  const [inviteData] = useState<any>(initialInviteData);
+  const [inviteData, setInviteData] = useState<any>(initialInviteData);
   const [isExpired, setIsExpired] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
@@ -68,6 +69,15 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
 
   const commissionRate = inviteData?.commission_rate ?? 15;
   const discountPercent = inviteData?.discount_percent ?? 10;
+
+  const isProfileStepRequired =
+    Boolean(inviteData) &&
+    !inviteData?.is_registered &&
+    inviteData?.status === 'profile_pending';
+
+  useEffect(() => {
+    setInviteData(initialInviteData);
+  }, [initialInviteData]);
 
   useEffect(() => {
     isConciergeOpenRef.current = isConciergeOpen;
@@ -196,7 +206,8 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
   useEffect(() => {
     if (!inviteData) return;
 
-    const isTimeExpired = new Date(inviteData.expires_at) < new Date();
+    const isTimeExpired =
+      inviteData.expires_at && new Date(inviteData.expires_at) < new Date();
 
     if (defaultEmail) {
       checkEmailExistence(defaultEmail);
@@ -205,6 +216,8 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
     if (isTimeExpired || inviteData.is_registered) {
       setIsExpired(true);
       if (inviteData.reissue_requested) setReissueSubmitted(true);
+    } else {
+      setIsExpired(false);
     }
   }, [inviteData, defaultEmail]);
 
@@ -235,7 +248,9 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
       if (token) {
         query = query.eq('channel_id', token);
       } else if (activeEmail) {
-        query = query.or(`channel_id.eq.${activeEmail},sender_email.eq.${activeEmail},recipient_email.eq.${activeEmail}`);
+        query = query.or(
+          `channel_id.eq.${activeEmail},sender_email.eq.${activeEmail},recipient_email.eq.${activeEmail}`
+        );
       }
 
       const { data, error } = await query.order('created_at', { ascending: true });
@@ -304,7 +319,10 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
 
           const isTargetMsg = token
             ? msgChannel === token
-            : (activeEmail && (msgChannel === activeEmail || msgSender === activeEmail || msgRecipient === activeEmail));
+            : activeEmail &&
+              (msgChannel === activeEmail ||
+                msgSender === activeEmail ||
+                msgRecipient === activeEmail);
 
           if (isTargetMsg) {
             setMessages((prev) => {
@@ -313,7 +331,8 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
               return [...prev, newMsg];
             });
 
-            const isAdmin = newMsg.sender_role === 'admin' || newMsg.sender_role === 'support';
+            const isAdmin =
+              newMsg.sender_role === 'admin' || newMsg.sender_role === 'support';
 
             if (isAdmin && !isConciergeOpenRef.current) {
               setHasUnread(true);
@@ -347,8 +366,10 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
     setSuccessMessage('');
 
     try {
-      let userEmail = (email.trim() || defaultEmail).toLowerCase();
-      let userName = fullName.trim() ? toTitleCase(fullName.trim()) : defaultTitleName;
+      const userEmail = (email.trim() || defaultEmail).toLowerCase();
+      const userName = fullName.trim()
+        ? toTitleCase(fullName.trim())
+        : defaultTitleName;
 
       if (!userEmail) {
         throw new Error('PLEASE ENTER A VALID EMAIL ADDRESS');
@@ -361,9 +382,9 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
           options: {
             data: {
               full_name: userName,
-              invite_token: inviteData.token
-            }
-          }
+              invite_token: inviteData.token,
+            },
+          },
         });
 
         if (authError) {
@@ -371,43 +392,56 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
         }
 
         if (authData.user && authData.session === null) {
-          setSuccessMessage('CONFIRMATION LINK SENT TO YOUR EMAIL. PLEASE VERIFY TO ACTIVATE.');
+          setSuccessMessage(
+            'CONFIRMATION LINK SENT TO YOUR EMAIL. PLEASE VERIFY TO ACTIVATE.'
+          );
           return;
         }
 
         if (authData.user && authData.session) {
-          const { data: rpcRes, error: rpcErr } = await supabase.rpc('complete_partner_registration', {
-            invite_token: inviteData.token,
-            new_user_id: authData.user.id,
-            user_email: userEmail,
-            user_name: userName
-          });
+          const { data: rpcRes, error: rpcErr } = await supabase.rpc(
+            'complete_partner_registration',
+            {
+              invite_token: inviteData.token,
+              new_user_id: authData.user.id,
+              user_email: userEmail,
+              user_name: userName,
+            }
+          );
 
           if (rpcErr || !rpcRes?.success) {
-            throw new Error(rpcRes?.message || rpcErr?.message || 'REGISTRATION FAILED');
+            throw new Error(
+              rpcRes?.message || rpcErr?.message || 'REGISTRATION FAILED'
+            );
           }
 
           window.location.reload();
         }
       } else {
-        const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-          email: userEmail,
-          password
-        });
+        const { data: authData, error: authError } =
+          await supabase.auth.signInWithPassword({
+            email: userEmail,
+            password,
+          });
 
         if (authError || !authData.user) {
           throw new Error('INVALID EMAIL OR PASSWORD');
         }
 
-        const { data: rpcRes, error: rpcErr } = await supabase.rpc('complete_partner_registration', {
-          invite_token: inviteData.token,
-          new_user_id: authData.user.id,
-          user_email: authData.user.email || userEmail,
-          user_name: userName
-        });
+        const { data: rpcRes, error: rpcErr } = await supabase.rpc(
+          'complete_partner_registration',
+          {
+            invite_token: inviteData.token,
+            new_user_id: authData.user.id,
+            user_email: authData.user.email || userEmail,
+            user_name: userName,
+          }
+        );
 
         if (rpcErr || !rpcRes?.success) {
-          throw new Error(rpcRes?.message || rpcErr?.message || 'REGISTRATION FAILED');
+          throw new Error(
+            rpcRes?.message || rpcErr?.message || 'REGISTRATION FAILED'
+          );
         }
 
         window.location.reload();
@@ -471,9 +505,14 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
           textareaRef.current.style.height = 'auto';
         }
 
-        const userMsg = (data && data.length > 0)
-          ? data[0]
-          : { id: 'user-' + Date.now(), sender_role: 'partner', message: currentText };
+        const userMsg =
+          data && data.length > 0
+            ? data[0]
+            : {
+                id: 'user-' + Date.now(),
+                sender_role: 'partner',
+                message: currentText,
+              };
 
         setMessages((prev) => {
           const exists = prev.some((m) => m.id === userMsg.id);
@@ -508,48 +547,79 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
           ...mainWrapperStyle,
           transform: isPageMounted ? 'translateY(0)' : 'translateY(35px)',
           opacity: isPageMounted ? 1 : 0,
-          transition: 'transform 0.7s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.7s ease'
+          transition:
+            'transform 0.7s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.7s ease',
         }}
       >
-        <HeroHeader displayName={headerDisplayName} />
+        {isProfileStepRequired ? (
+          <PartnerProfileForm
+            inviteData={inviteData}
+            onSubmitted={(submittedSlug) => {
+              setInviteData((prev: any) => ({
+                ...prev,
+                status: 'profile_submitted',
+                assigned_slug: submittedSlug || prev?.assigned_slug,
+              }));
+            }}
+          />
+        ) : (
+          <>
+            <HeroHeader displayName={headerDisplayName} />
 
-        <BenefitCards commissionRate={commissionRate} discountPercent={discountPercent} />
+            <BenefitCards
+              commissionRate={commissionRate}
+              discountPercent={discountPercent}
+            />
 
-        <div style={{ width: '100%', display: 'flex', justifyContent: 'center', marginTop: '10px' }}>
-          <button
-            type="button"
-            onClick={handleOpenJoinSheet}
-            style={pillButtonStyle}
-          >
-            JOIN CIRCLE
-          </button>
-        </div>
+            <div
+              style={{
+                width: '100%',
+                display: 'flex',
+                justifyContent: 'center',
+                marginTop: '10px',
+              }}
+            >
+              <button
+                type="button"
+                onClick={handleOpenJoinSheet}
+                style={pillButtonStyle}
+              >
+                JOIN CIRCLE
+              </button>
+            </div>
+          </>
+        )}
 
-        <JoinFooter handleOpenConcierge={handleOpenConcierge} hasUnread={hasUnread} />
+        <JoinFooter
+          handleOpenConcierge={handleOpenConcierge}
+          hasUnread={hasUnread}
+        />
       </div>
 
-      <JoinSheet
-        isJoinSheetOpen={isJoinSheetOpen}
-        isJoinSheetAnimating={isJoinSheetAnimating}
-        viewportStyle={viewportStyle}
-        handleCloseJoinSheet={handleCloseJoinSheet}
-        mode={mode}
-        setMode={setMode}
-        isCheckingEmail={isCheckingEmail}
-        accountFound={accountFound}
-        errorMessage={errorMessage}
-        successMessage={successMessage}
-        handleSubmit={handleSubmit}
-        fullName={fullName}
-        setFullName={setFullName}
-        defaultTitleName={defaultTitleName}
-        email={email}
-        setEmail={setEmail}
-        defaultEmail={defaultEmail}
-        password={password}
-        setPassword={setPassword}
-        submitting={submitting}
-      />
+      {!isProfileStepRequired && (
+        <JoinSheet
+          isJoinSheetOpen={isJoinSheetOpen}
+          isJoinSheetAnimating={isJoinSheetAnimating}
+          viewportStyle={viewportStyle}
+          handleCloseJoinSheet={handleCloseJoinSheet}
+          mode={mode}
+          setMode={setMode}
+          isCheckingEmail={isCheckingEmail}
+          accountFound={accountFound}
+          errorMessage={errorMessage}
+          successMessage={successMessage}
+          handleSubmit={handleSubmit}
+          fullName={fullName}
+          setFullName={setFullName}
+          defaultTitleName={defaultTitleName}
+          email={email}
+          setEmail={setEmail}
+          defaultEmail={defaultEmail}
+          password={password}
+          setPassword={setPassword}
+          submitting={submitting}
+        />
+      )}
 
       <ConciergeModal
         isConciergeOpen={isConciergeOpen}
@@ -584,7 +654,7 @@ const containerStyle: React.CSSProperties = {
   justifyContent: 'center',
   padding: '40px 20px',
   fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif',
-  boxSizing: 'border-box'
+  boxSizing: 'border-box',
 };
 
 const mainWrapperStyle: React.CSSProperties = {
@@ -592,7 +662,7 @@ const mainWrapperStyle: React.CSSProperties = {
   maxWidth: '390px',
   display: 'flex',
   flexDirection: 'column',
-  gap: '24px'
+  gap: '24px',
 };
 
 const pillButtonStyle: React.CSSProperties = {
@@ -610,5 +680,5 @@ const pillButtonStyle: React.CSSProperties = {
   alignItems: 'center',
   justifyContent: 'center',
   transition: 'transform 0.15s ease, opacity 0.15s ease',
-  boxShadow: '0 4px 15px rgba(255, 255, 255, 0.1)'
+  boxShadow: '0 4px 15px rgba(255, 255, 255, 0.1)',
 };
