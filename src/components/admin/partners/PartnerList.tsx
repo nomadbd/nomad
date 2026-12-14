@@ -8,30 +8,16 @@ import { PartnerBottomSheet } from './PartnerBottomSheet';
 import { PartnerTabs } from './PartnerTabs';
 import { PartnerFilterBar } from './PartnerFilterBar';
 import { PartnerSalesSheet } from './PartnerSalesSheet';
-import {
-  PartnerProfilesInbox,
-  InvitePrefillPayload,
-} from './PartnerProfilesInbox';
 
 interface PartnerListProps {
   searchQuery?: string;
   isFilterOpen?: boolean;
-  isApplicationsOpen?: boolean;
-  onCloseApplications?: () => void;
-  onStartInvite?: (payload: InvitePrefillPayload) => void;
-  lastInvitedProfileId?: string | null;
-  onInviteHandled?: () => void;
   onOpenChat?: (partnerId: string, partnerEmail: string) => void;
 }
 
 export function PartnerList({
   searchQuery = '',
   isFilterOpen = true,
-  isApplicationsOpen = false,
-  onCloseApplications,
-  onStartInvite,
-  lastInvitedProfileId,
-  onInviteHandled,
   onOpenChat,
 }: PartnerListProps) {
   const navigate = useNavigate();
@@ -194,20 +180,6 @@ export function PartnerList({
         partnerCount={partners.length}
         pendingPayoutCount={pendingPayoutCount}
       />
-
-      {isApplicationsOpen && (
-        <PartnerProfilesInbox
-          searchQuery={searchQuery}
-          onClose={onCloseApplications}
-          lastInvitedProfileId={lastInvitedProfileId}
-          onInviteHandled={onInviteHandled}
-          onStartInvite={(payload) => {
-            if (onStartInvite) {
-              onStartInvite(payload);
-            }
-          }}
-        />
-      )}
 
       {activeSubTab === 'PAYOUTS' ? (
         <PayoutManager isFilterOpen={isFilterOpen} />
