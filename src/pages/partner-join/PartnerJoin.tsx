@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '@/supabaseClient';
 import { PartnerJoinProps } from './types';
@@ -6,9 +6,9 @@ import { HeroHeader } from './HeroHeader';
 import { BenefitCards } from './BenefitCards';
 import { ExpiredNotice } from './ExpiredNotice';
 import { JoinSheet } from './JoinSheet';
-import { ConciergeModal } from './ConciergeModal';
-import { JoinFooter } from './JoinFooter';
-import PartnerProfileForm, { PartnerProfileSubmitPayload } from './PartnerProfileForm';
+import PartnerProfileForm, {
+  PartnerProfileSubmitPayload,
+} from './PartnerProfileForm';
 
 const INVITE_RETURN_STORAGE_KEY = 'nomad_invite_return_to';
 
@@ -46,21 +46,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
   const [isJoinSheetOpen, setIsJoinSheetOpen] = useState(false);
   const [isJoinSheetAnimating, setIsJoinSheetAnimating] = useState(false);
 
-  const [isConciergeOpen, setIsConciergeOpen] = useState(false);
-  const [isModalAnimating, setIsModalAnimating] = useState(false);
-  const [supportMsg, setSupportMsg] = useState('');
-  const [customSupportEmail, setCustomSupportEmail] = useState('');
-  const [isSendingSupport, setIsSendingSupport] = useState(false);
-  const [messages, setMessages] = useState<any[]>([]);
-  const [isLoadingMessages, setIsLoadingMessages] = useState(false);
-
-  const [hasUnread, setHasUnread] = useState(false);
-  const isConciergeOpenRef = useRef(isConciergeOpen);
-
   const [viewportStyle, setViewportStyle] = useState<React.CSSProperties>({});
-
-  const chatContainerRef = useRef<HTMLDivElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const rawDisplayName =
     inviteData?.display_name || inviteData?.full_name || 'PARTNER';
@@ -86,13 +72,6 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
   useEffect(() => {
     setInviteData(initialInviteData);
   }, [initialInviteData]);
-
-  useEffect(() => {
-    isConciergeOpenRef.current = isConciergeOpen;
-    if (isConciergeOpen) {
-      setHasUnread(false);
-    }
-  }, [isConciergeOpen]);
 
   useEffect(() => {
     setIsPageMounted(true);
@@ -132,20 +111,8 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
     setEmail(submittedEmail);
   };
 
-  const scrollToBottom = (smooth = false) => {
-    requestAnimationFrame(() => {
-      if (chatContainerRef.current) {
-        chatContainerRef.current.scrollTo({
-          top: chatContainerRef.current.scrollHeight,
-          behavior: smooth ? 'smooth' : 'auto',
-        });
-      }
-    });
-  };
-
   useEffect(() => {
-    const isModalActive = isConciergeOpen || isJoinSheetOpen;
-    if (!isModalActive) return;
+    if (!isJoinSheetOpen) return;
 
     const scrollY = window.scrollY;
     document.body.style.position = 'fixed';
@@ -159,9 +126,6 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
           height: `${window.visualViewport.height}px`,
           top: `${window.visualViewport.offsetTop}px`,
         });
-        if (isConciergeOpen) {
-          scrollToBottom(false);
-        }
       }
     };
 
@@ -184,7 +148,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
         window.visualViewport.removeEventListener('scroll', updateViewport);
       }
     };
-  }, [isConciergeOpen, isJoinSheetOpen]);
+  }, [isJoinSheetOpen]);
 
   const handleOpenJoinSheet = () => {
     setIsJoinSheetOpen(true);
@@ -197,22 +161,6 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
     setIsJoinSheetAnimating(false);
     setTimeout(() => {
       setIsJoinSheetOpen(false);
-    }, 350);
-  };
-
-  const handleOpenConcierge = () => {
-    setHasUnread(false);
-    setIsConciergeOpen(true);
-    setTimeout(() => {
-      setIsModalAnimating(true);
-      scrollToBottom(false);
-    }, 20);
-  };
-
-  const handleCloseConcierge = () => {
-    setIsModalAnimating(false);
-    setTimeout(() => {
-      setIsConciergeOpen(false);
     }, 350);
   };
 
@@ -276,140 +224,6 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
 
     return () => clearTimeout(timer);
   }, [email, defaultEmail]);
-
-  const fetchMessages = async () => {
-    const activeEmail = (
-      email.trim() ||
-      defaultEmail ||
-      customSupportEmail.trim()
-    ).toLowerCase();
-    const token = inviteData?.token;
-
-    if (!token && !activeEmail) return;
-
-    setIsLoadingMessages(true);
-    try {
-      let query = supabase.from('communications').select('*');
-
-      if (token) {
-        query = query.eq('channel_id', token);
-      } else if (activeEmail) {
-        query = query.or(
-          `channel_id.eq.${activeEmail},sender_email.eq.${activeEmail},recipient_email.eq.${activeEmail}`
-        );
-      }
-
-      const { data, error } = await query.order('created_at', {
-        ascending: true,
-      });
-
-      if (!error && data) {
-        setMessages(data);
-
-        const lastMsg = data[data.length - 1];
-        if (
-          lastMsg &&
-          (lastMsg.sender_role === 'admin' ||
-            lastMsg.sender_role === 'support') &&
-          !isConciergeOpenRef.current
-        ) {
-          setHasUnread(true);
-        }
-      }
-    } catch (err) {
-      console.error('Error fetching chat history:', err);
-    } finally {
-      setIsLoadingMessages(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchMessages();
-  }, [email, defaultEmail, customSupportEmail, inviteData]);
-
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        fetchMessages();
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('focus', fetchMessages);
-
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('focus', fetchMessages);
-    };
-  }, [email, defaultEmail, customSupportEmail, inviteData]);
-
-  useEffect(() => {
-    const activeEmail = (
-      email.trim() ||
-      defaultEmail ||
-      customSupportEmail.trim()
-    ).toLowerCase();
-    const token = inviteData?.token || '';
-
-    if (!token && !activeEmail) return;
-
-    const channelKey = token || activeEmail;
-
-    const channel = supabase
-      .channel(`concierge_realtime:${channelKey}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'communications',
-        },
-        (payload) => {
-          const newMsg = payload.new;
-          const msgSender = (newMsg.sender_email || '').toLowerCase();
-          const msgRecipient = (newMsg.recipient_email || '').toLowerCase();
-          const msgChannel = newMsg.channel_id || '';
-
-          const isTargetMsg = token
-            ? msgChannel === token
-            : activeEmail &&
-              (msgChannel === activeEmail ||
-                msgSender === activeEmail ||
-                msgRecipient === activeEmail);
-
-          if (isTargetMsg) {
-            setMessages((prev) => {
-              const exists = prev.some((m) => m.id === newMsg.id);
-              if (exists) return prev;
-              return [...prev, newMsg];
-            });
-
-            const isAdmin =
-              newMsg.sender_role === 'admin' ||
-              newMsg.sender_role === 'support';
-
-            if (isAdmin && !isConciergeOpenRef.current) {
-              setHasUnread(true);
-            }
-
-            if (isConciergeOpenRef.current) {
-              scrollToBottom(false);
-            }
-          }
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [email, defaultEmail, customSupportEmail, inviteData]);
-
-  useEffect(() => {
-    if (isConciergeOpen && messages.length > 0) {
-      scrollToBottom(false);
-    }
-  }, [messages, isConciergeOpen]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -533,62 +347,6 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
     }
   };
 
-  const handleSendSupportMessage = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!supportMsg.trim() || isSendingSupport) return;
-
-    setIsSendingSupport(true);
-    const activeEmail = (
-      email.trim() ||
-      defaultEmail ||
-      customSupportEmail.trim()
-    ).toLowerCase();
-    const currentText = supportMsg.trim();
-    const targetChannelId =
-      inviteData?.token || activeEmail || 'general_inquiry';
-
-    try {
-      const newMessagePayload = {
-        channel_type: 'partner',
-        channel_id: targetChannelId,
-        sender_email: activeEmail || null,
-        sender_role: 'partner',
-        message: currentText,
-      };
-
-      const { data, error } = await supabase
-        .from('communications')
-        .insert([newMessagePayload])
-        .select();
-
-      if (!error) {
-        setSupportMsg('');
-        if (textareaRef.current) {
-          textareaRef.current.style.height = 'auto';
-        }
-
-        const userMsg =
-          data && data.length > 0
-            ? data[0]
-            : {
-                id: 'user-' + Date.now(),
-                sender_role: 'partner',
-                message: currentText,
-              };
-
-        setMessages((prev) => {
-          const exists = prev.some((m) => m.id === userMsg.id);
-          return exists ? prev : [...prev, userMsg];
-        });
-        scrollToBottom(false);
-      }
-    } catch (err) {
-      console.error('Support message submission failed', err);
-    } finally {
-      setIsSendingSupport(false);
-    }
-  };
-
   if (isExpired) {
     return (
       <ExpiredNotice
@@ -614,30 +372,10 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
         }}
       >
         {isProfileStepRequired ? (
-          <>
-            <PartnerProfileForm
-              inviteData={inviteData}
-              onSubmitted={handleProfileSubmitted}
-            />
-
-            <div style={policyLinksRowStyle}>
-              <button
-                type="button"
-                style={policyLinkBtnStyle}
-                onClick={() => handleOpenPolicyRoute('terms-and-conditions')}
-              >
-                TERMS
-              </button>
-              <span style={policyDotStyle}>·</span>
-              <button
-                type="button"
-                style={policyLinkBtnStyle}
-                onClick={() => handleOpenPolicyRoute('privacy-policy')}
-              >
-                PRIVACY
-              </button>
-            </div>
-          </>
+          <PartnerProfileForm
+            inviteData={inviteData}
+            onSubmitted={handleProfileSubmitted}
+          />
         ) : (
           <>
             <HeroHeader displayName={headerDisplayName} />
@@ -663,60 +401,51 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
                 JOIN CIRCLE
               </button>
             </div>
-
-            <JoinFooter
-              handleOpenConcierge={handleOpenConcierge}
-              hasUnread={hasUnread}
-            />
           </>
         )}
+
+        <div style={policyLinksRowStyle}>
+          <button
+            type="button"
+            style={policyLinkBtnStyle}
+            onClick={() => handleOpenPolicyRoute('terms-and-conditions')}
+          >
+            TERMS
+          </button>
+          <span style={policyDotStyle}>·</span>
+          <button
+            type="button"
+            style={policyLinkBtnStyle}
+            onClick={() => handleOpenPolicyRoute('privacy-policy')}
+          >
+            PRIVACY
+          </button>
+        </div>
       </div>
 
       {!isProfileStepRequired && (
-        <>
-          <JoinSheet
-            isJoinSheetOpen={isJoinSheetOpen}
-            isJoinSheetAnimating={isJoinSheetAnimating}
-            viewportStyle={viewportStyle}
-            handleCloseJoinSheet={handleCloseJoinSheet}
-            mode={mode}
-            setMode={setMode}
-            isCheckingEmail={isCheckingEmail}
-            accountFound={accountFound}
-            errorMessage={errorMessage}
-            successMessage={successMessage}
-            handleSubmit={handleSubmit}
-            fullName={fullName}
-            setFullName={setFullName}
-            defaultTitleName={defaultTitleName}
-            email={email}
-            setEmail={setEmail}
-            defaultEmail={defaultEmail}
-            password={password}
-            setPassword={setPassword}
-            submitting={submitting}
-          />
-
-          <ConciergeModal
-            isConciergeOpen={isConciergeOpen}
-            isModalAnimating={isModalAnimating}
-            viewportStyle={viewportStyle}
-            handleCloseConcierge={handleCloseConcierge}
-            email={email}
-            defaultEmail={defaultEmail}
-            customSupportEmail={customSupportEmail}
-            setCustomSupportEmail={setCustomSupportEmail}
-            chatContainerRef={chatContainerRef}
-            textareaRef={textareaRef}
-            isLoadingMessages={isLoadingMessages}
-            messages={messages}
-            supportMsg={supportMsg}
-            setSupportMsg={setSupportMsg}
-            handleSendSupportMessage={handleSendSupportMessage}
-            isSendingSupport={isSendingSupport}
-            scrollToBottom={scrollToBottom}
-          />
-        </>
+        <JoinSheet
+          isJoinSheetOpen={isJoinSheetOpen}
+          isJoinSheetAnimating={isJoinSheetAnimating}
+          viewportStyle={viewportStyle}
+          handleCloseJoinSheet={handleCloseJoinSheet}
+          mode={mode}
+          setMode={setMode}
+          isCheckingEmail={isCheckingEmail}
+          accountFound={accountFound}
+          errorMessage={errorMessage}
+          successMessage={successMessage}
+          handleSubmit={handleSubmit}
+          fullName={fullName}
+          setFullName={setFullName}
+          defaultTitleName={defaultTitleName}
+          email={email}
+          setEmail={setEmail}
+          defaultEmail={defaultEmail}
+          password={password}
+          setPassword={setPassword}
+          submitting={submitting}
+        />
       )}
     </div>
   );
