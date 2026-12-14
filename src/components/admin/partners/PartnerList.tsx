@@ -9,9 +9,9 @@ import { PartnerTabs } from './PartnerTabs';
 import { PartnerFilterBar } from './PartnerFilterBar';
 import { PartnerSalesSheet } from './PartnerSalesSheet';
 import {
-  PartnerApplicationsInbox,
+  PartnerProfilesInbox,
   InvitePrefillPayload,
-} from './PartnerApplicationsInbox';
+} from './PartnerProfilesInbox';
 
 interface PartnerListProps {
   searchQuery?: string;
@@ -19,7 +19,7 @@ interface PartnerListProps {
   isApplicationsOpen?: boolean;
   onCloseApplications?: () => void;
   onStartInvite?: (payload: InvitePrefillPayload) => void;
-  lastInvitedApplicationId?: string | null;
+  lastInvitedProfileId?: string | null;
   onInviteHandled?: () => void;
   onOpenChat?: (partnerId: string, partnerEmail: string) => void;
 }
@@ -30,7 +30,7 @@ export function PartnerList({
   isApplicationsOpen = false,
   onCloseApplications,
   onStartInvite,
-  lastInvitedApplicationId,
+  lastInvitedProfileId,
   onInviteHandled,
   onOpenChat,
 }: PartnerListProps) {
@@ -196,10 +196,10 @@ export function PartnerList({
       />
 
       {isApplicationsOpen && (
-        <PartnerApplicationsInbox
+        <PartnerProfilesInbox
           searchQuery={searchQuery}
           onClose={onCloseApplications}
-          lastInvitedApplicationId={lastInvitedApplicationId}
+          lastInvitedProfileId={lastInvitedProfileId}
           onInviteHandled={onInviteHandled}
           onStartInvite={(payload) => {
             if (onStartInvite) {
