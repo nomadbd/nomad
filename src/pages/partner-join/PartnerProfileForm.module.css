@@ -3,7 +3,7 @@
   max-width: 640px;
   margin: 0 auto;
   color: #ffffff;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
   box-sizing: border-box;
   animation: pageFadeUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -11,7 +11,7 @@
 @keyframes pageFadeUp {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(18px);
   }
   to {
     opacity: 1;
@@ -22,9 +22,9 @@
 .eyebrow {
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 2.5px;
+  letter-spacing: 2.2px;
   text-transform: uppercase;
-  color: #d4d4d8;
+  color: #a1a1aa;
   margin-bottom: 10px;
 }
 
@@ -71,7 +71,7 @@
 }
 
 .optionalTag {
-  color: #b4b4bc;
+  color: #a1a1aa;
   font-size: 10px;
   font-weight: 500;
   letter-spacing: 0.08em;
@@ -82,8 +82,8 @@
   width: 100%;
   background-color: transparent;
   border: none;
-  border-bottom: 1px solid #3f3f46;
-  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+  padding: 12px 0;
   color: #ffffff;
   font-size: 13px;
   font-family: inherit;
@@ -107,9 +107,9 @@
   font-family: monospace;
   color: #e4e4e7;
   background-color: #09090b;
-  border: 1px solid #27272a;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   padding: 10px 12px;
-  border-radius: 6px;
+  border-radius: 10px;
   overflow-wrap: anywhere;
   word-break: break-word;
 }
@@ -120,7 +120,6 @@
   gap: 12px;
 }
 
-/* Smooth expand & collapse (open and close both smooth) */
 .guidelinesCollapse {
   display: grid;
   grid-template-rows: 0fr;
@@ -145,8 +144,8 @@
 
 .guidelinesPanel {
   background-color: #09090b;
-  border: 1px solid #27272a;
-  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
   padding: 12px 14px;
 }
 
@@ -200,13 +199,13 @@
 
 .guidelinesToggle {
   background: transparent;
-  border: 1px solid #3f3f46;
+  border: 1px solid rgba(255, 255, 255, 0.25);
   color: #e4e4e7;
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 1.4px;
   text-transform: uppercase;
-  padding: 5px 9px;
+  padding: 6px 12px;
   border-radius: 9999px;
   cursor: pointer;
   flex-shrink: 0;
@@ -227,15 +226,17 @@
 
 .submitBtn {
   width: 100%;
-  padding: 14px 20px;
+  padding: 13px 32px;
   background-color: #ffffff;
   color: #000000;
   border: 1px solid #ffffff;
-  font-size: 11px;
+  border-radius: 9999px;
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 2.2px;
+  letter-spacing: 2.4px;
   text-transform: uppercase;
   cursor: pointer;
+  box-shadow: 0 4px 15px rgba(255, 255, 255, 0.1);
   transition: opacity 0.2s ease, transform 0.15s ease;
 }
 
@@ -244,7 +245,7 @@
 }
 
 .submitBtn:active:not(:disabled) {
-  transform: scale(0.995);
+  transform: scale(0.99);
 }
 
 .submitBtn:disabled {
@@ -253,11 +254,13 @@
 }
 
 .errorBox {
-  background-color: #140505;
-  border: 1px solid #4c1414;
-  color: #f87171;
+  background-color: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
   padding: 11px 14px;
+  border-radius: 10px;
   font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.8px;
   text-transform: uppercase;
 }
