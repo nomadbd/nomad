@@ -34,7 +34,6 @@ export default function PartnerProfileForm({
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [submittedSlug, setSubmittedSlug] = useState<string | null>(null);
 
   const activeSlug = normalizeSlug(
     preferredSlug || (!slugTouched ? fullName : '')
@@ -117,7 +116,6 @@ export default function PartnerProfileForm({
       }
 
       const finalSlug = normalizeSlug(rpcRes.preferred_slug || cleanSlug);
-      setSubmittedSlug(finalSlug);
       if (onSubmitted) {
         onSubmitted(finalSlug);
       }
@@ -125,7 +123,6 @@ export default function PartnerProfileForm({
       setErrorMessage(
         err?.message ? err.message.toUpperCase() : 'FAILED TO SUBMIT PROFILE'
       );
-    } finally {
       setSubmitting(false);
     }
   };
@@ -138,130 +135,118 @@ export default function PartnerProfileForm({
         You have received a private invitation to join NOMAD Partner Circle. If you want to join, enter your details and choose your storefront slug below.
       </p>
 
-      {submittedSlug ? (
-        <div className={styles.successBox}>
-          <h2 className={styles.successHeading}>STOREFRONT SLUG SET</h2>
-          <p className={styles.successBody}>
-            Your details and storefront slug{' '}
-            <strong style={{ color: '#ffffff' }}>/{submittedSlug}</strong> are
-            ready. Continue to register or log in to activate your partner
-            storefront.
-          </p>
-        </div>
-      ) : (
-        <form onSubmit={handleSubmit} className={styles.formStack} noValidate>
-          <div className={styles.twoCols}>
-            <div className={styles.field}>
-              <label htmlFor="partner-profile-name" className={styles.label}>
-                Full Name *
-              </label>
-              <input
-                id="partner-profile-name"
-                type="text"
-                className={styles.input}
-                placeholder="Your full name"
-                value={fullName}
-                onChange={(e) => handleNameChange(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className={styles.field}>
-              <label htmlFor="partner-profile-email" className={styles.label}>
-                Email Address *
-              </label>
-              <input
-                id="partner-profile-email"
-                type="email"
-                className={styles.input}
-                placeholder="name@example.com"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (errorMessage) setErrorMessage(null);
-                }}
-                required
-              />
-            </div>
-          </div>
-
-          <div className={styles.twoCols}>
-            <div className={styles.field}>
-              <label htmlFor="partner-profile-whatsapp" className={styles.label}>
-                WhatsApp *
-              </label>
-              <input
-                id="partner-profile-whatsapp"
-                type="tel"
-                className={styles.input}
-                placeholder="+8801XXXXXXXXX"
-                value={whatsapp}
-                onChange={(e) => {
-                  setWhatsapp(e.target.value);
-                  if (errorMessage) setErrorMessage(null);
-                }}
-                required
-              />
-            </div>
-
-            <div className={styles.field}>
-              <label htmlFor="partner-profile-slug" className={styles.label}>
-                Preferred Store Slug *
-              </label>
-              <input
-                id="partner-profile-slug"
-                type="text"
-                className={styles.input}
-                placeholder="e.g. your-store"
-                value={preferredSlug}
-                onChange={(e) => handleSlugChange(e.target.value)}
-                required
-              />
-            </div>
-          </div>
-
-          <div className={styles.slugBox}>{storePreviewUrl}</div>
-
-          <label className={styles.termsLabel}>
+      <form onSubmit={handleSubmit} className={styles.formStack} noValidate>
+        <div className={styles.twoCols}>
+          <div className={styles.field}>
+            <label htmlFor="partner-profile-name" className={styles.label}>
+              Full Name *
+            </label>
             <input
-              type="checkbox"
-              className={styles.checkbox}
-              checked={guidelinesAccepted}
+              id="partner-profile-name"
+              type="text"
+              className={styles.input}
+              placeholder="Your full name"
+              value={fullName}
+              onChange={(e) => handleNameChange(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className={styles.field}>
+            <label htmlFor="partner-profile-email" className={styles.label}>
+              Email Address *
+            </label>
+            <input
+              id="partner-profile-email"
+              type="email"
+              className={styles.input}
+              placeholder="name@example.com"
+              value={email}
               onChange={(e) => {
-                setGuidelinesAccepted(e.target.checked);
+                setEmail(e.target.value);
                 if (errorMessage) setErrorMessage(null);
               }}
+              required
             />
-            <span className={styles.termsText}>
-              I want to join NOMAD Partner Circle and agree to the partner
-              guidelines.
-            </span>
-          </label>
-
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '10px',
-              marginTop: '4px',
-            }}
-          >
-            <button
-              type="submit"
-              disabled={submitting}
-              className={styles.submitBtn}
-            >
-              {submitting ? 'SAVING...' : 'SUBMIT & SET STORE SLUG'}
-            </button>
-
-            {errorMessage && (
-              <div className={styles.errorBox} role="alert">
-                {errorMessage}
-              </div>
-            )}
           </div>
-        </form>
-      )}
+        </div>
+
+        <div className={styles.twoCols}>
+          <div className={styles.field}>
+            <label htmlFor="partner-profile-whatsapp" className={styles.label}>
+              WhatsApp *
+            </label>
+            <input
+              id="partner-profile-whatsapp"
+              type="tel"
+              className={styles.input}
+              placeholder="+8801XXXXXXXXX"
+              value={whatsapp}
+              onChange={(e) => {
+                setWhatsapp(e.target.value);
+                if (errorMessage) setErrorMessage(null);
+              }}
+              required
+            />
+          </div>
+
+          <div className={styles.field}>
+            <label htmlFor="partner-profile-slug" className={styles.label}>
+              Preferred Store Slug *
+            </label>
+            <input
+              id="partner-profile-slug"
+              type="text"
+              className={styles.input}
+              placeholder="e.g. your-store"
+              value={preferredSlug}
+              onChange={(e) => handleSlugChange(e.target.value)}
+              required
+            />
+          </div>
+        </div>
+
+        <div className={styles.slugBox}>{storePreviewUrl}</div>
+
+        <label className={styles.termsLabel}>
+          <input
+            type="checkbox"
+            className={styles.checkbox}
+            checked={guidelinesAccepted}
+            onChange={(e) => {
+              setGuidelinesAccepted(e.target.checked);
+              if (errorMessage) setErrorMessage(null);
+            }}
+          />
+          <span className={styles.termsText}>
+            I want to join NOMAD Partner Circle and agree to the partner
+            guidelines.
+          </span>
+        </label>
+
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '10px',
+            marginTop: '4px',
+          }}
+        >
+          <button
+            type="submit"
+            disabled={submitting}
+            className={styles.submitBtn}
+          >
+            {submitting ? 'SAVING...' : 'SUBMIT & SET STORE SLUG'}
+          </button>
+
+          {errorMessage && (
+            <div className={styles.errorBox} role="alert">
+              {errorMessage}
+            </div>
+          )}
+        </div>
+      </form>
     </div>
   );
 }
