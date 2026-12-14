@@ -125,11 +125,23 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
   }, [inviteData?.token, initialInviteData?.token]);
 
   useEffect(() => {
-    setIsPageMounted(true);
     try {
       sessionStorage.removeItem(INVITE_RETURN_STORAGE_KEY);
     } catch {}
   }, []);
+
+  useEffect(() => {
+    if (guardLoading) {
+      setIsPageMounted(false);
+      return;
+    }
+
+    const frame = requestAnimationFrame(() => {
+      setIsPageMounted(true);
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [guardLoading, isProfileStepRequired, isExpired, guardAllowed]);
 
   const handleOpenPolicyRoute = (
     slug: 'terms-and-conditions' | 'privacy-policy'
@@ -149,6 +161,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
     email: submittedEmail,
     phone: submittedPhone,
   }: PartnerProfileSubmitPayload) => {
+    setIsPageMounted(false);
     setInviteData((prev: any) => ({
       ...prev,
       status: 'invite_ready',
@@ -160,6 +173,9 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
     }));
     setFullName(toTitleCase(submittedName));
     setEmail(submittedEmail);
+    requestAnimationFrame(() => {
+      setIsPageMounted(true);
+    });
   };
 
   useEffect(() => {
@@ -289,7 +305,9 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
       if (!recheck.allowed) {
         setGuardAllowed(false);
         setBlockReason(recheck.reason || 'OTHER_DEVICE_BLOCKED');
-        throw new Error(getJoinBlockMessage(recheck.reason || 'OTHER_DEVICE_BLOCKED'));
+        throw new Error(
+          getJoinBlockMessage(recheck.reason || 'OTHER_DEVICE_BLOCKED')
+        );
       }
 
       const userEmail = (email.trim() || defaultEmail).toLowerCase();
@@ -406,21 +424,22 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
   };
 
   if (guardLoading) {
-    return (
-      <div style={containerStyle}>
-        <div style={mainWrapperStyle}>
-          <div style={blockedEyebrowStyle}>PRIVATE INVITATION</div>
-          <p style={blockedTextStyle}>VERIFYING INVITATION LINK...</p>
-        </div>
-      </div>
-    );
+    return <div style={containerStyle} />;
   }
 
   if (!guardAllowed) {
     return (
       <div style={containerStyle}>
-        <div style={mainWrapperStyle}>
-          <div style={blockedEyebrowStyle}>PRIVATE INVITATION • ACCESS RESTRICTED</div>
+        <div
+          style={{
+            ...mainWrapperStyle,
+            transform: isPageMounted ? 'translateY(0)' : 'translateY(18px)',
+            opacity: isPageMounted ? 1 : 0,
+            transition:
+              'transform 0.55s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.55s ease',
+          }}
+        >
+          <div style={blockedEyebrowStyle}>ACCESS RESTRICTED</div>
           <h1 style={blockedTitleStyle}>Invitation Unavailable</h1>
           <div style={blockedBoxStyle} role="alert">
             {getJoinBlockMessage(blockReason)}
@@ -448,10 +467,11 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
       <div
         style={{
           ...mainWrapperStyle,
-          transform: isPageMounted ? 'translateY(0)' : 'translateY(24px)',
+          maxWidth: isProfileStepRequired ? '640px' : '390px',
+          transform: isPageMounted ? 'translateY(0)' : 'translateY(18px)',
           opacity: isPageMounted ? 1 : 0,
           transition:
-            'transform 0.65s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.65s ease',
+            'transform 0.55s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.55s ease',
         }}
       >
         {isProfileStepRequired ? (
@@ -543,7 +563,8 @@ const containerStyle: React.CSSProperties = {
   alignItems: 'center',
   justifyContent: 'center',
   padding: '40px 20px',
-  fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif',
+  fontFamily:
+    "'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif",
   boxSizing: 'border-box',
 };
 
@@ -557,7 +578,7 @@ const mainWrapperStyle: React.CSSProperties = {
 
 const blockedEyebrowStyle: React.CSSProperties = {
   fontSize: '10px',
-  letterSpacing: '2px',
+  letterSpacing: '2.2px',
   textTransform: 'uppercase',
   color: '#a1a1aa',
   fontWeight: 700,
@@ -565,16 +586,10 @@ const blockedEyebrowStyle: React.CSSProperties = {
 
 const blockedTitleStyle: React.CSSProperties = {
   margin: 0,
-  fontSize: '22px',
-  fontWeight: 700,
+  fontSize: '24px',
+  fontWeight: 300,
+  letterSpacing: '0.6px',
   color: '#ffffff',
-};
-
-const blockedTextStyle: React.CSSProperties = {
-  margin: 0,
-  fontSize: '12px',
-  letterSpacing: '1.2px',
-  color: '#d4d4d8',
 };
 
 const blockedBoxStyle: React.CSSProperties = {
@@ -590,20 +605,21 @@ const blockedBoxStyle: React.CSSProperties = {
 };
 
 const pillButtonStyle: React.CSSProperties = {
-  padding: '12px 32px',
+  padding: '13px 34px',
   backgroundColor: '#ffffff',
   color: '#000000',
-  border: 'none',
+  border: '1px solid #ffffff',
   borderRadius: '9999px',
-  fontWeight: 600,
+  fontWeight: 700,
   cursor: 'pointer',
   fontSize: '10px',
-  letterSpacing: '2.5px',
+  letterSpacing: '2.4px',
+  textTransform: 'uppercase',
   outline: 'none',
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  transition: 'transform 0.15s ease, opacity 0.15s ease',
+  transition: 'transform 0.15s ease, opacity 0.2s ease',
   boxShadow: '0 4px 15px rgba(255, 255, 255, 0.1)',
 };
 
