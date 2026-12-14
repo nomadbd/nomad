@@ -5,7 +5,7 @@ import ProductManager from './ProductManager';
 import PayoutManager from './PayoutManager';
 import { PartnerCard, PartnerProfile } from './PartnerCard';
 import { PartnerBottomSheet } from './PartnerBottomSheet';
-import { PartnerTabs } from './PartnerTabs';
+import { PartnerTabs, PartnerSubTab } from './PartnerTabs';
 import { PartnerFilterBar } from './PartnerFilterBar';
 import { PartnerSalesSheet } from './PartnerSalesSheet';
 
@@ -94,7 +94,7 @@ export function PartnerList({
 }: PartnerListProps) {
   const navigate = useNavigate();
 
-  const [activeSubTab, setActiveSubTab] = useState<'PARTNERS' | 'PAYOUTS'>('PARTNERS');
+  const [activeSubTab, setActiveSubTab] = useState<PartnerSubTab>('PARTNERS');
   const [partners, setPartners] = useState<PartnerProfile[]>([]);
   const [inviteLinks, setInviteLinks] = useState<InviteLinkRecord[]>([]);
   const [pendingPayoutCount, setPendingPayoutCount] = useState<number>(0);
@@ -353,12 +353,13 @@ export function PartnerList({
         activeSubTab={activeSubTab}
         setActiveSubTab={setActiveSubTab}
         partnerCount={partners.length}
+        inviteCount={inviteLinks.length}
         pendingPayoutCount={pendingPayoutCount}
       />
 
-      {activeSubTab === 'PAYOUTS' ? (
-        <PayoutManager isFilterOpen={isFilterOpen} />
-      ) : (
+      {activeSubTab === 'PAYOUTS' && <PayoutManager isFilterOpen={isFilterOpen} />}
+
+      {activeSubTab === 'INVITES' && (
         <>
           {isFilterOpen && (
             <PartnerFilterBar sortOrder={sortOrder} setSortOrder={setSortOrder} />
@@ -369,182 +370,190 @@ export function PartnerList({
               ERROR: {errorMessage}
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-              {/* ইনভাইট লিংক স্ট্যাটাস ও ব্লক নিয়ন্ত্রণ সেকশন */}
+            <div
+              style={{
+                backgroundColor: '#09090b',
+                border: '1px solid #1f1f23',
+                borderRadius: '10px',
+                padding: '14px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+              }}
+            >
               <div
                 style={{
-                  backgroundColor: '#09090b',
-                  border: '1px solid #1f1f23',
-                  borderRadius: '10px',
-                  padding: '14px',
                   display: 'flex',
-                  flexDirection: 'column',
-                  gap: '10px',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  fontSize: '10px',
+                  letterSpacing: '1.5px',
+                  textTransform: 'uppercase',
+                  color: '#a1a1aa',
                 }}
               >
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    fontSize: '10px',
-                    letterSpacing: '1.5px',
-                    textTransform: 'uppercase',
-                    color: '#a1a1aa',
-                  }}
-                >
-                  <span>INVITE LINKS ({filteredInviteLinks.length})</span>
-                  <span>DEVICE & SINGLE-USE GUARD</span>
+                <span>INVITE LINKS ({filteredInviteLinks.length})</span>
+                <span>DEVICE & SINGLE-USE GUARD</span>
+              </div>
+
+              {filteredInviteLinks.length === 0 ? (
+                <div style={{ fontSize: '11px', color: '#71717a', padding: '12px 0', textAlign: 'center' }}>
+                  NO INVITE LINKS FOUND.
                 </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {filteredInviteLinks.map((invite) => {
+                    const badge = getInviteUsageLabel(invite);
+                    const isBlocked =
+                      invite.is_active === false || invite.status === 'blocked';
+                    const shortToken =
+                      invite.token.length > 10
+                        ? `/invite/${invite.token.slice(0, 6)}...`
+                        : `/invite/${invite.token}`;
 
-                {filteredInviteLinks.length === 0 ? (
-                  <div style={{ fontSize: '11px', color: '#71717a', padding: '8px 0' }}>
-                    NO INVITE LINKS FOUND.
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {filteredInviteLinks.map((invite) => {
-                      const badge = getInviteUsageLabel(invite);
-                      const isBlocked =
-                        invite.is_active === false || invite.status === 'blocked';
-                      const shortToken =
-                        invite.token.length > 10
-                          ? `/invite/${invite.token.slice(0, 6)}...`
-                          : `/invite/${invite.token}`;
-
-                      return (
-                        <div
-                          key={invite.id}
-                          style={{
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: '10px',
-                            padding: '10px 12px',
-                            borderRadius: '8px',
-                            backgroundColor: '#050507',
-                            border: '1px solid rgba(255,255,255,0.07)',
-                            fontSize: '11px',
-                          }}
-                        >
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                              <span style={{ color: '#ffffff', fontWeight: 700 }}>
-                                {shortToken}
-                              </span>
+                    return (
+                      <div
+                        key={invite.id}
+                        style={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '10px',
+                          padding: '10px 12px',
+                          borderRadius: '8px',
+                          backgroundColor: '#050507',
+                          border: '1px solid rgba(255,255,255,0.07)',
+                          fontSize: '11px',
+                        }}
+                      >
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <span style={{ color: '#ffffff', fontWeight: 700 }}>
+                              {shortToken}
+                            </span>
+                            <span
+                              style={{
+                                fontSize: '9px',
+                                padding: '2px 7px',
+                                borderRadius: '9999px',
+                                color: badge.color,
+                                border: `1px solid ${badge.border}`,
+                                backgroundColor: badge.bg,
+                                letterSpacing: '0.8px',
+                              }}
+                            >
+                              {badge.label}
+                            </span>
+                            {invite.blocked_attempts > 0 && (
                               <span
                                 style={{
                                   fontSize: '9px',
-                                  padding: '2px 7px',
-                                  borderRadius: '9999px',
-                                  color: badge.color,
-                                  border: `1px solid ${badge.border}`,
-                                  backgroundColor: badge.bg,
-                                  letterSpacing: '0.8px',
+                                  color: '#f87171',
+                                  letterSpacing: '0.6px',
                                 }}
                               >
-                                {badge.label}
+                                BLOCKED TRIES: {invite.blocked_attempts}
                               </span>
-                              {invite.blocked_attempts > 0 && (
-                                <span
-                                  style={{
-                                    fontSize: '9px',
-                                    color: '#f87171',
-                                    letterSpacing: '0.6px',
-                                  }}
-                                >
-                                  BLOCKED TRIES: {invite.blocked_attempts}
-                                </span>
-                              )}
-                            </div>
-
-                            <div style={{ fontSize: '10px', color: '#71717a' }}>
-                              COMM: {invite.commission_rate ?? 0}% · DISC:{' '}
-                              {invite.discount_percent ?? 0}% · DEVICE:{' '}
-                              {invite.locked_device_id
-                                ? `${invite.locked_device_id.slice(0, 8)}...`
-                                : 'NONE'}
-                            </div>
+                            )}
                           </div>
 
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <button
-                              type="button"
-                              onClick={(e) => handleCopyInviteUrl(e, invite)}
-                              style={{
-                                background: 'rgba(255,255,255,0.06)',
-                                color: '#e4e4e7',
-                                border: '1px solid rgba(255,255,255,0.14)',
-                                borderRadius: '6px',
-                                padding: '5px 9px',
-                                fontSize: '9px',
-                                cursor: 'pointer',
-                                fontFamily: 'inherit',
-                                letterSpacing: '1px',
-                              }}
-                            >
-                              {copiedSlug === invite.token ? 'COPIED' : 'COPY'}
-                            </button>
-
-                            <button
-                              type="button"
-                              disabled={actionLoading === invite.id}
-                              onClick={() => handleToggleInviteBlock(invite)}
-                              style={{
-                                background: isBlocked
-                                  ? 'rgba(52, 211, 153, 0.12)'
-                                  : 'rgba(248, 113, 113, 0.12)',
-                                color: isBlocked ? '#34d399' : '#f87171',
-                                border: isBlocked
-                                  ? '1px solid rgba(52, 211, 153, 0.35)'
-                                  : '1px solid rgba(248, 113, 113, 0.35)',
-                                borderRadius: '6px',
-                                padding: '5px 10px',
-                                fontSize: '9px',
-                                fontWeight: 700,
-                                cursor: 'pointer',
-                                fontFamily: 'inherit',
-                                letterSpacing: '1px',
-                              }}
-                            >
-                              {actionLoading === invite.id
-                                ? '...'
-                                : isBlocked
-                                ? 'UNBLOCK'
-                                : 'BLOCK'}
-                            </button>
+                          <div style={{ fontSize: '10px', color: '#71717a' }}>
+                            COMM: {invite.commission_rate ?? 0}% · DISC:{' '}
+                            {invite.discount_percent ?? 0}% · DEVICE:{' '}
+                            {invite.locked_device_id
+                              ? `${invite.locked_device_id.slice(0, 8)}...`
+                              : 'NONE'}
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
 
-              {/* বিদ্যমান পার্টনার কার্ড লিস্ট */}
-              {filteredPartners.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '40px', color: '#555', fontSize: '11px', fontFamily: 'monospace', backgroundColor: '#09090b', border: '1px solid #1f1f23', borderRadius: '8px' }}>
-                  NO PARTNERS FOUND MATCHING CRITERIA.
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  {filteredPartners.map((partner) => (
-                    <PartnerCard
-                      key={partner.id}
-                      partner={partner}
-                      baseUrl={baseUrl}
-                      actionLoading={actionLoading}
-                      copiedSlug={copiedSlug}
-                      onSelect={setBottomSheetPartner}
-                      onOpenProducts={setSelectedPartnerForProducts}
-                      onOpenSalesBreakdown={(selected) => setSelectedPartnerForSales(selected)}
-                      onOpenPayouts={() => setActiveSubTab('PAYOUTS')}
-                      onCopyLink={handleCopyLink}
-                    />
-                  ))}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <button
+                            type="button"
+                            onClick={(e) => handleCopyInviteUrl(e, invite)}
+                            style={{
+                              background: 'rgba(255,255,255,0.06)',
+                              color: '#e4e4e7',
+                              border: '1px solid rgba(255,255,255,0.14)',
+                              borderRadius: '6px',
+                              padding: '5px 9px',
+                              fontSize: '9px',
+                              cursor: 'pointer',
+                              fontFamily: 'inherit',
+                              letterSpacing: '1px',
+                            }}
+                          >
+                            {copiedSlug === invite.token ? 'COPIED' : 'COPY'}
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={actionLoading === invite.id}
+                            onClick={() => handleToggleInviteBlock(invite)}
+                            style={{
+                              background: isBlocked
+                                ? 'rgba(52, 211, 153, 0.12)'
+                                : 'rgba(248, 113, 113, 0.12)',
+                              color: isBlocked ? '#34d399' : '#f87171',
+                              border: isBlocked
+                                ? '1px solid rgba(52, 211, 153, 0.35)'
+                                : '1px solid rgba(248, 113, 113, 0.35)',
+                              borderRadius: '6px',
+                              padding: '5px 10px',
+                              fontSize: '9px',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              fontFamily: 'inherit',
+                              letterSpacing: '1px',
+                            }}
+                          >
+                            {actionLoading === invite.id
+                              ? '...'
+                              : isBlocked
+                              ? 'UNBLOCK'
+                              : 'BLOCK'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
+            </div>
+          )}
+        </>
+      )}
+
+      {activeSubTab === 'PARTNERS' && (
+        <>
+          {isFilterOpen && (
+            <PartnerFilterBar sortOrder={sortOrder} setSortOrder={setSortOrder} />
+          )}
+
+          {loading ? null : errorMessage ? (
+            <div style={{ backgroundColor: '#110505', border: '1px solid #441111', color: '#ff6b6b', padding: '12px', borderRadius: '6px', fontSize: '11px', fontFamily: 'monospace' }}>
+              ERROR: {errorMessage}
+            </div>
+          ) : filteredPartners.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '40px', color: '#555', fontSize: '11px', fontFamily: 'monospace', backgroundColor: '#09090b', border: '1px solid #1f1f23', borderRadius: '8px' }}>
+              NO PARTNERS FOUND MATCHING CRITERIA.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {filteredPartners.map((partner) => (
+                <PartnerCard
+                  key={partner.id}
+                  partner={partner}
+                  baseUrl={baseUrl}
+                  actionLoading={actionLoading}
+                  copiedSlug={copiedSlug}
+                  onSelect={setBottomSheetPartner}
+                  onOpenProducts={setSelectedPartnerForProducts}
+                  onOpenSalesBreakdown={(selected) => setSelectedPartnerForSales(selected)}
+                  onOpenPayouts={() => setActiveSubTab('PAYOUTS')}
+                  onCopyLink={handleCopyLink}
+                />
+              ))}
             </div>
           )}
         </>
