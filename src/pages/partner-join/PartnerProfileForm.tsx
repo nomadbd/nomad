@@ -126,11 +126,9 @@ export default function PartnerProfileForm({
 
   return (
     <div className={styles.formShell}>
-      <div className={styles.eyebrow} style={{ color: '#d4d4d8' }}>
-        PRIVATE INVITATION • STEP 01
-      </div>
+      <div className={styles.eyebrow}>PRIVATE INVITATION • STEP 01</div>
       <h1 className={styles.title}>You’re Invited to NOMAD Partner Circle</h1>
-      <p className={styles.description} style={{ color: '#d4d4d8' }}>
+      <p className={styles.description}>
         You have received a private invitation to join NOMAD as an Affiliate
         Partner. Enter your details and choose your storefront slug below to
         continue.
@@ -139,11 +137,7 @@ export default function PartnerProfileForm({
       <form onSubmit={handleSubmit} className={styles.formStack} noValidate>
         <div className={styles.twoCols}>
           <div className={styles.field}>
-            <label
-              htmlFor="partner-profile-name"
-              className={styles.label}
-              style={{ color: '#e4e4e7' }}
-            >
+            <label htmlFor="partner-profile-name" className={styles.label}>
               Full Name
             </label>
             <input
@@ -159,11 +153,7 @@ export default function PartnerProfileForm({
           </div>
 
           <div className={styles.field}>
-            <label
-              htmlFor="partner-profile-email"
-              className={styles.label}
-              style={{ color: '#e4e4e7' }}
-            >
+            <label htmlFor="partner-profile-email" className={styles.label}>
               Email Address
             </label>
             <input
@@ -184,23 +174,8 @@ export default function PartnerProfileForm({
 
         <div className={styles.twoCols}>
           <div className={styles.field}>
-            <label
-              htmlFor="partner-profile-phone"
-              className={styles.label}
-              style={{ color: '#d4d4d8' }}
-            >
-              Phone{' '}
-              <span
-                style={{
-                  color: '#a1a1aa',
-                  fontSize: '10px',
-                  fontWeight: 500,
-                  letterSpacing: '0.08em',
-                  textTransform: 'none',
-                }}
-              >
-                (Optional)
-              </span>
+            <label htmlFor="partner-profile-phone" className={styles.label}>
+              Phone <span className={styles.optionalTag}>(Optional)</span>
             </label>
             <input
               id="partner-profile-phone"
@@ -217,11 +192,7 @@ export default function PartnerProfileForm({
           </div>
 
           <div className={styles.field}>
-            <label
-              htmlFor="partner-profile-slug"
-              className={styles.label}
-              style={{ color: '#e4e4e7' }}
-            >
+            <label htmlFor="partner-profile-slug" className={styles.label}>
               Preferred Store Slug
             </label>
             <input
@@ -239,12 +210,7 @@ export default function PartnerProfileForm({
           </div>
         </div>
 
-        <div
-          className={styles.slugBox}
-          style={{ color: '#e4e4e7', wordBreak: 'break-word' }}
-        >
-          {storePreviewUrl}
-        </div>
+        <div className={styles.slugBox}>{storePreviewUrl}</div>
 
         <div className={styles.guidelinesBlock}>
           <div
@@ -254,16 +220,8 @@ export default function PartnerProfileForm({
           >
             <div className={styles.guidelinesCollapseInner}>
               <div className={styles.guidelinesPanel}>
-                <div
-                  className={styles.guidelinesHeading}
-                  style={{ color: '#e4e4e7' }}
-                >
-                  PARTNER GUIDELINES
-                </div>
-                <ul
-                  className={styles.guidelinesList}
-                  style={{ color: '#d4d4d8' }}
-                >
+                <div className={styles.guidelinesHeading}>PARTNER GUIDELINES</div>
+                <ul className={styles.guidelinesList}>
                   <li>
                     Provide accurate contact details and your own active channels.
                   </li>
@@ -291,10 +249,7 @@ export default function PartnerProfileForm({
                   if (errorMessage) setErrorMessage(null);
                 }}
               />
-              <span
-                className={styles.termsText}
-                style={{ color: '#d4d4d8' }}
-              >
+              <span className={styles.termsText}>
                 I agree to follow the NOMAD Partner Guidelines.
               </span>
             </label>
@@ -302,7 +257,6 @@ export default function PartnerProfileForm({
             <button
               type="button"
               className={styles.guidelinesToggle}
-              style={{ color: '#e4e4e7' }}
               onClick={() => setShowGuidelines((prev) => !prev)}
             >
               {showGuidelines ? 'HIDE' : 'GUIDELINES'}
