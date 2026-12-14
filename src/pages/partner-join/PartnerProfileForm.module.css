@@ -5,19 +5,18 @@
   color: #ffffff;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   box-sizing: border-box;
-  transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: opacity, transform;
+  animation: pageFadeUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.fadeUpHidden {
-  opacity: 0;
-  transform: translateY(18px);
-}
-
-.fadeUpVisible {
-  opacity: 1;
-  transform: translateY(0);
+@keyframes pageFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .eyebrow {
@@ -108,7 +107,56 @@
 .guidelinesBlock {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+}
+
+/* Smooth expand & collapse (open and close both smooth) */
+.guidelinesCollapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    grid-template-rows 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.28s ease,
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.guidelinesCollapseOpen {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.guidelinesCollapseInner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.guidelinesPanel {
+  background-color: #09090b;
+  border: 1px solid #1f1f23;
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+.guidelinesHeading {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  color: #e4e4e7;
+  margin-bottom: 6px;
+}
+
+.guidelinesList {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #a1a1aa;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .termsRow {
@@ -160,33 +208,6 @@
   color: #ffffff;
 }
 
-.guidelinesPanel {
-  background-color: #09090b;
-  border: 1px solid #1f1f23;
-  border-radius: 8px;
-  padding: 12px 14px;
-  animation: panelFadeIn 0.25s ease;
-}
-
-.guidelinesHeading {
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 1.6px;
-  color: #e4e4e7;
-  margin-bottom: 6px;
-}
-
-.guidelinesList {
-  margin: 0;
-  padding-left: 16px;
-  font-size: 11px;
-  line-height: 1.6;
-  color: #a1a1aa;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
 .submitGroup {
   display: flex;
   flex-direction: column;
@@ -229,17 +250,6 @@
   font-size: 11px;
   letter-spacing: 0.8px;
   text-transform: uppercase;
-}
-
-@keyframes panelFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 @media (max-width: 600px) {
