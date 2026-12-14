@@ -75,10 +75,10 @@ export const JoinSheet: React.FC<JoinSheetProps> = ({
           <div>
             <span
               style={{
-                fontSize: '8px',
-                letterSpacing: '2.5px',
+                fontSize: '9px',
+                letterSpacing: '2.2px',
                 color: '#a1a1aa',
-                fontWeight: 600,
+                fontWeight: 700,
                 display: 'block',
               }}
             >
@@ -87,7 +87,7 @@ export const JoinSheet: React.FC<JoinSheetProps> = ({
             <h3
               style={{
                 fontSize: '13px',
-                letterSpacing: '3px',
+                letterSpacing: '2.6px',
                 fontWeight: 300,
                 color: '#ffffff',
                 margin: 0,
@@ -275,6 +275,8 @@ const modalBackdropStyle: React.CSSProperties = {
   alignItems: 'flex-end',
   justifyContent: 'center',
   overflow: 'hidden',
+  fontFamily:
+    "'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif",
 };
 
 const bottomSheetBoxStyle: React.CSSProperties = {
@@ -308,8 +310,8 @@ const tabButtonStyle: React.CSSProperties = {
   textAlign: 'center',
   cursor: 'pointer',
   fontSize: '10px',
-  fontWeight: 600,
-  letterSpacing: '2.5px',
+  fontWeight: 700,
+  letterSpacing: '2.4px',
   background: 'transparent',
   border: 'none',
   borderBottom: '1.5px solid transparent',
@@ -332,19 +334,19 @@ const underlineInputStyle: React.CSSProperties = {
 };
 
 const pillButtonStyle: React.CSSProperties = {
-  padding: '12px 32px',
+  padding: '13px 32px',
   backgroundColor: '#ffffff',
   color: '#000000',
-  border: 'none',
+  border: '1px solid #ffffff',
   borderRadius: '9999px',
-  fontWeight: 600,
+  fontWeight: 700,
   cursor: 'pointer',
   fontSize: '10px',
-  letterSpacing: '2.5px',
+  letterSpacing: '2.4px',
+  textTransform: 'uppercase',
   outline: 'none',
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  transition: 'transform 0.15s ease, opacity 0.15s ease',
   boxShadow: '0 4px 15px rgba(255, 255, 255, 0.1)',
 };
