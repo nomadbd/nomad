@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { supabase } from '@/supabaseClient';
-import { markInviteCompleted } from '@/utils/inviteDeviceGuard';
 import styles from './PartnerProfileForm.module.css';
 
 export interface PartnerProfileSubmitPayload {
@@ -118,11 +117,6 @@ export default function PartnerProfileForm({
       if (rpcError) throw rpcError;
       if (!rpcRes?.success) {
         throw new Error(rpcRes?.message || 'FAILED TO SUBMIT PROFILE');
-      }
-
-      const inviteId = rpcRes?.invite_id ?? inviteData?.id;
-      if (inviteId) {
-        await markInviteCompleted(inviteId);
       }
 
       const finalSlug = normalizeSlug(rpcRes.preferred_slug || cleanSlug);
