@@ -15,6 +15,13 @@ interface PartnerListProps {
   onOpenChat?: (partnerId: string, partnerEmail: string) => void;
 }
 
+interface CreatorProfileInfo {
+  id: string;
+  name: string | null;
+  role: string | null;
+  designation?: string | null;
+}
+
 interface InviteLinkRecord {
   id: string;
   token: string;
@@ -31,6 +38,26 @@ interface InviteLinkRecord {
   blocked_attempts: number;
   last_blocked_at: string | null;
   created_at: string;
+  created_by?: string | null;
+  creator?: CreatorProfileInfo | null;
+}
+
+function formatCreatedDate(iso?: string | null): string {
+  if (!iso) return 'UNKNOWN DATE';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'UNKNOWN DATE';
+  return d.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function formatCreatorLabel(creator?: CreatorProfileInfo | null): string {
+  if (!creator) return 'UNKNOWN';
+  const name = (creator.name || 'UNNAMED').trim();
+  const title = (creator.designation || creator.role || '').trim();
+  return title ? `${name} (${title.toUpperCase()})` : name;
 }
 
 function getInviteUsageLabel(invite: InviteLinkRecord): {
@@ -153,7 +180,8 @@ export function PartnerList({
         claimed_at,
         blocked_attempts,
         last_blocked_at,
-        created_at
+        created_at,
+        created_by
       `
       )
       .not('token', 'is', null)
@@ -164,7 +192,35 @@ export function PartnerList({
       return;
     }
 
-    setInviteLinks((data || []) as InviteLinkRecord[]);
+    const rows = (data || []) as InviteLinkRecord[];
+    const creatorIds = Array.from(
+      new Set(rows.map((r) => r.created_by).filter((id): id is string => Boolean(id)))
+    );
+
+    let creatorMap: Record<string, CreatorProfileInfo> = {};
+    if (creatorIds.length > 0) {
+      const { data: profilesData, error: profilesErr } = await supabase
+        .from('profiles')
+        .select('id, name, role')
+        .in('id', creatorIds);
+
+      if (!profilesErr && profilesData) {
+        creatorMap = (profilesData as CreatorProfileInfo[]).reduce(
+          (acc, prof) => {
+            acc[prof.id] = prof;
+            return acc;
+          },
+          {} as Record<string, CreatorProfileInfo>
+        );
+      }
+    }
+
+    const enriched = rows.map((row) => ({
+      ...row,
+      creator: row.created_by ? creatorMap[row.created_by] || null : null,
+    }));
+
+    setInviteLinks(enriched);
   };
 
   const fetchPartnersAndStats = async () => {
@@ -404,7 +460,9 @@ export function PartnerList({
         return (
           invite.token?.toLowerCase().includes(query) ||
           invite.assigned_slug?.toLowerCase().includes(query) ||
-          invite.status?.toLowerCase().includes(query)
+          invite.status?.toLowerCase().includes(query) ||
+          invite.creator?.name?.toLowerCase().includes(query) ||
+          invite.creator?.role?.toLowerCase().includes(query)
         );
       }
       return true;
@@ -475,7 +533,7 @@ export function PartnerList({
                 <span style={{ whiteSpace: 'nowrap' }}>
                   INVITES ({filteredInviteLinks.length})
                 </span>
-                <span style={{ color: '#a1a1aa', whiteSpace: 'nowrap' }}>
+                <span style={{ color: '#d4d4d8', whiteSpace: 'nowrap' }}>
                   LOCKED & 1X
                 </span>
               </div>
@@ -508,7 +566,7 @@ export function PartnerList({
                         style={{
                           display: 'flex',
                           flexDirection: 'column',
-                          gap: '8px',
+                          gap: '7px',
                           padding: '10px 12px',
                           borderRadius: '8px',
                           backgroundColor: '#050507',
@@ -567,12 +625,20 @@ export function PartnerList({
                             : 'NONE'}
                         </div>
 
+                        <div style={{ fontSize: '10px', color: '#d4d4d8' }}>
+                          CREATED: {formatCreatedDate(invite.created_at)} · BY:{' '}
+                          <span style={{ color: '#f4f4f5', fontWeight: 700 }}>
+                            {formatCreatorLabel(invite.creator)}
+                          </span>
+                        </div>
+
                         <div
                           style={{
                             display: 'flex',
                             alignItems: 'center',
                             gap: '8px',
                             flexWrap: 'wrap',
+                            paddingTop: '2px',
                           }}
                         >
                           <button
