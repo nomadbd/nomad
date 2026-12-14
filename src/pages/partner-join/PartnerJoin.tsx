@@ -1,308 +1,684 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { supabase } from '@/supabaseClient';
-import styles from './PartnerProfileForm.module.css';
+import { PartnerJoinProps } from './types';
+import { HeroHeader } from './HeroHeader';
+import { BenefitCards } from './BenefitCards';
+import { ExpiredNotice } from './ExpiredNotice';
+import { JoinSheet } from './JoinSheet';
+import { ConciergeModal } from './ConciergeModal';
+import { JoinFooter } from './JoinFooter';
+import PartnerProfileForm from './PartnerProfileForm';
 
-export interface PartnerProfileFormProps {
-  inviteData: {
-    id?: string;
-    token: string;
-    assigned_slug: string;
-    display_name?: string | null;
-    email?: string | null;
-    phone?: string | null;
-    commission_rate?: number | null;
-    discount_percent?: number | null;
-    source_type?: string | null;
-    source_note?: string | null;
-  };
-  onSubmitted?: (preferredSlug: string) => void;
-}
-
-function normalizeSlug(raw: string): string {
-  return raw
+const toTitleCase = (str: string) => {
+  if (!str) return '';
+  return str
     .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9-]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
+    .split(' ')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+};
 
-export default function PartnerProfileForm({
-  inviteData,
-  onSubmitted,
-}: PartnerProfileFormProps) {
-  const adminName = (inviteData?.display_name || '').trim();
-  const adminEmail = (inviteData?.email || '').trim();
-  const adminPhone = (inviteData?.phone || '').trim();
-  const initialSlug = normalizeSlug(inviteData?.assigned_slug || '');
+export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
+  const [inviteData, setInviteData] = useState<any>(initialInviteData);
+  const [isExpired, setIsExpired] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
 
-  const sourceLabel =
-    (inviteData?.source_type || '').trim() ||
-    'Direct NOMAD Admin Invitation';
-  const sourcePurposeNote =
-    (inviteData?.source_note || '').trim() ||
-    'Your details were entered solely to deliver this private invitation and suggest a storefront slug. Joining is optional—if you do not wish to participate, you may safely leave this page without submitting.';
-
+  const [mode, setMode] = useState<'signup' | 'login'>('signup');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [preferredSlug, setPreferredSlug] = useState('');
-  const [slugTouched, setSlugTouched] = useState(false);
-  const [guidelinesAccepted, setGuidelinesAccepted] = useState(false);
-
+  const [password, setPassword] = useState('');
+  const [reissueMsg, setReissueMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [submittedSlug, setSubmittedSlug] = useState<string | null>(null);
+  const [reissueSubmitted, setReissueSubmitted] = useState(false);
 
-  const fallbackSlugSource =
-    preferredSlug || initialSlug || fullName || adminName;
-  const effectiveSlug = normalizeSlug(fallbackSlugSource);
+  const [isCheckingEmail, setIsCheckingEmail] = useState(false);
+  const [accountFound, setAccountFound] = useState<boolean | null>(null);
 
-  const origin =
-    typeof window !== 'undefined'
-      ? window.location.origin
-      : 'https://nomadbd.vercel.app';
-  const storePreviewUrl = `${origin}/${effectiveSlug || 'your-store'}`;
+  const [isPageMounted, setIsPageMounted] = useState(false);
 
-  const handleNameChange = (value: string) => {
-    setFullName(value);
-    if (errorMessage) setErrorMessage(null);
-    if (!slugTouched && !initialSlug) {
-      setPreferredSlug(normalizeSlug(value));
+  const [isJoinSheetOpen, setIsJoinSheetOpen] = useState(false);
+  const [isJoinSheetAnimating, setIsJoinSheetAnimating] = useState(false);
+
+  const [isConciergeOpen, setIsConciergeOpen] = useState(false);
+  const [isModalAnimating, setIsModalAnimating] = useState(false);
+  const [supportMsg, setSupportMsg] = useState('');
+  const [customSupportEmail, setCustomSupportEmail] = useState('');
+  const [isSendingSupport, setIsSendingSupport] = useState(false);
+  const [messages, setMessages] = useState<any[]>([]);
+  const [isLoadingMessages, setIsLoadingMessages] = useState(false);
+
+  const [hasUnread, setHasUnread] = useState(false);
+  const isConciergeOpenRef = useRef(isConciergeOpen);
+
+  const [viewportStyle, setViewportStyle] = useState<React.CSSProperties>({});
+
+  const chatContainerRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const rawDisplayName = inviteData?.display_name || 'GUEST';
+  const headerDisplayName = rawDisplayName.toUpperCase();
+  const defaultTitleName = toTitleCase(rawDisplayName);
+
+  const defaultEmail = (
+    inviteData?.email ||
+    (inviteData?.recipient_identifier && inviteData?.recipient_identifier.includes('@')
+      ? inviteData.recipient_identifier
+      : '')
+  ).toLowerCase();
+
+  const commissionRate = inviteData?.commission_rate ?? 15;
+  const discountPercent = inviteData?.discount_percent ?? 10;
+
+  const isProfileStepRequired =
+    Boolean(inviteData) &&
+    !inviteData?.is_registered &&
+    inviteData?.status === 'profile_pending';
+
+  useEffect(() => {
+    setInviteData(initialInviteData);
+  }, [initialInviteData]);
+
+  useEffect(() => {
+    isConciergeOpenRef.current = isConciergeOpen;
+    if (isConciergeOpen) {
+      setHasUnread(false);
+    }
+  }, [isConciergeOpen]);
+
+  useEffect(() => {
+    setIsPageMounted(true);
+  }, []);
+
+  const scrollToBottom = (smooth = false) => {
+    requestAnimationFrame(() => {
+      if (chatContainerRef.current) {
+        chatContainerRef.current.scrollTo({
+          top: chatContainerRef.current.scrollHeight,
+          behavior: smooth ? 'smooth' : 'auto',
+        });
+      }
+    });
+  };
+
+  useEffect(() => {
+    const isModalActive = isConciergeOpen || isJoinSheetOpen;
+    if (!isModalActive) return;
+
+    const scrollY = window.scrollY;
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${scrollY}px`;
+    document.body.style.width = '100%';
+    document.body.style.overflow = 'hidden';
+
+    const updateViewport = () => {
+      if (window.visualViewport) {
+        setViewportStyle({
+          height: `${window.visualViewport.height}px`,
+          top: `${window.visualViewport.offsetTop}px`,
+        });
+        if (isConciergeOpen) {
+          scrollToBottom(false);
+        }
+      }
+    };
+
+    updateViewport();
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', updateViewport);
+      window.visualViewport.addEventListener('scroll', updateViewport);
+    }
+
+    return () => {
+      document.body.style.position = '';
+      document.body.style.top = '';
+      document.body.style.width = '';
+      document.body.style.overflow = '';
+      window.scrollTo(0, scrollY);
+
+      if (window.visualViewport) {
+        window.visualViewport.removeEventListener('resize', updateViewport);
+        window.visualViewport.removeEventListener('scroll', updateViewport);
+      }
+    };
+  }, [isConciergeOpen, isJoinSheetOpen]);
+
+  const handleOpenJoinSheet = () => {
+    setIsJoinSheetOpen(true);
+    setTimeout(() => {
+      setIsJoinSheetAnimating(true);
+    }, 20);
+  };
+
+  const handleCloseJoinSheet = () => {
+    setIsJoinSheetAnimating(false);
+    setTimeout(() => {
+      setIsJoinSheetOpen(false);
+    }, 350);
+  };
+
+  const handleOpenConcierge = () => {
+    setHasUnread(false);
+    setIsConciergeOpen(true);
+    setTimeout(() => {
+      setIsModalAnimating(true);
+      scrollToBottom(false);
+    }, 20);
+  };
+
+  const handleCloseConcierge = () => {
+    setIsModalAnimating(false);
+    setTimeout(() => {
+      setIsConciergeOpen(false);
+    }, 350);
+  };
+
+  const checkEmailExistence = async (emailToCheck: string) => {
+    const cleanEmail = emailToCheck.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setAccountFound(null);
+      return;
+    }
+
+    setIsCheckingEmail(true);
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('email', cleanEmail)
+        .maybeSingle();
+
+      if (!error && data) {
+        setAccountFound(true);
+        setMode('login');
+      } else {
+        setAccountFound(false);
+        setMode('signup');
+      }
+    } catch (e) {
+      setAccountFound(null);
+    } finally {
+      setIsCheckingEmail(false);
     }
   };
 
-  const handleSlugChange = (value: string) => {
-    setSlugTouched(true);
-    if (errorMessage) setErrorMessage(null);
-    setPreferredSlug(normalizeSlug(value));
+  useEffect(() => {
+    if (!inviteData) return;
+
+    const isTimeExpired =
+      inviteData.expires_at && new Date(inviteData.expires_at) < new Date();
+
+    if (defaultEmail) {
+      checkEmailExistence(defaultEmail);
+    }
+
+    if (isTimeExpired || inviteData.is_registered) {
+      setIsExpired(true);
+      if (inviteData.reissue_requested) setReissueSubmitted(true);
+    } else {
+      setIsExpired(false);
+    }
+  }, [inviteData, defaultEmail]);
+
+  useEffect(() => {
+    const activeEmail = email.trim() || defaultEmail;
+    if (!activeEmail || !activeEmail.includes('@') || activeEmail.length < 5) {
+      setAccountFound(null);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      checkEmailExistence(activeEmail);
+    }, 800);
+
+    return () => clearTimeout(timer);
+  }, [email, defaultEmail]);
+
+  const fetchMessages = async () => {
+    const activeEmail = (email.trim() || defaultEmail || customSupportEmail.trim()).toLowerCase();
+    const token = inviteData?.token;
+
+    if (!token && !activeEmail) return;
+
+    setIsLoadingMessages(true);
+    try {
+      let query = supabase.from('communications').select('*');
+
+      if (token) {
+        query = query.eq('channel_id', token);
+      } else if (activeEmail) {
+        query = query.or(
+          `channel_id.eq.${activeEmail},sender_email.eq.${activeEmail},recipient_email.eq.${activeEmail}`
+        );
+      }
+
+      const { data, error } = await query.order('created_at', { ascending: true });
+
+      if (!error && data) {
+        setMessages(data);
+
+        const lastMsg = data[data.length - 1];
+        if (
+          lastMsg &&
+          (lastMsg.sender_role === 'admin' || lastMsg.sender_role === 'support') &&
+          !isConciergeOpenRef.current
+        ) {
+          setHasUnread(true);
+        }
+      }
+    } catch (err) {
+      console.error('Error fetching chat history:', err);
+    } finally {
+      setIsLoadingMessages(false);
+    }
   };
+
+  useEffect(() => {
+    fetchMessages();
+  }, [email, defaultEmail, customSupportEmail, inviteData]);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        fetchMessages();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', fetchMessages);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', fetchMessages);
+    };
+  }, [email, defaultEmail, customSupportEmail, inviteData]);
+
+  useEffect(() => {
+    const activeEmail = (email.trim() || defaultEmail || customSupportEmail.trim()).toLowerCase();
+    const token = inviteData?.token || '';
+
+    if (!token && !activeEmail) return;
+
+    const channelKey = token || activeEmail;
+
+    const channel = supabase
+      .channel(`concierge_realtime:${channelKey}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'communications',
+        },
+        (payload) => {
+          const newMsg = payload.new;
+          const msgSender = (newMsg.sender_email || '').toLowerCase();
+          const msgRecipient = (newMsg.recipient_email || '').toLowerCase();
+          const msgChannel = newMsg.channel_id || '';
+
+          const isTargetMsg = token
+            ? msgChannel === token
+            : activeEmail &&
+              (msgChannel === activeEmail ||
+                msgSender === activeEmail ||
+                msgRecipient === activeEmail);
+
+          if (isTargetMsg) {
+            setMessages((prev) => {
+              const exists = prev.some((m) => m.id === newMsg.id);
+              if (exists) return prev;
+              return [...prev, newMsg];
+            });
+
+            const isAdmin =
+              newMsg.sender_role === 'admin' || newMsg.sender_role === 'support';
+
+            if (isAdmin && !isConciergeOpenRef.current) {
+              setHasUnread(true);
+            }
+
+            if (isConciergeOpenRef.current) {
+              scrollToBottom(false);
+            }
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [email, defaultEmail, customSupportEmail, inviteData]);
+
+  useEffect(() => {
+    if (isConciergeOpen && messages.length > 0) {
+      scrollToBottom(false);
+    }
+  }, [messages, isConciergeOpen]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting) return;
-    setErrorMessage(null);
-
-    const cleanName = (fullName || adminName).trim();
-    const cleanEmail = (email || adminEmail).trim().toLowerCase();
-    const cleanPhone = (phone || adminPhone).trim();
-    const cleanSlug = normalizeSlug(preferredSlug || initialSlug || cleanName);
-
-    if (!cleanName) {
-      setErrorMessage('FULL NAME IS REQUIRED TO JOIN');
-      return;
-    }
-    if (!cleanEmail || !cleanEmail.includes('@')) {
-      setErrorMessage('VALID EMAIL ADDRESS IS REQUIRED TO JOIN');
-      return;
-    }
-    if (cleanSlug.length < 2) {
-      setErrorMessage('PREFERRED STORE SLUG MUST BE AT LEAST 2 CHARACTERS');
-      return;
-    }
-    if (!guidelinesAccepted) {
-      setErrorMessage(
-        'PLEASE ACCEPT THE INVITATION & PARTNER GUIDELINES TO CONTINUE'
-      );
-      return;
-    }
+    if (!inviteData || submitting) return;
 
     setSubmitting(true);
+    setErrorMessage('');
+    setSuccessMessage('');
 
     try {
-      const { data: rpcRes, error: rpcError } = await supabase.rpc(
-        'submit_invited_partner_profile',
-        {
-          p_invite_token: inviteData.token || inviteData.assigned_slug,
-          p_full_name: cleanName,
-          p_email: cleanEmail,
-          p_phone: cleanPhone || null,
-          p_preferred_slug: cleanSlug,
-          p_platform_name: null,
-          p_platform_url: null,
-          p_channel_type: null,
-          p_audience_size: null,
-          p_location: null,
-          p_notes: null,
-        }
-      );
+      const userEmail = (email.trim() || defaultEmail).toLowerCase();
+      const userName = fullName.trim()
+        ? toTitleCase(fullName.trim())
+        : defaultTitleName;
 
-      if (rpcError) throw rpcError;
-      if (!rpcRes?.success) {
-        throw new Error(rpcRes?.message || 'FAILED TO SUBMIT PARTNER PROFILE');
+      if (!userEmail) {
+        throw new Error('PLEASE ENTER A VALID EMAIL ADDRESS');
       }
 
-      const finalSlug = rpcRes.preferred_slug || cleanSlug;
-      setSubmittedSlug(finalSlug);
-      if (onSubmitted) {
-        onSubmitted(finalSlug);
+      if (mode === 'signup') {
+        const { data: authData, error: authError } = await supabase.auth.signUp({
+          email: userEmail,
+          password,
+          options: {
+            data: {
+              full_name: userName,
+              invite_token: inviteData.token,
+            },
+          },
+        });
+
+        if (authError) {
+          throw new Error(authError.message || 'SIGN UP FAILED');
+        }
+
+        if (authData.user && authData.session === null) {
+          setSuccessMessage(
+            'CONFIRMATION LINK SENT TO YOUR EMAIL. PLEASE VERIFY TO ACTIVATE.'
+          );
+          return;
+        }
+
+        if (authData.user && authData.session) {
+          const { data: rpcRes, error: rpcErr } = await supabase.rpc(
+            'complete_partner_registration',
+            {
+              invite_token: inviteData.token,
+              new_user_id: authData.user.id,
+              user_email: userEmail,
+              user_name: userName,
+            }
+          );
+
+          if (rpcErr || !rpcRes?.success) {
+            throw new Error(
+              rpcRes?.message || rpcErr?.message || 'REGISTRATION FAILED'
+            );
+          }
+
+          window.location.reload();
+        }
+      } else {
+        const { data: authData, error: authError } =
+          await supabase.auth.signInWithPassword({
+            email: userEmail,
+            password,
+          });
+
+        if (authError || !authData.user) {
+          throw new Error('INVALID EMAIL OR PASSWORD');
+        }
+
+        const { data: rpcRes, error: rpcErr } = await supabase.rpc(
+          'complete_partner_registration',
+          {
+            invite_token: inviteData.token,
+            new_user_id: authData.user.id,
+            user_email: authData.user.email || userEmail,
+            user_name: userName,
+          }
+        );
+
+        if (rpcErr || !rpcRes?.success) {
+          throw new Error(
+            rpcRes?.message || rpcErr?.message || 'REGISTRATION FAILED'
+          );
+        }
+
+        window.location.reload();
       }
     } catch (err: any) {
-      setErrorMessage(
-        err?.message ? err.message.toUpperCase() : 'FAILED TO SUBMIT PROFILE'
-      );
+      setErrorMessage(err.message || 'SOMETHING WENT WRONG');
     } finally {
       setSubmitting(false);
     }
   };
 
-  return (
-    <div className={styles.formShell}>
-      <div className={styles.eyebrow}>PRIVATE INVITATION • STEP 01</div>
-      <h1 className={styles.title}>You’re Invited to NOMAD Partner Circle</h1>
-      <p className={styles.description}>
-        You have received a private invitation from NOMAD. If you would like to join the circle, submit your details below—joining is completely optional and you may close this page anytime if you prefer not to participate.
-      </p>
+  const handleReissueRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inviteData?.token || !reissueMsg.trim() || submitting) return;
 
+    setSubmitting(true);
+    try {
+      const { data, error } = await supabase.rpc('request_partner_invite_reissue', {
+        invite_token: inviteData.token,
+        user_message: reissueMsg,
+      });
+
+      if (error || !data?.success) {
+        setErrorMessage(data?.message || 'FAILED TO SUBMIT REQUEST');
+      } else {
+        setReissueSubmitted(true);
+      }
+    } catch (err) {
+      setErrorMessage('AN UNEXPECTED ERROR OCCURRED');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSendSupportMessage = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!supportMsg.trim() || isSendingSupport) return;
+
+    setIsSendingSupport(true);
+    const activeEmail = (email.trim() || defaultEmail || customSupportEmail.trim()).toLowerCase();
+    const currentText = supportMsg.trim();
+    const targetChannelId = inviteData?.token || activeEmail || 'general_inquiry';
+
+    try {
+      const newMessagePayload = {
+        channel_type: 'partner',
+        channel_id: targetChannelId,
+        sender_email: activeEmail || null,
+        sender_role: 'partner',
+        message: currentText,
+      };
+
+      const { data, error } = await supabase
+        .from('communications')
+        .insert([newMessagePayload])
+        .select();
+
+      if (!error) {
+        setSupportMsg('');
+        if (textareaRef.current) {
+          textareaRef.current.style.height = 'auto';
+        }
+
+        const userMsg =
+          data && data.length > 0
+            ? data[0]
+            : {
+                id: 'user-' + Date.now(),
+                sender_role: 'partner',
+                message: currentText,
+              };
+
+        setMessages((prev) => {
+          const exists = prev.some((m) => m.id === userMsg.id);
+          return exists ? prev : [...prev, userMsg];
+        });
+        scrollToBottom(false);
+      }
+    } catch (err) {
+      console.error('Support message submission failed', err);
+    } finally {
+      setIsSendingSupport(false);
+    }
+  };
+
+  if (isExpired) {
+    return (
+      <ExpiredNotice
+        isPageMounted={isPageMounted}
+        reissueSubmitted={reissueSubmitted}
+        reissueMsg={reissueMsg}
+        setReissueMsg={setReissueMsg}
+        handleReissueRequest={handleReissueRequest}
+        submitting={submitting}
+      />
+    );
+  }
+
+  return (
+    <div style={containerStyle}>
       <div
         style={{
-          backgroundColor: '#0c0c0f',
-          border: '1px solid #222228',
-          borderRadius: '8px',
-          padding: '12px 14px',
-          marginBottom: '16px',
-          fontSize: '11px',
-          lineHeight: '1.55',
-          color: '#a1a1aa',
+          ...mainWrapperStyle,
+          transform: isPageMounted ? 'translateY(0)' : 'translateY(35px)',
+          opacity: isPageMounted ? 1 : 0,
+          transition:
+            'transform 0.7s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.7s ease',
         }}
       >
-        <div
-          style={{
-            fontFamily: 'monospace',
-            fontSize: '10px',
-            letterSpacing: '0.8px',
-            textTransform: 'uppercase',
-            color: '#e4e4e7',
-            marginBottom: '4px',
-          }}
-        >
-          INVITATION SOURCE & PRIVACY NOTICE · {sourceLabel}
-        </div>
-        <div>{sourcePurposeNote}</div>
+        {isProfileStepRequired ? (
+          <PartnerProfileForm
+            inviteData={inviteData}
+            onSubmitted={(submittedSlug) => {
+              setInviteData((prev: any) => ({
+                ...prev,
+                status: 'profile_submitted',
+                assigned_slug: submittedSlug || prev?.assigned_slug,
+              }));
+            }}
+          />
+        ) : (
+          <>
+            <HeroHeader displayName={headerDisplayName} />
+
+            <BenefitCards
+              commissionRate={commissionRate}
+              discountPercent={discountPercent}
+            />
+
+            <div
+              style={{
+                width: '100%',
+                display: 'flex',
+                justifyContent: 'center',
+                marginTop: '10px',
+              }}
+            >
+              <button
+                type="button"
+                onClick={handleOpenJoinSheet}
+                style={pillButtonStyle}
+              >
+                JOIN CIRCLE
+              </button>
+            </div>
+          </>
+        )}
+
+        <JoinFooter
+          handleOpenConcierge={handleOpenConcierge}
+          hasUnread={hasUnread}
+        />
       </div>
 
-      {submittedSlug ? (
-        <div className={styles.successBox}>
-          <h2 className={styles.successHeading}>INVITATION RESPONSE RECEIVED</h2>
-          <p className={styles.successBody}>
-            Thank you for choosing to join. Your details and preferred slug{' '}
-            <strong style={{ color: '#ffffff' }}>/{submittedSlug}</strong> have
-            been recorded for the next step of your private invitation.
-          </p>
-        </div>
-      ) : (
-        <form onSubmit={handleSubmit} className={styles.formStack} noValidate>
-          <div className={styles.twoCols}>
-            <div className={styles.field}>
-              <label htmlFor="partner-profile-name" className={styles.label}>
-                Full Name *
-              </label>
-              <input
-                id="partner-profile-name"
-                type="text"
-                className={styles.input}
-                placeholder={adminName || 'Your full name'}
-                value={fullName}
-                onChange={(e) => handleNameChange(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className={styles.field}>
-              <label htmlFor="partner-profile-email" className={styles.label}>
-                Email Address *
-              </label>
-              <input
-                id="partner-profile-email"
-                type="email"
-                className={styles.input}
-                placeholder={adminEmail || 'name@example.com'}
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (errorMessage) setErrorMessage(null);
-                }}
-                required
-              />
-            </div>
-          </div>
-
-          <div className={styles.twoCols}>
-            <div className={styles.field}>
-              <label htmlFor="partner-profile-phone" className={styles.label}>
-                Phone / WhatsApp
-              </label>
-              <input
-                id="partner-profile-phone"
-                type="tel"
-                className={styles.input}
-                placeholder={adminPhone || '+8801XXXXXXXXX'}
-                value={phone}
-                onChange={(e) => {
-                  setPhone(e.target.value);
-                  if (errorMessage) setErrorMessage(null);
-                }}
-              />
-            </div>
-
-            <div className={styles.field}>
-              <label htmlFor="partner-profile-slug" className={styles.label}>
-                Preferred Store Slug *
-              </label>
-              <input
-                id="partner-profile-slug"
-                type="text"
-                className={styles.input}
-                placeholder={initialSlug || 'e.g. your-brand'}
-                value={preferredSlug}
-                onChange={(e) => handleSlugChange(e.target.value)}
-                required
-              />
-            </div>
-          </div>
-
-          <div className={styles.slugBox}>{storePreviewUrl}</div>
-
-          <label className={styles.termsLabel}>
-            <input
-              type="checkbox"
-              className={styles.checkbox}
-              checked={guidelinesAccepted}
-              onChange={(e) => {
-                setGuidelinesAccepted(e.target.checked);
-                if (errorMessage) setErrorMessage(null);
-              }}
-            />
-            <span className={styles.termsText}>
-              I want to join NOMAD Partner Circle voluntarily, consent to using
-              the details I provide for this invitation, and agree to the
-              partner guidelines.
-            </span>
-          </label>
-
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '10px',
-              marginTop: '4px',
-            }}
-          >
-            <button
-              type="submit"
-              disabled={submitting}
-              className={styles.submitBtn}
-            >
-              {submitting ? 'SUBMITTING...' : 'JOIN & SUBMIT DETAILS'}
-            </button>
-
-            {errorMessage && (
-              <div className={styles.errorBox} role="alert">
-                {errorMessage}
-              </div>
-            )}
-          </div>
-        </form>
+      {!isProfileStepRequired && (
+        <JoinSheet
+          isJoinSheetOpen={isJoinSheetOpen}
+          isJoinSheetAnimating={isJoinSheetAnimating}
+          viewportStyle={viewportStyle}
+          handleCloseJoinSheet={handleCloseJoinSheet}
+          mode={mode}
+          setMode={setMode}
+          isCheckingEmail={isCheckingEmail}
+          accountFound={accountFound}
+          errorMessage={errorMessage}
+          successMessage={successMessage}
+          handleSubmit={handleSubmit}
+          fullName={fullName}
+          setFullName={setFullName}
+          defaultTitleName={defaultTitleName}
+          email={email}
+          setEmail={setEmail}
+          defaultEmail={defaultEmail}
+          password={password}
+          setPassword={setPassword}
+          submitting={submitting}
+        />
       )}
+
+      <ConciergeModal
+        isConciergeOpen={isConciergeOpen}
+        isModalAnimating={isModalAnimating}
+        viewportStyle={viewportStyle}
+        handleCloseConcierge={handleCloseConcierge}
+        email={email}
+        defaultEmail={defaultEmail}
+        customSupportEmail={customSupportEmail}
+        setCustomSupportEmail={setCustomSupportEmail}
+        chatContainerRef={chatContainerRef}
+        textareaRef={textareaRef}
+        isLoadingMessages={isLoadingMessages}
+        messages={messages}
+        supportMsg={supportMsg}
+        setSupportMsg={setSupportMsg}
+        handleSendSupportMessage={handleSendSupportMessage}
+        isSendingSupport={isSendingSupport}
+        scrollToBottom={scrollToBottom}
+      />
     </div>
   );
 }
+
+const containerStyle: React.CSSProperties = {
+  minHeight: '100vh',
+  backgroundColor: '#000000',
+  color: '#ffffff',
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: '40px 20px',
+  fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif',
+  boxSizing: 'border-box',
+};
+
+const mainWrapperStyle: React.CSSProperties = {
+  width: '100%',
+  maxWidth: '390px',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '24px',
+};
+
+const pillButtonStyle: React.CSSProperties = {
+  padding: '12px 32px',
+  backgroundColor: '#ffffff',
+  color: '#000000',
+  border: 'none',
+  borderRadius: '9999px',
+  fontWeight: 600,
+  cursor: 'pointer',
+  fontSize: '10px',
+  letterSpacing: '2.5px',
+  outline: 'none',
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  transition: 'transform 0.15s ease, opacity 0.15s ease',
+  boxShadow: '0 4px 15px rgba(255, 255, 255, 0.1)',
+};
