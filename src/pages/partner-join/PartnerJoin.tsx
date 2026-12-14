@@ -102,6 +102,18 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
   }, [initialInviteData]);
 
   useEffect(() => {
+    if (!inviteData) return;
+
+    if (defaultTitleName && !fullName) {
+      setFullName(defaultTitleName);
+    }
+
+    if (defaultEmail && !email) {
+      setEmail(defaultEmail);
+    }
+  }, [inviteData, defaultTitleName, defaultEmail]);
+
+  useEffect(() => {
     let active = true;
 
     const runInitialDeviceGuard = async () => {
@@ -176,7 +188,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
       phone: submittedPhone ?? prev?.phone,
     }));
     setFullName(toTitleCase(submittedName));
-    setEmail(submittedEmail);
+    setEmail(submittedEmail.toLowerCase());
     requestAnimationFrame(() => {
       setIsPageMounted(true);
     });
@@ -222,6 +234,14 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
   }, [isJoinSheetOpen]);
 
   const handleOpenJoinSheet = () => {
+    if (defaultTitleName && !fullName) {
+      setFullName(defaultTitleName);
+    }
+    if (defaultEmail && !email) {
+      setEmail(defaultEmail);
+    }
+    setErrorMessage('');
+    setSuccessMessage('');
     setIsJoinSheetOpen(true);
     setTimeout(() => {
       setIsJoinSheetAnimating(true);
@@ -270,8 +290,9 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
     const isTimeExpired =
       inviteData.expires_at && new Date(inviteData.expires_at) < new Date();
 
-    if (defaultEmail) {
-      checkEmailExistence(defaultEmail);
+    const targetEmail = (email.trim() || defaultEmail).toLowerCase();
+    if (targetEmail) {
+      checkEmailExistence(targetEmail);
     }
 
     if (isTimeExpired || inviteData.is_registered) {
@@ -283,7 +304,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
   }, [inviteData, defaultEmail]);
 
   useEffect(() => {
-    const activeEmail = email.trim() || defaultEmail;
+    const activeEmail = (email.trim() || defaultEmail).toLowerCase();
     if (!activeEmail || !activeEmail.includes('@') || activeEmail.length < 5) {
       setAccountFound(null);
       return;
@@ -291,10 +312,38 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
 
     const timer = setTimeout(() => {
       checkEmailExistence(activeEmail);
-    }, 800);
+    }, 500);
 
     return () => clearTimeout(timer);
   }, [email, defaultEmail]);
+
+  const finalizePartnerRegistration = async (
+    userId: string,
+    userEmail: string,
+    userName: string
+  ) => {
+    const { data: rpcRes, error: rpcErr } = await supabase.rpc(
+      'complete_partner_registration',
+      {
+        invite_token: inviteData.token,
+        new_user_id: userId,
+        user_email: userEmail,
+        user_name: userName,
+      }
+    );
+
+    if (rpcErr || !rpcRes?.success) {
+      throw new Error(
+        rpcRes?.message || rpcErr?.message || 'REGISTRATION FAILED'
+      );
+    }
+
+    if (inviteData?.id) {
+      await markInviteCompleted(inviteData.id);
+    }
+
+    window.location.reload();
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -347,27 +396,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
         }
 
         if (authData.user && authData.session) {
-          const { data: rpcRes, error: rpcErr } = await supabase.rpc(
-            'complete_partner_registration',
-            {
-              invite_token: inviteData.token,
-              new_user_id: authData.user.id,
-              user_email: userEmail,
-              user_name: userName,
-            }
-          );
-
-          if (rpcErr || !rpcRes?.success) {
-            throw new Error(
-              rpcRes?.message || rpcErr?.message || 'REGISTRATION FAILED'
-            );
-          }
-
-          if (inviteData?.id) {
-            await markInviteCompleted(inviteData.id);
-          }
-
-          window.location.reload();
+          await finalizePartnerRegistration(authData.user.id, userEmail, userName);
         }
       } else {
         const { data: authData, error: authError } =
@@ -380,27 +409,11 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
           throw new Error('INVALID EMAIL OR PASSWORD');
         }
 
-        const { data: rpcRes, error: rpcErr } = await supabase.rpc(
-          'complete_partner_registration',
-          {
-            invite_token: inviteData.token,
-            new_user_id: authData.user.id,
-            user_email: authData.user.email || userEmail,
-            user_name: userName,
-          }
+        await finalizePartnerRegistration(
+          authData.user.id,
+          authData.user.email || userEmail,
+          userName
         );
-
-        if (rpcErr || !rpcRes?.success) {
-          throw new Error(
-            rpcRes?.message || rpcErr?.message || 'REGISTRATION FAILED'
-          );
-        }
-
-        if (inviteData?.id) {
-          await markInviteCompleted(inviteData.id);
-        }
-
-        window.location.reload();
       }
     } catch (err: any) {
       setErrorMessage(err.message || 'SOMETHING WENT WRONG');
