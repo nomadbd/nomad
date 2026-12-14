@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { supabase } from '@/supabaseClient';
 import styles from './PartnerProfileForm.module.css';
 import onboardingStyles from './PartnerOnboarding.module.css';
@@ -41,6 +41,10 @@ export default function PartnerProfileForm({
   const [guidelinesAccepted, setGuidelinesAccepted] = useState(false);
   const [showGuidelines, setShowGuidelines] = useState(false);
 
+  const [checkingSlug, setCheckingSlug] = useState(false);
+  const [slugTaken, setSlugTaken] = useState(false);
+  const [slugStatusMessage, setSlugStatusMessage] = useState<string | null>(null);
+
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -54,23 +58,87 @@ export default function PartnerProfileForm({
       : 'https://nomadbd.vercel.app';
   const storePreviewUrl = `${origin}/${activeSlug || 'your-store'}`;
 
+  const verifySlugAvailability = async (slugToCheck: string): Promise<boolean> => {
+    const clean = normalizeSlug(slugToCheck);
+    if (clean.length < 2) {
+      setSlugTaken(false);
+      setSlugStatusMessage(null);
+      return false;
+    }
+
+    setCheckingSlug(true);
+    try {
+      const { data, error } = await supabase.rpc(
+        'check_partner_slug_available',
+        {
+          p_slug: clean,
+          p_invite_token: inviteData.token || null,
+        }
+      );
+
+      if (error) {
+        setSlugTaken(false);
+        setSlugStatusMessage(null);
+        return true;
+      }
+
+      if (data && data.available === false) {
+        setSlugTaken(true);
+        setSlugStatusMessage(
+          'এই স্লাগটি ইতিমধ্যে ব্যবহৃত হয়েছে, অনুগ্রহ করে অন্যটা দিয়ে চেষ্টা করুন।'
+        );
+        return false;
+      }
+
+      setSlugTaken(false);
+      setSlugStatusMessage(null);
+      return true;
+    } catch {
+      setSlugTaken(false);
+      setSlugStatusMessage(null);
+      return true;
+    } finally {
+      setCheckingSlug(false);
+    }
+  };
+
+  useEffect(() => {
+    const clean = normalizeSlug(preferredSlug);
+    if (clean.length < 2) {
+      setSlugTaken(false);
+      setSlugStatusMessage(null);
+      setCheckingSlug(false);
+      return;
+    }
+
+    setCheckingSlug(true);
+    const timer = setTimeout(() => {
+      void verifySlugAvailability(clean);
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [preferredSlug, inviteData.token]);
+
   const handleNameChange = (value: string) => {
     setFullName(value);
     if (errorMessage) setErrorMessage(null);
     if (!slugTouched) {
-      setPreferredSlug(normalizeSlug(value));
+      const nextSlug = normalizeSlug(value);
+      setPreferredSlug(nextSlug);
     }
   };
 
   const handleSlugChange = (value: string) => {
     setSlugTouched(true);
     if (errorMessage) setErrorMessage(null);
+    setSlugTaken(false);
+    setSlugStatusMessage(null);
     setPreferredSlug(normalizeSlug(value));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting) return;
+    if (submitting || checkingSlug) return;
     setErrorMessage(null);
 
     const cleanName = fullName.trim();
@@ -98,6 +166,13 @@ export default function PartnerProfileForm({
     setSubmitting(true);
 
     try {
+      const isAvailable = await verifySlugAvailability(cleanSlug);
+      if (!isAvailable) {
+        setErrorMessage('এই স্লাগটি ইতিমধ্যে ব্যবহৃত হয়েছে, অন্যটা দিয়ে চেষ্টা করুন।');
+        setSubmitting(false);
+        return;
+      }
+
       const { data: rpcRes, error: rpcError } = await supabase.rpc(
         'submit_invited_partner_profile',
         {
@@ -222,6 +297,32 @@ export default function PartnerProfileForm({
               onChange={(e) => handleSlugChange(e.target.value)}
               required
             />
+            {checkingSlug && (
+              <span
+                style={{
+                  fontSize: '11px',
+                  color: '#93c5fd',
+                  marginTop: '4px',
+                  display: 'block',
+                }}
+              >
+                স্লাগ যাচাই করা হচ্ছে...
+              </span>
+            )}
+            {!checkingSlug && slugTaken && slugStatusMessage && (
+              <span
+                role="alert"
+                style={{
+                  fontSize: '11px',
+                  color: '#f87171',
+                  marginTop: '4px',
+                  display: 'block',
+                  lineHeight: 1.4,
+                }}
+              >
+                {slugStatusMessage}
+              </span>
+            )}
           </div>
         </div>
 
@@ -282,7 +383,7 @@ export default function PartnerProfileForm({
         <div className={styles.submitGroup}>
           <button
             type="submit"
-            disabled={submitting || !guidelinesAccepted}
+            disabled={submitting || checkingSlug || slugTaken || !guidelinesAccepted}
             className={onboardingStyles.primaryBtn}
           >
             {submitting ? 'SAVING...' : 'SUBMIT'}
