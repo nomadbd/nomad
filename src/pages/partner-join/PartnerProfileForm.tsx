@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { supabase } from '@/supabaseClient';
 import styles from './PartnerProfileForm.module.css';
+import onboardingStyles from './PartnerOnboarding.module.css';
 
 export interface PartnerProfileSubmitPayload {
   preferredSlug: string;
@@ -137,7 +138,9 @@ export default function PartnerProfileForm({
   };
 
   return (
-    <div className={styles.formShell}>
+    <div
+      className={`${styles.formShell} ${onboardingStyles.partnerFont} ${onboardingStyles.fadeUp}`}
+    >
       <div className={styles.eyebrow}>STEP 01 • PARTNER PROFILE</div>
       <h1 className={styles.title}>You’re Invited to NOMAD Partner Circle</h1>
       <p className={styles.description}>
@@ -280,7 +283,7 @@ export default function PartnerProfileForm({
           <button
             type="submit"
             disabled={submitting || !guidelinesAccepted}
-            className={styles.submitBtn}
+            className={onboardingStyles.primaryBtn}
           >
             {submitting ? 'SAVING...' : 'SUBMIT'}
           </button>
