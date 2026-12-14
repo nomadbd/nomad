@@ -1,6 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '@/supabaseClient';
+import {
+  verifyAndLockInviteDevice,
+  InviteBlockReason,
+} from '@/utils/inviteDeviceGuard';
 import { PartnerJoinProps } from './types';
 import { HeroHeader } from './HeroHeader';
 import { BenefitCards } from './BenefitCards';
@@ -21,6 +25,22 @@ const toTitleCase = (str: string) => {
     .join(' ');
 };
 
+function getJoinBlockMessage(reason: InviteBlockReason | null): string {
+  switch (reason) {
+    case 'BLOCKED_BY_ADMIN':
+      return 'THIS INVITATION LINK HAS BEEN BLOCKED BY ADMIN.';
+    case 'EXPIRED':
+      return 'THIS INVITATION LINK HAS EXPIRED.';
+    case 'ALREADY_USED':
+      return 'THIS INVITATION LINK HAS ALREADY BEEN USED.';
+    case 'OTHER_DEVICE_BLOCKED':
+      return 'THIS INVITATION LINK IS LOCKED TO ANOTHER DEVICE AND CANNOT BE FORWARDED.';
+    case 'INVALID_INVITE':
+    default:
+      return 'INVALID OR UNAVAILABLE INVITATION LINK.';
+  }
+}
+
 export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -29,6 +49,10 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
   const [isExpired, setIsExpired] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+
+  const [guardLoading, setGuardLoading] = useState(true);
+  const [guardAllowed, setGuardAllowed] = useState(false);
+  const [blockReason, setBlockReason] = useState<InviteBlockReason | null>(null);
 
   const [mode, setMode] = useState<'signup' | 'login'>('signup');
   const [fullName, setFullName] = useState('');
@@ -67,11 +91,38 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
   const isProfileStepRequired =
     Boolean(inviteData) &&
     !inviteData?.is_registered &&
-    inviteData?.status === 'profile_pending';
+    (inviteData?.status === 'profile_pending' ||
+      inviteData?.status === 'claimed');
 
   useEffect(() => {
     setInviteData(initialInviteData);
   }, [initialInviteData]);
+
+  useEffect(() => {
+    let active = true;
+
+    const runInitialDeviceGuard = async () => {
+      setGuardLoading(true);
+
+      const tokenToCheck = inviteData?.token || initialInviteData?.token;
+      const res = await verifyAndLockInviteDevice(tokenToCheck);
+
+      if (!active) return;
+
+      if (res.invite) {
+        setInviteData((prev: any) => ({ ...prev, ...res.invite }));
+      }
+      setGuardAllowed(res.allowed);
+      setBlockReason(res.reason || null);
+      setGuardLoading(false);
+    };
+
+    runInitialDeviceGuard();
+
+    return () => {
+      active = false;
+    };
+  }, [inviteData?.token, initialInviteData?.token]);
 
   useEffect(() => {
     setIsPageMounted(true);
@@ -227,13 +278,20 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inviteData || submitting) return;
+    if (!inviteData || submitting || !guardAllowed) return;
 
     setSubmitting(true);
     setErrorMessage('');
     setSuccessMessage('');
 
     try {
+      const recheck = await verifyAndLockInviteDevice(inviteData.token);
+      if (!recheck.allowed) {
+        setGuardAllowed(false);
+        setBlockReason(recheck.reason || 'OTHER_DEVICE_BLOCKED');
+        throw new Error(getJoinBlockMessage(recheck.reason || 'OTHER_DEVICE_BLOCKED'));
+      }
+
       const userEmail = (email.trim() || defaultEmail).toLowerCase();
       const userName = fullName.trim()
         ? toTitleCase(fullName.trim())
@@ -346,6 +404,31 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
       setSubmitting(false);
     }
   };
+
+  if (guardLoading) {
+    return (
+      <div style={containerStyle}>
+        <div style={mainWrapperStyle}>
+          <div style={blockedEyebrowStyle}>PRIVATE INVITATION</div>
+          <p style={blockedTextStyle}>VERIFYING INVITATION LINK...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!guardAllowed) {
+    return (
+      <div style={containerStyle}>
+        <div style={mainWrapperStyle}>
+          <div style={blockedEyebrowStyle}>PRIVATE INVITATION • ACCESS RESTRICTED</div>
+          <h1 style={blockedTitleStyle}>Invitation Unavailable</h1>
+          <div style={blockedBoxStyle} role="alert">
+            {getJoinBlockMessage(blockReason)}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (isExpired) {
     return (
@@ -470,6 +553,40 @@ const mainWrapperStyle: React.CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: '24px',
+};
+
+const blockedEyebrowStyle: React.CSSProperties = {
+  fontSize: '10px',
+  letterSpacing: '2px',
+  textTransform: 'uppercase',
+  color: '#a1a1aa',
+  fontWeight: 700,
+};
+
+const blockedTitleStyle: React.CSSProperties = {
+  margin: 0,
+  fontSize: '22px',
+  fontWeight: 700,
+  color: '#ffffff',
+};
+
+const blockedTextStyle: React.CSSProperties = {
+  margin: 0,
+  fontSize: '12px',
+  letterSpacing: '1.2px',
+  color: '#d4d4d8',
+};
+
+const blockedBoxStyle: React.CSSProperties = {
+  backgroundColor: 'rgba(239, 68, 68, 0.1)',
+  border: '1px solid rgba(239, 68, 68, 0.35)',
+  color: '#fca5a5',
+  padding: '12px 14px',
+  borderRadius: '10px',
+  fontSize: '11px',
+  fontWeight: 600,
+  letterSpacing: '0.8px',
+  lineHeight: 1.5,
 };
 
 const pillButtonStyle: React.CSSProperties = {
