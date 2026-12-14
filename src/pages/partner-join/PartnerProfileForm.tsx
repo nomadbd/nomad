@@ -1,5 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { supabase } from '@/supabaseClient';
+import {
+  verifyAndLockInviteDevice,
+  markInviteCompleted,
+  InviteBlockReason,
+} from '@/utils/inviteDeviceGuard';
 import styles from './PartnerProfileForm.module.css';
 
 export interface PartnerProfileSubmitPayload {
@@ -11,7 +16,7 @@ export interface PartnerProfileSubmitPayload {
 
 export interface PartnerProfileFormProps {
   inviteData: {
-    id?: string;
+    id?: string | number;
     token: string;
     assigned_slug?: string | null;
     commission_rate?: number | null;
@@ -28,6 +33,22 @@ function normalizeSlug(raw: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+function getBlockMessage(reason: InviteBlockReason | null): string {
+  switch (reason) {
+    case 'BLOCKED_BY_ADMIN':
+      return 'THIS INVITATION LINK HAS BEEN BLOCKED BY ADMIN.';
+    case 'EXPIRED':
+      return 'THIS INVITATION LINK HAS EXPIRED.';
+    case 'ALREADY_USED':
+      return 'THIS INVITATION LINK HAS ALREADY BEEN USED.';
+    case 'OTHER_DEVICE_BLOCKED':
+      return 'THIS INVITATION LINK IS LOCKED TO ANOTHER DEVICE AND CANNOT BE FORWARDED.';
+    case 'INVALID_INVITE':
+    default:
+      return 'INVALID OR UNAVAILABLE INVITATION LINK.';
+  }
+}
+
 export default function PartnerProfileForm({
   inviteData,
   onSubmitted,
@@ -40,8 +61,40 @@ export default function PartnerProfileForm({
   const [guidelinesAccepted, setGuidelinesAccepted] = useState(false);
   const [showGuidelines, setShowGuidelines] = useState(false);
 
+  const [guardLoading, setGuardLoading] = useState(true);
+  const [guardAllowed, setGuardAllowed] = useState(false);
+  const [blockReason, setBlockReason] = useState<InviteBlockReason | null>(null);
+  const [resolvedInviteId, setResolvedInviteId] = useState<string | number | undefined>(
+    inviteData?.id
+  );
+
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    const runDeviceGuard = async () => {
+      setGuardLoading(true);
+      setErrorMessage(null);
+
+      const res = await verifyAndLockInviteDevice(inviteData?.token);
+      if (!active) return;
+
+      if (res.invite?.id) {
+        setResolvedInviteId(res.invite.id);
+      }
+      setGuardAllowed(res.allowed);
+      setBlockReason(res.reason || null);
+      setGuardLoading(false);
+    };
+
+    runDeviceGuard();
+
+    return () => {
+      active = false;
+    };
+  }, [inviteData?.token]);
 
   const activeSlug = normalizeSlug(
     preferredSlug || (!slugTouched ? fullName : '')
@@ -69,7 +122,7 @@ export default function PartnerProfileForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting) return;
+    if (submitting || !guardAllowed) return;
     setErrorMessage(null);
 
     const cleanName = fullName.trim();
@@ -119,6 +172,10 @@ export default function PartnerProfileForm({
         throw new Error(rpcRes?.message || 'FAILED TO SUBMIT PROFILE');
       }
 
+      if (resolvedInviteId) {
+        await markInviteCompleted(resolvedInviteId);
+      }
+
       const finalSlug = normalizeSlug(rpcRes.preferred_slug || cleanSlug);
       if (onSubmitted) {
         onSubmitted({
@@ -135,6 +192,27 @@ export default function PartnerProfileForm({
       setSubmitting(false);
     }
   };
+
+  if (guardLoading) {
+    return (
+      <div className={styles.formShell}>
+        <div className={styles.eyebrow}>PRIVATE INVITATION • STEP 01</div>
+        <p className={styles.description}>VERIFYING INVITATION LINK...</p>
+      </div>
+    );
+  }
+
+  if (!guardAllowed) {
+    return (
+      <div className={styles.formShell}>
+        <div className={styles.eyebrow}>PRIVATE INVITATION • ACCESS RESTRICTED</div>
+        <h1 className={styles.title}>Invitation Unavailable</h1>
+        <div className={styles.errorBox} role="alert">
+          {getBlockMessage(blockReason)}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.formShell}>
