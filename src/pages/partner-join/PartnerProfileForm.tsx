@@ -12,6 +12,8 @@ export interface PartnerProfileFormProps {
     phone?: string | null;
     commission_rate?: number | null;
     discount_percent?: number | null;
+    source_type?: string | null;
+    source_note?: string | null;
   };
   onSubmitted?: (preferredSlug: string) => void;
 }
@@ -33,6 +35,13 @@ export default function PartnerProfileForm({
   const adminPhone = (inviteData?.phone || '').trim();
   const initialSlug = normalizeSlug(inviteData?.assigned_slug || '');
 
+  const sourceLabel =
+    (inviteData?.source_type || '').trim() ||
+    'Direct NOMAD Admin Invitation';
+  const sourcePurposeNote =
+    (inviteData?.source_note || '').trim() ||
+    'Your details were entered solely to deliver this private invitation and suggest a storefront slug. Joining is optional—if you do not wish to participate, you may safely leave this page without submitting.';
+
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -44,7 +53,8 @@ export default function PartnerProfileForm({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submittedSlug, setSubmittedSlug] = useState<string | null>(null);
 
-  const fallbackSlugSource = preferredSlug || initialSlug || fullName || adminName;
+  const fallbackSlugSource =
+    preferredSlug || initialSlug || fullName || adminName;
   const effectiveSlug = normalizeSlug(fallbackSlugSource);
 
   const origin =
@@ -55,6 +65,7 @@ export default function PartnerProfileForm({
 
   const handleNameChange = (value: string) => {
     setFullName(value);
+    if (errorMessage) setErrorMessage(null);
     if (!slugTouched && !initialSlug) {
       setPreferredSlug(normalizeSlug(value));
     }
@@ -62,6 +73,7 @@ export default function PartnerProfileForm({
 
   const handleSlugChange = (value: string) => {
     setSlugTouched(true);
+    if (errorMessage) setErrorMessage(null);
     setPreferredSlug(normalizeSlug(value));
   };
 
@@ -76,19 +88,21 @@ export default function PartnerProfileForm({
     const cleanSlug = normalizeSlug(preferredSlug || initialSlug || cleanName);
 
     if (!cleanName) {
-      setErrorMessage('FULL NAME IS REQUIRED');
+      setErrorMessage('FULL NAME IS REQUIRED TO JOIN');
       return;
     }
     if (!cleanEmail || !cleanEmail.includes('@')) {
-      setErrorMessage('VALID EMAIL ADDRESS IS REQUIRED');
+      setErrorMessage('VALID EMAIL ADDRESS IS REQUIRED TO JOIN');
       return;
     }
     if (cleanSlug.length < 2) {
-      setErrorMessage('STORE SLUG MUST BE AT LEAST 2 CHARACTERS');
+      setErrorMessage('PREFERRED STORE SLUG MUST BE AT LEAST 2 CHARACTERS');
       return;
     }
     if (!guidelinesAccepted) {
-      setErrorMessage('PLEASE CONFIRM YOUR PROFILE DETAILS & PARTNER GUIDELINES');
+      setErrorMessage(
+        'PLEASE ACCEPT THE INVITATION & PARTNER GUIDELINES TO CONTINUE'
+      );
       return;
     }
 
@@ -134,23 +148,49 @@ export default function PartnerProfileForm({
   return (
     <div className={styles.formShell}>
       <div className={styles.eyebrow}>PRIVATE INVITATION • STEP 01</div>
-      <h1 className={styles.title}>Confirm Your Partner Profile</h1>
+      <h1 className={styles.title}>You’re Invited to NOMAD Partner Circle</h1>
       <p className={styles.description}>
-        Confirm your profile details and preferred storefront slug. Once verified, your final access link will be activated.
+        You have received a private invitation from NOMAD. If you would like to join the circle, submit your details below—joining is completely optional and you may close this page anytime if you prefer not to participate.
       </p>
+
+      <div
+        style={{
+          backgroundColor: '#0c0c0f',
+          border: '1px solid #222228',
+          borderRadius: '8px',
+          padding: '12px 14px',
+          marginBottom: '16px',
+          fontSize: '11px',
+          lineHeight: '1.55',
+          color: '#a1a1aa',
+        }}
+      >
+        <div
+          style={{
+            fontFamily: 'monospace',
+            fontSize: '10px',
+            letterSpacing: '0.8px',
+            textTransform: 'uppercase',
+            color: '#e4e4e7',
+            marginBottom: '4px',
+          }}
+        >
+          INVITATION SOURCE & PRIVACY NOTICE · {sourceLabel}
+        </div>
+        <div>{sourcePurposeNote}</div>
+      </div>
 
       {submittedSlug ? (
         <div className={styles.successBox}>
-          <h2 className={styles.successHeading}>PROFILE DETAILS CONFIRMED</h2>
+          <h2 className={styles.successHeading}>INVITATION RESPONSE RECEIVED</h2>
           <p className={styles.successBody}>
-            Thank you. Your profile and preferred storefront slug{' '}
-            <strong style={{ color: '#ffffff' }}>/{submittedSlug}</strong> have been logged. Your private access link will be sent once finalized.
+            Thank you for choosing to join. Your details and preferred slug{' '}
+            <strong style={{ color: '#ffffff' }}>/{submittedSlug}</strong> have
+            been recorded for the next step of your private invitation.
           </p>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className={styles.formStack} noValidate>
-          {errorMessage && <div className={styles.errorBox}>{errorMessage}</div>}
-
           <div className={styles.twoCols}>
             <div className={styles.field}>
               <label htmlFor="partner-profile-name" className={styles.label}>
@@ -177,7 +217,10 @@ export default function PartnerProfileForm({
                 className={styles.input}
                 placeholder={adminEmail || 'name@example.com'}
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (errorMessage) setErrorMessage(null);
+                }}
                 required
               />
             </div>
@@ -194,7 +237,10 @@ export default function PartnerProfileForm({
                 className={styles.input}
                 placeholder={adminPhone || '+8801XXXXXXXXX'}
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  if (errorMessage) setErrorMessage(null);
+                }}
               />
             </div>
 
@@ -221,20 +267,40 @@ export default function PartnerProfileForm({
               type="checkbox"
               className={styles.checkbox}
               checked={guidelinesAccepted}
-              onChange={(e) => setGuidelinesAccepted(e.target.checked)}
+              onChange={(e) => {
+                setGuidelinesAccepted(e.target.checked);
+                if (errorMessage) setErrorMessage(null);
+              }}
             />
             <span className={styles.termsText}>
-              I confirm that the provided profile details are accurate and agree to NOMAD Partner Circle guidelines.
+              I want to join NOMAD Partner Circle voluntarily, consent to using
+              the details I provide for this invitation, and agree to the
+              partner guidelines.
             </span>
           </label>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className={styles.submitBtn}
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+              marginTop: '4px',
+            }}
           >
-            {submitting ? 'SAVING PROFILE...' : 'CONFIRM & SUBMIT PROFILE'}
-          </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className={styles.submitBtn}
+            >
+              {submitting ? 'SUBMITTING...' : 'JOIN & SUBMIT DETAILS'}
+            </button>
+
+            {errorMessage && (
+              <div className={styles.errorBox} role="alert">
+                {errorMessage}
+              </div>
+            )}
+          </div>
         </form>
       )}
     </div>
