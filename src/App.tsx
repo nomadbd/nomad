@@ -276,6 +276,14 @@ const AppContent: React.FC<AppContentProps> = ({
   const isCategoryRoute = Boolean(matchedCategory);
   const isSingleSlugRoute = pathSegments.length === 1;
 
+  // Suppress header/footer immediately on single-slug routes that are not a confirmed category,
+  // preventing any transient brand-name ("nomad") flash when returning from /policy/:slug.
+  const isImmediatePartnerSlugCandidate =
+    isSingleSlugRoute &&
+    Boolean(firstSegment) &&
+    !isInviteRoute &&
+    (!categoriesLoaded || !matchedCategory);
+
   useEffect(() => {
     let isMounted = true;
 
@@ -284,7 +292,7 @@ const AppContent: React.FC<AppContentProps> = ({
       return;
     }
 
-    if (matchedCategory) {
+    if (categoriesLoaded && matchedCategory) {
       setHideSlugChrome(false);
       return;
     }
@@ -317,20 +325,21 @@ const AppContent: React.FC<AppContentProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [isSingleSlugRoute, firstSegment, isInviteRoute, matchedCategory]);
+  }, [isSingleSlugRoute, firstSegment, isInviteRoute, matchedCategory, categoriesLoaded]);
+
+  const shouldHidePartnerChrome =
+    isInviteRoute ||
+    isImmediatePartnerSlugCandidate ||
+    (isSingleSlugRoute && hideSlugChrome);
 
   const showHeader =
-    !isAdminRoute &&
-    !isProfileRoute &&
-    !isInviteRoute &&
-    !(isSingleSlugRoute && hideSlugChrome);
+    !isAdminRoute && !isProfileRoute && !shouldHidePartnerChrome;
 
   const showFooter =
     !isAdminRoute &&
     !isProfileRoute &&
-    !isInviteRoute &&
-    location.pathname !== '/update-password' &&
-    !(isSingleSlugRoute && hideSlugChrome);
+    !shouldHidePartnerChrome &&
+    location.pathname !== '/update-password';
 
   useEffect(() => {
     setSearchInCategoryOnly(Boolean(matchedCategory));
@@ -468,7 +477,7 @@ const AppContent: React.FC<AppContentProps> = ({
                 paddingTop: 0,
                 opacity: isWaitingForInitialData ? 0 : 1,
                 pointerEvents: isWaitingForInitialData ? 'none' : 'auto',
-                transition: 'opacity 0.25s ease',
+                transition: shouldHidePartnerChrome ? 'none' : 'opacity 0.25s ease',
               }
             : {
                 minHeight: '100vh',
@@ -477,7 +486,7 @@ const AppContent: React.FC<AppContentProps> = ({
                 paddingTop: `${activeTopPadding}px`,
                 opacity: isWaitingForInitialData ? 0 : 1,
                 pointerEvents: isWaitingForInitialData ? 'none' : 'auto',
-                transition: 'opacity 0.25s ease',
+                transition: shouldHidePartnerChrome ? 'none' : 'opacity 0.25s ease',
               }
         }
       >
