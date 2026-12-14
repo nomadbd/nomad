@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { CloseIcon } from '@/components/icons';
+import onboardingStyles from './PartnerOnboarding.module.css';
 
 interface JoinSheetProps {
   isJoinSheetOpen: boolean;
@@ -46,25 +47,11 @@ export const JoinSheet: React.FC<JoinSheetProps> = ({
   setPassword,
   submitting,
 }) => {
-  const [contentVisible, setContentVisible] = useState(false);
-
-  useEffect(() => {
-    if (!isJoinSheetOpen) {
-      setContentVisible(false);
-      return;
-    }
-
-    const frame = requestAnimationFrame(() => {
-      setContentVisible(isJoinSheetAnimating);
-    });
-
-    return () => cancelAnimationFrame(frame);
-  }, [isJoinSheetOpen, isJoinSheetAnimating]);
-
   if (!isJoinSheetOpen) return null;
 
   return (
     <div
+      className={onboardingStyles.partnerFont}
       style={{
         ...modalBackdropStyle,
         opacity: isJoinSheetAnimating ? 1 : 0,
@@ -128,13 +115,11 @@ export const JoinSheet: React.FC<JoinSheetProps> = ({
         </div>
 
         <div
+          key={`${isJoinSheetOpen}-${isJoinSheetAnimating}`}
+          className={isJoinSheetAnimating ? onboardingStyles.fadeUp : undefined}
           style={{
             padding: '20px 24px 28px 24px',
             overflowY: 'auto',
-            opacity: contentVisible ? 1 : 0,
-            transform: contentVisible ? 'translateY(0)' : 'translateY(14px)',
-            transition:
-              'opacity 0.42s cubic-bezier(0.16, 1, 0.3, 1), transform 0.42s cubic-bezier(0.16, 1, 0.3, 1)',
           }}
         >
           <div
@@ -267,13 +252,9 @@ export const JoinSheet: React.FC<JoinSheetProps> = ({
             <button
               type="submit"
               disabled={submitting || isCheckingEmail}
+              className={onboardingStyles.primaryBtn}
               style={{
-                ...submitActionButtonStyle,
-                width: '100%',
                 marginTop: '10px',
-                opacity: submitting || isCheckingEmail ? 0.35 : 1,
-                cursor:
-                  submitting || isCheckingEmail ? 'not-allowed' : 'pointer',
               }}
             >
               {submitting
@@ -302,8 +283,6 @@ const modalBackdropStyle: React.CSSProperties = {
   alignItems: 'flex-end',
   justifyContent: 'center',
   overflow: 'hidden',
-  fontFamily:
-    "'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif",
 };
 
 const bottomSheetBoxStyle: React.CSSProperties = {
@@ -362,23 +341,4 @@ const underlineInputStyle: React.CSSProperties = {
   borderRadius: 0,
   boxSizing: 'border-box',
   transition: 'border-color 0.2s ease',
-};
-
-const submitActionButtonStyle: React.CSSProperties = {
-  padding: '14px 20px',
-  backgroundColor: '#ffffff',
-  color: '#000000',
-  border: '1px solid #ffffff',
-  borderRadius: '0px',
-  fontWeight: 700,
-  cursor: 'pointer',
-  fontSize: '11px',
-  letterSpacing: '2.2px',
-  textTransform: 'uppercase',
-  fontFamily: 'inherit',
-  outline: 'none',
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  transition: 'opacity 0.2s ease, transform 0.15s ease',
 };
