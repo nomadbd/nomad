@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { HeaderProps } from './types';
 import { useHeaderState } from './useHeaderState';
 import {
@@ -12,6 +12,8 @@ import { HeaderDropdownMenu } from './HeaderDropdownMenu';
 import { HeaderErrorBoundary } from './HeaderErrorBoundary';
 
 export type { CategoryItem, PolicyNavItem, HeaderProps } from './types';
+
+const INVITE_RETURN_STORAGE_KEY = 'nomad_invite_return_to';
 
 const HeaderContent: React.FC<HeaderProps> = ({
   onSearchOpen,
@@ -77,9 +79,39 @@ const HeaderContent: React.FC<HeaderProps> = ({
     onCategoryMenuHeightChange,
   });
 
+  const [inviteReturnPath, setInviteReturnPath] = useState<string | null>(null);
+
   useEffect(() => {
     ensureMatchFadeInKeyframes();
   }, []);
+
+  useEffect(() => {
+    if (!isPolicyView) {
+      setInviteReturnPath(null);
+      return;
+    }
+
+    try {
+      const savedPath = sessionStorage.getItem(INVITE_RETURN_STORAGE_KEY);
+      setInviteReturnPath(savedPath);
+    } catch {
+      setInviteReturnPath(null);
+    }
+  }, [isPolicyView, activePolicySlug]);
+
+  const handlePolicyLeftAction = () => {
+    if (isPolicyView && inviteReturnPath) {
+      const targetPath = inviteReturnPath;
+      try {
+        sessionStorage.removeItem(INVITE_RETURN_STORAGE_KEY);
+      } catch {}
+      setInviteReturnPath(null);
+      navigate(targetPath);
+      return;
+    }
+
+    navigate('/');
+  };
 
   if (isAdminRoute || isOnProfileView) {
     return null;
@@ -122,7 +154,8 @@ const HeaderContent: React.FC<HeaderProps> = ({
             isCategoryView={isCategoryView}
             currentCategory={currentCategory}
             activeCategoryCount={activeCategoryCount}
-            onNavigateHome={() => navigate('/')}
+            onNavigateHome={handlePolicyLeftAction}
+            hasInviteReturn={Boolean(isPolicyView && inviteReturnPath)}
           />
         </div>
 
