@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { supabase } from '@/supabaseClient';
 
 interface PartnerProfileSheetProps {
@@ -19,17 +20,21 @@ export default function PartnerProfileSheet({
   getInitials,
 }: PartnerProfileSheetProps) {
   const [partnerStats, setPartnerStats] = useState({ totalSold: 0 });
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-      fetchSummaryData();
-    } else {
-      document.body.style.overflow = 'unset';
-    }
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    fetchSummaryData();
 
     return () => {
-      document.body.style.overflow = 'unset';
+      document.body.style.overflow = prevOverflow;
     };
   }, [isOpen, profile?.id, partnerData?.id]);
 
@@ -37,7 +42,11 @@ export default function PartnerProfileSheet({
     if (!profile?.id && !partnerData?.id) return;
 
     try {
-      const partnerId = partnerData?.id || profile?.id;
+      const targetIds = Array.from(
+        new Set([partnerData?.id, partnerData?.user_id, profile?.id].filter(Boolean))
+      );
+
+      if (targetIds.length === 0) return;
 
       const { data: partnerOrders, error } = await supabase
         .from('orders')
@@ -48,7 +57,7 @@ export default function PartnerProfileSheet({
             quantity
           )
         `)
-        .eq('partner_id', partnerId);
+        .in('partner_id', targetIds);
 
       if (error) throw error;
 
@@ -69,7 +78,15 @@ export default function PartnerProfileSheet({
     }
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || !mounted || typeof document === 'undefined') return null;
+
+  const displayName =
+    partnerData?.display_name?.trim() ||
+    profile?.name?.trim() ||
+    profile?.full_name?.trim() ||
+    'User Profile';
+
+  const displayEmail = partnerData?.email || profile?.email || 'N/A';
 
   const memberSince = profile?.created_at
     ? new Date(profile.created_at).toLocaleDateString('en-US', {
@@ -78,29 +95,30 @@ export default function PartnerProfileSheet({
       })
     : 'N/A';
 
-  const partnerSince = partnerData?.created_at
-    ? new Date(partnerData.created_at).toLocaleDateString('en-US', {
+  const partnerSince = partnerData?.registered_at || partnerData?.created_at
+    ? new Date(partnerData.registered_at || partnerData.created_at).toLocaleDateString('en-US', {
         month: 'short',
         year: 'numeric',
       })
     : memberSince;
 
-  return (
+  return createPortal(
     <div
       onClick={onClose}
       style={{
         position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
+        inset: 0,
+        width: '100vw',
         height: '100dvh',
-        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+        backgroundColor: 'rgba(0, 0, 0, 0.82)',
         backdropFilter: 'blur(4px)',
-        zIndex: 9999,
+        WebkitBackdropFilter: 'blur(4px)',
+        zIndex: 2147483000,
         display: 'flex',
         justifyContent: 'center',
         alignItems: 'flex-end',
+        padding: 0,
+        margin: 0,
       }}
     >
       <div
@@ -113,15 +131,16 @@ export default function PartnerProfileSheet({
           borderTopRightRadius: '20px',
           border: '1px solid #222222',
           borderBottom: 'none',
-          padding: '20px 24px calc(28px + env(safe-area-inset-bottom, 0px)) 24px',
+          padding: '18px 24px calc(28px + env(safe-area-inset-bottom, 0px)) 24px',
           display: 'flex',
           flexDirection: 'column',
-          gap: '20px',
-          maxHeight: '88dvh',
+          gap: '18px',
+          maxHeight: '85dvh',
           overflowY: 'auto',
           WebkitOverflowScrolling: 'touch',
           overscrollBehavior: 'contain',
           boxSizing: 'border-box',
+          boxShadow: '0 -12px 40px rgba(0, 0, 0, 0.75)',
         }}
       >
         <div
@@ -160,7 +179,7 @@ export default function PartnerProfileSheet({
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
               />
             ) : (
-              getInitials(profile?.name, profile?.email)
+              getInitials(displayName, displayEmail)
             )}
           </div>
 
@@ -174,7 +193,7 @@ export default function PartnerProfileSheet({
                 wordBreak: 'break-word',
               }}
             >
-              {profile?.name || 'User Profile'}
+              {displayName}
             </h3>
             <span
               style={{
@@ -212,7 +231,7 @@ export default function PartnerProfileSheet({
                 wordBreak: 'break-all',
               }}
             >
-              {profile?.email || 'N/A'}
+              {displayEmail}
             </p>
           </div>
 
@@ -258,6 +277,7 @@ export default function PartnerProfileSheet({
         </div>
 
         <button
+          type="button"
           onClick={onClose}
           style={{
             marginTop: '6px',
@@ -276,6 +296,7 @@ export default function PartnerProfileSheet({
           Close
         </button>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
