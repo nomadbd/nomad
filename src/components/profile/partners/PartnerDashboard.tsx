@@ -12,7 +12,7 @@ interface PartnerDashboardProps {
   isOwner?: boolean;
 }
 
-function PartnerDashboardSkeleton({ isOwner }: { isOwner: boolean }) {
+function PartnerDashboardSkeleton() {
   const shimmerStyle: CSSProperties = {
     backgroundColor: '#2A2A2E',
     backgroundImage:
@@ -36,26 +36,6 @@ function PartnerDashboardSkeleton({ isOwner }: { isOwner: boolean }) {
     padding: '14px',
     boxSizing: 'border-box',
   };
-
-  if (!isOwner) {
-    return (
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '12px' }}>
-        <style>{`
-          @keyframes fbPartnerShimmer {
-            0% { background-position: 200% 0; }
-            100% { background-position: -200% 0; }
-          }
-        `}</style>
-        {[1, 2, 3, 4].map((item) => (
-          <div key={item} style={{ backgroundColor: '#050505', border: '1px solid #1a1a1a', padding: '12px', borderRadius: '8px', boxSizing: 'border-box' }}>
-            <div style={{ ...shimmerStyle, width: '100%', height: '160px', marginBottom: '10px', borderRadius: '6px' }} />
-            <div style={{ ...shimmerStyle, width: '76%', height: '13px', marginBottom: '8px', borderRadius: '4px' }} />
-            <div style={{ ...shimmerStyle, width: '44%', height: '14px', borderRadius: '4px' }} />
-          </div>
-        ))}
-      </div>
-    );
-  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%', boxSizing: 'border-box' }}>
@@ -122,11 +102,10 @@ export default function PartnerDashboard({
   partnerData: initialPartnerData,
   profile,
   partnerState,
-  isOwner = true
+  isOwner = false
 }: PartnerDashboardProps) {
   const [partnerData, setPartnerData] = useState<any>(initialPartnerData);
   const partnerId = partnerData?.id || partnerData?.user_id || profile?.id;
-  const name = partnerData?.display_name || profile?.user_metadata?.full_name || 'PARTNER';
 
   const [assignedProducts, setAssignedProducts] = useState<AssignedProduct[]>([]);
   const [loadingProducts, setLoadingProducts] = useState<boolean>(true);
@@ -142,7 +121,7 @@ export default function PartnerDashboard({
   const customerDiscountRate = Number(partnerData?.discount_percent ?? 0);
 
   const refreshPartnerData = async () => {
-    if (!partnerId) return;
+    if (!partnerId || !isOwner) return;
     try {
       const { data, error } = await supabase
         .from('affiliate_partners')
@@ -159,6 +138,11 @@ export default function PartnerDashboard({
   };
 
   const fetchProducts = async () => {
+    if (!isOwner) {
+      setLoadingProducts(false);
+      return;
+    }
+
     setLoadingProducts(true);
 
     try {
@@ -230,9 +214,10 @@ export default function PartnerDashboard({
 
   useEffect(() => {
     fetchProducts();
-  }, [partnerData, profile]);
+  }, [partnerData, profile, isOwner]);
 
   const handleToggleVisibility = async (productId: string, currentStatus: boolean) => {
+    if (!isOwner) return;
     const targetIds = [partnerData?.id, partnerData?.user_id, profile?.id].filter(Boolean);
     if (targetIds.length === 0) return;
 
@@ -257,7 +242,11 @@ export default function PartnerDashboard({
     }
   };
 
-  const isDashboardLoading = Boolean(partnerState?.loading) || (isOwner && !partnerData && !profile);
+  if (!isOwner) {
+    return null;
+  }
+
+  const isDashboardLoading = Boolean(partnerState?.loading) || (!partnerData && !profile);
 
   return (
     <div
@@ -271,35 +260,8 @@ export default function PartnerDashboard({
         boxSizing: 'border-box'
       }}
     >
-      {!isOwner ? (
-        <div style={{ width: '100%', boxSizing: 'border-box' }}>
-          <header style={{ borderBottom: '1px solid #1a1a1a', paddingBottom: '24px', marginBottom: '24px', textAlign: 'center' }}>
-            <span style={{ fontSize: '10px', color: '#888888', letterSpacing: '3px', textTransform: 'uppercase' }}>CURATED BY PARTNER</span>
-            <h1 style={{ fontSize: '22px', margin: '8px 0 0 0', letterSpacing: '2px', textTransform: 'uppercase' }}>{name}'S NOMAD COLLECTION</h1>
-          </header>
-
-          {loadingProducts || isDashboardLoading ? (
-            <PartnerDashboardSkeleton isOwner={false} />
-          ) : assignedProducts.filter((p) => p.is_visible).length === 0 ? (
-            <div style={{ padding: '40px 0', textAlign: 'center', border: '1px dashed #222222', backgroundColor: '#050505', borderRadius: '8px' }}>
-              <p style={{ color: '#888888', fontSize: '12px', margin: 0 }}>NO PRODUCTS CURATED YET.</p>
-            </div>
-          ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '12px' }}>
-              {assignedProducts.filter((p) => p.is_visible).map((product) => (
-                <div key={product.id} style={{ backgroundColor: '#050505', border: '1px solid #1a1a1a', padding: '12px', borderRadius: '8px', boxSizing: 'border-box' }}>
-                  <div style={{ width: '100%', height: '160px', backgroundColor: '#111', marginBottom: '10px', borderRadius: '6px', overflow: 'hidden' }}>
-                    {product.image_url ? <img src={product.image_url} alt="" style={{ width: '100%', height: '160px', objectFit: 'cover' }} /> : null}
-                  </div>
-                  <h3 style={{ fontSize: '13px', margin: '0 0 4px 0', color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{product.title}</h3>
-                  <p style={{ fontSize: '14px', fontWeight: 'bold', margin: 0, color: '#34d399' }}>৳{product.price}</p>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      ) : isDashboardLoading ? (
-        <PartnerDashboardSkeleton isOwner={true} />
+      {isDashboardLoading ? (
+        <PartnerDashboardSkeleton />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', width: '100%', boxSizing: 'border-box' }}>
           <StoreLink partnerData={partnerData} profile={profile} isPartnerActive={true} />
