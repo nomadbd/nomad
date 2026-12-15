@@ -35,7 +35,7 @@ export default function StoreLink({
   const handleShare = async () => {
     if (!storeUrl) return;
 
-    if (navigator.share) {
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({
           title: 'Curated Storefront',
@@ -43,7 +43,9 @@ export default function StoreLink({
           url: storeUrl,
         });
         return;
-      } catch {}
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
+      }
     }
 
     try {
@@ -119,6 +121,7 @@ export default function StoreLink({
 
         <div style={{ position: 'relative', flexShrink: 0 }}>
           <button
+            type="button"
             onClick={handleShare}
             disabled={!storeUrl}
             title={copied ? 'Copied!' : 'Share / Copy URL'}
