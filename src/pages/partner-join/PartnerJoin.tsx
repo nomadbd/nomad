@@ -35,7 +35,7 @@ function getJoinBlockMessage(reason: InviteBlockReason | null): string {
     case 'EXPIRED':
       return 'THIS INVITATION LINK HAS EXPIRED.';
     case 'ALREADY_USED':
-      return 'THIS INVITATION LINK HAS ALREADY BEEN USED.';
+      return 'THIS INVITATION LINK HAS ALREADY BEEN CLAIMED AND ACTIVATED.';
     case 'OTHER_DEVICE_BLOCKED':
       return 'THIS INVITATION LINK IS LOCKED TO ANOTHER DEVICE AND CANNOT BE FORWARDED.';
     case 'INVALID_INVITE':
@@ -50,6 +50,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
 
   const [inviteData, setInviteData] = useState<any>(initialInviteData);
   const [isExpired, setIsExpired] = useState(false);
+  const [isAlreadyUsed, setIsAlreadyUsed] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
@@ -156,7 +157,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
     });
 
     return () => cancelAnimationFrame(frame);
-  }, [guardLoading, isProfileStepRequired, isExpired, guardAllowed]);
+  }, [guardLoading, isProfileStepRequired, isExpired, isAlreadyUsed, guardAllowed]);
 
   const handleOpenPolicyRoute = (
     slug: 'terms-and-conditions' | 'privacy-policy'
@@ -287,10 +288,21 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
   useEffect(() => {
     if (!inviteData) return;
 
+    const alreadyRegistered =
+      inviteData.is_registered === true || inviteData.status === 'completed';
+
+    if (alreadyRegistered) {
+      setIsAlreadyUsed(true);
+      setIsExpired(false);
+      return;
+    }
+
+    setIsAlreadyUsed(false);
+
     const isTimeExpired =
       inviteData.expires_at && new Date(inviteData.expires_at) < new Date();
 
-    if (isTimeExpired || inviteData.is_registered) {
+    if (isTimeExpired) {
       setIsExpired(true);
       if (inviteData.reissue_requested) setReissueSubmitted(true);
     } else {
@@ -447,6 +459,38 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
     return <div style={containerStyle} className={onboardingStyles.partnerFont} />;
   }
 
+  if (isAlreadyUsed || blockReason === 'ALREADY_USED') {
+    return (
+      <div style={containerStyle} className={onboardingStyles.partnerFont}>
+        <div
+          style={{
+            ...mainWrapperStyle,
+            transform: isPageMounted ? 'translateY(0)' : 'translateY(18px)',
+            opacity: isPageMounted ? 1 : 0,
+            transition:
+              'transform 0.55s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.55s ease',
+          }}
+        >
+          <div style={blockedEyebrowStyle}>INVITATION COMPLETED</div>
+          <h1 style={blockedTitleStyle}>Link Already Claimed</h1>
+          <p style={usedDescriptionStyle}>
+            This private invitation link has already been used to activate a
+            NOMAD Partner account and cannot be reused. If you are the account
+            owner, please sign in to access your Partner Portal.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className={onboardingStyles.primaryBtn}
+          >
+            RETURN TO NOMAD
+          </button>
+          <JoinFooter onOpenPolicy={handleOpenPolicyRoute} />
+        </div>
+      </div>
+    );
+  }
+
   if (isExpired) {
     return (
       <ExpiredNotice
@@ -477,6 +521,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
           <div style={blockedBoxStyle} role="alert">
             {getJoinBlockMessage(blockReason)}
           </div>
+          <JoinFooter onOpenPolicy={handleOpenPolicyRoute} />
         </div>
       </div>
     );
@@ -592,6 +637,14 @@ const blockedTitleStyle: React.CSSProperties = {
   fontWeight: 300,
   letterSpacing: '0.6px',
   color: '#ffffff',
+};
+
+const usedDescriptionStyle: React.CSSProperties = {
+  margin: 0,
+  fontSize: '13px',
+  fontWeight: 400,
+  lineHeight: 1.65,
+  color: '#a1a1aa',
 };
 
 const blockedBoxStyle: React.CSSProperties = {
