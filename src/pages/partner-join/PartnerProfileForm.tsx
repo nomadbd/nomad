@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '@/supabaseClient';
-import * as reservedSlugModule from '@/reservedSlugs';
 import styles from './PartnerProfileForm.module.css';
 import onboardingStyles from './PartnerOnboarding.module.css';
 
@@ -22,6 +21,48 @@ export interface PartnerProfileFormProps {
   onSubmitted?: (payload: PartnerProfileSubmitPayload) => void;
 }
 
+const RESERVED_SLUGS = new Set([
+  'admin',
+  'profile',
+  'invite',
+  'vip',
+  'policy',
+  'update-password',
+  'category',
+  'categories',
+  'product',
+  'products',
+  'shop',
+  'store',
+  'cart',
+  'bag',
+  'checkout',
+  'orders',
+  'order',
+  'account',
+  'login',
+  'signup',
+  'register',
+  'auth',
+  'api',
+  'dashboard',
+  'partner',
+  'partners',
+  'affiliate',
+  'affiliates',
+  'about',
+  'contact',
+  'support',
+  'help',
+  'terms',
+  'privacy',
+  'search',
+  'home',
+  'index',
+  'nomad',
+  'nomadbd',
+]);
+
 function normalizeSlug(raw: string): string {
   return raw
     .toLowerCase()
@@ -30,21 +71,8 @@ function normalizeSlug(raw: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-function checkLocalReservedSlug(slug: string): boolean {
-  const mod = reservedSlugModule as Record<string, any>;
-  if (typeof mod.isReservedSlug === 'function') {
-    return Boolean(mod.isReservedSlug(slug));
-  }
-  if (Array.isArray(mod.RESERVED_SLUGS)) {
-    return mod.RESERVED_SLUGS.map((s: string) => s.toLowerCase()).includes(slug);
-  }
-  if (Array.isArray(mod.reservedSlugs)) {
-    return mod.reservedSlugs.map((s: string) => s.toLowerCase()).includes(slug);
-  }
-  if (Array.isArray(mod.default)) {
-    return mod.default.map((s: string) => s.toLowerCase()).includes(slug);
-  }
-  return false;
+function isLocalReservedSlug(slug: string): boolean {
+  return RESERVED_SLUGS.has(slug.toLowerCase());
 }
 
 export default function PartnerProfileForm({
@@ -84,10 +112,10 @@ export default function PartnerProfileForm({
       return false;
     }
 
-    if (checkLocalReservedSlug(clean)) {
+    if (isLocalReservedSlug(clean)) {
       setSlugTaken(true);
       setSlugStatusMessage(
-        'এই স্লাগটি সংরক্ষিত অথবা ইতিমধ্যে ব্যবহৃত, অনুগ্রহ করে অন্যটা দিয়ে চেষ্টা করুন।'
+        'This store slug is reserved. Please choose another.'
       );
       return false;
     }
@@ -112,8 +140,8 @@ export default function PartnerProfileForm({
         setSlugTaken(true);
         setSlugStatusMessage(
           data.reason === 'RESERVED'
-            ? 'এই স্লাগটি সংরক্ষিত, অনুগ্রহ করে অন্যটা দিয়ে চেষ্টা করুন।'
-            : 'এই স্লাগটি ইতিমধ্যে ব্যবহৃত হয়েছে, অনুগ্রহ করে অন্যটা দিয়ে চেষ্টা করুন।'
+            ? 'This store slug is reserved. Please choose another.'
+            : 'This store slug is already taken. Please try another.'
         );
         return false;
       }
@@ -139,10 +167,10 @@ export default function PartnerProfileForm({
       return;
     }
 
-    if (checkLocalReservedSlug(clean)) {
+    if (isLocalReservedSlug(clean)) {
       setSlugTaken(true);
       setSlugStatusMessage(
-        'এই স্লাগটি সংরক্ষিত অথবা ইতিমধ্যে ব্যবহৃত, অনুগ্রহ করে অন্যটা দিয়ে চেষ্টা করুন।'
+        'This store slug is reserved. Please choose another.'
       );
       setCheckingSlug(false);
       return;
@@ -205,7 +233,7 @@ export default function PartnerProfileForm({
     try {
       const isAvailable = await verifySlugAvailability(cleanSlug);
       if (!isAvailable) {
-        setErrorMessage('এই স্লাগটি ইতিমধ্যে ব্যবহৃত বা সংরক্ষিত, অন্যটা দিয়ে চেষ্টা করুন।');
+        setErrorMessage('THIS STORE SLUG IS ALREADY TAKEN. PLEASE TRY ANOTHER.');
         setSubmitting(false);
         return;
       }
@@ -334,18 +362,6 @@ export default function PartnerProfileForm({
               onChange={(e) => handleSlugChange(e.target.value)}
               required
             />
-            {checkingSlug && (
-              <span
-                style={{
-                  fontSize: '11px',
-                  color: '#93c5fd',
-                  marginTop: '4px',
-                  display: 'block',
-                }}
-              >
-                স্লাগ যাচাই করা হচ্ছে...
-              </span>
-            )}
             {!checkingSlug && slugTaken && slugStatusMessage && (
               <span
                 role="alert"
