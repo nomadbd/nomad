@@ -9,7 +9,6 @@ import {
 import { PartnerJoinProps } from './types';
 import { HeroHeader } from './HeroHeader';
 import { BenefitCards } from './BenefitCards';
-import { ExpiredNotice } from './ExpiredNotice';
 import { JoinSheet } from './JoinSheet';
 import { JoinFooter } from './JoinFooter';
 import PartnerProfileForm, {
@@ -62,9 +61,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [reissueMsg, setReissueMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [reissueSubmitted, setReissueSubmitted] = useState(false);
 
   const [isCheckingEmail, setIsCheckingEmail] = useState(false);
   const [accountFound, setAccountFound] = useState<boolean | null>(null);
@@ -302,12 +299,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
     const isTimeExpired =
       inviteData.expires_at && new Date(inviteData.expires_at) < new Date();
 
-    if (isTimeExpired) {
-      setIsExpired(true);
-      if (inviteData.reissue_requested) setReissueSubmitted(true);
-    } else {
-      setIsExpired(false);
-    }
+    setIsExpired(Boolean(isTimeExpired));
   }, [inviteData]);
 
   useEffect(() => {
@@ -429,32 +421,6 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
     }
   };
 
-  const handleReissueRequest = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inviteData?.token || !reissueMsg.trim() || submitting) return;
-
-    setSubmitting(true);
-    try {
-      const { data, error } = await supabase.rpc(
-        'request_partner_invite_reissue',
-        {
-          invite_token: inviteData.token,
-          user_message: reissueMsg,
-        }
-      );
-
-      if (error || !data?.success) {
-        setErrorMessage(data?.message || 'FAILED TO SUBMIT REQUEST');
-      } else {
-        setReissueSubmitted(true);
-      }
-    } catch (err) {
-      setErrorMessage('AN UNEXPECTED ERROR OCCURRED');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   if (guardLoading) {
     return <div style={containerStyle} className={onboardingStyles.partnerFont} />;
   }
@@ -473,7 +439,7 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
         >
           <div style={blockedEyebrowStyle}>INVITATION COMPLETED</div>
           <h1 style={blockedTitleStyle}>Link Already Claimed</h1>
-          <p style={usedDescriptionStyle}>
+          <p style={descriptionStyle}>
             This private invitation link has already been used to activate a
             NOMAD Partner account and cannot be reused. If you are the account
             owner, please sign in to access your Partner Portal.
@@ -491,16 +457,34 @@ export default function PartnerJoin({ initialInviteData }: PartnerJoinProps) {
     );
   }
 
-  if (isExpired) {
+  if (isExpired || blockReason === 'EXPIRED') {
     return (
-      <ExpiredNotice
-        isPageMounted={isPageMounted}
-        reissueSubmitted={reissueSubmitted}
-        reissueMsg={reissueMsg}
-        setReissueMsg={setReissueMsg}
-        handleReissueRequest={handleReissueRequest}
-        submitting={submitting}
-      />
+      <div style={containerStyle} className={onboardingStyles.partnerFont}>
+        <div
+          style={{
+            ...mainWrapperStyle,
+            transform: isPageMounted ? 'translateY(0)' : 'translateY(18px)',
+            opacity: isPageMounted ? 1 : 0,
+            transition:
+              'transform 0.55s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.55s ease',
+          }}
+        >
+          <div style={blockedEyebrowStyle}>INVITATION EXPIRED</div>
+          <h1 style={blockedTitleStyle}>Invitation Link Expired</h1>
+          <p style={descriptionStyle}>
+            This private NOMAD Partner invitation link is no longer active because
+            its validity period has ended.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className={onboardingStyles.primaryBtn}
+          >
+            RETURN TO NOMAD
+          </button>
+          <JoinFooter onOpenPolicy={handleOpenPolicyRoute} />
+        </div>
+      </div>
     );
   }
 
@@ -639,7 +623,7 @@ const blockedTitleStyle: React.CSSProperties = {
   color: '#ffffff',
 };
 
-const usedDescriptionStyle: React.CSSProperties = {
+const descriptionStyle: React.CSSProperties = {
   margin: 0,
   fontSize: '13px',
   fontWeight: 400,
