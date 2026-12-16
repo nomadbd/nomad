@@ -43,12 +43,14 @@ export default function StorefrontProductCard({
       style={{
         backgroundColor: '#070708',
         border: '1px solid #18181b',
-        borderRadius: '10px',
-        padding: '10px',
+        borderRadius: '0px',
+        padding: '0px',
+        margin: '0px',
+        width: '100%',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        gap: '10px',
+        gap: '8px',
         boxSizing: 'border-box',
       }}
     >
@@ -59,9 +61,9 @@ export default function StorefrontProductCard({
             width: '100%',
             aspectRatio: '3 / 4',
             backgroundColor: '#111113',
-            borderRadius: '7px',
+            borderRadius: '0px',
             overflow: 'hidden',
-            marginBottom: '10px',
+            marginBottom: '8px',
           }}
         >
           {product.imageUrl ? (
@@ -100,36 +102,38 @@ export default function StorefrontProductCard({
           )}
         </div>
 
-        {product.category && (
-          <span
+        <div style={{ padding: '0 8px' }}>
+          {product.category && (
+            <span
+              style={{
+                display: 'block',
+                fontSize: '9px',
+                color: '#71717a',
+                textTransform: 'uppercase',
+                letterSpacing: '1.2px',
+                marginBottom: '4px',
+              }}
+            >
+              {product.category}
+            </span>
+          )}
+
+          <h3
             style={{
-              display: 'block',
-              fontSize: '9px',
-              color: '#71717a',
-              textTransform: 'uppercase',
-              letterSpacing: '1.2px',
-              marginBottom: '4px',
+              margin: 0,
+              fontSize: '12px',
+              fontWeight: 500,
+              color: '#ffffff',
+              lineHeight: '1.35',
+              display: '-webkit-box',
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
             }}
           >
-            {product.category}
-          </span>
-        )}
-
-        <h3
-          style={{
-            margin: 0,
-            fontSize: '12px',
-            fontWeight: 500,
-            color: '#ffffff',
-            lineHeight: '1.35',
-            display: '-webkit-box',
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: 'vertical',
-            overflow: 'hidden',
-          }}
-        >
-          {product.name}
-        </h3>
+            {product.name}
+          </h3>
+        </div>
       </div>
 
       <div
@@ -138,7 +142,7 @@ export default function StorefrontProductCard({
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: '8px',
-          paddingTop: '4px',
+          padding: '4px 8px 8px 8px',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
