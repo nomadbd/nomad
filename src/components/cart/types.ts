@@ -14,6 +14,7 @@ export interface CartItem {
   readonly product_media?: readonly ProductMediaItem[];
   readonly color?: string;
   readonly size?: string;
+  readonly partner_slug?: string | null;
   readonly is_selected?: boolean;
 }
 
@@ -30,9 +31,9 @@ export interface CartContextType {
   readonly checkoutTriggerCount: number;
   readonly triggerHeaderCheckout: () => void;
   readonly addToCart: (product: any, color?: string, size?: string) => void;
-  readonly incrementQuantity: (id: string, color?: string, size?: string) => void;
-  readonly decrementQuantity: (id: string, color?: string, size?: string) => void;
-  readonly removeFromCart: (id: string, color?: string, size?: string) => void;
+  readonly incrementQuantity: (itemKey: string) => void;
+  readonly decrementQuantity: (itemKey: string) => void;
+  readonly removeFromCart: (itemKey: string) => void;
   readonly clearCart: () => void;
 }
 
@@ -47,8 +48,8 @@ export interface CartItemRowProps {
   readonly itemKey: string;
   readonly isSelected: boolean;
   readonly onToggleSelect: (itemKey: string) => void;
-  readonly onIncrement: (id: string, color?: string, size?: string) => void;
-  readonly onDecrement: (id: string, color?: string, size?: string) => void;
+  readonly onIncrement: (itemKey: string) => void;
+  readonly onDecrement: (itemKey: string) => void;
   readonly onInspectProduct?: (item: CartItem) => void;
 }
 
