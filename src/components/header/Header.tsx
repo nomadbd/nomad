@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { HeaderProps } from './types';
+import { HeaderProps, StorefrontHeaderBadge } from './types';
 import { useHeaderState } from './useHeaderState';
 import {
   ensureMatchFadeInKeyframes,
@@ -11,7 +11,12 @@ import { HeaderRightActions } from './HeaderRightActions';
 import { HeaderDropdownMenu } from './HeaderDropdownMenu';
 import { HeaderErrorBoundary } from './HeaderErrorBoundary';
 
-export type { CategoryItem, PolicyNavItem, HeaderProps } from './types';
+export type {
+  CategoryItem,
+  PolicyNavItem,
+  StorefrontHeaderBadge,
+  HeaderProps,
+} from './types';
 
 const INVITE_RETURN_STORAGE_KEY = 'nomad_invite_return_to';
 
@@ -35,6 +40,8 @@ const HeaderContent: React.FC<HeaderProps> = ({
   isSearchScrolled = false,
   searchBlurSignal = 0,
   onCategoryMenuHeightChange,
+  storefrontPartner = null,
+  hideCategoryMenu = false,
 }) => {
   const {
     navigate,
@@ -156,6 +163,7 @@ const HeaderContent: React.FC<HeaderProps> = ({
             activeCategoryCount={activeCategoryCount}
             onNavigateHome={handlePolicyLeftAction}
             hasInviteReturn={Boolean(isPolicyView && inviteReturnPath)}
+            storefrontPartner={storefrontPartner}
           />
         </div>
 
@@ -175,35 +183,41 @@ const HeaderContent: React.FC<HeaderProps> = ({
           onSearchOpen={onSearchOpen}
           onToggleCart={() => setIsCartOpen(!isCartOpen)}
           cartCount={cartItems.length}
-          hasCategories={categories.length > 0}
-          isCategoryMenuOpen={isCategoryMenuOpen}
-          onToggleCategoryMenu={() => setIsCategoryMenuOpen((prev) => !prev)}
+          hasCategories={!hideCategoryMenu && categories.length > 0}
+          isCategoryMenuOpen={!hideCategoryMenu && isCategoryMenuOpen}
+          onToggleCategoryMenu={() => {
+            if (!hideCategoryMenu) {
+              setIsCategoryMenuOpen((prev) => !prev);
+            }
+          }}
           onAuthOpen={onAuthOpen}
           isAuthOpen={isAuthOpen}
         />
       </div>
 
-      <HeaderDropdownMenu
-        isPolicyView={isPolicyView}
-        isCategoryView={isCategoryView}
-        policyItems={policyItems}
-        categories={categories}
-        isPolicyMenuOpen={isPolicyMenuOpen}
-        isCategoryMenuOpen={isCategoryMenuOpen}
-        measuredMenuHeight={measuredMenuHeight}
-        policyMenuInnerRef={policyMenuInnerRef}
-        categoryMenuInnerRef={categoryMenuInnerRef}
-        activePolicySlug={activePolicySlug}
-        currentCategory={currentCategory}
-        onSelectPolicy={(slug) => {
-          setIsPolicyMenuOpen(false);
-          navigate(`/policy/${slug}`);
-        }}
-        onSelectCategory={(targetSlug) => {
-          setIsCategoryMenuOpen(false);
-          navigate(`/${targetSlug}`);
-        }}
-      />
+      {!hideCategoryMenu && (
+        <HeaderDropdownMenu
+          isPolicyView={isPolicyView}
+          isCategoryView={isCategoryView}
+          policyItems={policyItems}
+          categories={categories}
+          isPolicyMenuOpen={isPolicyMenuOpen}
+          isCategoryMenuOpen={isCategoryMenuOpen}
+          measuredMenuHeight={measuredMenuHeight}
+          policyMenuInnerRef={policyMenuInnerRef}
+          categoryMenuInnerRef={categoryMenuInnerRef}
+          activePolicySlug={activePolicySlug}
+          currentCategory={currentCategory}
+          onSelectPolicy={(slug) => {
+            setIsPolicyMenuOpen(false);
+            navigate(`/policy/${slug}`);
+          }}
+          onSelectCategory={(targetSlug) => {
+            setIsCategoryMenuOpen(false);
+            navigate(`/${targetSlug}`);
+          }}
+        />
+      )}
     </header>
   );
 };
