@@ -9,8 +9,18 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 const GUEST_SELECTION_STORAGE_KEY = 'nomad_guest_selected_cart_keys';
 
-const getCartItemKey = (item: Pick<CartItem, 'id' | 'color' | 'size'>): string =>
-  `${item.id}-${item.color || ''}-${item.size || ''}`;
+const normalizePartnerSlug = (slug?: string | null): string => {
+  if (!slug || typeof slug !== 'string') return '';
+  return slug.trim().toLowerCase();
+};
+
+export const getCartItemKey = (
+  item: Pick<CartItem, 'id' | 'color' | 'size' | 'partner_slug' | 'price'>
+): string => {
+  const slug = normalizePartnerSlug(item.partner_slug);
+  const price = Number(item.price ?? 0);
+  return `${item.id}::${item.color || ''}::${item.size || ''}::${slug}::${price}`;
+};
 
 const readInitialBagUrlState = (): { isOpen: boolean; itemKey: string | null } => {
   if (typeof window === 'undefined') return { isOpen: false, itemKey: null };
@@ -45,22 +55,27 @@ const syncBagUrlState = (isOpen: boolean, itemKey: string | null) => {
 const aggregateCartItems = (items: CartItem[]): CartItem[] => {
   const map = new Map<string, CartItem>();
   items.forEach((item) => {
-    const key = `${item.id}_${item.color || ''}_${item.size || ''}`;
+    const normalizedItem: CartItem = {
+      ...item,
+      price: Number(item.price ?? 0),
+      partner_slug: normalizePartnerSlug(item.partner_slug) || null,
+    };
+    const key = getCartItemKey(normalizedItem);
     if (map.has(key)) {
       const existing = map.get(key)!;
       const mergedSelected =
-        existing.is_selected !== undefined || item.is_selected !== undefined
-          ? Boolean(existing.is_selected ?? item.is_selected)
+        existing.is_selected !== undefined || normalizedItem.is_selected !== undefined
+          ? Boolean(existing.is_selected ?? normalizedItem.is_selected)
           : true;
       map.set(key, {
         ...existing,
-        quantity: existing.quantity + item.quantity,
+        quantity: existing.quantity + normalizedItem.quantity,
         is_selected: mergedSelected,
       });
     } else {
       map.set(key, {
-        ...item,
-        is_selected: item.is_selected !== undefined ? item.is_selected : true,
+        ...normalizedItem,
+        is_selected: normalizedItem.is_selected !== undefined ? normalizedItem.is_selected : true,
       });
     }
   });
@@ -266,6 +281,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
           quantity: item.quantity,
           color: item.color || null,
           size: item.size || null,
+          partner_slug: normalizePartnerSlug(item.partner_slug) || null,
           image_url: item.image_url,
           is_selected: activeSelectedKeys.includes(key),
         };
@@ -329,10 +345,11 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ? dbItems.map((item: any) => ({
             id: item.product_id,
             name: item.name,
-            price: item.price,
+            price: Number(item.price ?? 0),
             quantity: item.quantity,
             color: item.color || undefined,
             size: item.size || undefined,
+            partner_slug: normalizePartnerSlug(item.partner_slug) || null,
             image_url: item.image_url,
             is_selected: item.is_selected !== undefined ? Boolean(item.is_selected) : true,
             product_media: [],
@@ -350,6 +367,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
             const gKey = getCartItemKey(gItem);
             return {
               ...gItem,
+              partner_slug: normalizePartnerSlug(gItem.partner_slug) || null,
               is_selected: guestSelection !== null ? guestSelection.includes(gKey) : true,
             };
           });
@@ -397,68 +415,55 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const addToCart = (product: any, color?: string, size?: string) => {
     const chosenColor = color || product.color || product.selected_color || undefined;
     const chosenSize = size || product.size || product.selected_size || undefined;
-    const targetKey = getCartItemKey({ id: product.id, color: chosenColor, size: chosenSize });
+    const chosenPartnerSlug = normalizePartnerSlug(product.partner_slug) || null;
+    const chosenPrice = Number(product.price ?? 0);
+
+    const newItem: CartItem = {
+      id: product.id,
+      name: product.name,
+      price: chosenPrice,
+      quantity: 1,
+      color: chosenColor,
+      size: chosenSize,
+      partner_slug: chosenPartnerSlug,
+      image_url: product.image_url || product.product_media?.[0]?.media_url,
+      is_selected: true,
+      product_media: product.product_media,
+    };
+
+    const targetKey = getCartItemKey(newItem);
 
     setSelectedItemKeys((prev) => (prev.includes(targetKey) ? prev : [...prev, targetKey]));
-    setCartItems((prev) => {
-      const updated = [...prev];
-      const index = updated.findIndex(
-        (i) => i.id === product.id && i.color === chosenColor && i.size === chosenSize
-      );
-
-      if (index > -1) {
-        updated[index] = {
-          ...updated[index],
-          quantity: updated[index].quantity + 1,
-          is_selected: true,
-        };
-      } else {
-        updated.push({
-          id: product.id,
-          name: product.name,
-          price: product.price,
-          quantity: 1,
-          color: chosenColor,
-          size: chosenSize,
-          image_url: product.image_url || product.product_media?.[0]?.media_url,
-          is_selected: true,
-          product_media: product.product_media,
-        });
-      }
-      return aggregateCartItems(updated);
-    });
+    setCartItems((prev) => aggregateCartItems([...prev, newItem]));
   };
 
-  const incrementQuantity = (id: string, color?: string, size?: string) => {
+  const incrementQuantity = (itemKey: string) => {
     setCartItems((prev) =>
       aggregateCartItems(
-        prev.map((item) => {
-          const match = item.id === id && item.color === color && item.size === size;
-          return match ? { ...item, quantity: item.quantity + 1 } : item;
-        })
+        prev.map((item) =>
+          getCartItemKey(item) === itemKey
+            ? { ...item, quantity: item.quantity + 1 }
+            : item
+        )
       )
     );
   };
 
-  const decrementQuantity = (id: string, color?: string, size?: string) => {
+  const decrementQuantity = (itemKey: string) => {
     setCartItems((prev) =>
       prev
-        .map((item) => {
-          const match = item.id === id && item.color === color && item.size === size;
-          return match ? { ...item, quantity: item.quantity - 1 } : item;
-        })
+        .map((item) =>
+          getCartItemKey(item) === itemKey
+            ? { ...item, quantity: item.quantity - 1 }
+            : item
+        )
         .filter((item) => item.quantity > 0)
     );
   };
 
-  const removeFromCart = (id: string, color?: string, size?: string) => {
-    const targetKey = getCartItemKey({ id, color, size });
-    setSelectedItemKeys((prev) => prev.filter((k) => k !== targetKey));
-    setCartItems((prev) =>
-      prev.filter(
-        (item) => !(item.id === id && item.color === color && item.size === size)
-      )
-    );
+  const removeFromCart = (itemKey: string) => {
+    setSelectedItemKeys((prev) => prev.filter((k) => k !== itemKey));
+    setCartItems((prev) => prev.filter((item) => getCartItemKey(item) !== itemKey));
   };
 
   const clearCart = async () => {
