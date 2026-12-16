@@ -278,12 +278,6 @@ const AppContent: React.FC<AppContentProps> = ({
   const isCategoryRoute = Boolean(matchedCategory);
   const isSingleSlugRoute = pathSegments.length === 1;
 
-  const isImmediatePartnerSlugCandidate =
-    isSingleSlugRoute &&
-    Boolean(firstSegment) &&
-    !isInviteRoute &&
-    (!categoriesLoaded || !matchedCategory);
-
   useEffect(() => {
     let isMounted = true;
 
@@ -341,8 +335,7 @@ const AppContent: React.FC<AppContentProps> = ({
 
   const shouldHidePartnerChrome =
     isInviteRoute ||
-    isImmediatePartnerSlugCandidate ||
-    (isSingleSlugRoute && hideSlugChrome);
+    (isSingleSlugRoute && !matchedCategory && hideSlugChrome);
 
   const showHeader =
     !isAdminRoute && !isProfileRoute && !shouldHidePartnerChrome;
