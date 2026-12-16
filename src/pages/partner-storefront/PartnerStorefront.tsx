@@ -5,6 +5,7 @@ import {
   StorefrontPartnerInfo,
   StorefrontProductItem,
   computeDiscountedPrice,
+  savePartnerAttribution,
 } from './storefront.types';
 
 interface PartnerStorefrontProps {
@@ -42,6 +43,22 @@ export default function PartnerStorefront({
       discountPercent,
     };
   }, [partnerData]);
+
+  useEffect(() => {
+    if (partnerInfo.id && partnerInfo.slug) {
+      savePartnerAttribution({
+        partnerId: partnerInfo.id,
+        partnerSlug: partnerInfo.slug,
+        partnerName: partnerInfo.displayName,
+        discountPercent: partnerInfo.discountPercent,
+      });
+    }
+  }, [
+    partnerInfo.id,
+    partnerInfo.slug,
+    partnerInfo.displayName,
+    partnerInfo.discountPercent,
+  ]);
 
   useEffect(() => {
     let isMounted = true;
