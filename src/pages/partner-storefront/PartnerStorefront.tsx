@@ -190,21 +190,23 @@ export default function PartnerStorefront({
     <section
       style={{
         minHeight: '100vh',
+        width: '100%',
         backgroundColor: '#000000',
         color: '#ffffff',
-        padding: '24px 16px 72px 16px',
+        padding: '0 0 72px 0',
+        margin: 0,
         boxSizing: 'border-box',
       }}
     >
-      <div style={{ maxWidth: '1120px', margin: '0 auto' }}>
+      <div style={{ width: '100%', margin: 0 }}>
         {categories.length > 2 && (
           <div
             style={{
               display: 'flex',
               gap: '8px',
               overflowX: 'auto',
-              paddingBottom: '16px',
-              marginBottom: '8px',
+              paddingBottom: '12px',
+              marginBottom: '4px',
             }}
           >
             {categories.map((cat) => {
@@ -242,11 +244,11 @@ export default function PartnerStorefront({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              marginBottom: '16px',
+              marginBottom: '12px',
               padding: '8px 12px',
               backgroundColor: '#09090b',
               border: '1px solid #18181b',
-              borderRadius: '8px',
+              borderRadius: '0px',
               fontSize: '11px',
               color: '#a1a1aa',
             }}
@@ -278,7 +280,8 @@ export default function PartnerStorefront({
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fill, minmax(165px, 1fr))',
-              gap: '14px',
+              gap: '0px',
+              width: '100%',
             }}
           >
             {[1, 2, 3, 4].map((skeleton) => (
@@ -287,8 +290,8 @@ export default function PartnerStorefront({
                 style={{
                   backgroundColor: '#070708',
                   border: '1px solid #18181b',
-                  borderRadius: '10px',
-                  padding: '10px',
+                  borderRadius: '0px',
+                  padding: '0px',
                 }}
               >
                 <div
@@ -296,7 +299,6 @@ export default function PartnerStorefront({
                     width: '100%',
                     aspectRatio: '3 / 4',
                     backgroundColor: '#121215',
-                    borderRadius: '7px',
                     marginBottom: '10px',
                   }}
                 />
@@ -305,7 +307,7 @@ export default function PartnerStorefront({
                     width: '70%',
                     height: '12px',
                     backgroundColor: '#141418',
-                    borderRadius: '4px',
+                    margin: '0 8px 8px 8px',
                   }}
                 />
               </div>
@@ -316,7 +318,6 @@ export default function PartnerStorefront({
             style={{
               border: '1px dashed #222226',
               backgroundColor: '#050506',
-              borderRadius: '10px',
               padding: '48px 16px',
               textAlign: 'center',
             }}
@@ -338,7 +339,8 @@ export default function PartnerStorefront({
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fill, minmax(165px, 1fr))',
-              gap: '14px',
+              gap: '0px',
+              width: '100%',
             }}
           >
             {filteredProducts.map((product) => (
