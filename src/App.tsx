@@ -21,7 +21,7 @@ import ProfilePage from './components/profile/ProfilePage';
 import AdminDashboard from './pages/admin-dashboard/AdminDashboard';
 import PolicyPage from './pages/policy/PolicyPage';
 
-import Header from './components/header/Header';
+import Header, { StorefrontHeaderBadge } from './components/header/Header';
 import Footer from './components/footer/Footer';
 import SearchOverlay from './components/search/SearchOverlay';
 import ProductList from './components/products/ProductList';
@@ -253,6 +253,8 @@ const AppContent: React.FC<AppContentProps> = ({
   const [isSearchScrolled, setIsSearchScrolled] = useState<boolean>(false);
   const [searchBlurSignal, setSearchBlurSignal] = useState<number>(0);
   const [categoryMenuOffset, setCategoryMenuOffset] = useState<number>(0);
+  const [activeStorefrontBadge, setActiveStorefrontBadge] =
+    useState<StorefrontHeaderBadge | null>(null);
   const [hideSlugChrome, setHideSlugChrome] = useState<boolean>(true);
 
   const pathSegments = location.pathname.split('/').filter(Boolean);
@@ -276,8 +278,6 @@ const AppContent: React.FC<AppContentProps> = ({
   const isCategoryRoute = Boolean(matchedCategory);
   const isSingleSlugRoute = pathSegments.length === 1;
 
-  // Suppress header/footer immediately on single-slug routes that are not a confirmed category,
-  // preventing any transient brand-name ("nomad") flash when returning from /policy/:slug.
   const isImmediatePartnerSlugCandidate =
     isSingleSlugRoute &&
     Boolean(firstSegment) &&
@@ -288,11 +288,13 @@ const AppContent: React.FC<AppContentProps> = ({
     let isMounted = true;
 
     if (!isSingleSlugRoute || !firstSegment || isInviteRoute) {
+      setActiveStorefrontBadge(null);
       setHideSlugChrome(false);
       return;
     }
 
     if (categoriesLoaded && matchedCategory) {
+      setActiveStorefrontBadge(null);
       setHideSlugChrome(false);
       return;
     }
@@ -305,19 +307,34 @@ const AppContent: React.FC<AppContentProps> = ({
       const [byTokenRes, bySlugRes] = await Promise.all([
         supabase
           .from('affiliate_partners')
-          .select('is_registered')
+          .select('is_registered, assigned_slug, display_name, discount_percent')
           .eq('token', cleanSlug)
           .maybeSingle(),
         supabase
           .from('affiliate_partners')
-          .select('is_registered')
+          .select('is_registered, assigned_slug, display_name, discount_percent')
           .eq('assigned_slug', cleanSlug)
           .maybeSingle(),
       ]);
 
       if (!isMounted) return;
       const partnerRecord = byTokenRes.data || bySlugRes.data || null;
-      setHideSlugChrome(!partnerRecord || !partnerRecord.is_registered);
+      const isRegisteredStorefront = Boolean(partnerRecord && partnerRecord.is_registered);
+
+      setHideSlugChrome(!isRegisteredStorefront);
+      if (isRegisteredStorefront && partnerRecord) {
+        setActiveStorefrontBadge({
+          name: (
+            partnerRecord.display_name ||
+            partnerRecord.assigned_slug ||
+            cleanSlug
+          ).trim(),
+          slug: (partnerRecord.assigned_slug || cleanSlug).trim().toLowerCase(),
+          discountPercent: Number(partnerRecord.discount_percent ?? 0),
+        });
+      } else {
+        setActiveStorefrontBadge(null);
+      }
     };
 
     checkPartnerStatus();
@@ -444,6 +461,8 @@ const AppContent: React.FC<AppContentProps> = ({
     isSearchScrolled,
     searchBlurSignal,
     onCategoryMenuHeightChange: setCategoryMenuOffset,
+    storefrontPartner: activeStorefrontBadge,
+    hideCategoryMenu: Boolean(activeStorefrontBadge),
   };
 
   const isWaitingForInitialData =
@@ -460,7 +479,12 @@ const AppContent: React.FC<AppContentProps> = ({
       );
     }
 
-    return <PartnerPortal />;
+    return (
+      <PartnerPortal
+        searchQuery={searchQuery}
+        onClearSearch={handleCloseSearch}
+      />
+    );
   };
 
   return (
