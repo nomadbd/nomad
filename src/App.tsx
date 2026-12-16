@@ -304,37 +304,32 @@ const AppContent: React.FC<AppContentProps> = ({
     const checkPartnerStatus = async () => {
       const cleanSlug = firstSegment.trim().toLowerCase();
 
-      const [byTokenRes, bySlugRes] = await Promise.all([
-        supabase
-          .from('affiliate_partners')
-          .select('is_registered, assigned_slug, display_name, discount_percent')
-          .eq('token', cleanSlug)
-          .maybeSingle(),
-        supabase
-          .from('affiliate_partners')
-          .select('is_registered, assigned_slug, display_name, discount_percent')
-          .eq('assigned_slug', cleanSlug)
-          .maybeSingle(),
-      ]);
+      const { data: partnerRecord, error } = await supabase
+        .from('affiliate_partners')
+        .select('is_registered, is_active, assigned_slug, display_name, discount_percent')
+        .eq('assigned_slug', cleanSlug)
+        .eq('is_registered', true)
+        .eq('is_active', true)
+        .maybeSingle();
 
       if (!isMounted) return;
-      const partnerRecord = byTokenRes.data || bySlugRes.data || null;
-      const isRegisteredStorefront = Boolean(partnerRecord && partnerRecord.is_registered);
 
-      setHideSlugChrome(!isRegisteredStorefront);
-      if (isRegisteredStorefront && partnerRecord) {
-        setActiveStorefrontBadge({
-          name: (
-            partnerRecord.display_name ||
-            partnerRecord.assigned_slug ||
-            cleanSlug
-          ).trim(),
-          slug: (partnerRecord.assigned_slug || cleanSlug).trim().toLowerCase(),
-          discountPercent: Number(partnerRecord.discount_percent ?? 0),
-        });
-      } else {
+      if (error || !partnerRecord) {
+        setHideSlugChrome(true);
         setActiveStorefrontBadge(null);
+        return;
       }
+
+      setHideSlugChrome(false);
+      setActiveStorefrontBadge({
+        name: (
+          partnerRecord.display_name ||
+          partnerRecord.assigned_slug ||
+          cleanSlug
+        ).trim(),
+        slug: (partnerRecord.assigned_slug || cleanSlug).trim().toLowerCase(),
+        discountPercent: Number(partnerRecord.discount_percent ?? 0),
+      });
     };
 
     checkPartnerStatus();
