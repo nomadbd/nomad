@@ -197,62 +197,6 @@ export default function PartnerStorefront({
       }}
     >
       <div style={{ maxWidth: '1120px', margin: '0 auto' }}>
-        <div
-          style={{
-            borderBottom: '1px solid #18181b',
-            paddingBottom: '20px',
-            marginBottom: '20px',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            textAlign: 'center',
-            gap: '8px',
-          }}
-        >
-          <span
-            style={{
-              fontSize: '10px',
-              color: '#888888',
-              letterSpacing: '2.5px',
-              textTransform: 'uppercase',
-            }}
-          >
-            CURATED SELECTION
-          </span>
-
-          <h1
-            style={{
-              margin: 0,
-              fontSize: '20px',
-              fontWeight: 500,
-              letterSpacing: '1.8px',
-              color: '#ffffff',
-              textTransform: 'uppercase',
-            }}
-          >
-            {partnerInfo.displayName}
-          </h1>
-
-          {partnerInfo.discountPercent > 0 && (
-            <div
-              style={{
-                marginTop: '4px',
-                padding: '4px 12px',
-                borderRadius: '999px',
-                border: '1px solid rgba(52, 211, 153, 0.35)',
-                backgroundColor: 'rgba(52, 211, 153, 0.08)',
-                color: '#34d399',
-                fontSize: '10px',
-                fontWeight: 600,
-                letterSpacing: '1px',
-                textTransform: 'uppercase',
-              }}
-            >
-              {partnerInfo.discountPercent}% EXCLUSIVE PARTNER DISCOUNT APPLIED
-            </div>
-          )}
-        </div>
-
         {categories.length > 2 && (
           <div
             style={{
