@@ -1,6 +1,7 @@
 import React from 'react';
 import { HomeIcon, BackIcon } from '@/components/icons';
 import { HEADER_CONSTANTS } from './header.constants';
+import { StorefrontHeaderBadge } from './types';
 
 interface HeaderLeftContentProps {
   readonly isCartOpen: boolean;
@@ -19,6 +20,7 @@ interface HeaderLeftContentProps {
   readonly activeCategoryCount?: number;
   readonly onNavigateHome: () => void;
   readonly hasInviteReturn?: boolean;
+  readonly storefrontPartner?: StorefrontHeaderBadge | null;
 }
 
 export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
@@ -37,6 +39,7 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
   activeCategoryCount,
   onNavigateHome,
   hasInviteReturn = false,
+  storefrontPartner = null,
 }) => {
   if (isCartOpen && isCheckingOut) {
     return (
@@ -266,6 +269,50 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
             </span>
           )}
         </div>
+      </div>
+    );
+  }
+
+  if (storefrontPartner?.name) {
+    return (
+      <div
+        key="storefront-brand-logo"
+        style={{
+          display: 'flex',
+          alignItems: 'baseline',
+          gap: '8px',
+          minWidth: 0,
+          overflow: 'hidden',
+        }}
+      >
+        <span
+          style={{
+            fontSize: '22px',
+            fontWeight: '900',
+            letterSpacing: '0.08em',
+            color: 'white',
+            textTransform: 'uppercase',
+            whiteSpace: 'nowrap',
+            flexShrink: 0,
+          }}
+        >
+          nomad
+        </span>
+
+        <span
+          style={{
+            fontSize: '10px',
+            fontWeight: '600',
+            letterSpacing: '0.14em',
+            color: '#a1a1aa',
+            textTransform: 'uppercase',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          · {storefrontPartner.name}
+        </span>
       </div>
     );
   }
