@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '@/supabaseClient';
 import { useCart } from '@/components/cart/CartContext';
 import { printInvoice } from '@/utils/invoiceUtils';
+import { readPartnerAttribution } from '@/pages/partner-storefront/storefront.types';
 import { CartItem, CountryInfo, ALL_COUNTRIES } from './checkoutTypes';
 import { validateEmailAddress, validatePhoneByCountry } from './checkoutValidation';
 import { createCheckoutStyles } from './checkoutStyles';
@@ -184,6 +185,8 @@ export default function Checkout({
         }
       }
 
+      const partnerAttribution = readPartnerAttribution();
+
       const { data: order, error: orderError } = await supabase
         .from('orders')
         .insert([{
@@ -196,7 +199,10 @@ export default function Checkout({
           delivery_charge: deliveryCharge,
           vat_amount: vatAmount,
           total_amount: grandTotal,
-          status: 'pending'
+          status: 'pending',
+          partner_id: partnerAttribution?.partnerId || null,
+          partner_slug: partnerAttribution?.partnerSlug || null,
+          partner_discount_percent: partnerAttribution?.discountPercent || 0,
         }])
         .select().single();
 
