@@ -18,7 +18,7 @@ interface ProductItem {
 
 interface ProductManagerProps {
   partnerId?: string;
-  ambassadorId: string;
+  ambassadorId?: string;
   partnerName?: string;
   ambassadorName?: string;
   partnerSlug?: string;
@@ -36,7 +36,7 @@ export default function ProductManager({
   onClose,
   onSuccess,
 }: ProductManagerProps) {
-  const activeTargetId = partnerId || ambassadorId;
+  const activePartnerId = partnerId || ambassadorId || '';
   const activeDisplayName = partnerName || ambassadorName || 'Partner';
   const handleDismiss = onBack || onClose || (() => {});
 
@@ -54,10 +54,13 @@ export default function ProductManager({
   const [activeTab, setActiveTab] = useState<'ALL' | 'ASSIGNED' | 'UNASSIGNED'>('ALL');
 
   useEffect(() => {
-    if (activeTargetId) {
+    if (activePartnerId) {
       loadProductsAndAssignments();
+    } else {
+      setLoading(false);
+      setErrorMessage('Missing partner identifier.');
     }
-  }, [activeTargetId]);
+  }, [activePartnerId]);
 
   const loadProductsAndAssignments = async () => {
     setLoading(true);
@@ -103,9 +106,10 @@ export default function ProductManager({
       setCategories(uniqueCats);
 
       const { data: assignedData, error: assignError } = await supabase
-        .from('ambassador_products')
+        .from('affiliate_partner_products')
         .select('product_id')
-        .eq('ambassador_id', activeTargetId);
+        .eq('partner_id', activePartnerId)
+        .eq('is_visible', true);
 
       if (assignError) throw assignError;
 
@@ -167,6 +171,7 @@ export default function ProductManager({
   };
 
   const handleSaveChanges = async () => {
+    if (!activePartnerId) return;
     setSaving(true);
     try {
       const currentSelected = Array.from(selectedProductIds);
@@ -177,25 +182,26 @@ export default function ProductManager({
 
       if (toRemove.length > 0) {
         const { error: delError } = await supabase
-          .from('ambassador_products')
+          .from('affiliate_partner_products')
           .delete()
-          .eq('ambassador_id', activeTargetId)
+          .eq('partner_id', activePartnerId)
           .in('product_id', toRemove);
 
         if (delError) throw delError;
       }
 
       if (toAdd.length > 0) {
-        const insertRows = toAdd.map((prodId) => ({
-          ambassador_id: activeTargetId,
+        const upsertRows = toAdd.map((prodId) => ({
+          partner_id: activePartnerId,
           product_id: prodId,
+          is_visible: true,
         }));
 
-        const { error: insertError } = await supabase
-          .from('ambassador_products')
-          .insert(insertRows);
+        const { error: upsertError } = await supabase
+          .from('affiliate_partner_products')
+          .upsert(upsertRows, { onConflict: 'partner_id,product_id' });
 
-        if (insertError) throw insertError;
+        if (upsertError) throw upsertError;
       }
 
       setInitialAssignedIds(new Set(selectedProductIds));
