@@ -20,6 +20,53 @@ export interface StorefrontProductItem {
   rawProduct: any;
 }
 
+export interface PartnerAttributionPayload {
+  partnerId: string;
+  partnerSlug: string;
+  partnerName: string;
+  discountPercent: number;
+  attributedAt: number;
+}
+
+const PARTNER_ATTRIBUTION_KEY = 'nomad_partner_attribution';
+
+export function savePartnerAttribution(payload: Omit<PartnerAttributionPayload, 'attributedAt'>): void {
+  if (typeof window === 'undefined' || !payload.partnerId || !payload.partnerSlug) return;
+  try {
+    sessionStorage.setItem(
+      PARTNER_ATTRIBUTION_KEY,
+      JSON.stringify({
+        ...payload,
+        attributedAt: Date.now(),
+      })
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function readPartnerAttribution(): PartnerAttributionPayload | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem(PARTNER_ATTRIBUTION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.partnerId || !parsed?.partnerSlug) return null;
+    return parsed as PartnerAttributionPayload;
+  } catch {
+    return null;
+  }
+}
+
+export function clearPartnerAttribution(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    sessionStorage.removeItem(PARTNER_ATTRIBUTION_KEY);
+  } catch {
+    // ignore
+  }
+}
+
 export function computeDiscountedPrice(
   regularPrice: number,
   discountPercent: number
