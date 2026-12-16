@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/supabaseClient';
-import { useCart } from '@/components/cart/CartContext';
+import { useCart, getCartItemKey } from '@/components/cart/CartContext';
 import { printInvoice } from '@/utils/invoiceUtils';
-import { readPartnerAttribution } from '@/pages/partner-storefront/storefront.types';
 import { CartItem, CountryInfo, ALL_COUNTRIES } from './checkoutTypes';
 import { validateEmailAddress, validatePhoneByCountry } from './checkoutValidation';
 import { createCheckoutStyles } from './checkoutStyles';
@@ -11,6 +10,13 @@ import OrderSuccessView from './OrderSuccessView';
 import OrderSummarySection from './OrderSummarySection';
 
 const STAFF_ROLES = ['SUPER_ADMIN', 'ADMIN', 'STAFF'];
+
+interface ValidatedPartnerInfo {
+  id: string;
+  assigned_slug: string;
+  discount_percent: number;
+  visibleProductIds: Set<string>;
+}
 
 export default function Checkout({
   selectedItems,
@@ -113,6 +119,106 @@ export default function Checkout({
     c.code.includes(countrySearch)
   );
 
+  const validatePartnerItems = async (
+    items: CartItem[]
+  ): Promise<{ valid: boolean; message?: string; partnerMap: Map<string, ValidatedPartnerInfo> }> => {
+    const partnerMap = new Map<string, ValidatedPartnerInfo>();
+
+    const slugs = Array.from(
+      new Set(
+        items
+          .map((item) => (item.partner_slug || '').trim().toLowerCase())
+          .filter(Boolean)
+      )
+    );
+
+    if (slugs.length === 0) {
+      return { valid: true, partnerMap };
+    }
+
+    const { data: partners, error: partnerError } = await supabase
+      .from('affiliate_partners')
+      .select('id, assigned_slug, discount_percent, is_registered, is_active')
+      .in('assigned_slug', slugs)
+      .eq('is_registered', true)
+      .eq('is_active', true);
+
+    if (partnerError) {
+      return {
+        valid: false,
+        message: 'UNABLE TO VERIFY PARTNER STORE STATUS. PLEASE TRY AGAIN.',
+        partnerMap,
+      };
+    }
+
+    const activeBySlug = new Map<string, { id: string; assigned_slug: string; discount_percent: number }>();
+    (partners || []).forEach((p: any) => {
+      const normalized = String(p.assigned_slug || '').trim().toLowerCase();
+      if (normalized && p.id) {
+        activeBySlug.set(normalized, {
+          id: p.id,
+          assigned_slug: normalized,
+          discount_percent: Number(p.discount_percent ?? 0),
+        });
+      }
+    });
+
+    for (const slug of slugs) {
+      if (!activeBySlug.has(slug)) {
+        return {
+          valid: false,
+          message: `PARTNER STORE "${slug.toUpperCase()}" IS INACTIVE OR UNAVAILABLE. REMOVE ITS ITEMS FROM CART TO PROCEED.`,
+          partnerMap,
+        };
+      }
+    }
+
+    const partnerIds = Array.from(activeBySlug.values()).map((p) => p.id);
+    const { data: accessRows, error: accessError } = await supabase
+      .from('affiliate_partner_products')
+      .select('partner_id, product_id, is_visible')
+      .in('partner_id', partnerIds)
+      .eq('is_visible', true);
+
+    if (accessError) {
+      return {
+        valid: false,
+        message: 'UNABLE TO VERIFY PARTNER PRODUCT ACCESS. PLEASE TRY AGAIN.',
+        partnerMap,
+      };
+    }
+
+    const visibleByPartnerId = new Map<string, Set<string>>();
+    (accessRows || []).forEach((row: any) => {
+      if (!row.partner_id || !row.product_id) return;
+      const set = visibleByPartnerId.get(row.partner_id) || new Set<string>();
+      set.add(String(row.product_id));
+      visibleByPartnerId.set(row.partner_id, set);
+    });
+
+    activeBySlug.forEach((info, slug) => {
+      partnerMap.set(slug, {
+        ...info,
+        visibleProductIds: visibleByPartnerId.get(info.id) || new Set<string>(),
+      });
+    });
+
+    for (const item of items) {
+      const slug = (item.partner_slug || '').trim().toLowerCase();
+      if (!slug) continue;
+      const info = partnerMap.get(slug);
+      if (!info || !info.visibleProductIds.has(String(item.id))) {
+        return {
+          valid: false,
+          message: `"${item.name}" IS NO LONGER AVAILABLE UNDER PARTNER "${slug.toUpperCase()}". REMOVE IT FROM CART TO PROCEED.`,
+          partnerMap,
+        };
+      }
+    }
+
+    return { valid: true, partnerMap };
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
@@ -185,7 +291,15 @@ export default function Checkout({
         }
       }
 
-      const partnerAttribution = readPartnerAttribution();
+      const partnerValidation = await validatePartnerItems(selectedItems);
+      if (!partnerValidation.valid) {
+        setErrorMessage(partnerValidation.message || 'PARTNER OFFER VALIDATION FAILED.');
+        setLoading(false);
+        return;
+      }
+
+      const distinctPartners = Array.from(partnerValidation.partnerMap.values());
+      const primaryPartner = distinctPartners.length === 1 ? distinctPartners[0] : null;
 
       const { data: order, error: orderError } = await supabase
         .from('orders')
@@ -200,24 +314,33 @@ export default function Checkout({
           vat_amount: vatAmount,
           total_amount: grandTotal,
           status: 'pending',
-          partner_id: partnerAttribution?.partnerId || null,
-          partner_slug: partnerAttribution?.partnerSlug || null,
-          partner_discount_percent: partnerAttribution?.discountPercent || 0,
+          partner_id: primaryPartner ? primaryPartner.id : null,
+          partner_slug: primaryPartner ? primaryPartner.assigned_slug : null,
+          partner_discount_percent: primaryPartner ? primaryPartner.discount_percent : 0,
         }])
         .select().single();
 
       if (orderError) throw orderError;
 
-      const items = selectedItems.map((item: CartItem) => ({
-        order_id: order.id,
-        product_id: item.id,
-        quantity: item.quantity,
-        price_at_purchase: item.price,
-        size: item.size || null,
-        color: item.color || null,
-        product_name: item.name || 'NOMAD PREMIUM APPAREL',
-        product_image: item.image_url || 'https://via.placeholder.com/65x80'
-      }));
+      const items = selectedItems.map((item: CartItem) => {
+        const slug = (item.partner_slug || '').trim().toLowerCase();
+        const partnerInfo = slug ? partnerValidation.partnerMap.get(slug) : undefined;
+
+        return {
+          order_id: order.id,
+          product_id: item.id,
+          quantity: item.quantity,
+          price_at_purchase: item.price,
+          size: item.size || null,
+          color: item.color || null,
+          product_name: item.name || 'NOMAD PREMIUM APPAREL',
+          product_image: item.image_url || 'https://via.placeholder.com/65x80',
+          partner_id: partnerInfo ? partnerInfo.id : null,
+          partner_slug: partnerInfo ? partnerInfo.assigned_slug : null,
+          source_type: partnerInfo ? 'partner_store' : 'main_store',
+          discount_percent: partnerInfo ? partnerInfo.discount_percent : 0,
+        };
+      });
 
       const { error: itemsError } = await supabase.from('order_items').insert(items);
       if (itemsError) throw itemsError;
@@ -236,7 +359,7 @@ export default function Checkout({
       });
 
       selectedItems.forEach((item: CartItem) => {
-        removeFromCart(item.id, item.color, item.size);
+        removeFromCart(getCartItemKey(item));
       });
 
       setIsOrderPlacedState(true);
