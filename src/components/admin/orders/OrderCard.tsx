@@ -50,7 +50,7 @@ export interface OrderCardProps {
   onSelectToggle: (orderId: string) => void;
   onOpenStatusModal: (order: Order) => void;
   onUpdateDetails: (
-    orderId: string, 
+    orderId: string,
     updatedData: { payment_status: string; courier_name: string; tracking_id: string; admin_notes: string; customer_notes: string; return_reason?: string }
   ) => Promise<void>;
   onPrintInvoice: (order: Order) => void;
@@ -138,6 +138,11 @@ const OrderCard: React.FC<OrderCardProps> = ({
       return !prev;
     });
   };
+
+  const partnerSlug = (order as any).partner_slug
+    ? String((order as any).partner_slug).trim().toUpperCase()
+    : '';
+  const partnerDiscountPercent = Number((order as any).partner_discount_percent ?? 0);
 
   const statusColor = getStatusColor(order.status);
   const paymentStatusVal = order.payment_status || 'Unpaid / COD';
@@ -265,7 +270,6 @@ const OrderCard: React.FC<OrderCardProps> = ({
     alignItems: 'center'
   });
 
-  // Professional date formatter (DD MMM YY, 24-hour)
   const formatDateTime = (dateString: string) => {
     return new Date(dateString).toLocaleString('en-GB', {
       day: '2-digit',
@@ -282,7 +286,7 @@ const OrderCard: React.FC<OrderCardProps> = ({
       className="animate-fade-in table-row-hover"
       style={{
         backgroundColor: '#050505',
-        border: isSelected ? '1px solid #fff' : '1px solid #222',
+        border: isSelected ? '1px solid #fff' : partnerSlug ? '1px solid rgba(52, 211, 153, 0.35)' : '1px solid #222',
         padding: '16px',
         borderRadius: '2px',
         transition: 'border 0.3s cubic-bezier(0.16, 1, 0.3, 1)'
@@ -328,14 +332,33 @@ const OrderCard: React.FC<OrderCardProps> = ({
                     gap: '4px'
                   }}
                 >
-                  #{order.id.slice(0, 8)}... 
-                  <span style={{ 
-                    transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)', 
+                  #{order.id.slice(0, 8)}...
+                  <span style={{
+                    transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
                     transition: 'transform 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
                     display: 'inline-block',
                     fontSize: '10px'
                   }}>▼</span>
                 </span>
+
+                {partnerSlug && (
+                  <span
+                    style={{
+                      backgroundColor: 'rgba(52, 211, 153, 0.1)',
+                      border: '1px solid rgba(52, 211, 153, 0.45)',
+                      color: '#34d399',
+                      padding: '2px 7px',
+                      borderRadius: '2px',
+                      fontSize: '9px',
+                      fontWeight: 'bold',
+                      letterSpacing: '0.8px',
+                      textTransform: 'uppercase'
+                    }}
+                  >
+                    PARTNER · {partnerSlug}
+                    {partnerDiscountPercent > 0 ? ` (-${partnerDiscountPercent}% AUTO)` : ''}
+                  </span>
+                )}
               </div>
               <div style={{ fontSize: '10px', color: '#888', marginTop: '4px' }}>
                 {formatDateTime(order.created_at)}
@@ -502,14 +525,14 @@ const OrderCard: React.FC<OrderCardProps> = ({
                     onChange={e => {
                       if (isEditing) setEditForm({ ...editForm, customer_notes: e.target.value });
                     }}
-                    style={{ 
-                      ...smoothInputStyle(isEditing), 
-                      height: 'auto', 
-                      minHeight: '38px', 
-                      resize: isEditing ? 'vertical' : 'none', 
-                      whiteSpace: 'pre-wrap', 
-                      wordBreak: 'break-word', 
-                      display: 'block' 
+                    style={{
+                      ...smoothInputStyle(isEditing),
+                      height: 'auto',
+                      minHeight: '38px',
+                      resize: isEditing ? 'vertical' : 'none',
+                      whiteSpace: 'pre-wrap',
+                      wordBreak: 'break-word',
+                      display: 'block'
                     }}
                   />
                 </div>
@@ -524,14 +547,14 @@ const OrderCard: React.FC<OrderCardProps> = ({
                     onChange={e => {
                       if (isEditing) setEditForm({ ...editForm, admin_notes: e.target.value });
                     }}
-                    style={{ 
-                      ...smoothInputStyle(isEditing), 
-                      height: 'auto', 
-                      minHeight: '38px', 
-                      resize: isEditing ? 'vertical' : 'none', 
-                      whiteSpace: 'pre-wrap', 
-                      wordBreak: 'break-word', 
-                      display: 'block' 
+                    style={{
+                      ...smoothInputStyle(isEditing),
+                      height: 'auto',
+                      minHeight: '38px',
+                      resize: isEditing ? 'vertical' : 'none',
+                      whiteSpace: 'pre-wrap',
+                      wordBreak: 'break-word',
+                      display: 'block'
                     }}
                   />
                 </div>
@@ -631,13 +654,13 @@ const OrderCard: React.FC<OrderCardProps> = ({
                   </div>
 
                   {auditLogs.length > 0 ? (
-                    <div style={{ 
-                      display: 'flex', 
-                      flexDirection: 'row', 
-                      gap: '10px', 
-                      overflowX: 'auto', 
-                      scrollbarWidth: 'none', 
-                      paddingBottom: '8px' 
+                    <div style={{
+                      display: 'flex',
+                      flexDirection: 'row',
+                      gap: '10px',
+                      overflowX: 'auto',
+                      scrollbarWidth: 'none',
+                      paddingBottom: '8px'
                     }}>
                       {auditLogs.map((log) => {
                         const profileObj = Array.isArray(log.profiles) ? log.profiles[0] : log.profiles;
@@ -653,7 +676,6 @@ const OrderCard: React.FC<OrderCardProps> = ({
                             })
                           : [];
 
-                        // Professional field order
                         const fieldOrder = [
                           'Courier Name',
                           'Tracking ID',
