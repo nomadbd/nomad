@@ -9,6 +9,12 @@ export interface PolicyNavItem {
   readonly title: string;
 }
 
+export interface StorefrontHeaderBadge {
+  readonly name: string;
+  readonly slug: string;
+  readonly discountPercent?: number;
+}
+
 export interface HeaderProps {
   readonly onSearchOpen: () => void;
   readonly onSearchClose: () => void;
@@ -29,4 +35,6 @@ export interface HeaderProps {
   readonly isSearchScrolled?: boolean;
   readonly searchBlurSignal?: number;
   readonly onCategoryMenuHeightChange?: (height: number) => void;
+  readonly storefrontPartner?: StorefrontHeaderBadge | null;
+  readonly hideCategoryMenu?: boolean;
 }
