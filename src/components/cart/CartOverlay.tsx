@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useCart } from './CartContext';
+import { useCart, getCartItemKey } from './CartContext';
 import Checkout from '@/components/checkout/Checkout';
 import { CART_CONSTANTS } from './cart.constants';
 import { CartOverlayProps } from './types';
@@ -133,7 +133,7 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
   }, [isCartOpen, setIsCheckingOut, setInspectedCartItem]);
 
   const selectedItemsForCheckout = cartItems.filter((item) =>
-    selectedItemKeys.includes(`${item.id}-${item.color || ''}-${item.size || ''}`)
+    selectedItemKeys.includes(getCartItemKey(item))
   );
 
   useEffect(() => {
@@ -272,7 +272,7 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
                 }}
               >
                 {cartItems.map((item) => {
-                  const itemKey = `${item.id}-${item.color || ''}-${item.size || ''}`;
+                  const itemKey = getCartItemKey(item);
                   const isSelected = selectedItemKeys.includes(itemKey);
 
                   return (
