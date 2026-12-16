@@ -20,6 +20,10 @@ const CartItemRow: React.FC<CartItemRowProps> = ({
     onInspectProduct?.(item);
   };
 
+  const sourceLabel = item.partner_slug
+    ? `PARTNER: ${item.partner_slug.toUpperCase()}`
+    : 'MAIN STORE';
+
   return (
     <div
       style={{
@@ -85,22 +89,18 @@ const CartItemRow: React.FC<CartItemRowProps> = ({
             >
               {item.name}
             </h4>
-            {(item.color || item.size) && (
-              <div
-                style={{
-                  fontSize: '10px',
-                  color: '#b5b5b5',
-                  fontFamily: 'monospace',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.8px',
-                  fontWeight: '500',
-                }}
-              >
-                {item.color}
-                {item.color && item.size ? ' / ' : ''}
-                {item.size}
-              </div>
-            )}
+            <div
+              style={{
+                fontSize: '10px',
+                color: '#b5b5b5',
+                fontFamily: 'monospace',
+                textTransform: 'uppercase',
+                letterSpacing: '0.8px',
+                fontWeight: '500',
+              }}
+            >
+              {[item.color, item.size, sourceLabel].filter(Boolean).join(' / ')}
+            </div>
           </div>
 
           <button
@@ -154,7 +154,7 @@ const CartItemRow: React.FC<CartItemRowProps> = ({
           >
             <button
               type="button"
-              onClick={() => onDecrement(item.id, item.color, item.size)}
+              onClick={() => onDecrement(itemKey)}
               aria-label="Decrease quantity"
               style={{
                 background: 'none',
@@ -187,7 +187,7 @@ const CartItemRow: React.FC<CartItemRowProps> = ({
             </span>
             <button
               type="button"
-              onClick={() => onIncrement(item.id, item.color, item.size)}
+              onClick={() => onIncrement(itemKey)}
               aria-label="Increase quantity"
               style={{
                 background: 'none',
