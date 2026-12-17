@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { SearchOverlayProps, toCardProduct } from './searchTypes';
 import { scoreSearchProduct } from './searchScoring';
 import { useSearchCatalog } from './useSearchCatalog';
+import SearchErrorBoundary from './SearchErrorBoundary';
 import ProductCard from '@/components/products/ProductCard';
 
 interface ExtendedSearchOverlayProps extends SearchOverlayProps {
@@ -25,6 +26,7 @@ export default function SearchOverlay({
   const [debouncedQuery, setDebouncedQuery] = useState<string>(searchQuery);
   const [shouldRender, setShouldRender] = useState<boolean>(isOpen);
   const [isRevealed, setIsRevealed] = useState<boolean>(false);
+  const [boundaryKey, setBoundaryKey] = useState<number>(0);
 
   const onCloseRef = useRef(onClose);
 
@@ -174,92 +176,97 @@ export default function SearchOverlay({
         transition: 'opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1)',
       }}
     >
-      <div
-        style={{
-          color: 'white',
-          width: '100%',
-          boxSizing: 'border-box',
-          transform: isRevealed
-            ? 'translate3d(0, 0, 0)'
-            : 'translate3d(0, 12px, 0)',
-          transition: 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
-        }}
+      <SearchErrorBoundary
+        key={boundaryKey}
+        onReset={() => setBoundaryKey((prev) => prev + 1)}
       >
-        {showResults && (
-          <div className="enterprise-page-transition">
-            <div className="showroom-section" style={{ marginBottom: '25px' }}>
-              <div
-                className="showroom-row-container is-expanded"
-                style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  flexWrap: 'wrap',
-                  width: '100%',
-                  scrollSnapType: 'none',
-                  overflowX: 'visible',
-                }}
-              >
-                {rankedResults.map((product) => (
-                  <div
-                    key={product.id}
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <ProductCard
-                      product={toCardProduct(product)}
-                      partnerDiscountPercent={effectiveDiscountPercent}
-                      partnerSlug={normalizedPartnerSlug}
-                    />
-                  </div>
-                ))}
+        <div
+          style={{
+            color: 'white',
+            width: '100%',
+            boxSizing: 'border-box',
+            transform: isRevealed
+              ? 'translate3d(0, 0, 0)'
+              : 'translate3d(0, 12px, 0)',
+            transition: 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
+          }}
+        >
+          {showResults && (
+            <div className="enterprise-page-transition">
+              <div className="showroom-section" style={{ marginBottom: '25px' }}>
+                <div
+                  className="showroom-row-container is-expanded"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    flexWrap: 'wrap',
+                    width: '100%',
+                    scrollSnapType: 'none',
+                    overflowX: 'visible',
+                  }}
+                >
+                  {rankedResults.map((product) => (
+                    <div
+                      key={product.id}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <ProductCard
+                        product={toCardProduct(product)}
+                        partnerDiscountPercent={effectiveDiscountPercent}
+                        partnerSlug={normalizedPartnerSlug}
+                      />
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {showEmptyState && (
-          <div
-            className="enterprise-page-transition"
-            style={{
-              padding: '36px 24px 0',
-              maxWidth: '520px',
-            }}
-          >
+          {showEmptyState && (
             <div
+              className="enterprise-page-transition"
               style={{
-                fontSize: 'clamp(28px, 8vw, 44px)',
-                fontWeight: 900,
-                lineHeight: 0.96,
-                letterSpacing: '-0.02em',
-                color: '#404040',
-                textTransform: 'uppercase',
-                userSelect: 'none',
+                padding: '36px 24px 0',
+                maxWidth: '520px',
               }}
             >
-              <div>NO</div>
-              <div>PRODUCTS</div>
-              <div>FOUND</div>
-            </div>
+              <div
+                style={{
+                  fontSize: 'clamp(28px, 8vw, 44px)',
+                  fontWeight: 900,
+                  lineHeight: 0.96,
+                  letterSpacing: '-0.02em',
+                  color: '#404040',
+                  textTransform: 'uppercase',
+                  userSelect: 'none',
+                }}
+              >
+                <div>NO</div>
+                <div>PRODUCTS</div>
+                <div>FOUND</div>
+              </div>
 
-            <p
-              style={{
-                marginTop: '14px',
-                fontSize: '11px',
-                fontFamily: 'monospace',
-                letterSpacing: '0.14em',
-                color: '#666666',
-                textTransform: 'uppercase',
-                wordBreak: 'break-word',
-              }}
-            >
-              FOR "{trimmedQuery}"
-            </p>
-          </div>
-        )}
-      </div>
+              <p
+                style={{
+                  marginTop: '14px',
+                  fontSize: '11px',
+                  fontFamily: 'monospace',
+                  letterSpacing: '0.14em',
+                  color: '#666666',
+                  textTransform: 'uppercase',
+                  wordBreak: 'break-word',
+                }}
+              >
+                FOR "{trimmedQuery}"
+              </p>
+            </div>
+          )}
+        </div>
+      </SearchErrorBoundary>
 
       <style>{`
         .variant-scroll-container::-webkit-scrollbar {
