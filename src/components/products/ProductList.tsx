@@ -1,430 +1,288 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { supabase } from '@/supabaseClient';
-import StorefrontProductCard from './StorefrontProductCard';
+import { useEffect, useLayoutEffect, useState, useRef, useCallback } from 'react';
+import { useLocation, useParams } from 'react-router-dom';
+import { toCategorySlug } from '@/App';
+import { useGlobalLoading } from '@/context/LoadingContext';
+import { BannerSlot } from '@/components/banners/BannerSlot';
+import { PRODUCT_LOADING_FALLBACK_MS } from '@/components/products/productConstants';
+import { Product, ProductListProps } from '@/components/products/productTypes';
 import {
-  StorefrontPartnerInfo,
-  StorefrontProductItem,
-  computeDiscountedPrice,
-  savePartnerAttribution,
-} from './storefront.types';
+  fetchCatalogProducts,
+  getProductsByCategory,
+  resolveActiveCategorySlug,
+} from '@/components/products/productHelpers';
+import ProductCard from '@/components/products/ProductCard';
+import HomeCategoryShowcase from '@/components/products/HomeCategoryShowcase';
+import ProductErrorBoundary from '@/components/products/ProductErrorBoundary';
 import '@/components/products/HomeCategoryShowcase.css';
 
-interface PartnerStorefrontProps {
-  partnerData: any;
-  searchQuery?: string;
-  onClearSearch?: () => void;
-}
+export default function ProductList({ categorySlug }: ProductListProps) {
+  const { categoryName } = useParams<{ categoryName?: string }>();
+  const location = useLocation();
 
-export default function PartnerStorefront({
-  partnerData,
-  searchQuery = '',
-  onClearSearch,
-}: PartnerStorefrontProps) {
-  const [products, setProducts] = useState<StorefrontProductItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [productsReady, setProductsReady] = useState<boolean>(false);
+  const [bannerSettled, setBannerSettled] = useState<boolean>(false);
+  const loadingTokenRef = useRef<number | null>(null);
 
-  const partnerInfo: StorefrontPartnerInfo = useMemo(() => {
-    const slug = (partnerData?.assigned_slug || '').trim().toLowerCase();
-    const displayName = (
-      partnerData?.display_name ||
-      partnerData?.full_name ||
-      slug ||
-      'PARTNER'
-    )
-      .trim()
-      .toUpperCase();
-    const discountPercent = Number(partnerData?.discount_percent ?? 0);
+  const { setIsPageLoading } = useGlobalLoading();
 
-    return {
-      id: partnerData?.id || '',
-      userId: partnerData?.user_id || null,
-      slug,
-      displayName,
-      discountPercent,
-    };
-  }, [partnerData]);
+  const activeCategorySlug = resolveActiveCategorySlug(categorySlug, categoryName);
+  const isCategoryPage = Boolean(activeCategorySlug);
 
-  useEffect(() => {
-    if (partnerInfo.id && partnerInfo.slug) {
-      savePartnerAttribution({
-        partnerId: partnerInfo.id,
-        partnerSlug: partnerInfo.slug,
-        partnerName: partnerInfo.displayName,
-        discountPercent: partnerInfo.discountPercent,
-      });
-    }
-  }, [
-    partnerInfo.id,
-    partnerInfo.slug,
-    partnerInfo.displayName,
-    partnerInfo.discountPercent,
-  ]);
+  const startPageLoading = useCallback(() => {
+    if (loadingTokenRef.current !== null) return;
+    const token = setIsPageLoading(true, {
+      view: isCategoryPage ? 'category' : 'home',
+    });
+    loadingTokenRef.current = token;
+  }, [isCategoryPage, setIsPageLoading]);
 
-  useEffect(() => {
+  const stopPageLoading = useCallback(() => {
+    if (loadingTokenRef.current === null) return;
+    setIsPageLoading(false, undefined, loadingTokenRef.current);
+    loadingTokenRef.current = null;
+  }, [setIsPageLoading]);
+
+  const handleBannerReady = useCallback(() => {
+    setBannerSettled(true);
+  }, []);
+
+  useLayoutEffect(() => {
     let isMounted = true;
+    setProductsReady(false);
+    setBannerSettled(isCategoryPage);
+    startPageLoading();
 
-    async function loadStorefrontProducts() {
-      setLoading(true);
+    const fallbackTimer = window.setTimeout(() => {
+      if (isMounted) {
+        setProductsReady(true);
+        setBannerSettled(true);
+      }
+    }, PRODUCT_LOADING_FALLBACK_MS);
+
+    const loadProducts = async () => {
       try {
-        const targetIds = Array.from(
-          new Set([partnerData?.id, partnerData?.user_id].filter(Boolean))
-        );
-
-        if (targetIds.length === 0) {
-          if (isMounted) setProducts([]);
-          return;
-        }
-
-        const { data: assignedRows, error: assignErr } = await supabase
-          .from('affiliate_partner_products')
-          .select('product_id, is_visible')
-          .in('partner_id', targetIds)
-          .eq('is_visible', true);
-
-        if (assignErr) throw assignErr;
-
-        const visibleIds = (assignedRows || []).map((row: any) => row.product_id);
-        if (visibleIds.length === 0) {
-          if (isMounted) setProducts([]);
-          return;
-        }
-
-        const { data: productRows, error: prodErr } = await supabase
-          .from('products')
-          .select('*')
-          .in('id', visibleIds);
-
-        if (prodErr) throw prodErr;
-
-        const { data: mediaRows } = await supabase
-          .from('product_media')
-          .select('product_id, media_url, sort_order')
-          .in('product_id', visibleIds)
-          .order('sort_order', { ascending: true });
-
-        const orderMap = new Map<string, number>();
-        visibleIds.forEach((id: string, idx: number) => orderMap.set(id, idx));
-
-        const formatted: StorefrontProductItem[] = (productRows || [])
-          .filter((p: any) => !p.status || p.status !== 'archived')
-          .sort(
-            (a: any, b: any) =>
-              (orderMap.get(a.id) ?? 999) - (orderMap.get(b.id) ?? 999)
-          )
-          .map((p: any) => {
-            const regularPrice = Number(p.price ?? p.regular_price ?? 0);
-            const discountedPrice = computeDiscountedPrice(
-              regularPrice,
-              partnerInfo.discountPercent
-            );
-            const media = (mediaRows || []).find((m: any) => m.product_id === p.id);
-
-            const colors = Array.isArray(p.colors)
-              ? p.colors
-              : typeof p.color === 'string' && p.color
-                ? [p.color]
-                : [];
-            const sizes = Array.isArray(p.sizes)
-              ? p.sizes
-              : typeof p.size === 'string' && p.size
-                ? [p.size]
-                : [];
-
-            return {
-              id: p.id,
-              name: p.name || p.title || 'Untitled Product',
-              category: (p.category || '').trim(),
-              regularPrice,
-              discountedPrice,
-              discountPercent: partnerInfo.discountPercent,
-              hasDiscount:
-                partnerInfo.discountPercent > 0 && discountedPrice < regularPrice,
-              imageUrl: media?.media_url || p.image_url || '',
-              colors,
-              sizes,
-              rawProduct: p,
-            };
-          });
-
+        const result = await fetchCatalogProducts();
         if (isMounted) {
-          setProducts(formatted);
+          setProducts(result.products);
+          setCategories(result.categories);
         }
       } catch (err) {
-        console.error('Error loading partner storefront:', err);
+        console.error('Error fetching products:', err);
       } finally {
         if (isMounted) {
-          setLoading(false);
+          setProductsReady(true);
         }
       }
-    }
+    };
 
-    loadStorefrontProducts();
+    loadProducts();
 
     return () => {
       isMounted = false;
+      window.clearTimeout(fallbackTimer);
+      stopPageLoading();
     };
-  }, [partnerData?.id, partnerData?.user_id, partnerInfo.discountPercent]);
+  }, [startPageLoading, stopPageLoading, isCategoryPage, activeCategorySlug]);
 
-  const categories = useMemo(() => {
-    const unique = Array.from(
-      new Set(products.map((p) => p.category).filter(Boolean))
-    );
-    return ['ALL', ...unique];
-  }, [products]);
+  const isCatalogVisible = productsReady && (isCategoryPage || bannerSettled);
 
-  const filteredProducts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return products.filter((item) => {
-      const matchesCategory =
-        selectedCategory === 'ALL' ||
-        item.category.toLowerCase() === selectedCategory.toLowerCase();
-      const matchesQuery =
-        !q ||
-        item.name.toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q);
-      return matchesCategory && matchesQuery;
-    });
-  }, [products, selectedCategory, searchQuery]);
+  useEffect(() => {
+    if (isCatalogVisible) {
+      stopPageLoading();
+    }
+  }, [isCatalogVisible, stopPageLoading]);
+
+  const matchedCategory = activeCategorySlug
+    ? categories.find((cat) => toCategorySlug(cat) === activeCategorySlug) ||
+      activeCategorySlug
+    : undefined;
+
+  const visibleCategories =
+    isCategoryPage && matchedCategory ? [matchedCategory] : categories;
+
+  const searchParams = new URLSearchParams(location.search);
+  const pinnedProductId = searchParams.get('p') || searchParams.get('product');
 
   return (
-    <section
-      style={{
-        minHeight: '100vh',
-        width: '100%',
-        backgroundColor: '#000000',
-        color: '#ffffff',
-        padding: '18px 0 72px 0',
-        margin: 0,
-        boxSizing: 'border-box',
-      }}
-    >
-      <div style={{ width: '100%', margin: 0 }}>
-        {categories.length > 2 && (
+    <ProductErrorBoundary>
+      <div
+        style={{
+          backgroundColor: '#000',
+          width: '100%',
+          minHeight: '100vh',
+          boxSizing: 'border-box',
+        }}
+      >
+        {!isCategoryPage && (
           <div
+            className="banner-slot-fullbleed"
             style={{
-              display: 'flex',
-              gap: '8px',
-              overflowX: 'auto',
-              paddingBottom: '12px',
-              marginBottom: '4px',
+              opacity: isCatalogVisible ? 1 : 0,
+              transition: 'opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           >
-            {categories.map((cat) => {
-              const active = selectedCategory === cat;
+            <BannerSlot
+              slotKey="top_below_header"
+              onReady={handleBannerReady}
+            />
+            <div className="banner-bottom-mask" aria-hidden="true" />
+          </div>
+        )}
+
+        <div
+          className={`catalog-smooth-reveal ${isCatalogVisible ? 'is-visible' : ''}`}
+          style={{
+            paddingTop: isCategoryPage ? '18px' : '12px',
+            pointerEvents: isCatalogVisible ? 'auto' : 'none',
+          }}
+        >
+          {productsReady &&
+            visibleCategories.map((category) => {
+              const categoryProducts = getProductsByCategory(
+                products,
+                category,
+                isCategoryPage ? pinnedProductId : null
+              );
+
+              if (!isCategoryPage) {
+                const featuredProduct = categoryProducts[0];
+                if (!featuredProduct) return null;
+
+                return (
+                  <HomeCategoryShowcase
+                    key={category}
+                    category={category}
+                    product={featuredProduct}
+                  />
+                );
+              }
+
               return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat)}
-                  style={{
-                    backgroundColor: active ? '#ffffff' : '#0c0c0e',
-                    color: active ? '#000000' : '#a1a1aa',
-                    border: active ? '1px solid #ffffff' : '1px solid #222226',
-                    borderRadius: '999px',
-                    padding: '6px 14px',
-                    fontSize: '10px',
-                    fontWeight: 600,
-                    letterSpacing: '1px',
-                    textTransform: 'uppercase',
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap',
-                    flexShrink: 0,
-                  }}
+                <div
+                  key={category}
+                  className="showroom-section"
+                  style={{ marginBottom: '25px' }}
                 >
-                  {cat}
-                </button>
+                  <div
+                    className="showroom-row-container is-expanded"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      flexWrap: 'wrap',
+                      width: '100%',
+                      scrollSnapType: 'none',
+                      overflowX: 'visible',
+                    }}
+                  >
+                    {categoryProducts.map((product) => (
+                      <div
+                        key={product.id}
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <ProductCard product={product} />
+                      </div>
+                    ))}
+                  </div>
+                </div>
               );
             })}
-          </div>
-        )}
+        </div>
 
-        {searchQuery.trim() && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginBottom: '12px',
-              padding: '8px 12px',
-              backgroundColor: '#09090b',
-              border: '1px solid #18181b',
-              borderRadius: '0px',
-              fontSize: '11px',
-              color: '#a1a1aa',
-            }}
-          >
-            <span>
-              Showing {filteredProducts.length} results for &ldquo;{searchQuery.trim()}&rdquo;
-            </span>
-            {onClearSearch && (
-              <button
-                type="button"
-                onClick={onClearSearch}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#ffffff',
-                  fontSize: '11px',
-                  cursor: 'pointer',
-                  textDecoration: 'underline',
-                }}
-              >
-                Clear
-              </button>
-            )}
-          </div>
-        )}
+        <style>{`
+          .catalog-smooth-reveal {
+            opacity: 0;
+            transform: translateY(14px);
+            will-change: opacity, transform;
+            transition:
+              opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+          }
 
-        {loading ? (
-          <div className="showroom-section" style={{ marginBottom: '25px' }}>
-            <div
-              className="showroom-row-container is-expanded"
-              style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                flexWrap: 'wrap',
-                width: '100%',
-                scrollSnapType: 'none',
-                overflowX: 'visible',
-              }}
-            >
-              {[1, 2, 3, 4].map((skeleton) => (
-                <div
-                  key={skeleton}
-                  className="showroom-card-item"
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    flexShrink: 0,
-                    backgroundColor: '#070708',
-                    border: '1px solid #18181b',
-                    borderRadius: '0px',
-                    padding: '0px',
-                  }}
-                >
-                  <div
-                    style={{
-                      width: '100%',
-                      aspectRatio: '3 / 4',
-                      backgroundColor: '#121215',
-                      marginBottom: '10px',
-                    }}
-                  />
-                  <div
-                    style={{
-                      width: '70%',
-                      height: '12px',
-                      backgroundColor: '#141418',
-                      margin: '0 8px 8px 8px',
-                    }}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : filteredProducts.length === 0 ? (
-          <div
-            style={{
-              border: '1px dashed #222226',
-              backgroundColor: '#050506',
-              padding: '48px 16px',
-              textAlign: 'center',
-            }}
-          >
-            <p
-              style={{
-                margin: 0,
-                fontSize: '12px',
-                color: '#888888',
-                letterSpacing: '1px',
-                textTransform: 'uppercase',
-              }}
-            >
-              NO PRODUCTS AVAILABLE IN THIS STOREFRONT YET.
-            </p>
-          </div>
-        ) : (
-          <div className="showroom-section" style={{ marginBottom: '25px' }}>
-            <div
-              className="showroom-row-container is-expanded"
-              style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                flexWrap: 'wrap',
-                width: '100%',
-                scrollSnapType: 'none',
-                overflowX: 'visible',
-              }}
-            >
-              {filteredProducts.map((product) => (
-                <div
-                  key={product.id}
-                  className="showroom-card-item"
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    flexShrink: 0,
-                  }}
-                >
-                  <StorefrontProductCard
-                    product={product}
-                    partnerSlug={partnerInfo.slug}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+          .catalog-smooth-reveal.is-visible {
+            opacity: 1;
+            transform: translateY(0);
+          }
+
+          .banner-slot-fullbleed {
+            position: relative;
+            width: 100%;
+            margin-bottom: 18px;
+            background-color: #000;
+          }
+
+          .banner-bottom-mask {
+            position: relative;
+            width: 100%;
+            height: 36px;
+            margin-top: -36px;
+            background: linear-gradient(
+              to bottom,
+              rgba(0, 0, 0, 0) 0%,
+              rgba(0, 0, 0, 0.72) 65%,
+              #000000 100%
+            );
+            pointer-events: none;
+          }
+
+          .variant-scroll-container::-webkit-scrollbar {
+            display: none;
+          }
+
+          .variant-scroll-container {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+          }
+
+          @media (max-width: 767px) {
+            .banner-slot-fullbleed {
+              margin-left: calc(-50vw + 50%);
+              margin-right: calc(-50vw + 50%);
+              width: 100vw;
+            }
+
+            .showroom-section {
+              margin-left: calc(-50vw + 50%);
+              margin-right: calc(-50vw + 50%);
+              width: 100vw;
+              padding-left: 0;
+              padding-right: 0;
+            }
+
+            .showroom-card-item {
+              width: 100vw !important;
+              min-width: 100vw !important;
+              margin-left: 0 !important;
+              margin-right: 0 !important;
+              padding: 0 !important;
+            }
+          }
+
+          @media (min-width: 768px) {
+            .showroom-section {
+              padding: 0;
+            }
+
+            .showroom-card-item {
+              width: 300px;
+              min-width: 300px;
+              margin-left: 0;
+              margin-right: 0;
+              padding: 0;
+              margin-bottom: 25px;
+            }
+          }
+
+          .showroom-row-container::-webkit-scrollbar {
+            display: none;
+          }
+        `}</style>
       </div>
-
-      <style>{`
-        .variant-scroll-container::-webkit-scrollbar {
-          display: none;
-        }
-
-        .variant-scroll-container {
-          -ms-overflow-style: none;
-          scrollbar-width: none;
-        }
-
-        @media (max-width: 767px) {
-          .showroom-section {
-            margin-left: calc(-50vw + 50%);
-            margin-right: calc(-50vw + 50%);
-            width: 100vw;
-            padding-left: 0;
-            padding-right: 0;
-          }
-
-          .showroom-card-item {
-            width: 100vw !important;
-            min-width: 100vw !important;
-            margin-left: 0 !important;
-            margin-right: 0 !important;
-            padding: 0 !important;
-          }
-        }
-
-        @media (min-width: 768px) {
-          .showroom-section {
-            padding: 0;
-          }
-
-          .showroom-card-item {
-            width: 300px;
-            min-width: 300px;
-            margin-left: 0;
-            margin-right: 0;
-            padding: 0;
-            margin-bottom: 25px;
-          }
-        }
-
-        .showroom-row-container::-webkit-scrollbar {
-          display: none;
-        }
-      `}</style>
-    </section>
+    </ProductErrorBoundary>
   );
 }
