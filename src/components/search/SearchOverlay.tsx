@@ -2,12 +2,17 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase } from '@/supabaseClient';
 import { SearchOverlayProps, SearchProduct } from './searchTypes';
 import { scoreSearchProduct } from './searchScoring';
-import SearchProductCard from './SearchProductCard';
+import { readPartnerAttribution } from '@/components/partner/storefront.types';
+import ProductCard from '@/components/products/ProductCard';
+import { Product } from '@/components/products/productTypes';
 
 interface ExtendedSearchOverlayProps extends SearchOverlayProps {
   activeCategory?: string;
   searchInCategoryOnly?: boolean;
   onResultsCountChange?: (count: number) => void;
+  partnerId?: string | null;
+  partnerSlug?: string | null;
+  partnerDiscountPercent?: number;
 }
 
 export default function SearchOverlay({
@@ -17,8 +22,12 @@ export default function SearchOverlay({
   activeCategory,
   searchInCategoryOnly = true,
   onResultsCountChange,
+  partnerId,
+  partnerSlug,
+  partnerDiscountPercent,
 }: ExtendedSearchOverlayProps) {
   const [allProducts, setAllProducts] = useState<SearchProduct[]>([]);
+  const [allowedProductIds, setAllowedProductIds] = useState<Set<string> | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [shouldRender, setShouldRender] = useState(isOpen);
   const [isRevealed, setIsRevealed] = useState(false);
@@ -28,6 +37,22 @@ export default function SearchOverlay({
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+
+  const activePartner = useMemo(() => {
+    const stored = readPartnerAttribution();
+    const resolvedId = partnerId || stored?.partnerId || null;
+    const resolvedSlug = partnerSlug || stored?.partnerSlug || null;
+    const resolvedDiscount =
+      typeof partnerDiscountPercent === 'number'
+        ? partnerDiscountPercent
+        : Number(stored?.discountPercent ?? 0);
+
+    return {
+      id: resolvedId,
+      slug: resolvedSlug,
+      discountPercent: resolvedDiscount,
+    };
+  }, [partnerId, partnerSlug, partnerDiscountPercent]);
 
   useEffect(() => {
     let rafId: number;
@@ -78,21 +103,68 @@ export default function SearchOverlay({
       try {
         setIsLoading(true);
 
-        const { data, error } = await supabase
-          .from('products')
-          .select(`
-            *,
-            product_media (
-              media_url,
-              media_type
-            )
-          `)
-          .order('created_at', { ascending: false });
+        if (activePartner.id) {
+          const { data: assignedRows, error: assignErr } = await supabase
+            .from('affiliate_partner_products')
+            .select('product_id, is_visible')
+            .eq('partner_id', activePartner.id)
+            .eq('is_visible', true);
 
-        if (error) throw error;
+          if (assignErr) throw assignErr;
 
-        if (isMounted && data) {
-          setAllProducts(data as SearchProduct[]);
+          const visibleIds = new Set<string>(
+            (assignedRows || []).map((row: any) => String(row.product_id))
+          );
+
+          if (isMounted) {
+            setAllowedProductIds(visibleIds);
+          }
+
+          if (visibleIds.size === 0) {
+            if (isMounted) {
+              setAllProducts([]);
+            }
+            return;
+          }
+
+          const { data, error } = await supabase
+            .from('products')
+            .select(`
+              *,
+              product_media (
+                media_url,
+                media_type
+              )
+            `)
+            .in('id', Array.from(visibleIds))
+            .order('created_at', { ascending: false });
+
+          if (error) throw error;
+
+          if (isMounted && data) {
+            setAllProducts(data as SearchProduct[]);
+          }
+        } else {
+          if (isMounted) {
+            setAllowedProductIds(null);
+          }
+
+          const { data, error } = await supabase
+            .from('products')
+            .select(`
+              *,
+              product_media (
+                media_url,
+                media_type
+              )
+            `)
+            .order('created_at', { ascending: false });
+
+          if (error) throw error;
+
+          if (isMounted && data) {
+            setAllProducts(data as SearchProduct[]);
+          }
         }
       } catch (err) {
         console.error('Error loading search catalog:', err);
@@ -108,19 +180,27 @@ export default function SearchOverlay({
     return () => {
       isMounted = false;
     };
-  }, [isOpen]);
+  }, [isOpen, activePartner.id]);
+
+  const partnerScopedProducts = useMemo(() => {
+    if (!activePartner.id) return allProducts;
+    if (!allowedProductIds) return [];
+    return allProducts.filter((product) =>
+      allowedProductIds.has(String(product.id))
+    );
+  }, [allProducts, activePartner.id, allowedProductIds]);
 
   const scopedProducts = useMemo(() => {
     if (!activeCategory || !searchInCategoryOnly) {
-      return allProducts;
+      return partnerScopedProducts;
     }
 
-    return allProducts.filter(
+    return partnerScopedProducts.filter(
       (product) =>
         product.category &&
         product.category.toLowerCase() === activeCategory.toLowerCase()
     );
-  }, [allProducts, activeCategory, searchInCategoryOnly]);
+  }, [partnerScopedProducts, activeCategory, searchInCategoryOnly]);
 
   const rankedResults = useMemo(() => {
     const trimmed = searchQuery.trim();
@@ -194,10 +274,39 @@ export default function SearchOverlay({
       >
         {showResults && (
           <div className="enterprise-page-transition">
-            <div className="search-results-container">
-              {rankedResults.map((product) => (
-                <SearchProductCard key={product.id} product={product} />
-              ))}
+            <div className="showroom-section" style={{ marginBottom: '25px' }}>
+              <div
+                className="showroom-row-container is-expanded"
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  flexWrap: 'wrap',
+                  width: '100%',
+                  scrollSnapType: 'none',
+                  overflowX: 'visible',
+                }}
+              >
+                {rankedResults.map((product) => {
+                  const cardProduct = product as unknown as Product;
+
+                  return (
+                    <div
+                      key={product.id}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <ProductCard
+                        product={cardProduct}
+                        partnerDiscountPercent={activePartner.discountPercent}
+                        partnerSlug={activePartner.slug}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         )}
@@ -244,33 +353,40 @@ export default function SearchOverlay({
       </div>
 
       <style>{`
+        .showroom-row-container::-webkit-scrollbar {
+          display: none;
+        }
+
         @media (max-width: 767px) {
-          .search-results-container {
+          .showroom-section {
+            margin-left: calc(-50vw + 50%);
+            margin-right: calc(-50vw + 50%);
             width: 100vw;
-            display: flex;
-            flex-direction: column;
-            gap: 40px;
+            padding-left: 0;
+            padding-right: 0;
           }
 
-          .search-card-item {
+          .showroom-card-item {
             width: 100vw !important;
             min-width: 100vw !important;
-            padding: 0 24px !important;
+            margin-left: 0 !important;
+            margin-right: 0 !important;
+            padding: 0 !important;
           }
         }
 
         @media (min-width: 768px) {
-          .search-results-container {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 30px;
-            padding: 0 24px;
+          .showroom-section {
+            padding: 0;
           }
 
-          .search-card-item {
+          .showroom-card-item {
             width: 300px;
             min-width: 300px;
-            margin-bottom: 30px;
+            margin-left: 0;
+            margin-right: 0;
+            padding: 0;
+            margin-bottom: 25px;
           }
         }
       `}</style>
