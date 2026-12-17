@@ -590,6 +590,8 @@ const AppContent: React.FC<AppContentProps> = ({
         activeCategory={matchedCategory?.name}
         searchInCategoryOnly={searchInCategoryOnly}
         onResultsCountChange={setSearchResultCount}
+        partnerSlug={activeStorefrontBadge?.slug ?? null}
+        partnerDiscountPercent={activeStorefrontBadge?.discountPercent ?? 0}
       />
     </>
   );
