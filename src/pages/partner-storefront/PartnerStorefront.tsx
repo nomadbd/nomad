@@ -292,47 +292,49 @@ export default function PartnerStorefront({
         )}
 
         {loading ? (
-          <div
-            className="showroom-row-container is-expanded"
-            style={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              flexWrap: 'wrap',
-              width: '100%',
-              scrollSnapType: 'none',
-              overflowX: 'visible',
-            }}
-          >
-            {[1, 2, 3, 4].map((skeleton) => (
-              <div
-                key={skeleton}
-                className="showroom-card-item"
-                style={{
-                  backgroundColor: '#070708',
-                  border: '1px solid #18181b',
-                  borderRadius: '0px',
-                  padding: '0px',
-                  flexShrink: 0,
-                }}
-              >
+          <div className="showroom-section" style={{ marginBottom: '25px' }}>
+            <div
+              className="showroom-row-container is-expanded"
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                flexWrap: 'wrap',
+                width: '100%',
+                scrollSnapType: 'none',
+                overflowX: 'visible',
+              }}
+            >
+              {[1, 2, 3, 4].map((skeleton) => (
                 <div
+                  key={skeleton}
+                  className="showroom-card-item"
                   style={{
-                    width: '100%',
-                    aspectRatio: '3 / 4',
-                    backgroundColor: '#121215',
-                    marginBottom: '10px',
+                    backgroundColor: '#070708',
+                    border: '1px solid #18181b',
+                    borderRadius: '0px',
+                    padding: '0px',
+                    flexShrink: 0,
                   }}
-                />
-                <div
-                  style={{
-                    width: '70%',
-                    height: '12px',
-                    backgroundColor: '#141418',
-                    margin: '0 8px 8px 8px',
-                  }}
-                />
-              </div>
-            ))}
+                >
+                  <div
+                    style={{
+                      width: '100%',
+                      aspectRatio: '3 / 4',
+                      backgroundColor: '#121215',
+                      marginBottom: '10px',
+                    }}
+                  />
+                  <div
+                    style={{
+                      width: '70%',
+                      height: '12px',
+                      backgroundColor: '#141418',
+                      margin: '0 8px 8px 8px',
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
           </div>
         ) : filteredProducts.length === 0 ? (
           <div
@@ -356,53 +358,103 @@ export default function PartnerStorefront({
             </p>
           </div>
         ) : (
-          <div
-            className="showroom-row-container is-expanded"
-            style={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              flexWrap: 'wrap',
-              width: '100%',
-              scrollSnapType: 'none',
-              overflowX: 'visible',
-            }}
-          >
-            {filteredProducts.map((item) => {
-              const cardProduct: Product = {
-                ...(item.rawProduct || {}),
-                id: item.id,
-                name: item.name,
-                description: item.rawProduct?.description ?? '',
-                price: item.regularPrice,
-                category: item.category,
-                stock_quantity: item.rawProduct?.stock_quantity ?? 0,
-                status: item.rawProduct?.status ?? 'active',
-                sizes: item.sizes,
-                colors: item.colors,
-                created_at: item.rawProduct?.created_at ?? '',
-                product_media: item.rawProduct?.product_media ?? [],
-                details: item.rawProduct?.details ?? null,
-              };
+          <div className="showroom-section" style={{ marginBottom: '25px' }}>
+            <div
+              className="showroom-row-container is-expanded"
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                flexWrap: 'wrap',
+                width: '100%',
+                scrollSnapType: 'none',
+                overflowX: 'visible',
+              }}
+            >
+              {filteredProducts.map((item) => {
+                const cardProduct: Product = {
+                  ...(item.rawProduct || {}),
+                  id: item.id,
+                  name: item.name,
+                  description: item.rawProduct?.description ?? '',
+                  price: item.regularPrice,
+                  category: item.category,
+                  stock_quantity: item.rawProduct?.stock_quantity ?? 0,
+                  status: item.rawProduct?.status ?? 'active',
+                  sizes: item.sizes,
+                  colors: item.colors,
+                  created_at: item.rawProduct?.created_at ?? '',
+                  product_media: item.rawProduct?.product_media ?? [],
+                  details: item.rawProduct?.details ?? null,
+                };
 
-              return (
-                <div
-                  key={item.id}
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    flexShrink: 0,
-                  }}
-                >
-                  <ProductCard
-                    product={cardProduct}
-                    partnerDiscountPercent={partnerInfo.discountPercent}
-                  />
-                </div>
-              );
-            })}
+                return (
+                  <div
+                    key={item.id}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <ProductCard
+                      product={cardProduct}
+                      partnerDiscountPercent={partnerInfo.discountPercent}
+                    />
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>
+
+      <style>{`
+        .variant-scroll-container::-webkit-scrollbar {
+          display: none;
+        }
+
+        .variant-scroll-container {
+          -ms-overflow-style: none;
+          scrollbar-width: none;
+        }
+
+        @media (max-width: 767px) {
+          .showroom-section {
+            margin-left: calc(-50vw + 50%);
+            margin-right: calc(-50vw + 50%);
+            width: 100vw;
+            padding-left: 0;
+            padding-right: 0;
+          }
+
+          .showroom-card-item {
+            width: 100vw !important;
+            min-width: 100vw !important;
+            margin-left: 0 !important;
+            margin-right: 0 !important;
+            padding: 0 !important;
+          }
+        }
+
+        @media (min-width: 768px) {
+          .showroom-section {
+            padding: 0;
+          }
+
+          .showroom-card-item {
+            width: 300px;
+            min-width: 300px;
+            margin-left: 0;
+            margin-right: 0;
+            padding: 0;
+            margin-bottom: 25px;
+          }
+        }
+
+        .showroom-row-container::-webkit-scrollbar {
+          display: none;
+        }
+      `}</style>
     </section>
   );
 }
