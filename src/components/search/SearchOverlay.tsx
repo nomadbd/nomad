@@ -1,9 +1,8 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { supabase } from '@/supabaseClient';
-import { SearchOverlayProps, SearchProduct } from './searchTypes';
+import { SearchOverlayProps, toCardProduct } from './searchTypes';
 import { scoreSearchProduct } from './searchScoring';
+import { useSearchCatalog } from './useSearchCatalog';
 import ProductCard from '@/components/products/ProductCard';
-import { Product } from '@/components/products/productTypes';
 
 interface ExtendedSearchOverlayProps extends SearchOverlayProps {
   activeCategory?: string;
@@ -23,10 +22,9 @@ export default function SearchOverlay({
   partnerSlug = null,
   partnerDiscountPercent = 0,
 }: ExtendedSearchOverlayProps) {
-  const [allProducts, setAllProducts] = useState<SearchProduct[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [shouldRender, setShouldRender] = useState(isOpen);
-  const [isRevealed, setIsRevealed] = useState(false);
+  const [debouncedQuery, setDebouncedQuery] = useState<string>(searchQuery);
+  const [shouldRender, setShouldRender] = useState<boolean>(isOpen);
+  const [isRevealed, setIsRevealed] = useState<boolean>(false);
 
   const onCloseRef = useRef(onClose);
 
@@ -39,9 +37,29 @@ export default function SearchOverlay({
     return normalizedPartnerSlug ? Number(partnerDiscountPercent) || 0 : 0;
   }, [normalizedPartnerSlug, partnerDiscountPercent]);
 
+  const { products: allProducts, isLoading } = useSearchCatalog(
+    isOpen,
+    normalizedPartnerSlug
+  );
+
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setDebouncedQuery('');
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(searchQuery);
+    }, 90);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [searchQuery, isOpen]);
 
   useEffect(() => {
     let rafId: number;
@@ -83,127 +101,21 @@ export default function SearchOverlay({
     };
   }, [isOpen]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    let isMounted = true;
-
-    const fetchCatalog = async () => {
-      try {
-        setIsLoading(true);
-
-        if (normalizedPartnerSlug) {
-          const { data: partnerRow, error: partnerErr } = await supabase
-            .from('affiliate_partners')
-            .select('id, user_id, is_registered, is_active')
-            .eq('assigned_slug', normalizedPartnerSlug)
-            .eq('is_registered', true)
-            .eq('is_active', true)
-            .maybeSingle();
-
-          if (partnerErr) throw partnerErr;
-
-          if (!partnerRow) {
-            if (isMounted) setAllProducts([]);
-            return;
-          }
-
-          const targetIds = Array.from(
-            new Set([partnerRow.id, partnerRow.user_id].filter(Boolean))
-          );
-
-          if (targetIds.length === 0) {
-            if (isMounted) setAllProducts([]);
-            return;
-          }
-
-          const { data: assignedRows, error: assignErr } = await supabase
-            .from('affiliate_partner_products')
-            .select('product_id, is_visible')
-            .in('partner_id', targetIds)
-            .eq('is_visible', true);
-
-          if (assignErr) throw assignErr;
-
-          const visibleIds = (assignedRows || []).map(
-            (row: { product_id: string }) => row.product_id
-          );
-
-          if (visibleIds.length === 0) {
-            if (isMounted) setAllProducts([]);
-            return;
-          }
-
-          const { data, error } = await supabase
-            .from('products')
-            .select(`
-              *,
-              product_media (
-                media_url,
-                media_type
-              )
-            `)
-            .in('id', visibleIds)
-            .order('created_at', { ascending: false });
-
-          if (error) throw error;
-
-          if (isMounted && data) {
-            setAllProducts(data as SearchProduct[]);
-          }
-          return;
-        }
-
-        const { data, error } = await supabase
-          .from('products')
-          .select(`
-            *,
-            product_media (
-              media_url,
-              media_type
-            )
-          `)
-          .order('created_at', { ascending: false });
-
-        if (error) throw error;
-
-        if (isMounted && data) {
-          setAllProducts(data as SearchProduct[]);
-        }
-      } catch (err) {
-        console.error('Error loading search catalog:', err);
-        if (isMounted && normalizedPartnerSlug) {
-          setAllProducts([]);
-        }
-      } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
-      }
-    };
-
-    fetchCatalog();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [isOpen, normalizedPartnerSlug]);
-
   const scopedProducts = useMemo(() => {
     if (!activeCategory || !searchInCategoryOnly) {
       return allProducts;
     }
 
+    const targetCategory = activeCategory.trim().toLowerCase();
     return allProducts.filter(
       (product) =>
-        product.category &&
-        product.category.toLowerCase() === activeCategory.toLowerCase()
+        typeof product.category === 'string' &&
+        product.category.trim().toLowerCase() === targetCategory
     );
   }, [allProducts, activeCategory, searchInCategoryOnly]);
 
   const rankedResults = useMemo(() => {
-    const trimmed = searchQuery.trim();
-
+    const trimmed = debouncedQuery.trim();
     if (!trimmed) return [];
 
     return scopedProducts
@@ -223,9 +135,9 @@ export default function SearchOverlay({
         );
       })
       .map((entry) => entry.product);
-  }, [scopedProducts, searchQuery]);
+  }, [scopedProducts, debouncedQuery]);
 
-  const trimmedQuery = searchQuery.trim();
+  const trimmedQuery = debouncedQuery.trim();
   const hasQuery = trimmedQuery.length > 0;
 
   useEffect(() => {
@@ -297,7 +209,7 @@ export default function SearchOverlay({
                     }}
                   >
                     <ProductCard
-                      product={product as unknown as Product}
+                      product={toCardProduct(product)}
                       partnerDiscountPercent={effectiveDiscountPercent}
                       partnerSlug={normalizedPartnerSlug}
                     />
