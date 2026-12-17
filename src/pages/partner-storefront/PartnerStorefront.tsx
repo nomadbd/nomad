@@ -399,6 +399,7 @@ export default function PartnerStorefront({
                     <ProductCard
                       product={cardProduct}
                       partnerDiscountPercent={partnerInfo.discountPercent}
+                      partnerSlug={partnerInfo.slug || null}
                     />
                   </div>
                 );
