@@ -1,21 +1,27 @@
 import { SearchProduct } from './searchTypes';
 
-const BENGALI_TO_ENGLISH_ALIASES: Record<string, string[]> = {
-  'টি-শার্ট': ['t-shirt', 'tshirt', 'tee'],
-  'টিশার্ট': ['t-shirt', 'tshirt', 'tee'],
-  'শার্ট': ['shirt'],
-  'প্যান্ট': ['pant', 'pants', 'trouser', 'trousers'],
-  'জিন্স': ['jeans', 'denim'],
-  'হুডি': ['hoodie'],
-  'জ্যাকেট': ['jacket'],
-  'পোলো': ['polo'],
-  'কালো': ['black'],
-  'সাদা': ['white'],
-  'নীল': ['blue', 'navy'],
-  'লাল': ['red'],
-  'সবুজ': ['green', 'olive'],
-  'ধূসর': ['grey', 'gray'],
-};
+const CONCEPT_GROUPS: string[][] = [
+  ['t-shirt', 'tshirt', 't shirt', 'tee', 'tees', 'টিশার্ট', 'টি-শার্ট', 'টি শার্ট', 'টি-সার্ট', 'টিসার্ট', 'টিশার্ট', 'टी-शर्ट', 'टीशर्ट', 'تي شيرت'],
+  ['shirt', 'শার্ট', 'সার্ট', 'शर्ट', 'قميص'],
+  ['polo', 'পোলো', 'पोलो'],
+  ['hoodie', 'hoody', 'হুডি', 'हुडी'],
+  ['jacket', 'জ্যাকেট', 'য্যাকেট', 'जैकेट', 'جاكيت'],
+  ['pant', 'pants', 'trouser', 'trousers', 'প্যান্ট', 'পেন্ট', 'পাজামা', 'पैंट', 'بنطلون'],
+  ['jeans', 'denim', 'জিন্স', 'ডেনিম', 'जींस'],
+  ['black', 'blk', 'কালো', 'কালা', 'kalo', 'kala', 'काला', 'أسود'],
+  ['white', 'wht', 'সাদা', 'sada', 'shada', 'सफेद', 'أبيض'],
+  ['blue', 'navy', 'নীল', 'নেভি', 'nil', 'neel', 'नीला', 'أزرق'],
+  ['red', 'লাল', 'lal', 'लाल', 'أحمر'],
+  ['green', 'olive', 'সবুজ', 'অলিভ', 'sobuj', 'हरा', 'أخضر'],
+  ['grey', 'gray', 'ash', 'ধূসর', 'অ্যাশ', 'ধূষর', 'dhusor', 'सलेटी', 'رمادي'],
+  ['beige', 'cream', 'offwhite', 'off white', 'বেইজ', 'ক্রিম', 'অফ হোয়াইট'],
+  ['oversized', 'drop shoulder', 'drop', 'ওভারসাইজ', 'ড্রপ শোল্ডার'],
+  ['small', 'sm', 'ছোট', 'স্মল'],
+  ['medium', 'md', 'মিডিয়াম', 'মাঝারি'],
+  ['large', 'lg', 'বড়', 'লার্জ'],
+  ['xl', 'extra large', 'এক্সএল'],
+  ['xxl', '2xl', 'ডাবল এক্সএল'],
+];
 
 const normalizeSpacedText = (text: string): string =>
   text
@@ -27,6 +33,25 @@ const normalizeSpacedText = (text: string): string =>
 
 const compactText = (text: string): string =>
   normalizeSpacedText(text).replace(/\s+/g, '');
+
+const CONCEPT_LOOKUP = (() => {
+  const map = new Map<string, string[]>();
+  CONCEPT_GROUPS.forEach((group) => {
+    const normalizedGroup = Array.from(
+      new Set(
+        group.flatMap((term) => {
+          const s = normalizeSpacedText(term);
+          const c = compactText(term);
+          return [s, c].filter(Boolean);
+        })
+      )
+    );
+    normalizedGroup.forEach((term) => {
+      map.set(term, normalizedGroup);
+    });
+  });
+  return map;
+})();
 
 const editDistance = (a: string, b: string): number => {
   const m = a.length;
@@ -81,26 +106,39 @@ const expandQueryTokens = (rawQuery: string): string[] => {
   const compactWhole = compactText(rawQuery);
   const expanded = new Set<string>([normalized, compactWhole, ...tokens]);
 
-  Object.entries(BENGALI_TO_ENGLISH_ALIASES).forEach(([bn, enList]) => {
-    const cleanBn = normalizeSpacedText(bn);
-    if (normalized.includes(cleanBn) || compactWhole.includes(compactText(bn))) {
-      enList.forEach((en) => {
-        const normEn = normalizeSpacedText(en);
-        const compEn = compactText(en);
-        if (normEn) expanded.add(normEn);
-        if (compEn) expanded.add(compEn);
-      });
+  const addConceptMatches = (term: string) => {
+    const direct = CONCEPT_LOOKUP.get(term);
+    if (direct) {
+      direct.forEach((alias) => expanded.add(alias));
     }
-  });
+  };
+
+  addConceptMatches(normalized);
+  addConceptMatches(compactWhole);
 
   tokens.forEach((token) => {
     const comp = compactText(token);
     if (comp) expanded.add(comp);
+    addConceptMatches(token);
+    addConceptMatches(comp);
+  });
 
-    if (comp === 'tshirt' || comp === 'tshrt' || token === 't') {
-      expanded.add('t shirt');
-      expanded.add('tshirt');
-      expanded.add('tee');
+  CONCEPT_GROUPS.forEach((group) => {
+    const hit = group.some((term) => {
+      const normTerm = normalizeSpacedText(term);
+      const compTerm = compactText(term);
+      return (
+        (normTerm.length >= 2 && normalized.includes(normTerm)) ||
+        (compTerm.length >= 3 && compactWhole.includes(compTerm))
+      );
+    });
+    if (hit) {
+      group.forEach((alias) => {
+        const s = normalizeSpacedText(alias);
+        const c = compactText(alias);
+        if (s) expanded.add(s);
+        if (c) expanded.add(c);
+      });
     }
   });
 
