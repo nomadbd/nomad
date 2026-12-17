@@ -5,9 +5,11 @@ import {
   isProductSoldOut,
   shareProductLink,
 } from '@/components/products/productActionHelpers';
+import { computeDiscountedPrice } from '@/path/to/storefront.types';
 
 interface ProductActionRowProps {
   product: Product;
+  partnerDiscountPercent?: number;
 }
 
 const labelStyle: React.CSSProperties = {
@@ -51,7 +53,10 @@ const optionButtonStyle: React.CSSProperties = {
     'color 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)',
 };
 
-const ProductActionRow = ({ product }: ProductActionRowProps) => {
+const ProductActionRow = ({
+  product,
+  partnerDiscountPercent = 0,
+}: ProductActionRowProps) => {
   const { addToCart } = useCart();
 
   const [step, setStep] = useState<'idle' | 'size' | 'color'>('idle');
@@ -66,6 +71,17 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
   const availableSizes = product.sizes || [];
   const availableColors = product.colors || [];
   const isSoldOut = isProductSoldOut(product);
+
+  const regularPrice = Number(product.price) || 0;
+  const hasPartnerDiscount = Number(partnerDiscountPercent) > 0;
+  const finalPrice = hasPartnerDiscount
+    ? computeDiscountedPrice(regularPrice, partnerDiscountPercent)
+    : regularPrice;
+  const showStrikePrice = hasPartnerDiscount && finalPrice < regularPrice;
+
+  const cartProduct: Product = hasPartnerDiscount
+    ? { ...product, price: finalPrice }
+    : product;
 
   useEffect(() => {
     return () => {
@@ -110,7 +126,7 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
 
   const handleActionClick = () => {
     if (availableSizes.length === 0 && availableColors.length === 0) {
-      addToCart({ ...product, size: 'FREE', color: 'DEFAULT' });
+      addToCart({ ...cartProduct, size: 'FREE', color: 'DEFAULT' });
       triggerAddedFeedback();
       return;
     }
@@ -168,18 +184,40 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
             willChange: 'opacity, transform',
           }}
         >
-          <span
+          <div
             style={{
-              fontSize: '15px',
-              color: isSoldOut ? '#666666' : '#ffffff',
-              fontWeight: 700,
-              letterSpacing: '0.01em',
-              lineHeight: '1.2',
-              transition: 'color 0.25s ease',
+              display: 'flex',
+              alignItems: 'baseline',
+              gap: '7px',
             }}
           >
-            ৳{product.price}
-          </span>
+            <span
+              style={{
+                fontSize: '15px',
+                color: isSoldOut ? '#666666' : '#ffffff',
+                fontWeight: 700,
+                letterSpacing: '0.01em',
+                lineHeight: '1.2',
+                transition: 'color 0.25s ease',
+              }}
+            >
+              ৳{finalPrice}
+            </span>
+
+            {showStrikePrice && (
+              <span
+                style={{
+                  fontSize: '12px',
+                  color: '#7a7a7a',
+                  fontWeight: 500,
+                  textDecoration: 'line-through',
+                  lineHeight: '1.2',
+                }}
+              >
+                ৳{regularPrice}
+              </span>
+            )}
+          </div>
 
           <div
             style={{
@@ -318,7 +356,7 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
                     setStep('color');
                   } else {
                     addToCart({
-                      ...product,
+                      ...cartProduct,
                       size,
                       color: 'DEFAULT',
                     });
@@ -358,7 +396,7 @@ const ProductActionRow = ({ product }: ProductActionRowProps) => {
                 type="button"
                 onClick={() => {
                   addToCart({
-                    ...product,
+                    ...cartProduct,
                     size: selectedSize || 'FREE',
                     color,
                   });
