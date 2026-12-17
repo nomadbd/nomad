@@ -8,11 +8,13 @@ import ProductDetailsSection from '@/components/products/ProductDetailsSection';
 interface ProductCardProps {
   product: Product;
   partnerDiscountPercent?: number;
+  partnerSlug?: string | null;
 }
 
 const ProductCard = ({
   product,
   partnerDiscountPercent = 0,
+  partnerSlug = null,
 }: ProductCardProps) => {
   const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
 
@@ -98,6 +100,7 @@ const ProductCard = ({
         <ProductActionRow
           product={product}
           partnerDiscountPercent={partnerDiscountPercent}
+          partnerSlug={partnerSlug}
         />
       </div>
     </div>
