@@ -5,12 +5,12 @@ import {
   isProductSoldOut,
   shareProductLink,
 } from '@/components/products/productActionHelpers';
-
 import { computeDiscountedPrice } from '@/pages/partner-storefront/storefront.types';
 
 interface ProductActionRowProps {
   product: Product;
   partnerDiscountPercent?: number;
+  partnerSlug?: string | null;
 }
 
 const labelStyle: React.CSSProperties = {
@@ -57,6 +57,7 @@ const optionButtonStyle: React.CSSProperties = {
 const ProductActionRow = ({
   product,
   partnerDiscountPercent = 0,
+  partnerSlug = null,
 }: ProductActionRowProps) => {
   const { addToCart } = useCart();
 
@@ -80,9 +81,15 @@ const ProductActionRow = ({
     : regularPrice;
   const showStrikePrice = hasPartnerDiscount && finalPrice < regularPrice;
 
-  const cartProduct: Product = hasPartnerDiscount
-    ? { ...product, price: finalPrice }
-    : product;
+  const normalizedPartnerSlug =
+    typeof partnerSlug === 'string' && partnerSlug.trim()
+      ? partnerSlug.trim().toLowerCase()
+      : null;
+
+  const cartProduct = {
+    ...(hasPartnerDiscount ? { ...product, price: finalPrice } : product),
+    ...(normalizedPartnerSlug ? { partner_slug: normalizedPartnerSlug } : {}),
+  };
 
   useEffect(() => {
     return () => {
@@ -416,4 +423,4 @@ const ProductActionRow = ({
   );
 };
 
-export default ProductActionRow; 
+export default ProductActionRow;
