@@ -5,7 +5,15 @@ import ProductGallery from '@/components/products/ProductGallery';
 import ProductActionRow from '@/components/products/ProductActionRow';
 import ProductDetailsSection from '@/components/products/ProductDetailsSection';
 
-const ProductCard = ({ product }: { product: Product }) => {
+interface ProductCardProps {
+  product: Product;
+  partnerDiscountPercent?: number;
+}
+
+const ProductCard = ({
+  product,
+  partnerDiscountPercent = 0,
+}: ProductCardProps) => {
   const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
 
   const { rows, extraDetails, hasAnyDetailContent } = parseProductSpecs(
@@ -87,7 +95,10 @@ const ProductCard = ({ product }: { product: Product }) => {
           />
         )}
 
-        <ProductActionRow product={product} />
+        <ProductActionRow
+          product={product}
+          partnerDiscountPercent={partnerDiscountPercent}
+        />
       </div>
     </div>
   );
