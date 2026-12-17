@@ -5,7 +5,8 @@ import {
   isProductSoldOut,
   shareProductLink,
 } from '@/components/products/productActionHelpers';
-import { computeDiscountedPrice } from '@/components/pages/partner-storefront/storefront.types';
+
+import { computeDiscountedPrice } from '@/pages/partner-storefront/storefront.types';
 
 interface ProductActionRowProps {
   product: Product;
