@@ -279,10 +279,11 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
         key="storefront-brand-logo"
         style={{
           display: 'flex',
-          alignItems: 'baseline',
-          gap: '8px',
+          flexDirection: 'column',
+          alignItems: 'flex-start',
+          gap: '1px',
           minWidth: 0,
-          overflow: 'hidden',
+          maxWidth: '100%',
         }}
       >
         <span
@@ -292,6 +293,7 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
             letterSpacing: '0.08em',
             color: 'white',
             textTransform: 'uppercase',
+            lineHeight: 1.05,
             whiteSpace: 'nowrap',
             flexShrink: 0,
           }}
@@ -302,16 +304,18 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
         <span
           style={{
             fontSize: '10px',
-            fontWeight: '600',
-            letterSpacing: '0.14em',
+            fontWeight: '700',
+            letterSpacing: '0.12em',
             color: '#a1a1aa',
             textTransform: 'uppercase',
+            lineHeight: 1.15,
+            maxWidth: '240px',
             whiteSpace: 'nowrap',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
           }}
         >
-          · {storefrontPartner.name}
+          {storefrontPartner.name}
         </span>
       </div>
     );
