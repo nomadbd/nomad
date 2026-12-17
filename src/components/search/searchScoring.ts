@@ -17,125 +17,331 @@ const BENGALI_TO_ENGLISH_ALIASES: Record<string, string[]> = {
   'ধূসর': ['grey', 'gray'],
 };
 
-const normalizeText = (text: string): string =>
+const normalizeSpacedText = (text: string): string =>
   text
     .toLowerCase()
-    .replace(/[-_]/g, ' ')
+    .replace(/[-_/.\\]+/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
+const compactText = (text: string): string =>
+  normalizeSpacedText(text).replace(/\s+/g, '');
+
+const editDistance = (a: string, b: string): number => {
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+
+  const dp: number[][] = Array.from({ length: m + 1 }, () =>
+    Array<number>(n + 1).fill(0)
+  );
+
+  for (let i = 0; i <= m; i += 1) dp[i][0] = i;
+  for (let j = 0; j <= n; j += 1) dp[0][j] = j;
+
+  for (let i = 1; i <= m; i += 1) {
+    for (let j = 1; j <= n; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let best = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + cost
+      );
+
+      if (
+        i > 1 &&
+        j > 1 &&
+        a[i - 1] === b[j - 2] &&
+        a[i - 2] === b[j - 1]
+      ) {
+        best = Math.min(best, dp[i - 2][j - 2] + cost);
+      }
+
+      dp[i][j] = best;
+    }
+  }
+
+  return dp[m][n];
+};
+
+const maxTypoAllowance = (tokenLen: number): number => {
+  if (tokenLen < 4) return 0;
+  if (tokenLen <= 6) return 1;
+  if (tokenLen <= 10) return 2;
+  return 3;
+};
+
 const expandQueryTokens = (rawQuery: string): string[] => {
-  const normalized = normalizeText(rawQuery);
+  const normalized = normalizeSpacedText(rawQuery);
   if (!normalized) return [];
 
   const tokens = normalized.split(' ').filter(Boolean);
-  const expanded = new Set<string>([normalized, ...tokens]);
+  const compactWhole = compactText(rawQuery);
+  const expanded = new Set<string>([normalized, compactWhole, ...tokens]);
 
   Object.entries(BENGALI_TO_ENGLISH_ALIASES).forEach(([bn, enList]) => {
-    if (normalized.includes(bn)) {
-      enList.forEach((en) => expanded.add(normalizeText(en)));
+    const cleanBn = normalizeSpacedText(bn);
+    if (normalized.includes(cleanBn) || compactWhole.includes(compactText(bn))) {
+      enList.forEach((en) => {
+        const normEn = normalizeSpacedText(en);
+        const compEn = compactText(en);
+        if (normEn) expanded.add(normEn);
+        if (compEn) expanded.add(compEn);
+      });
     }
   });
 
   tokens.forEach((token) => {
-    if (token === 'tshirt') {
+    const comp = compactText(token);
+    if (comp) expanded.add(comp);
+
+    if (comp === 'tshirt' || comp === 'tshrt' || token === 't') {
       expanded.add('t shirt');
-      expanded.add('t-shirt');
-    }
-    if (token === 't-shirt' || token === 't') {
       expanded.add('tshirt');
+      expanded.add('tee');
     }
   });
 
-  return Array.from(expanded);
+  return Array.from(expanded).filter(Boolean);
 };
 
-export const scoreSearchProduct = (product: SearchProduct, rawQuery: string): number => {
-  const query = normalizeText(rawQuery);
-  if (!query) return 0;
+const scoreFieldAgainstTerm = (
+  spacedField: string,
+  compactField: string,
+  words: string[],
+  term: string,
+  weights: {
+    exact: number;
+    prefix: number;
+    substring: number;
+    typo: number;
+  }
+): number => {
+  const spacedTerm = normalizeSpacedText(term);
+  const compactTerm = compactText(term);
+  if (!spacedTerm && !compactTerm) return 0;
+
+  if (
+    (spacedTerm && spacedField === spacedTerm) ||
+    (compactTerm && compactField === compactTerm)
+  ) {
+    return weights.exact;
+  }
+
+  if (
+    (spacedTerm && spacedField.startsWith(spacedTerm)) ||
+    (compactTerm && compactField.startsWith(compactTerm)) ||
+    (compactTerm && words.some((w) => compactText(w).startsWith(compactTerm)))
+  ) {
+    return weights.prefix;
+  }
+
+  if (
+    (spacedTerm && spacedField.includes(spacedTerm)) ||
+    (compactTerm && compactField.includes(compactTerm))
+  ) {
+    return weights.substring;
+  }
+
+  const candidate = compactTerm || spacedTerm;
+  const allowance = maxTypoAllowance(candidate.length);
+  if (allowance > 0) {
+    for (const word of words) {
+      const compWord = compactText(word);
+      if (!compWord) continue;
+      if (Math.abs(compWord.length - candidate.length) > allowance) continue;
+      const dist = editDistance(compWord, candidate);
+      if (dist > 0 && dist <= allowance) {
+        return Math.max(10, weights.typo - (dist - 1) * 10);
+      }
+    }
+
+    if (
+      compactField.length >= candidate.length &&
+      Math.abs(compactField.length - candidate.length) <= allowance + 2
+    ) {
+      const dist = editDistance(compactField, candidate);
+      if (dist > 0 && dist <= allowance) {
+        return Math.max(8, weights.typo - (dist - 1) * 12);
+      }
+    }
+  }
+
+  return 0;
+};
+
+export const scoreSearchProduct = (
+  product: SearchProduct,
+  rawQuery: string
+): number => {
+  const query = normalizeSpacedText(rawQuery);
+  const queryCompact = compactText(rawQuery);
+  if (!query && !queryCompact) return 0;
 
   let score = 0;
 
-  const name = normalizeText(product.name || '');
-  const category = normalizeText(product.category || '');
-  const description = normalizeText(product.description || '');
-  const sizes = (product.sizes || []).map((s) => normalizeText(String(s)));
-  const colors = (product.colors || []).map((c) => normalizeText(String(c)));
-  const detailsText = product.details
-    ? normalizeText(
-        Object.entries(product.details)
-          .map(([k, v]) => `${k} ${v}`)
-          .join(' ')
-      )
+  const rawName = product.name || '';
+  const rawCategory = product.category || '';
+  const rawDescription = product.description || '';
+
+  const name = normalizeSpacedText(rawName);
+  const nameCompact = compactText(rawName);
+  const nameWords = name.split(' ').filter(Boolean);
+
+  const category = normalizeSpacedText(rawCategory);
+  const categoryCompact = compactText(rawCategory);
+  const categoryWords = category.split(' ').filter(Boolean);
+
+  const description = normalizeSpacedText(rawDescription);
+  const descriptionCompact = compactText(rawDescription);
+  const descriptionWords = description.split(' ').filter(Boolean);
+
+  const sizes = (product.sizes || []).map((s) => ({
+    spaced: normalizeSpacedText(String(s)),
+    compact: compactText(String(s)),
+  }));
+
+  const colors = (product.colors || []).map((c) => ({
+    spaced: normalizeSpacedText(String(c)),
+    compact: compactText(String(c)),
+  }));
+
+  const detailsRaw = product.details
+    ? Object.entries(product.details)
+        .map(([k, v]) => `${k} ${v}`)
+        .join(' ')
     : '';
+  const detailsSpaced = normalizeSpacedText(detailsRaw);
+  const detailsCompact = compactText(detailsRaw);
+  const detailsWords = detailsSpaced.split(' ').filter(Boolean);
 
   const expandedTerms = expandQueryTokens(rawQuery);
   const queryTokens = query.split(' ').filter(Boolean);
 
-  if (name === query) {
-    score += 140;
-  } else if (name.startsWith(query)) {
-    score += 110;
-  } else if (name.includes(query)) {
-    score += 85;
+  score += scoreFieldAgainstTerm(name, nameCompact, nameWords, query, {
+    exact: 150,
+    prefix: 115,
+    substring: 88,
+    typo: 58,
+  });
+
+  if (queryCompact && queryCompact !== query) {
+    score += scoreFieldAgainstTerm(
+      name,
+      nameCompact,
+      nameWords,
+      queryCompact,
+      {
+        exact: 145,
+        prefix: 110,
+        substring: 85,
+        typo: 55,
+      }
+    );
   }
 
   expandedTerms.forEach((term) => {
-    if (!term) return;
-    if (category === term) {
-      score += 95;
-    } else if (category.startsWith(term)) {
-      score += 75;
-    } else if (category.includes(term)) {
-      score += 60;
-    }
+    score += scoreFieldAgainstTerm(
+      category,
+      categoryCompact,
+      categoryWords,
+      term,
+      {
+        exact: 95,
+        prefix: 75,
+        substring: 58,
+        typo: 42,
+      }
+    );
   });
 
   let matchedNameTokens = 0;
   queryTokens.forEach((token) => {
     const tokenAliases = expandQueryTokens(token);
-    const inName = tokenAliases.some((alias) => name.includes(alias));
-    const inCategory = tokenAliases.some((alias) => category.includes(alias));
+    let bestTokenNameScore = 0;
+    let bestTokenCatScore = 0;
 
-    if (inName) {
+    tokenAliases.forEach((alias) => {
+      const nScore = scoreFieldAgainstTerm(
+        name,
+        nameCompact,
+        nameWords,
+        alias,
+        {
+          exact: 38,
+          prefix: 32,
+          substring: 22,
+          typo: 18,
+        }
+      );
+      if (nScore > bestTokenNameScore) bestTokenNameScore = nScore;
+
+      const cScore = scoreFieldAgainstTerm(
+        category,
+        categoryCompact,
+        categoryWords,
+        alias,
+        {
+          exact: 28,
+          prefix: 24,
+          substring: 18,
+          typo: 14,
+        }
+      );
+      if (cScore > bestTokenCatScore) bestTokenCatScore = cScore;
+    });
+
+    if (bestTokenNameScore > 0) {
       matchedNameTokens += 1;
-      score += name.split(' ').some((w) => w.startsWith(token)) ? 32 : 22;
+      score += bestTokenNameScore;
     }
-    if (inCategory) {
-      score += 24;
-    }
+    score += bestTokenCatScore;
   });
 
   if (queryTokens.length > 1 && matchedNameTokens === queryTokens.length) {
-    score += 40;
+    score += 42;
   }
 
   queryTokens.forEach((token) => {
     const tokenAliases = expandQueryTokens(token);
+    const compToken = compactText(token);
 
-    if (sizes.some((s) => s === token)) {
+    if (sizes.some((s) => s.spaced === token || s.compact === compToken)) {
       score += 75;
-    } else if (sizes.some((s) => s.includes(token) && token.length >= 2)) {
+    } else if (
+      token.length >= 2 &&
+      sizes.some((s) => s.spaced.includes(token) || s.compact.includes(compToken))
+    ) {
       score += 40;
     }
 
-    if (colors.some((c) => tokenAliases.includes(c))) {
-      score += 70;
-    } else if (
-      colors.some((c) =>
-        tokenAliases.some(
-          (alias) => alias.length >= 3 && c.includes(alias)
-        )
-      )
-    ) {
-      score += 45;
+    const matchedColor = colors.some((c) =>
+      tokenAliases.some((alias) => {
+        const compAlias = compactText(alias);
+        if (c.spaced === alias || c.compact === compAlias) return true;
+        if (
+          compAlias.length >= 3 &&
+          (c.spaced.includes(alias) || c.compact.includes(compAlias))
+        ) {
+          return true;
+        }
+        const allowance = maxTypoAllowance(compAlias.length);
+        return (
+          allowance > 0 &&
+          Math.abs(c.compact.length - compAlias.length) <= allowance &&
+          editDistance(c.compact, compAlias) <= allowance
+        );
+      })
+    );
+
+    if (matchedColor) {
+      score += 65;
     }
   });
 
-  const numericMatches = rawQuery
-    .replace(/,/g, '')
-    .match(/\d+(\.\d+)?/g);
-
+  const numericMatches = rawQuery.replace(/,/g, '').match(/\d+(\.\d+)?/g);
   if (numericMatches && numericMatches.length > 0) {
     const targetPrice = parseFloat(numericMatches[0]);
     if (!Number.isNaN(targetPrice) && targetPrice > 0) {
@@ -147,27 +353,60 @@ export const scoreSearchProduct = (product: SearchProduct, rawQuery: string): nu
       } else if (diff <= targetPrice * 0.25) {
         score += 25;
       } else if (
-        String(product.price).startsWith(
-          String(Math.floor(targetPrice))
-        )
+        String(product.price).startsWith(String(Math.floor(targetPrice)))
       ) {
         score += 30;
       }
     }
   }
 
-  if (description.includes(query)) {
-    score += 25;
+  const descScore = scoreFieldAgainstTerm(
+    description,
+    descriptionCompact,
+    descriptionWords,
+    query,
+    {
+      exact: 30,
+      prefix: 26,
+      substring: 22,
+      typo: 14,
+    }
+  );
+  if (descScore > 0) {
+    score += descScore;
   } else {
     queryTokens.forEach((token) => {
-      if (token.length >= 2 && description.includes(token)) {
-        score += 10;
+      if (token.length >= 2) {
+        const tokDescScore = scoreFieldAgainstTerm(
+          description,
+          descriptionCompact,
+          descriptionWords,
+          token,
+          {
+            exact: 14,
+            prefix: 12,
+            substring: 10,
+            typo: 8,
+          }
+        );
+        score += tokDescScore;
       }
     });
   }
 
-  if (detailsText && detailsText.includes(query)) {
-    score += 20;
+  if (detailsSpaced) {
+    score += scoreFieldAgainstTerm(
+      detailsSpaced,
+      detailsCompact,
+      detailsWords,
+      query,
+      {
+        exact: 24,
+        prefix: 20,
+        substring: 18,
+        typo: 12,
+      }
+    );
   }
 
   if (
