@@ -31,7 +31,6 @@ const ProductCard = ({
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
-        height: '100%',
         marginBottom: '48px',
         opacity: 1,
         transform: 'translateY(0)',
@@ -50,8 +49,6 @@ const ProductCard = ({
           padding: '0 5px',
           display: 'flex',
           flexDirection: 'column',
-          flex: 1,
-          minWidth: 0,
         }}
       >
         <h3
@@ -60,7 +57,6 @@ const ProductCard = ({
             color: '#fff',
             margin: '0 0 6px 0',
             fontWeight: '600',
-            overflowWrap: 'anywhere',
           }}
         >
           {product.name}
@@ -72,7 +68,6 @@ const ProductCard = ({
             color: '#fff',
             margin: 0,
             lineHeight: '1.4',
-            overflowWrap: 'anywhere',
           }}
         >
           {product.description}
@@ -86,7 +81,6 @@ const ProductCard = ({
                 marginLeft: '6px',
                 fontWeight: '500',
                 display: 'inline',
-                whiteSpace: 'nowrap',
               }}
             >
               see more
@@ -103,16 +97,16 @@ const ProductCard = ({
           />
         )}
 
-        <div style={{ marginTop: 'auto', width: '100%' }}>
-          <ProductActionRow
-            product={product}
-            partnerDiscountPercent={partnerDiscountPercent}
-            partnerSlug={partnerSlug}
-          />
-        </div>
+        <ProductActionRow
+          product={product}
+          partnerDiscountPercent={partnerDiscountPercent}
+          partnerSlug={partnerSlug}
+        />
       </div>
     </div>
   );
 };
 
 export default ProductCard;
+
+
