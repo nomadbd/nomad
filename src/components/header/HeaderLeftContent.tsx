@@ -99,8 +99,15 @@ export const HeaderLeftContent: React.FC<HeaderLeftContentProps> = ({
           type="text"
           placeholder="Search..."
           aria-label="Search..."
+          enterKeyHint="done"
           value={searchQuery}
           onChange={(e) => onSearchQueryChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              e.currentTarget.blur();
+            }
+          }}
           autoFocus
           style={{
             flex: 1,
