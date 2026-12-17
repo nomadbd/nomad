@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase } from '@/supabaseClient';
 import { SearchOverlayProps, SearchProduct } from './searchTypes';
 import { scoreSearchProduct } from './searchScoring';
-import { readPartnerAttribution } from '@/components/partner/storefront.types';
+import { readPartnerAttribution } from '@/pages/partner-storefront/storefront.types';
 import ProductCard from '@/components/products/ProductCard';
 import { Product } from '@/components/products/productTypes';
 
