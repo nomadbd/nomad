@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/supabaseClient';
-import StorefrontProductCard from './StorefrontProductCard';
+import ProductCard from '@/components/products/ProductCard';
+import { Product } from '@/components/products/productTypes';
 import {
   StorefrontPartnerInfo,
   StorefrontProductItem,
@@ -117,7 +118,10 @@ export default function PartnerStorefront({
               regularPrice,
               partnerInfo.discountPercent
             );
-            const media = (mediaRows || []).find((m: any) => m.product_id === p.id);
+            const productMediaList = (mediaRows || []).filter(
+              (m: any) => m.product_id === p.id
+            );
+            const media = productMediaList[0];
 
             const colors = Array.isArray(p.colors)
               ? p.colors
@@ -142,7 +146,19 @@ export default function PartnerStorefront({
               imageUrl: media?.media_url || p.image_url || '',
               colors,
               sizes,
-              rawProduct: p,
+              rawProduct: {
+                ...p,
+                product_media:
+                  productMediaList.length > 0
+                    ? productMediaList.map((m: any) => ({
+                        media_url: m.media_url,
+                        media_type: 'image',
+                      }))
+                    : p.product_media ||
+                      (p.image_url
+                        ? [{ media_url: p.image_url, media_type: 'image' }]
+                        : []),
+              },
             };
           });
 
@@ -277,21 +293,26 @@ export default function PartnerStorefront({
 
         {loading ? (
           <div
+            className="showroom-row-container is-expanded"
             style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(165px, 1fr))',
-              gap: '0px',
+              display: 'flex',
+              alignItems: 'flex-start',
+              flexWrap: 'wrap',
               width: '100%',
+              scrollSnapType: 'none',
+              overflowX: 'visible',
             }}
           >
             {[1, 2, 3, 4].map((skeleton) => (
               <div
                 key={skeleton}
+                className="showroom-card-item"
                 style={{
                   backgroundColor: '#070708',
                   border: '1px solid #18181b',
                   borderRadius: '0px',
                   padding: '0px',
+                  flexShrink: 0,
                 }}
               >
                 <div
@@ -336,27 +357,52 @@ export default function PartnerStorefront({
           </div>
         ) : (
           <div
+            className="showroom-row-container is-expanded"
             style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(165px, 1fr))',
-              gap: '0px',
+              display: 'flex',
+              alignItems: 'flex-start',
+              flexWrap: 'wrap',
               width: '100%',
+              scrollSnapType: 'none',
+              overflowX: 'visible',
             }}
           >
-            {filteredProducts.map((product) => (
-              <StorefrontProductCard
-                key={product.id}
-                product={product}
-                partnerSlug={partnerInfo.slug}
-              />
-            ))}
+            {filteredProducts.map((item) => {
+              const cardProduct: Product = {
+                ...(item.rawProduct || {}),
+                id: item.id,
+                name: item.name,
+                description: item.rawProduct?.description ?? '',
+                price: item.regularPrice,
+                category: item.category,
+                stock_quantity: item.rawProduct?.stock_quantity ?? 0,
+                status: item.rawProduct?.status ?? 'active',
+                sizes: item.sizes,
+                colors: item.colors,
+                created_at: item.rawProduct?.created_at ?? '',
+                product_media: item.rawProduct?.product_media ?? [],
+                details: item.rawProduct?.details ?? null,
+              };
+
+              return (
+                <div
+                  key={item.id}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    flexShrink: 0,
+                  }}
+                >
+                  <ProductCard
+                    product={cardProduct}
+                    partnerDiscountPercent={partnerInfo.discountPercent}
+                  />
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
     </section>
   );
 }
-
-
-
-
