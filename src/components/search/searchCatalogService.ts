@@ -10,10 +10,35 @@ interface PartnerProductAssignment {
   product_id: string;
 }
 
+interface CacheEntry {
+  items: SearchProduct[];
+  expiresAt: number;
+}
+
+const CACHE_TTL_MS = 2 * 60 * 1000;
+const catalogCache = new Map<string, CacheEntry>();
+
+export function clearSearchCatalogCache(partnerSlug?: string | null): void {
+  if (typeof partnerSlug === 'string') {
+    catalogCache.delete((partnerSlug || '').trim().toLowerCase() || '__global__');
+    return;
+  }
+  catalogCache.clear();
+}
+
 export async function fetchSearchCatalog(
   partnerSlug?: string | null
 ): Promise<SearchProduct[]> {
   const cleanSlug = (partnerSlug || '').trim().toLowerCase();
+  const cacheKey = cleanSlug || '__global__';
+  const now = Date.now();
+  const cached = catalogCache.get(cacheKey);
+
+  if (cached && cached.expiresAt > now) {
+    return cached.items;
+  }
+
+  let items: SearchProduct[] = [];
 
   if (cleanSlug) {
     const { data: partnerRow, error: partnerError } = await supabase
@@ -79,23 +104,30 @@ export async function fetchSearchCatalog(
       throw productError;
     }
 
-    return (productRows ?? []).map(toSearchProduct);
+    items = (productRows ?? []).map(toSearchProduct);
+  } else {
+    const { data: allRows, error: allError } = await supabase
+      .from('products')
+      .select(`
+        *,
+        product_media (
+          media_url,
+          media_type
+        )
+      `)
+      .order('created_at', { ascending: false });
+
+    if (allError) {
+      throw allError;
+    }
+
+    items = (allRows ?? []).map(toSearchProduct);
   }
 
-  const { data: allRows, error: allError } = await supabase
-    .from('products')
-    .select(`
-      *,
-      product_media (
-        media_url,
-        media_type
-      )
-    `)
-    .order('created_at', { ascending: false });
+  catalogCache.set(cacheKey, {
+    items,
+    expiresAt: now + CACHE_TTL_MS,
+  });
 
-  if (allError) {
-    throw allError;
-  }
-
-  return (allRows ?? []).map(toSearchProduct);
+  return items;
 }
