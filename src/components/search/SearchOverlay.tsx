@@ -13,6 +13,8 @@ interface ExtendedSearchOverlayProps extends SearchOverlayProps {
   partnerDiscountPercent?: number;
 }
 
+const SEARCH_DEBOUNCE_MS = 180;
+
 export default function SearchOverlay({
   isOpen,
   onClose,
@@ -23,7 +25,7 @@ export default function SearchOverlay({
   partnerSlug = null,
   partnerDiscountPercent = 0,
 }: ExtendedSearchOverlayProps) {
-  const [debouncedQuery, setDebouncedQuery] = useState<string>(searchQuery);
+  const [debouncedQuery, setDebouncedQuery] = useState<string>('');
   const [shouldRender, setShouldRender] = useState<boolean>(isOpen);
   const [isRevealed, setIsRevealed] = useState<boolean>(false);
   const [boundaryKey, setBoundaryKey] = useState<number>(0);
@@ -54,9 +56,15 @@ export default function SearchOverlay({
       return;
     }
 
+    const trimmedInput = searchQuery.trim();
+    if (!trimmedInput) {
+      setDebouncedQuery('');
+      return;
+    }
+
     const timer = window.setTimeout(() => {
-      setDebouncedQuery(searchQuery);
-    }, 90);
+      setDebouncedQuery(trimmedInput);
+    }, SEARCH_DEBOUNCE_MS);
 
     return () => {
       window.clearTimeout(timer);
@@ -116,14 +124,16 @@ export default function SearchOverlay({
     );
   }, [allProducts, activeCategory, searchInCategoryOnly]);
 
+  const trimmedQuery = debouncedQuery.trim();
+  const hasQuery = trimmedQuery.length > 0;
+
   const rankedResults = useMemo(() => {
-    const trimmed = debouncedQuery.trim();
-    if (!trimmed) return [];
+    if (!hasQuery) return [];
 
     return scopedProducts
       .map((product) => ({
         product,
-        score: scoreSearchProduct(product, trimmed),
+        score: scoreSearchProduct(product, trimmedQuery),
       }))
       .filter((entry) => entry.score > 0)
       .sort((a, b) => {
@@ -137,10 +147,7 @@ export default function SearchOverlay({
         );
       })
       .map((entry) => entry.product);
-  }, [scopedProducts, debouncedQuery]);
-
-  const trimmedQuery = debouncedQuery.trim();
-  const hasQuery = trimmedQuery.length > 0;
+  }, [scopedProducts, trimmedQuery, hasQuery]);
 
   useEffect(() => {
     if (onResultsCountChange) {
