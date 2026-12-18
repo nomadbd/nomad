@@ -180,10 +180,6 @@ export default function AffiliatePartnerSettings({
         cancelAnimationFrame(rafId);
       }
       rafId = requestAnimationFrame(() => {
-        if (headerRef.current) {
-          headerRef.current.style.transform = `translateY(${vv.offsetTop}px)`;
-        }
-
         const offset = Math.max(
           0,
           window.innerHeight - vv.height - vv.offsetTop
@@ -528,10 +524,12 @@ export default function AffiliatePartnerSettings({
       style={{
         position: 'fixed',
         inset: 0,
+        height: '100dvh',
         backgroundColor: loading ? 'transparent' : '#000000',
         zIndex: 999,
         display: 'flex',
         flexDirection: 'column',
+        overflow: 'hidden',
       }}
     >
       <style>{`
@@ -550,22 +548,18 @@ export default function AffiliatePartnerSettings({
       <div
         ref={headerRef}
         style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
+          position: 'relative',
           width: '100%',
           zIndex: 1000,
           backgroundColor: '#000000',
           padding: '12px 20px',
+          paddingTop: 'max(12px, env(safe-area-inset-top))',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
           borderBottom: '1px solid #1A1A1A',
           boxSizing: 'border-box',
-          transform: 'translateY(0)',
-          willChange: 'transform',
-          paddingTop: 'max(12px, env(safe-area-inset-top))',
-          backfaceVisibility: 'hidden',
+          flexShrink: 0,
         }}
       >
         <h2
@@ -629,13 +623,15 @@ export default function AffiliatePartnerSettings({
       <div
         style={{
           flex: 1,
+          minHeight: 0,
           overflowY: 'auto',
           overflowX: 'hidden',
-          paddingTop: 'calc(80px + env(safe-area-inset-top))',
+          paddingTop: '24px',
           paddingLeft: '20px',
           paddingRight: '20px',
-          paddingBottom: '40px',
+          paddingBottom: 'calc(40px + env(safe-area-inset-bottom))',
           WebkitOverflowScrolling: 'touch',
+          overscrollBehavior: 'contain',
           visibility: loading ? 'hidden' : 'visible',
           pointerEvents: loading ? 'none' : 'auto',
         }}
