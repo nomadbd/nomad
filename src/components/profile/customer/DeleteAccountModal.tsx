@@ -63,7 +63,9 @@ export default function DeleteAccountModal({
             marginBottom: '20px',
           }}
         >
-          This action is permanent. Enter your password to confirm deletion:
+          If your account has affiliate partner records, your access will be
+          revoked and your request will be reviewed before final deletion. Enter
+          your password to confirm:
         </p>
 
         <input
@@ -139,7 +141,7 @@ export default function DeleteAccountModal({
               letterSpacing: '1px',
             }}
           >
-            {deletingAccount ? 'DELETING...' : 'DELETE'}
+            {deletingAccount ? 'PROCESSING...' : 'DELETE'}
           </button>
         </div>
       </div>
