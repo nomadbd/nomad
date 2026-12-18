@@ -25,6 +25,7 @@ interface AffiliatePartnerSettingsProps {
   setNewSlug: (val: string) => void;
   checkingSlug?: boolean;
   isSlugTaken?: boolean;
+  slugCheckError?: boolean;
   payoutMethod: string;
   setPayoutMethod: (val: string) => void;
   currentPayoutDetails?: string;
@@ -130,6 +131,7 @@ export default function AffiliatePartnerSettings({
   setNewSlug,
   checkingSlug = false,
   isSlugTaken = false,
+  slugCheckError = false,
   payoutMethod,
   setPayoutMethod,
   currentPayoutDetails = '',
@@ -376,12 +378,15 @@ export default function AffiliatePartnerSettings({
         ? 'Slug must be at least 3 characters long.'
         : newSlug && normalizedNewSlug.length > 20
           ? 'Slug must be 20 characters or fewer.'
-          : hasSlugChange && isSlugTaken
-            ? 'This URL slug is already taken.'
-            : undefined);
+          : hasSlugChange && slugCheckError
+            ? 'Unable to verify slug availability right now. Please try again.'
+            : hasSlugChange && isSlugTaken
+              ? 'This URL slug is already taken.'
+              : undefined);
 
   const slugBlocksSave = Boolean(
-    hasSlugChange && (checkingSlug || isSlugTaken || Boolean(slugError))
+    hasSlugChange &&
+      (checkingSlug || isSlugTaken || slugCheckError || Boolean(slugError))
   );
   const canSave = isDirty && !slugBlocksSave && !isSaving;
   const showSaveButton = Boolean(profile) && (canSave || isSaving);
@@ -409,6 +414,9 @@ export default function AffiliatePartnerSettings({
         nextLocalErrors.slug = 'Slug must be at least 3 characters long.';
       } else if (normalizedNewSlug.length > 20) {
         nextLocalErrors.slug = 'Slug must be 20 characters or fewer.';
+      } else if (hasSlugChange && slugCheckError) {
+        nextLocalErrors.slug =
+          'Unable to verify slug availability right now. Please try again.';
       } else if (hasSlugChange && isSlugTaken) {
         nextLocalErrors.slug = 'This URL slug is already taken.';
       }
@@ -784,7 +792,11 @@ export default function AffiliatePartnerSettings({
             Checking slug availability...
           </p>
         )}
-        {slugError && <p style={inlineErrorStyle}>{slugError}</p>}
+        {slugError && (
+          <p style={{ ...inlineErrorStyle, color: slugCheckError ? '#FBBF24' : '#F87171' }}>
+            {slugError}
+          </p>
+        )}
 
         <p style={labelStyle}>DEFAULT PAYOUT METHOD</p>
         <div
