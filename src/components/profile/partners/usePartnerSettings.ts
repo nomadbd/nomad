@@ -64,7 +64,6 @@ export function useAffiliatePartnerSettings({
     []
   );
 
-  // Live debounced slug availability check
   useEffect(() => {
     const normalizedCurrent = normalizeSlugForCheck(currentSlug || '');
     const normalizedCandidate = normalizeSlugForCheck(newSlug || '');
@@ -94,12 +93,12 @@ export function useAffiliatePartnerSettings({
 
     const timer = window.setTimeout(async () => {
       try {
-        const { data: existing, error } = await supabase
+        const { data: matches, error } = await supabase
           .from('affiliate_partners')
           .select('id, user_id')
-          .eq('assigned_slug', normalizedCandidate)
+          .ilike('assigned_slug', normalizedCandidate)
           .neq('user_id', profile.id)
-          .maybeSingle();
+          .limit(1);
 
         if (seq !== slugCheckSeqRef.current) return;
 
@@ -108,7 +107,9 @@ export function useAffiliatePartnerSettings({
           return;
         }
 
-        if (existing) {
+        const isTaken = Array.isArray(matches) && matches.length > 0;
+
+        if (isTaken) {
           setIsSlugTaken(true);
           setFieldErrors((prev) => ({
             ...prev,
@@ -292,14 +293,18 @@ export function useAffiliatePartnerSettings({
             : '';
 
         if (targetSlug && targetSlug !== normalizeSlugForCheck(currentSlug)) {
-          const { data: existing } = await supabase
+          const { data: matches, error: checkError } = await supabase
             .from('affiliate_partners')
             .select('id, user_id')
-            .eq('assigned_slug', targetSlug)
+            .ilike('assigned_slug', targetSlug)
             .neq('user_id', profile.id)
-            .maybeSingle();
+            .limit(1);
 
-          if (existing) {
+          if (checkError) {
+            throw checkError;
+          }
+
+          if (Array.isArray(matches) && matches.length > 0) {
             setIsSlugTaken(true);
             setFieldErrors((prev) => ({
               ...prev,
@@ -324,6 +329,14 @@ export function useAffiliatePartnerSettings({
               .select();
 
           if (partnerError) {
+            if (partnerError.code === '23505') {
+              setIsSlugTaken(true);
+              setFieldErrors((prev) => ({
+                ...prev,
+                slug: 'This URL slug is already taken.',
+              }));
+              return;
+            }
             throw partnerError;
           }
 
