@@ -28,6 +28,7 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
   onUpdateSuccess,
 }) => {
   const targetDbId = partner.ambassador_id || partner.partner_id || partner.id;
+  const isPendingReview = String(partner.status || '').toUpperCase() === 'PENDING_REVIEW';
   const isActive = typeof partner.is_active === 'boolean'
     ? partner.is_active
     : partner.status?.toUpperCase() === 'ACTIVE';
@@ -44,6 +45,7 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
   const [showConfirmModal, setShowConfirmModal] = useState<boolean>(false);
+  const [reviewAction, setReviewAction] = useState<'restore' | 'approve_delete' | null>(null);
   const [rateFeedback, setRateFeedback] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [statusFeedback, setStatusFeedback] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
@@ -57,6 +59,7 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
     setDiscountPercent('');
     setRateFeedback(null);
     setStatusFeedback(null);
+    setReviewAction(null);
   }, [partner]);
 
   const getInitials = (name: string) => {
@@ -202,6 +205,58 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
     }
   };
 
+  const handleResolveDeletion = async () => {
+    if (!reviewAction) return;
+    setStatusFeedback(null);
+    setIsSaving(true);
+
+    try {
+      const { error } = await supabase.rpc('admin_resolve_partner_deletion', {
+        target_partner_id: targetDbId,
+        decision: reviewAction,
+      });
+
+      if (error) throw error;
+
+      await logAuditActivity({
+        entityType: 'partner',
+        entityId: targetDbId,
+        actionType: reviewAction === 'restore' ? 'DELETION_REJECTED' : 'DELETION_APPROVED',
+        fieldName: 'status',
+        oldValue: 'PENDING_REVIEW',
+        newValue: reviewAction === 'restore' ? 'ACTIVE' : 'DELETED',
+        reason:
+          reviewAction === 'restore'
+            ? 'Admin rejected deletion request and restored partner access'
+            : 'Admin approved deletion request and anonymized personal data',
+      });
+
+      if (onUpdateSuccess) {
+        onUpdateSuccess();
+      }
+
+      if (reviewAction === 'restore') {
+        setStatusFeedback({
+          text: 'Partner access restored successfully.',
+          type: 'success',
+        });
+        onToggleStatus({
+          ...partner,
+          is_active: true,
+          status: 'ACTIVE',
+        });
+      } else {
+        onClose();
+      }
+    } catch (err: any) {
+      console.error('Error resolving deletion request:', err.message);
+      setStatusFeedback({ text: err.message || 'Failed to resolve request.', type: 'error' });
+    } finally {
+      setIsSaving(false);
+      setReviewAction(null);
+    }
+  };
+
   return (
     <>
       <ConfirmModal
@@ -214,6 +269,26 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
         isLoading={isSaving}
         onConfirm={handleToggleStatus}
         onCancel={() => setShowConfirmModal(false)}
+      />
+
+      <ConfirmModal
+        isOpen={reviewAction !== null}
+        title={
+          reviewAction === 'restore'
+            ? 'Restore Partner Access'
+            : 'Approve Account Deletion'
+        }
+        message={
+          reviewAction === 'restore'
+            ? `Are you sure you want to reject the deletion request and restore access for ${partner.name}?`
+            : `Are you sure you want to approve deletion for ${partner.name}? Login and personal details will be removed while financial records remain.`
+        }
+        confirmText={reviewAction === 'restore' ? 'Yes, Restore' : 'Yes, Approve Deletion'}
+        cancelText="Cancel"
+        variant={reviewAction === 'restore' ? 'success' : 'danger'}
+        isLoading={isSaving}
+        onConfirm={handleResolveDeletion}
+        onCancel={() => setReviewAction(null)}
       />
 
       <div
@@ -339,6 +414,83 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
                   <CloseIcon style={{ width: '14px', height: '14px' }} />
                 </button>
               </div>
+
+              {isPendingReview && (
+                <div
+                  style={{
+                    backgroundColor: 'rgba(251, 191, 36, 0.08)',
+                    border: '1px solid rgba(251, 191, 36, 0.35)',
+                    borderRadius: '12px',
+                    padding: '14px 16px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '10px',
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      color: '#fbbf24',
+                      fontFamily: 'monospace',
+                      letterSpacing: '0.8px',
+                    }}
+                  >
+                    PENDING DELETION REVIEW
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '12px',
+                      color: '#d4d4d8',
+                      lineHeight: 1.4,
+                    }}
+                  >
+                    Access is currently revoked. Restore access to cancel the request, or approve deletion to anonymize personal data while keeping financial records.
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
+                    <button
+                      type="button"
+                      disabled={isSaving}
+                      onClick={() => {
+                        setStatusFeedback(null);
+                        setReviewAction('restore');
+                      }}
+                      style={{
+                        backgroundColor: 'rgba(34, 197, 94, 0.14)',
+                        border: '1px solid rgba(34, 197, 94, 0.4)',
+                        borderRadius: '10px',
+                        padding: '10px 12px',
+                        color: '#4ade80',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        cursor: isSaving ? 'not-allowed' : 'pointer',
+                      }}
+                    >
+                      Restore Access
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSaving}
+                      onClick={() => {
+                        setStatusFeedback(null);
+                        setReviewAction('approve_delete');
+                      }}
+                      style={{
+                        backgroundColor: 'rgba(239, 68, 68, 0.14)',
+                        border: '1px solid rgba(239, 68, 68, 0.4)',
+                        borderRadius: '10px',
+                        padding: '10px 12px',
+                        color: '#f87171',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        cursor: isSaving ? 'not-allowed' : 'pointer',
+                      }}
+                    >
+                      Approve Deletion
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <button
@@ -619,31 +771,33 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStatusFeedback(null);
-                    setShowConfirmModal(true);
-                  }}
-                  disabled={isSaving}
-                  style={{
-                    backgroundColor: '#121215',
-                    border: `1px solid ${isBlocked ? 'rgba(34, 197, 94, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
-                    borderRadius: '12px',
-                    padding: '14px 16px',
-                    color: isBlocked ? '#22c55e' : '#ef4444',
-                    fontSize: '13px',
-                    fontWeight: '600',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: isSaving ? 'not-allowed' : 'pointer',
-                    textAlign: 'center',
-                    opacity: isSaving ? 0.6 : 1,
-                  }}
-                >
-                  {isBlocked ? 'Activate Partner Account' : 'Deactivate Partner Account'}
-                </button>
+                {!isPendingReview && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFeedback(null);
+                      setShowConfirmModal(true);
+                    }}
+                    disabled={isSaving}
+                    style={{
+                      backgroundColor: '#121215',
+                      border: `1px solid ${isBlocked ? 'rgba(34, 197, 94, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
+                      borderRadius: '12px',
+                      padding: '14px 16px',
+                      color: isBlocked ? '#22c55e' : '#ef4444',
+                      fontSize: '13px',
+                      fontWeight: '600',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: isSaving ? 'not-allowed' : 'pointer',
+                      textAlign: 'center',
+                      opacity: isSaving ? 0.6 : 1,
+                    }}
+                  >
+                    {isBlocked ? 'Activate Partner Account' : 'Deactivate Partner Account'}
+                  </button>
+                )}
 
                 {statusFeedback && (
                   <div
