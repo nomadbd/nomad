@@ -33,10 +33,14 @@ export default function ProfilePage() {
       <div
         style={{
           backgroundColor: '#000',
-          minHeight: '100vh',
+          height: currentView === 'settings' ? '100dvh' : 'auto',
+          minHeight: '100dvh',
+          overflow: currentView === 'settings' ? 'hidden' : 'visible',
           color: '#fff',
           padding:
-            currentView === 'notifications' || currentView === 'communication'
+            currentView === 'notifications' ||
+            currentView === 'communication' ||
+            currentView === 'settings'
               ? '0'
               : '40px 20px',
           fontFamily: "'Inter', sans-serif",
@@ -105,7 +109,12 @@ export default function ProfilePage() {
           />
         )}
 
-        <div style={{ width: '100%' }}>
+        <div
+          style={{
+            width: '100%',
+            height: currentView === 'settings' ? '100%' : 'auto',
+          }}
+        >
           {currentView === 'notifications' ? (
             <NotificationsView
               userId={ctrl.profile?.id}
@@ -147,6 +156,8 @@ export default function ProfilePage() {
                 currentSlug={ctrl.currentSlug}
                 newSlug={activeSettings.newSlug}
                 setNewSlug={activeSettings.setNewSlug}
+                checkingSlug={activeSettings.checkingSlug}
+                isSlugTaken={activeSettings.isSlugTaken}
                 payoutMethod={ctrl.payoutMethod}
                 setPayoutMethod={ctrl.setPayoutMethod}
                 currentPayoutDetails={ctrl.currentPayoutDetails}
@@ -168,11 +179,13 @@ export default function ProfilePage() {
                   activeSettings.setSettingsFeedback(null)
                 }
                 fieldErrors={activeSettings.fieldErrors}
-                clearFieldError={(field) =>
-                  activeSettings.setFieldErrors((previous: any) => ({
-                    ...previous,
-                    [field]: undefined,
-                  }))
+                clearFieldError={
+                  activeSettings.clearFieldError ??
+                  ((field) =>
+                    activeSettings.setFieldErrors((previous: any) => ({
+                      ...previous,
+                      [field]: undefined,
+                    })))
                 }
                 loading={ctrl.loading}
               />
@@ -196,11 +209,13 @@ export default function ProfilePage() {
                   activeSettings.setSettingsFeedback(null)
                 }
                 fieldErrors={activeSettings.fieldErrors}
-                clearFieldError={(field) =>
-                  activeSettings.setFieldErrors((previous: any) => ({
-                    ...previous,
-                    [field]: undefined,
-                  }))
+                clearFieldError={
+                  activeSettings.clearFieldError ??
+                  ((field) =>
+                    activeSettings.setFieldErrors((previous: any) => ({
+                      ...previous,
+                      [field]: undefined,
+                    })))
                 }
                 loading={ctrl.loading}
               />
