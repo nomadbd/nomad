@@ -166,8 +166,16 @@ export default function AffiliatePartnerSettings({
   const [isAvatarSheetOpen, setIsAvatarSheetOpen] = useState(false);
   const [isPasswordSheetOpen, setIsPasswordSheetOpen] = useState(false);
   const [keyboardOffset, setKeyboardOffset] = useState(0);
+  const [viewportBox, setViewportBox] = useState<{
+    top: number;
+    height: number;
+  }>(() => ({
+    top: 0,
+    height: typeof window !== 'undefined' ? window.innerHeight : 0,
+  }));
 
   const headerRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const vv = window.visualViewport;
@@ -180,9 +188,17 @@ export default function AffiliatePartnerSettings({
         cancelAnimationFrame(rafId);
       }
       rafId = requestAnimationFrame(() => {
+        const nextTop = Math.max(0, vv.offsetTop);
+        const nextHeight = vv.height;
         const offset = Math.max(
           0,
           window.innerHeight - vv.height - vv.offsetTop
+        );
+
+        setViewportBox((prev) =>
+          prev.top === nextTop && prev.height === nextHeight
+            ? prev
+            : { top: nextTop, height: nextHeight }
         );
         setKeyboardOffset(offset);
       });
@@ -203,11 +219,14 @@ export default function AffiliatePartnerSettings({
   }, []);
 
   useEffect(() => {
-    const originalStyle = window.getComputedStyle(document.body).overflow;
+    const originalBodyOverflow = document.body.style.overflow;
+    const originalHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
 
     return () => {
-      document.body.style.overflow = originalStyle;
+      document.body.style.overflow = originalBodyOverflow;
+      document.documentElement.style.overflow = originalHtmlOverflow;
     };
   }, []);
 
@@ -430,6 +449,7 @@ export default function AffiliatePartnerSettings({
     outline: 'none',
     fontSize: '14px',
     transition: 'border-color 0.2s ease',
+    scrollMarginTop: '84px',
   };
 
   const getInputStyle = (hasError?: boolean, bottomMargin = '16px') => ({
@@ -523,8 +543,10 @@ export default function AffiliatePartnerSettings({
     <div
       style={{
         position: 'fixed',
-        inset: 0,
-        height: '100dvh',
+        left: 0,
+        right: 0,
+        top: `${viewportBox.top}px`,
+        height: viewportBox.height > 0 ? `${viewportBox.height}px` : '100dvh',
         backgroundColor: loading ? 'transparent' : '#000000',
         zIndex: 999,
         display: 'flex',
@@ -621,6 +643,7 @@ export default function AffiliatePartnerSettings({
       </div>
 
       <div
+        ref={scrollRef}
         style={{
           flex: 1,
           minHeight: 0,
