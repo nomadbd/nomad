@@ -23,6 +23,8 @@ interface AffiliatePartnerSettingsProps {
   currentSlug?: string;
   newSlug: string;
   setNewSlug: (val: string) => void;
+  checkingSlug?: boolean;
+  isSlugTaken?: boolean;
   payoutMethod: string;
   setPayoutMethod: (val: string) => void;
   currentPayoutDetails?: string;
@@ -126,6 +128,8 @@ export default function AffiliatePartnerSettings({
   currentSlug = '',
   newSlug,
   setNewSlug,
+  checkingSlug = false,
+  isSlugTaken = false,
   payoutMethod,
   setPayoutMethod,
   currentPayoutDetails = '',
@@ -224,20 +228,24 @@ export default function AffiliatePartnerSettings({
   }, [pushStatus]);
 
   useEffect(() => {
-    if (
-      !localFieldErrors.name &&
-      !localFieldErrors.email &&
-      !localFieldErrors.slug
-    ) {
+    if (!localFieldErrors.name && !localFieldErrors.email) {
       return;
     }
-    const timer = window.setTimeout(() => setLocalFieldErrors({}), 3500);
+    const timer = window.setTimeout(
+      () =>
+        setLocalFieldErrors((prev) => ({
+          ...prev,
+          name: undefined,
+          email: undefined,
+        })),
+      3500
+    );
     return () => window.clearTimeout(timer);
-  }, [localFieldErrors]);
+  }, [localFieldErrors.name, localFieldErrors.email]);
 
   useEffect(() => {
     const activeField = (
-      ['name', 'email', 'slug', 'payoutNumber', 'password'] as const
+      ['name', 'email', 'payoutNumber', 'password'] as const
     ).find((key) => Boolean(fieldErrors[key]));
     if (!activeField || !clearFieldError) return;
     const timer = window.setTimeout(() => clearFieldError(activeField), 3500);
@@ -329,19 +337,42 @@ export default function AffiliatePartnerSettings({
   };
 
   const normalizedNewSlug = newSlug ? cleanSlugEdges(newSlug) : '';
+  const normalizedCurrentSlug = currentSlug ? cleanSlugEdges(currentSlug) : '';
+  const hasSlugChange = Boolean(
+    newSlug && normalizedNewSlug !== normalizedCurrentSlug
+  );
 
   const isDirty = Boolean(
     (newName && newName !== profile?.name) ||
       (newEmail && newEmail !== profile?.email) ||
-      (newSlug && normalizedNewSlug !== currentSlug) ||
+      hasSlugChange ||
       (newPayoutNumber &&
         newPayoutNumber !== cleanPayoutNumber(currentPayoutDetails))
   );
 
   const isPasswordDirty = currentPassword.length > 0 && newPassword.length > 0;
 
+  const slugError =
+    localFieldErrors.slug ||
+    fieldErrors.slug ||
+    (newSlug && isReservedSlug(normalizedNewSlug)
+      ? 'This name is reserved by system. Please choose another.'
+      : newSlug && normalizedNewSlug.length < 3
+        ? 'Slug must be at least 3 characters long.'
+        : newSlug && normalizedNewSlug.length > 20
+          ? 'Slug must be 20 characters or fewer.'
+          : hasSlugChange && isSlugTaken
+            ? 'This URL slug is already taken.'
+            : undefined);
+
+  const slugBlocksSave = Boolean(
+    hasSlugChange && (checkingSlug || isSlugTaken || Boolean(slugError))
+  );
+  const canSave = isDirty && !slugBlocksSave && !isSaving;
+  const showSaveButton = Boolean(profile) && (canSave || isSaving);
+
   const triggerSaveAction = async () => {
-    if (isSaving || !isDirty) return;
+    if (!canSave) return;
     setLocalFieldErrors({});
     clearSettingsFeedback?.();
 
@@ -363,6 +394,8 @@ export default function AffiliatePartnerSettings({
         nextLocalErrors.slug = 'Slug must be at least 3 characters long.';
       } else if (normalizedNewSlug.length > 20) {
         nextLocalErrors.slug = 'Slug must be 20 characters or fewer.';
+      } else if (hasSlugChange && isSlugTaken) {
+        nextLocalErrors.slug = 'This URL slug is already taken.';
       }
     }
 
@@ -487,19 +520,8 @@ export default function AffiliatePartnerSettings({
     await Promise.resolve(handleUpdate());
   };
 
-  const showSaveButton = Boolean(profile) && (isDirty || isSaving);
   const nameError = localFieldErrors.name || fieldErrors.name;
   const emailError = localFieldErrors.email || fieldErrors.email;
-  const slugError =
-    localFieldErrors.slug ||
-    fieldErrors.slug ||
-    (newSlug && isReservedSlug(normalizedNewSlug)
-      ? 'This name is reserved by system. Please choose another.'
-      : newSlug && normalizedNewSlug.length < 3
-        ? 'Slug must be at least 3 characters long.'
-        : newSlug && normalizedNewSlug.length > 20
-          ? 'Slug must be 20 characters or fewer.'
-          : undefined);
 
   return (
     <div
@@ -562,7 +584,7 @@ export default function AffiliatePartnerSettings({
           <button
             type="button"
             onClick={triggerSaveAction}
-            disabled={!isDirty || isSaving}
+            disabled={!canSave}
             style={{
               background: isSaving ? '#E5E5E5' : '#FFFFFF',
               color: '#000000',
@@ -574,7 +596,7 @@ export default function AffiliatePartnerSettings({
               fontSize: '10px',
               fontWeight: '700',
               letterSpacing: '1.5px',
-              cursor: isSaving ? 'wait' : isDirty ? 'pointer' : 'default',
+              cursor: isSaving ? 'wait' : canSave ? 'pointer' : 'default',
               opacity: showSaveButton ? 1 : 0,
               pointerEvents: showSaveButton ? 'auto' : 'none',
               transition: 'opacity 0.25s ease, background 0.15s ease',
@@ -738,6 +760,11 @@ export default function AffiliatePartnerSettings({
           style={getInputStyle(Boolean(slugError))}
         />
 
+        {checkingSlug && hasSlugChange && !slugError && (
+          <p style={{ ...inlineErrorStyle, color: '#9CA3AF' }}>
+            Checking slug availability...
+          </p>
+        )}
         {slugError && <p style={inlineErrorStyle}>{slugError}</p>}
 
         <p style={labelStyle}>DEFAULT PAYOUT METHOD</p>
