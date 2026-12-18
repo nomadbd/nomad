@@ -52,7 +52,6 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
       case 'logistics': return 'LOGISTICS';
       case 'messages': return 'MESSAGES';
       case 'notifications': return 'NOTIFICATIONS';
-      case 'reminders': return 'REMINDERS';
       case 'partners': return 'PARTNERS';
       case 'staff': return 'STAFF';
       case 'customers': return 'CUSTOMERS';
@@ -107,7 +106,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
           <div className={styles.headerActions}>
             {!menuOpen && (
               <>
-                {(activeTab === 'products' || activeTab === 'banners' || activeTab === 'partners' || activeTab === 'messages' || activeTab === 'staff' || activeTab === 'reminders') && (
+                {(activeTab === 'products' || activeTab === 'banners' || activeTab === 'partners' || activeTab === 'messages' || activeTab === 'staff') && (
                   <button
                     type="button"
                     className={`${styles.nomadActionBtn} ${isAddOpen ? styles.nomadActionBtnActive : ''}`}
@@ -129,7 +128,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
                   </button>
                 )}
 
-                {activeTab !== 'reminders' && activeTab !== 'banners' && (
+                {activeTab !== 'banners' && (
                   <button
                     type="button"
                     className={`${styles.nomadActionBtn} ${isFilterOpen ? styles.nomadActionBtnActive : ''}`}
