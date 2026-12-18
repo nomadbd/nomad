@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/supabaseClient';
 import { isReservedSlug, normalizeSlug } from '@/reservedSlugs';
 import styles from './PartnerProfileForm.module.css';
@@ -22,12 +22,36 @@ export interface PartnerProfileFormProps {
   onSubmitted?: (payload: PartnerProfileSubmitPayload) => void;
 }
 
+type SlugCheckResult =
+  | { available: true; code: 'AVAILABLE'; message: null }
+  | {
+      available: false;
+      code: 'TAKEN' | 'RESERVED' | 'INVALID_FORMAT' | 'ERROR';
+      message: string;
+    };
+
 const SLUG_MIN_LENGTH = 3;
 const SLUG_MAX_LENGTH = 20;
 
 function toFormSlug(raw: string): string {
   const cleaned = normalizeSlug(raw);
   return cleaned.replace(/^-+|-+$/g, '').replace(/-{2,}/g, '-');
+}
+
+function getSlugMessage(
+  code: 'TAKEN' | 'RESERVED' | 'INVALID_FORMAT' | 'ERROR'
+): string {
+  switch (code) {
+    case 'RESERVED':
+      return 'This store slug is reserved. Please choose another.';
+    case 'INVALID_FORMAT':
+      return `Store slug must be ${SLUG_MIN_LENGTH}-${SLUG_MAX_LENGTH} characters using letters, numbers, and hyphens.`;
+    case 'ERROR':
+      return 'Unable to verify slug availability right now. Please try again.';
+    case 'TAKEN':
+    default:
+      return 'This store slug is already taken. Please try another.';
+  }
 }
 
 export default function PartnerProfileForm({
@@ -44,10 +68,13 @@ export default function PartnerProfileForm({
 
   const [checkingSlug, setCheckingSlug] = useState(false);
   const [slugTaken, setSlugTaken] = useState(false);
+  const [slugCheckError, setSlugCheckError] = useState(false);
   const [slugStatusMessage, setSlugStatusMessage] = useState<string | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const slugCheckSeqRef = useRef(0);
 
   const activeSlug = toFormSlug(
     preferredSlug || (!slugTouched ? fullName : '')
@@ -61,38 +88,54 @@ export default function PartnerProfileForm({
 
   const verifySlugAvailability = async (
     slugToCheck: string,
-    isActiveRef?: { current: boolean }
-  ): Promise<boolean> => {
+    seq?: number
+  ): Promise<SlugCheckResult> => {
     const clean = toFormSlug(slugToCheck);
+    const isCurrent = () => seq === undefined || seq === slugCheckSeqRef.current;
+
     if (clean.length < SLUG_MIN_LENGTH) {
-      if (!isActiveRef || isActiveRef.current) {
-        setSlugTaken(false);
-        setSlugStatusMessage(null);
+      const result: SlugCheckResult = {
+        available: false,
+        code: 'INVALID_FORMAT',
+        message: `Store slug must be at least ${SLUG_MIN_LENGTH} characters long.`,
+      };
+      if (isCurrent()) {
+        setSlugTaken(true);
+        setSlugCheckError(false);
+        setSlugStatusMessage(result.message);
       }
-      return false;
+      return result;
     }
 
     if (clean.length > SLUG_MAX_LENGTH) {
-      if (!isActiveRef || isActiveRef.current) {
+      const result: SlugCheckResult = {
+        available: false,
+        code: 'INVALID_FORMAT',
+        message: `Store slug must be ${SLUG_MAX_LENGTH} characters or fewer.`,
+      };
+      if (isCurrent()) {
         setSlugTaken(true);
-        setSlugStatusMessage(
-          `Store slug must be ${SLUG_MAX_LENGTH} characters or fewer.`
-        );
+        setSlugCheckError(false);
+        setSlugStatusMessage(result.message);
       }
-      return false;
+      return result;
     }
 
     if (isReservedSlug(clean)) {
-      if (!isActiveRef || isActiveRef.current) {
+      const result: SlugCheckResult = {
+        available: false,
+        code: 'RESERVED',
+        message: 'This store slug is reserved or invalid. Please choose another.',
+      };
+      if (isCurrent()) {
         setSlugTaken(true);
-        setSlugStatusMessage(
-          'This store slug is reserved or invalid. Please choose another.'
-        );
+        setSlugCheckError(false);
+        setSlugStatusMessage(result.message);
       }
-      return false;
+      return result;
     }
 
-    if (!isActiveRef || isActiveRef.current) {
+    if (isCurrent()) {
       setCheckingSlug(true);
     }
 
@@ -106,101 +149,120 @@ export default function PartnerProfileForm({
       );
 
       if (error) {
-        if (!isActiveRef || isActiveRef.current) {
-          setSlugTaken(true);
-          setSlugStatusMessage(
-            'Unable to verify slug availability right now. Please try again.'
-          );
+        const result: SlugCheckResult = {
+          available: false,
+          code: 'ERROR',
+          message: getSlugMessage('ERROR'),
+        };
+        if (isCurrent()) {
+          setSlugTaken(false);
+          setSlugCheckError(true);
+          setSlugStatusMessage(result.message);
         }
-        return false;
+        return result;
       }
 
       if (data && data.available === false) {
-        if (!isActiveRef || isActiveRef.current) {
+        const rawReason = String(data.reason || 'TAKEN').toUpperCase();
+        const code =
+          rawReason === 'RESERVED'
+            ? 'RESERVED'
+            : rawReason === 'INVALID_FORMAT'
+              ? 'INVALID_FORMAT'
+              : 'TAKEN';
+        const result: SlugCheckResult = {
+          available: false,
+          code,
+          message: getSlugMessage(code),
+        };
+        if (isCurrent()) {
           setSlugTaken(true);
-          setSlugStatusMessage(
-            data.reason === 'RESERVED'
-              ? 'This store slug is reserved. Please choose another.'
-              : 'This store slug is already taken. Please try another.'
-          );
+          setSlugCheckError(false);
+          setSlugStatusMessage(result.message);
         }
-        return false;
+        return result;
       }
 
-      if (!isActiveRef || isActiveRef.current) {
+      const result: SlugCheckResult = {
+        available: true,
+        code: 'AVAILABLE',
+        message: null,
+      };
+      if (isCurrent()) {
         setSlugTaken(false);
+        setSlugCheckError(false);
         setSlugStatusMessage(null);
       }
-      return true;
+      return result;
     } catch {
-      if (!isActiveRef || isActiveRef.current) {
-        setSlugTaken(true);
-        setSlugStatusMessage(
-          'Unable to verify slug availability right now. Please try again.'
-        );
+      const result: SlugCheckResult = {
+        available: false,
+        code: 'ERROR',
+        message: getSlugMessage('ERROR'),
+      };
+      if (isCurrent()) {
+        setSlugTaken(false);
+        setSlugCheckError(true);
+        setSlugStatusMessage(result.message);
       }
-      return false;
+      return result;
     } finally {
-      if (!isActiveRef || isActiveRef.current) {
+      if (isCurrent()) {
         setCheckingSlug(false);
       }
     }
   };
 
   useEffect(() => {
-    const isActiveRef = { current: true };
     const clean = toFormSlug(preferredSlug);
+    slugCheckSeqRef.current += 1;
+    const seq = slugCheckSeqRef.current;
 
     if (clean.length === 0) {
       setSlugTaken(false);
+      setSlugCheckError(false);
       setSlugStatusMessage(null);
       setCheckingSlug(false);
-      return () => {
-        isActiveRef.current = false;
-      };
+      return;
     }
 
     if (clean.length < SLUG_MIN_LENGTH) {
       setSlugTaken(true);
+      setSlugCheckError(false);
       setSlugStatusMessage(
         `Store slug must be at least ${SLUG_MIN_LENGTH} characters long.`
       );
       setCheckingSlug(false);
-      return () => {
-        isActiveRef.current = false;
-      };
+      return;
     }
 
     if (clean.length > SLUG_MAX_LENGTH) {
       setSlugTaken(true);
+      setSlugCheckError(false);
       setSlugStatusMessage(
         `Store slug must be ${SLUG_MAX_LENGTH} characters or fewer.`
       );
       setCheckingSlug(false);
-      return () => {
-        isActiveRef.current = false;
-      };
+      return;
     }
 
     if (isReservedSlug(clean)) {
       setSlugTaken(true);
+      setSlugCheckError(false);
       setSlugStatusMessage(
         'This store slug is reserved or invalid. Please choose another.'
       );
       setCheckingSlug(false);
-      return () => {
-        isActiveRef.current = false;
-      };
+      return;
     }
 
     setCheckingSlug(true);
-    const timer = setTimeout(() => {
-      void verifySlugAvailability(clean, isActiveRef);
+    const timer = window.setTimeout(() => {
+      void verifySlugAvailability(clean, seq);
     }, 350);
 
     return () => {
-      isActiveRef.current = false;
-      clearTimeout(timer);
+      window.clearTimeout(timer);
     };
   }, [preferredSlug, inviteData.token]);
 
@@ -216,6 +278,7 @@ export default function PartnerProfileForm({
     setSlugTouched(true);
     if (errorMessage) setErrorMessage(null);
     setSlugTaken(false);
+    setSlugCheckError(false);
     setSlugStatusMessage(null);
     setPreferredSlug(toFormSlug(value).slice(0, SLUG_MAX_LENGTH));
   };
@@ -262,12 +325,9 @@ export default function PartnerProfileForm({
     setSubmitting(true);
 
     try {
-      const isAvailable = await verifySlugAvailability(cleanSlug);
-      if (!isAvailable) {
-        setErrorMessage(
-          slugStatusMessage?.toUpperCase() ||
-            'THIS STORE SLUG IS UNAVAILABLE. PLEASE TRY ANOTHER.'
-        );
+      const checkResult = await verifySlugAvailability(cleanSlug);
+      if (!checkResult.available) {
+        setErrorMessage(checkResult.message.toUpperCase());
         setSubmitting(false);
         return;
       }
@@ -397,20 +457,22 @@ export default function PartnerProfileForm({
               onChange={(e) => handleSlugChange(e.target.value)}
               required
             />
-            {!checkingSlug && slugTaken && slugStatusMessage && (
-              <span
-                role="alert"
-                style={{
-                  fontSize: '11px',
-                  color: '#f87171',
-                  marginTop: '4px',
-                  display: 'block',
-                  lineHeight: 1.4,
-                }}
-              >
-                {slugStatusMessage}
-              </span>
-            )}
+            {!checkingSlug &&
+              (slugTaken || slugCheckError) &&
+              slugStatusMessage && (
+                <span
+                  role="alert"
+                  style={{
+                    fontSize: '11px',
+                    color: slugCheckError ? '#fbbf24' : '#f87171',
+                    marginTop: '4px',
+                    display: 'block',
+                    lineHeight: 1.4,
+                  }}
+                >
+                  {slugStatusMessage}
+                </span>
+              )}
           </div>
         </div>
 
@@ -471,7 +533,13 @@ export default function PartnerProfileForm({
         <div className={styles.submitGroup}>
           <button
             type="submit"
-            disabled={submitting || checkingSlug || slugTaken || !guidelinesAccepted}
+            disabled={
+              submitting ||
+              checkingSlug ||
+              slugTaken ||
+              slugCheckError ||
+              !guidelinesAccepted
+            }
             className={onboardingStyles.primaryBtn}
           >
             {submitting ? 'SAVING...' : 'SUBMIT'}
