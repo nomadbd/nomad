@@ -11,6 +11,7 @@ import { PartnerSalesSheet } from './PartnerSalesSheet';
 import { CreatorProfileInfo, InviteLinkRecord } from './partnerInviteHelpers';
 import { InviteLinksSection } from './InviteLinksSection';
 import { DeleteInviteModal } from './DeleteInviteModal';
+import { PartnerErrorBoundary } from './PartnerErrorBoundary';
 
 interface PartnerListProps {
   searchQuery?: string;
@@ -415,160 +416,187 @@ export function PartnerList({
     });
 
   return (
-    <div style={{ width: '100%', color: '#e4e4e7', fontFamily: 'monospace, sans-serif' }}>
-      <PartnerTabs
-        activeSubTab={activeSubTab}
-        setActiveSubTab={setActiveSubTab}
-        partnerCount={partners.length}
-        inviteCount={inviteLinks.length}
-        pendingPayoutCount={pendingPayoutCount}
-      />
+    <PartnerErrorBoundary
+      fallbackTitle="PARTNER LIST ERROR"
+      onReset={fetchPartnersAndStats}
+    >
+      <div style={{ width: '100%', color: '#e4e4e7', fontFamily: 'monospace, sans-serif' }}>
+        <PartnerTabs
+          activeSubTab={activeSubTab}
+          setActiveSubTab={setActiveSubTab}
+          partnerCount={partners.length}
+          inviteCount={inviteLinks.length}
+          pendingPayoutCount={pendingPayoutCount}
+        />
 
-      {activeSubTab === 'PAYOUTS' && <PayoutManager isFilterOpen={isFilterOpen} />}
+        {activeSubTab === 'PAYOUTS' && (
+          <PartnerErrorBoundary
+            fallbackTitle="PAYOUT MANAGER ERROR"
+            onReset={fetchPartnersAndStats}
+          >
+            <PayoutManager isFilterOpen={isFilterOpen} />
+          </PartnerErrorBoundary>
+        )}
 
-      {activeSubTab === 'INVITES' && (
-        <>
-          {isFilterOpen && (
-            <PartnerFilterBar sortOrder={sortOrder} setSortOrder={setSortOrder} />
-          )}
+        {activeSubTab === 'INVITES' && (
+          <>
+            {isFilterOpen && (
+              <PartnerFilterBar sortOrder={sortOrder} setSortOrder={setSortOrder} />
+            )}
 
-          <InviteLinksSection
-            invites={filteredInviteLinks}
-            loading={loading}
-            errorMessage={errorMessage}
+            <InviteLinksSection
+              invites={filteredInviteLinks}
+              loading={loading}
+              errorMessage={errorMessage}
+              actionLoading={actionLoading}
+              sharedToken={sharedToken}
+              onShareInvite={handleShareInviteUrl}
+              onToggleBlock={handleToggleInviteBlock}
+              onRequestDelete={setPendingDeleteInvite}
+            />
+          </>
+        )}
+
+        {activeSubTab === 'PARTNERS' && (
+          <>
+            {isFilterOpen && (
+              <PartnerFilterBar sortOrder={sortOrder} setSortOrder={setSortOrder} />
+            )}
+
+            {loading ? null : errorMessage ? (
+              <div
+                style={{
+                  backgroundColor: '#110505',
+                  border: '1px solid #441111',
+                  color: '#ff6b6b',
+                  padding: '12px',
+                  borderRadius: '6px',
+                  fontSize: '11px',
+                  fontFamily: 'monospace',
+                }}
+              >
+                ERROR: {errorMessage}
+              </div>
+            ) : filteredPartners.length === 0 ? (
+              <div
+                style={{
+                  textAlign: 'center',
+                  padding: '40px',
+                  color: '#d4d4d8',
+                  fontSize: '11px',
+                  fontFamily: 'monospace',
+                  backgroundColor: '#09090b',
+                  border: '1px solid #27272a',
+                  borderRadius: '8px',
+                }}
+              >
+                NO PARTNERS FOUND MATCHING CRITERIA.
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {filteredPartners.map((partner) => (
+                  <div key={partner.id} style={{ position: 'relative' }}>
+                    {partner.status === 'PENDING_REVIEW' && (
+                      <div
+                        style={{
+                          marginBottom: '6px',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          padding: '3px 8px',
+                          borderRadius: '9999px',
+                          fontSize: '9px',
+                          fontWeight: 700,
+                          letterSpacing: '0.8px',
+                          color: '#fbbf24',
+                          backgroundColor: 'rgba(251, 191, 36, 0.12)',
+                          border: '1px solid rgba(251, 191, 36, 0.35)',
+                        }}
+                      >
+                        ACCESS REVOKED · PENDING DELETION REVIEW
+                      </div>
+                    )}
+                    <PartnerCard
+                      partner={partner}
+                      baseUrl={baseUrl}
+                      actionLoading={actionLoading}
+                      copiedSlug={copiedSlug}
+                      onSelect={setBottomSheetPartner}
+                      onOpenProducts={setSelectedPartnerForProducts}
+                      onOpenSalesBreakdown={(selected) => setSelectedPartnerForSales(selected)}
+                      onOpenPayouts={() => setActiveSubTab('PAYOUTS')}
+                      onCopyLink={handleCopyLink}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+
+        {pendingDeleteInvite && (
+          <DeleteInviteModal
+            invite={pendingDeleteInvite}
             actionLoading={actionLoading}
-            sharedToken={sharedToken}
-            onShareInvite={handleShareInviteUrl}
-            onToggleBlock={handleToggleInviteBlock}
-            onRequestDelete={setPendingDeleteInvite}
+            onClose={() => setPendingDeleteInvite(null)}
+            onConfirmDelete={executePermanentDeleteInvite}
           />
-        </>
-      )}
+        )}
 
-      {activeSubTab === 'PARTNERS' && (
-        <>
-          {isFilterOpen && (
-            <PartnerFilterBar sortOrder={sortOrder} setSortOrder={setSortOrder} />
-          )}
-
-          {loading ? null : errorMessage ? (
-            <div
-              style={{
-                backgroundColor: '#110505',
-                border: '1px solid #441111',
-                color: '#ff6b6b',
-                padding: '12px',
-                borderRadius: '6px',
-                fontSize: '11px',
-                fontFamily: 'monospace',
+        {bottomSheetPartner && (
+          <PartnerErrorBoundary
+            fallbackTitle="PARTNER SHEET ERROR"
+            onReset={() => setBottomSheetPartner(null)}
+          >
+            <PartnerBottomSheet
+              partner={bottomSheetPartner}
+              onClose={() => setBottomSheetPartner(null)}
+              onSendMessage={handleSendMessage}
+              onOpenEmail={handleOpenEmail}
+              onOpenProducts={(partner) => {
+                setBottomSheetPartner(null);
+                setSelectedPartnerForProducts(partner);
               }}
-            >
-              ERROR: {errorMessage}
-            </div>
-          ) : filteredPartners.length === 0 ? (
-            <div
-              style={{
-                textAlign: 'center',
-                padding: '40px',
-                color: '#d4d4d8',
-                fontSize: '11px',
-                fontFamily: 'monospace',
-                backgroundColor: '#09090b',
-                border: '1px solid #27272a',
-                borderRadius: '8px',
+              onOpenPayouts={() => {
+                setBottomSheetPartner(null);
+                setActiveSubTab('PAYOUTS');
               }}
-            >
-              NO PARTNERS FOUND MATCHING CRITERIA.
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {filteredPartners.map((partner) => (
-                <div key={partner.id} style={{ position: 'relative' }}>
-                  {partner.status === 'PENDING_REVIEW' && (
-                    <div
-                      style={{
-                        marginBottom: '6px',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        padding: '3px 8px',
-                        borderRadius: '9999px',
-                        fontSize: '9px',
-                        fontWeight: 700,
-                        letterSpacing: '0.8px',
-                        color: '#fbbf24',
-                        backgroundColor: 'rgba(251, 191, 36, 0.12)',
-                        border: '1px solid rgba(251, 191, 36, 0.35)',
-                      }}
-                    >
-                      ACCESS REVOKED · PENDING DELETION REVIEW
-                    </div>
-                  )}
-                  <PartnerCard
-                    partner={partner}
-                    baseUrl={baseUrl}
-                    actionLoading={actionLoading}
-                    copiedSlug={copiedSlug}
-                    onSelect={setBottomSheetPartner}
-                    onOpenProducts={setSelectedPartnerForProducts}
-                    onOpenSalesBreakdown={(selected) => setSelectedPartnerForSales(selected)}
-                    onOpenPayouts={() => setActiveSubTab('PAYOUTS')}
-                    onCopyLink={handleCopyLink}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-        </>
-      )}
+              onToggleStatus={handleStatusUpdated}
+              onUpdateSuccess={fetchPartnersAndStats}
+            />
+          </PartnerErrorBoundary>
+        )}
 
-      {pendingDeleteInvite && (
-        <DeleteInviteModal
-          invite={pendingDeleteInvite}
-          actionLoading={actionLoading}
-          onClose={() => setPendingDeleteInvite(null)}
-          onConfirmDelete={executePermanentDeleteInvite}
-        />
-      )}
+        {selectedPartnerForProducts && (
+          <PartnerErrorBoundary
+            fallbackTitle="PRODUCT MANAGER ERROR"
+            onReset={() => setSelectedPartnerForProducts(null)}
+          >
+            <ProductManager
+              partnerId={selectedPartnerForProducts.partner_id}
+              ambassadorId={selectedPartnerForProducts.ambassador_id}
+              partnerName={selectedPartnerForProducts.name}
+              partnerSlug={selectedPartnerForProducts.assigned_slug}
+              onClose={() => {
+                setSelectedPartnerForProducts(null);
+                fetchPartnersAndStats();
+              }}
+            />
+          </PartnerErrorBoundary>
+        )}
 
-      {bottomSheetPartner && (
-        <PartnerBottomSheet
-          partner={bottomSheetPartner}
-          onClose={() => setBottomSheetPartner(null)}
-          onSendMessage={handleSendMessage}
-          onOpenEmail={handleOpenEmail}
-          onOpenProducts={(partner) => {
-            setBottomSheetPartner(null);
-            setSelectedPartnerForProducts(partner);
-          }}
-          onOpenPayouts={() => {
-            setBottomSheetPartner(null);
-            setActiveSubTab('PAYOUTS');
-          }}
-          onToggleStatus={handleStatusUpdated}
-          onUpdateSuccess={fetchPartnersAndStats}
-        />
-      )}
-
-      {selectedPartnerForProducts && (
-        <ProductManager
-          partnerId={selectedPartnerForProducts.partner_id}
-          ambassadorId={selectedPartnerForProducts.ambassador_id}
-          partnerName={selectedPartnerForProducts.name}
-          partnerSlug={selectedPartnerForProducts.assigned_slug}
-          onClose={() => {
-            setSelectedPartnerForProducts(null);
-            fetchPartnersAndStats();
-          }}
-        />
-      )}
-
-      {selectedPartnerForSales && (
-        <PartnerSalesSheet
-          partner={selectedPartnerForSales}
-          onClose={() => setSelectedPartnerForSales(null)}
-        />
-      )}
-    </div>
+        {selectedPartnerForSales && (
+          <PartnerErrorBoundary
+            fallbackTitle="SALES BREAKDOWN ERROR"
+            onReset={() => setSelectedPartnerForSales(null)}
+          >
+            <PartnerSalesSheet
+              partner={selectedPartnerForSales}
+              onClose={() => setSelectedPartnerForSales(null)}
+            />
+          </PartnerErrorBoundary>
+        )}
+      </div>
+    </PartnerErrorBoundary>
   );
 }
