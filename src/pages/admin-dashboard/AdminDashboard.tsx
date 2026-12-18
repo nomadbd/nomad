@@ -13,7 +13,6 @@ import BannerManager from '../../components/admin/banners/BannerManager';
 import StaffProfile from '../../components/admin/staff/StaffProfile';
 import AdminMessages from '../../components/admin/messages/AdminMessages';
 import AdminNotifications from '../../components/admin/notifications/AdminNotifications';
-import AdminReminders from '../../components/admin/reminders/AdminReminders';
 import SendInvite from '../../components/admin/partners/SendInvite';
 import { PartnerList } from '@/components/admin/partners/PartnerList';
 import AdminActivityLog from '../../components/admin/history/AdminActivityLog';
@@ -21,7 +20,6 @@ import AdminFooter from '../../components/admin/footer/AdminFooter';
 
 import { AdminHeader } from './AdminHeader';
 import { AdminSidebar } from './AdminSidebar';
-import ReminderLoading from '../../components/admin/reminders/ReminderLoading';
 
 export type TabType =
   | 'overview'
@@ -34,57 +32,8 @@ export type TabType =
   | 'customers'
   | 'partners'
   | 'staff'
-  | 'reminders'
   | 'history'
   | 'footer';
-
-const ENTRY_REMINDER_KEY = 'admin_entry_reminder_shown';
-const ENTRY_REMINDER_WINDOW_TAG = '[ADMIN_ENTRY_REMINDER_SHOWN]';
-const DURATION_STORAGE_KEY = 'admin_reminder_duration_seconds';
-const DEFAULT_REMINDER_DURATION_MS = 10000;
-let inMemoryReminderShown = false;
-
-const hasShownReminderInSession = (): boolean => {
-  if (inMemoryReminderShown) return true;
-
-  try {
-    if (sessionStorage.getItem(ENTRY_REMINDER_KEY) === '1') {
-      inMemoryReminderShown = true;
-      return true;
-    }
-  } catch {
-  }
-
-  try {
-    if (typeof window !== 'undefined' && typeof window.name === 'string') {
-      if (window.name.includes(ENTRY_REMINDER_WINDOW_TAG)) {
-        inMemoryReminderShown = true;
-        return true;
-      }
-    }
-  } catch {
-  }
-
-  return false;
-};
-
-const markReminderShownInSession = (): void => {
-  inMemoryReminderShown = true;
-
-  try {
-    sessionStorage.setItem(ENTRY_REMINDER_KEY, '1');
-  } catch {
-  }
-
-  try {
-    if (typeof window !== 'undefined' && typeof window.name === 'string') {
-      if (!window.name.includes(ENTRY_REMINDER_WINDOW_TAG)) {
-        window.name = `${window.name}${ENTRY_REMINDER_WINDOW_TAG}`;
-      }
-    }
-  } catch {
-  }
-};
 
 export const AdminDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -95,7 +44,7 @@ export const AdminDashboard: React.FC = () => {
     const tab = params.get('tab') as TabType;
     const validTabs: TabType[] = [
       'overview', 'orders', 'products', 'banners', 'logistics', 'messages',
-      'notifications', 'customers', 'partners', 'staff', 'reminders', 'history', 'footer'
+      'notifications', 'customers', 'partners', 'staff', 'history', 'footer'
     ];
     return validTabs.includes(tab) ? tab : 'overview';
   };
@@ -122,18 +71,9 @@ export const AdminDashboard: React.FC = () => {
   const [userDesignation, setUserDesignation] = useState<string>('');
   const [profileData, setProfileData] = useState<any>(null);
 
-  const initialShouldShowReminder = !hasShownReminderInSession();
-  if (initialShouldShowReminder) {
-    markReminderShownInSession();
-  }
-
   const [loading, setLoading] = useState<boolean>(true);
-  const [showEntryReminder, setShowEntryReminder] = useState<boolean>(initialShouldShowReminder);
-  const [reminderDurationMs, setReminderDurationMs] = useState<number>(DEFAULT_REMINDER_DURATION_MS);
   const [isProfileOpen, setIsProfileOpen] = useState<boolean>(false);
 
-  const reminderTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const shouldShowEntryRef = useRef<boolean>(initialShouldShowReminder);
   const mainScrollRef = useRef<HTMLElement | null>(null);
 
   const handleTabChange = (tab: TabType) => {
@@ -208,69 +148,21 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
-  const getReminderDurationMs = async (): Promise<number> => {
-    try {
-      const { data, error } = await supabase
-        .from('reminders')
-        .select('display_duration_seconds')
-        .limit(1)
-        .maybeSingle();
-
-      if (!error && data) {
-        const numericSec = Number(data.display_duration_seconds);
-        if (!Number.isNaN(numericSec) && numericSec >= 1 && numericSec <= 120) {
-          return numericSec * 1000;
-        }
-      }
-
-      const localSaved = Number(localStorage.getItem(DURATION_STORAGE_KEY));
-      if (!Number.isNaN(localSaved) && localSaved >= 1 && localSaved <= 120) {
-        return localSaved * 1000;
-      }
-    } catch {
-    }
-    return DEFAULT_REMINDER_DURATION_MS;
-  };
-
   useEffect(() => {
     let isMounted = true;
-    const shouldShowEntry = shouldShowEntryRef.current;
 
     const initDashboard = async () => {
-      const startTime = Date.now();
-      const [hasUser, durationMs] = await Promise.all([
-        fetchCurrentUserAndRole(),
-        shouldShowEntry ? getReminderDurationMs() : Promise.resolve(DEFAULT_REMINDER_DURATION_MS),
-      ]);
+      await fetchCurrentUserAndRole();
 
       if (!isMounted) return;
 
-      setReminderDurationMs(durationMs);
-
-      if (!hasUser || !shouldShowEntry) {
-        setShowEntryReminder(false);
-        setLoading(false);
-        return;
-      }
-
-      const elapsedTime = Date.now() - startTime;
-      const remainingTime = Math.max(0, durationMs - elapsedTime);
-
-      reminderTimerRef.current = setTimeout(() => {
-        if (isMounted) {
-          setShowEntryReminder(false);
-          setLoading(false);
-        }
-      }, remainingTime);
+      setLoading(false);
     };
 
     initDashboard();
 
     return () => {
       isMounted = false;
-      if (reminderTimerRef.current) {
-        clearTimeout(reminderTimerRef.current);
-      }
     };
   }, []);
 
@@ -284,7 +176,7 @@ export const AdminDashboard: React.FC = () => {
   }, [loading, hasAdminAccess, navigate]);
 
   if (loading) {
-    return showEntryReminder ? <ReminderLoading durationMs={reminderDurationMs} /> : null;
+    return null;
   }
 
   if (!hasAdminAccess) {
@@ -450,14 +342,6 @@ export const AdminDashboard: React.FC = () => {
               isFilterOpen={isFilterOpen}
               isSearchOpen={isSearchOpen}
               dateFormat="DD/MM/YYYY"
-              isAddOpen={isAddOpen}
-              onCloseAdd={() => setIsAddOpen(false)}
-            />
-          )}
-          {activeTab === 'reminders' && (
-            <AdminReminders
-              key="reminders"
-              searchQuery={searchQuery}
               isAddOpen={isAddOpen}
               onCloseAdd={() => setIsAddOpen(false)}
             />
