@@ -90,7 +90,11 @@ export default function CustomerSettings({
   loading = false,
 }: CustomerSettingsProps) {
   const [isSaving, setIsSaving] = useState(false);
-  const [localFieldErrors, setLocalFieldErrors] = useState<{ name?: string; email?: string }>({});
+  const [localFieldErrors, setLocalFieldErrors] = useState<{
+    name?: string;
+    email?: string;
+    password?: string;
+  }>({});
   const [isPasswordSheetOpen, setIsPasswordSheetOpen] = useState(false);
   const [keyboardOffset, setKeyboardOffset] = useState(0);
 
@@ -140,7 +144,7 @@ export default function CustomerSettings({
   }, []);
 
   useEffect(() => {
-    if (!localFieldErrors.name && !localFieldErrors.email) return;
+    if (!localFieldErrors.name && !localFieldErrors.email && !localFieldErrors.password) return;
     const timer = window.setTimeout(() => setLocalFieldErrors({}), 3500);
     return () => window.clearTimeout(timer);
   }, [localFieldErrors]);
@@ -158,9 +162,9 @@ export default function CustomerSettings({
     return null;
   }
 
+  const isEmailChanging = Boolean(newEmail && newEmail !== profile?.email);
   const isDirty = Boolean(
-    (newName && newName !== profile?.name) ||
-    (newEmail && newEmail !== profile?.email)
+    (newName && newName !== profile?.name) || isEmailChanging
   );
 
   const isPasswordDirty = currentPassword.length > 0 && newPassword.length > 0;
@@ -170,7 +174,7 @@ export default function CustomerSettings({
     setLocalFieldErrors({});
     clearSettingsFeedback?.();
 
-    const nextLocalErrors: { name?: string; email?: string } = {};
+    const nextLocalErrors: { name?: string; email?: string; password?: string } = {};
 
     if (newName && newName.trim().length < 2) {
       nextLocalErrors.name = 'Name must be at least 2 characters long.';
@@ -178,6 +182,10 @@ export default function CustomerSettings({
 
     if (newEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail.trim())) {
       nextLocalErrors.email = 'Please enter a valid email address.';
+    }
+
+    if (isEmailChanging && !currentPassword) {
+      nextLocalErrors.password = 'Current password is required to change email.';
     }
 
     if (Object.keys(nextLocalErrors).length > 0) {
@@ -277,6 +285,7 @@ export default function CustomerSettings({
   const showSaveButton = Boolean(profile) && (isDirty || isSaving);
   const nameError = localFieldErrors.name || fieldErrors.name;
   const emailError = localFieldErrors.email || fieldErrors.email;
+  const passwordError = localFieldErrors.password || fieldErrors.password;
 
   return (
     <div
@@ -422,6 +431,25 @@ export default function CustomerSettings({
           style={getInputStyle(Boolean(emailError))}
         />
         {emailError && <p style={inlineErrorStyle}>{emailError}</p>}
+
+        {isEmailChanging && (
+          <>
+            <p style={labelStyle}>CURRENT PASSWORD</p>
+            <input
+              type="password"
+              placeholder="Current Password"
+              value={currentPassword}
+              onChange={(e) => {
+                setCurrentPassword(e.target.value);
+                clearFieldError?.('password');
+                clearSettingsFeedback?.();
+                setLocalFieldErrors((prev) => ({ ...prev, password: undefined }));
+              }}
+              style={getInputStyle(Boolean(passwordError))}
+            />
+            {passwordError && <p style={inlineErrorStyle}>{passwordError}</p>}
+          </>
+        )}
 
         <div
           style={{
