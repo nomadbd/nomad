@@ -83,19 +83,7 @@ export const RESERVED_SLUGS = new Set([
   'accessibility',
   'authenticity',
   'sustainability',
-  'ethics',
-  'careers',
-  'jobs',
-  'press',
-  'blog',
-  'faq',
-  'security',
-  'graphql',
-  'webhooks',
-  'callback',
-  'oauth',
-  'app',
-  'download'
+  'ethics'
 ]);
 
 const RESERVED_PREFIXES = [
@@ -117,66 +105,29 @@ export const normalizeSlug = (slug: string): string => {
     .replace(/[^a-z0-9-]/g, '');
 };
 
-export interface ReservedSlugOptions {
-  dynamicRoutes?: Iterable<string>;
-  extraReserved?: Iterable<string>;
-}
-
-export const buildReservedSlugSet = (options: ReservedSlugOptions = {}): Set<string> => {
-  const combined = new Set<string>(RESERVED_SLUGS);
-
-  if (options.dynamicRoutes) {
-    for (const route of options.dynamicRoutes) {
-      const segments = route
-        .split('/')
-        .map((s) => s.trim().toLowerCase())
-        .filter(Boolean);
-
-      const firstSegment = segments[0];
-      if (!firstSegment) continue;
-      if (firstSegment.startsWith('[') || firstSegment.startsWith(':') || firstSegment.startsWith('*')) {
-        continue;
-      }
-
-      const cleanSegment = firstSegment.replace(/[^a-z0-9-]/g, '');
-      if (cleanSegment) {
-        combined.add(cleanSegment);
-      }
-    }
-  }
-
-  if (options.extraReserved) {
-    for (const item of options.extraReserved) {
-      const cleaned = normalizeSlug(item);
-      if (cleaned) {
-        combined.add(cleaned);
-      }
-    }
-  }
-
-  return combined;
-};
-
 export const isReservedSlug = (
   slug: string,
-  options: ReservedSlugOptions = {}
+  extraReserved?: Iterable<string>
 ): boolean => {
   if (!slug || typeof slug !== 'string') return true;
 
-  const rawLower = slug.trim().toLowerCase();
-  if (rawLower.startsWith('.') || rawLower.includes('..') || rawLower.includes('/')) {
+  const trimmed = slug.trim().toLowerCase();
+  if (trimmed.startsWith('.') || trimmed.includes('..') || trimmed.includes('/')) {
     return true;
   }
 
-  const cleanSlug = normalizeSlug(rawLower);
-  if (!cleanSlug || cleanSlug.length < 2) return true;
+  const cleaned = normalizeSlug(trimmed);
+  if (!cleaned || cleaned.length < 2 || cleaned.length > 64) return true;
+  if (/^-|-$|--/.test(cleaned)) return true;
+  if (RESERVED_PREFIXES.some((prefix) => cleaned.startsWith(prefix))) return true;
 
-  if (/^-|-$|--/.test(cleanSlug)) return true;
+  if (RESERVED_SLUGS.has(cleaned)) return true;
 
-  if (RESERVED_PREFIXES.some((prefix) => cleanSlug.startsWith(prefix))) {
-    return true;
+  if (extraReserved) {
+    for (const item of extraReserved) {
+      if (normalizeSlug(item) === cleaned) return true;
+    }
   }
 
-  const reservedSet = buildReservedSlugSet(options);
-  return reservedSet.has(cleanSlug);
+  return false;
 };
