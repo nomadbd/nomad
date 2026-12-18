@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { CloseIcon, MessageIcon, EmailIcon, CartIcon, HistoryIcon } from '@/components/icons';
+import { MessageIcon, EmailIcon, CartIcon, HistoryIcon } from '@/components/icons';
 import { PartnerProfile } from './PartnerCard';
 import { supabase } from '@/supabaseClient';
 import { ActivityLogs } from './ActivityLogs';
 import { logAuditActivity } from '@/utils/auditLogger';
 import ConfirmModal from '@/components/ui/ConfirmModal';
+import { PartnerBottomSheetHeader } from './PartnerBottomSheetHeader';
+import { PartnerDeletionReviewBox } from './PartnerDeletionReviewBox';
+import { PartnerRatesCard } from './PartnerRatesCard';
 
 interface PartnerBottomSheetProps {
   partner: PartnerProfile;
@@ -61,15 +64,6 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
     setStatusFeedback(null);
     setReviewAction(null);
   }, [partner]);
-
-  const getInitials = (name: string) => {
-    if (!name) return 'PA';
-    const parts = name.trim().split(' ').filter(Boolean);
-    if (parts.length >= 2) {
-      return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-    }
-    return parts[0].slice(0, 2).toUpperCase();
-  };
 
   const handleSaveRates = async () => {
     setRateFeedback(null);
@@ -331,165 +325,16 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
             />
           ) : (
             <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: 0 }}>
-                  {partner.avatar_url ? (
-                    <img
-                      src={partner.avatar_url}
-                      alt={partner.name}
-                      style={{
-                        width: '46px',
-                        height: '46px',
-                        borderRadius: '50%',
-                        objectFit: 'cover',
-                        border: '1px solid #3f3f46',
-                        flexShrink: 0,
-                      }}
-                    />
-                  ) : (
-                    <div
-                      style={{
-                        width: '46px',
-                        height: '46px',
-                        borderRadius: '50%',
-                        backgroundColor: '#18181b',
-                        border: '1px solid #3f3f46',
-                        color: '#f4f4f5',
-                        fontSize: '14px',
-                        fontWeight: 'bold',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                        letterSpacing: '0.5px',
-                      }}
-                    >
-                      {getInitials(partner.name)}
-                    </div>
-                  )}
-
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div
-                      style={{
-                        fontSize: '16px',
-                        fontWeight: '700',
-                        color: '#ffffff',
-                        lineHeight: '1.3',
-                        wordBreak: 'break-word',
-                      }}
-                    >
-                      {partner.name}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: '12px',
-                        color: '#a1a1aa',
-                        fontFamily: 'monospace',
-                        marginTop: '3px',
-                        wordBreak: 'break-all',
-                      }}
-                    >
-                      {partner.email}
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={onClose}
-                  style={{
-                    backgroundColor: '#18181b',
-                    border: '1px solid #27272a',
-                    color: '#d4d4d8',
-                    borderRadius: '50%',
-                    width: '32px',
-                    height: '32px',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                  }}
-                >
-                  <CloseIcon style={{ width: '14px', height: '14px' }} />
-                </button>
-              </div>
+              <PartnerBottomSheetHeader partner={partner} onClose={onClose} />
 
               {isPendingReview && (
-                <div
-                  style={{
-                    backgroundColor: 'rgba(251, 191, 36, 0.08)',
-                    border: '1px solid rgba(251, 191, 36, 0.35)',
-                    borderRadius: '12px',
-                    padding: '14px 16px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '10px',
+                <PartnerDeletionReviewBox
+                  isSaving={isSaving}
+                  onSelectAction={(action) => {
+                    setStatusFeedback(null);
+                    setReviewAction(action);
                   }}
-                >
-                  <div
-                    style={{
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      color: '#fbbf24',
-                      fontFamily: 'monospace',
-                      letterSpacing: '0.8px',
-                    }}
-                  >
-                    PENDING DELETION REVIEW
-                  </div>
-                  <div
-                    style={{
-                      fontSize: '12px',
-                      color: '#d4d4d8',
-                      lineHeight: 1.4,
-                    }}
-                  >
-                    Access is currently revoked. Restore access to cancel the request, or approve deletion to anonymize personal data while keeping financial records.
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
-                    <button
-                      type="button"
-                      disabled={isSaving}
-                      onClick={() => {
-                        setStatusFeedback(null);
-                        setReviewAction('restore');
-                      }}
-                      style={{
-                        backgroundColor: 'rgba(34, 197, 94, 0.14)',
-                        border: '1px solid rgba(34, 197, 94, 0.4)',
-                        borderRadius: '10px',
-                        padding: '10px 12px',
-                        color: '#4ade80',
-                        fontSize: '12px',
-                        fontWeight: 700,
-                        cursor: isSaving ? 'not-allowed' : 'pointer',
-                      }}
-                    >
-                      Restore Access
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isSaving}
-                      onClick={() => {
-                        setStatusFeedback(null);
-                        setReviewAction('approve_delete');
-                      }}
-                      style={{
-                        backgroundColor: 'rgba(239, 68, 68, 0.14)',
-                        border: '1px solid rgba(239, 68, 68, 0.4)',
-                        borderRadius: '10px',
-                        padding: '10px 12px',
-                        color: '#f87171',
-                        fontSize: '12px',
-                        fontWeight: 700,
-                        cursor: isSaving ? 'not-allowed' : 'pointer',
-                      }}
-                    >
-                      Approve Deletion
-                    </button>
-                  </div>
-                </div>
+                />
               )}
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -643,133 +488,24 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
                   </div>
                 </button>
 
-                <div
-                  style={{
-                    backgroundColor: '#121215',
-                    border: '1px solid #27272a',
-                    borderRadius: '12px',
-                    padding: '16px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '12px',
+                <PartnerRatesCard
+                  displayCommission={displayCommission}
+                  displayDiscount={displayDiscount}
+                  commissionRate={commissionRate}
+                  discountPercent={discountPercent}
+                  isSaving={isSaving}
+                  hasChanges={hasChanges}
+                  rateFeedback={rateFeedback}
+                  onCommissionChange={(value) => {
+                    setCommissionRate(value);
+                    if (rateFeedback) setRateFeedback(null);
                   }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: '26px' }}>
-                    <div style={{ fontSize: '11px', fontWeight: 'bold', color: '#d4d4d8', fontFamily: 'monospace', letterSpacing: '0.8px', textTransform: 'uppercase' }}>
-                      CONFIGURE RATES
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleSaveRates}
-                      disabled={isSaving || !hasChanges}
-                      style={{
-                        backgroundColor: '#ffffff',
-                        color: '#000000',
-                        border: 'none',
-                        borderRadius: '20px',
-                        padding: '4px 14px',
-                        fontSize: '11px',
-                        fontWeight: '700',
-                        fontFamily: 'monospace',
-                        cursor: isSaving ? 'not-allowed' : 'pointer',
-                        letterSpacing: '0.5px',
-                        boxShadow: '0 2px 8px rgba(255, 255, 255, 0.2)',
-                        opacity: hasChanges ? 1 : 0,
-                        visibility: hasChanges ? 'visible' : 'hidden',
-                        transition: 'opacity 0.2s ease, visibility 0.2s ease',
-                        pointerEvents: hasChanges ? 'auto' : 'none',
-                      }}
-                    >
-                      {isSaving ? 'SAVING...' : 'SAVE'}
-                    </button>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
-                    <div>
-                      <label style={{ display: 'block', fontSize: '10px', color: '#a1a1aa', fontFamily: 'monospace', marginBottom: '6px', textTransform: 'uppercase' }}>
-                        COMMISSION (%)
-                      </label>
-                      <input
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={commissionRate}
-                        onChange={(e) => {
-                          setCommissionRate(e.target.value);
-                          if (rateFeedback) setRateFeedback(null);
-                        }}
-                        placeholder={String(displayCommission)}
-                        style={{
-                          width: '100%',
-                          backgroundColor: '#09090b',
-                          border: '1px solid #3f3f46',
-                          borderRadius: '8px',
-                          padding: '10px 12px',
-                          color: '#22c55e',
-                          fontSize: '14px',
-                          fontWeight: 'bold',
-                          fontFamily: 'monospace',
-                          outline: 'none',
-                          boxSizing: 'border-box',
-                        }}
-                      />
-                    </div>
-
-                    <div>
-                      <label style={{ display: 'block', fontSize: '10px', color: '#a1a1aa', fontFamily: 'monospace', marginBottom: '6px', textTransform: 'uppercase' }}>
-                        CUST. DISCOUNT (%)
-                      </label>
-                      <input
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={discountPercent}
-                        onChange={(e) => {
-                          setDiscountPercent(e.target.value);
-                          if (rateFeedback) setRateFeedback(null);
-                        }}
-                        placeholder={String(displayDiscount)}
-                        style={{
-                          width: '100%',
-                          backgroundColor: '#09090b',
-                          border: '1px solid #3f3f46',
-                          borderRadius: '8px',
-                          padding: '10px 12px',
-                          color: '#3b82f6',
-                          fontSize: '14px',
-                          fontWeight: 'bold',
-                          fontFamily: 'monospace',
-                          outline: 'none',
-                          boxSizing: 'border-box',
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  {rateFeedback && (
-                    <div
-                      style={{
-                        fontSize: '11px',
-                        fontFamily: 'monospace',
-                        padding: '8px 10px',
-                        borderRadius: '8px',
-                        backgroundColor:
-                          rateFeedback.type === 'error'
-                            ? 'rgba(239, 68, 68, 0.12)'
-                            : 'rgba(34, 197, 94, 0.12)',
-                        border: `1px solid ${
-                          rateFeedback.type === 'error'
-                            ? 'rgba(239, 68, 68, 0.35)'
-                            : 'rgba(34, 197, 94, 0.35)'
-                        }`,
-                        color: rateFeedback.type === 'error' ? '#f87171' : '#4ade80',
-                      }}
-                    >
-                      {rateFeedback.text}
-                    </div>
-                  )}
-                </div>
+                  onDiscountChange={(value) => {
+                    setDiscountPercent(value);
+                    if (rateFeedback) setRateFeedback(null);
+                  }}
+                  onSaveRates={handleSaveRates}
+                />
 
                 {!isPendingReview && (
                   <button
