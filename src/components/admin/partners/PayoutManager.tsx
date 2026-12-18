@@ -1,268 +1,246 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { supabase } from '@/supabaseClient';
+import { ProductItem, ProductManagerProps, ProductMedia } from './productManagerTypes';
+import { ProductManagerHeader } from './ProductManagerHeader';
+import { ProductManagerFilters } from './ProductManagerFilters';
+import { ProductManagerGrid } from './ProductManagerGrid';
 
-interface PayoutRequest {
-  id: string;
-  ambassador_id: string;
-  amount: number;
-  payment_method: string;
-  account_details: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'PAID';
-  created_at: string;
-  profiles?: {
-    name: string;
-    email: string;
-  };
-}
+export default function ProductManager({
+  partnerId,
+  ambassadorId,
+  partnerName,
+  ambassadorName,
+  onBack,
+  onClose,
+  onSuccess,
+}: ProductManagerProps) {
+  const activePartnerId = partnerId || ambassadorId || '';
+  const activeDisplayName = partnerName || ambassadorName || 'Partner';
+  const handleDismiss = onBack || onClose || (() => {});
 
-interface PayoutManagerProps {
-  isFilterOpen?: boolean;
-}
+  const [products, setProducts] = useState<ProductItem[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(new Set());
+  const [initialAssignedIds, setInitialAssignedIds] = useState<Set<string>>(new Set());
 
-export default function PayoutManager({ isFilterOpen = true }: PayoutManagerProps) {
-  const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [actionLoading, setActionLoading] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('PENDING');
+  const [saving, setSaving] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const fetchPayouts = async () => {
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [activeTab, setActiveTab] = useState<'ALL' | 'ASSIGNED' | 'UNASSIGNED'>('ALL');
+
+  useEffect(() => {
+    if (activePartnerId) {
+      loadProductsAndAssignments();
+    } else {
+      setLoading(false);
+      setErrorMessage('Missing partner identifier.');
+    }
+  }, [activePartnerId]);
+
+  const loadProductsAndAssignments = async () => {
     setLoading(true);
+    setErrorMessage(null);
     try {
-      const { data, error } = await supabase
-        .from('payout_requests')
+      const { data: productsData, error: prodError } = await supabase
+        .from('products')
         .select(`
           id,
-          ambassador_id,
-          amount,
-          payment_method,
-          account_details,
+          name,
+          price,
+          category,
+          stock_quantity,
           status,
-          created_at,
-          profiles:ambassador_id (
-            name,
-            email
+          product_media (
+            media_url,
+            sort_order
           )
         `)
         .order('created_at', { ascending: false });
 
-      if (error) throw error;
-      setPayouts((data as any) || []);
+      if (prodError) throw prodError;
+
+      const formattedProducts: ProductItem[] = (productsData || []).map((p: any) => {
+        const mediaList: ProductMedia[] = p.product_media || [];
+        const sortedMedia = [...mediaList].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+        return {
+          id: p.id,
+          name: p.name || 'Unnamed Product',
+          price: p.price || 0,
+          category: p.category || 'Uncategorized',
+          stock_quantity: p.stock_quantity ?? 0,
+          status: p.status || 'active',
+          image_url: sortedMedia[0]?.media_url || null,
+        };
+      });
+
+      setProducts(formattedProducts);
+
+      const uniqueCats = Array.from(
+        new Set(formattedProducts.map((p) => p.category).filter(Boolean) as string[])
+      );
+      setCategories(uniqueCats);
+
+      const { data: assignedData, error: assignError } = await supabase
+        .from('affiliate_partner_products')
+        .select('product_id')
+        .eq('partner_id', activePartnerId)
+        .eq('is_visible', true);
+
+      if (assignError) throw assignError;
+
+      const assignedSet = new Set((assignedData || []).map((item: any) => item.product_id));
+      setSelectedProductIds(new Set(assignedSet));
+      setInitialAssignedIds(new Set(assignedSet));
     } catch (err: any) {
-      console.error('Error fetching payouts:', err.message);
+      console.error('Error fetching products assignment:', err.message);
+      setErrorMessage(err.message || 'Failed to load product data.');
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    fetchPayouts();
-  }, []);
+  const handleToggleProduct = (productId: string) => {
+    setSelectedProductIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(productId)) {
+        next.delete(productId);
+      } else {
+        next.add(productId);
+      }
+      return next;
+    });
+  };
 
-  const handleUpdateStatus = async (payoutId: string, newStatus: 'APPROVED' | 'REJECTED' | 'PAID') => {
-    const confirm = window.confirm(`Are you sure you want to mark this request as ${newStatus}?`);
-    if (!confirm) return;
+  const filteredProducts = useMemo(() => {
+    return products.filter((prod) => {
+      if (selectedCategory !== 'ALL' && prod.category !== selectedCategory) {
+        return false;
+      }
 
-    setActionLoading(payoutId);
+      const isAssigned = selectedProductIds.has(prod.id);
+      if (activeTab === 'ASSIGNED' && !isAssigned) return false;
+      if (activeTab === 'UNASSIGNED' && isAssigned) return false;
+
+      if (searchQuery.trim() !== '') {
+        const query = searchQuery.trim().toLowerCase();
+        const matchesName = prod.name.toLowerCase().includes(query);
+        const matchesCategory = prod.category?.toLowerCase().includes(query);
+        if (!matchesName && !matchesCategory) return false;
+      }
+
+      return true;
+    });
+  }, [products, selectedCategory, activeTab, searchQuery, selectedProductIds]);
+
+  const handleSelectAllFiltered = () => {
+    const allFilteredSelected = filteredProducts.every((p) => selectedProductIds.has(p.id));
+    setSelectedProductIds((prev) => {
+      const next = new Set(prev);
+      if (allFilteredSelected) {
+        filteredProducts.forEach((p) => next.delete(p.id));
+      } else {
+        filteredProducts.forEach((p) => next.add(p.id));
+      }
+      return next;
+    });
+  };
+
+  const handleSaveChanges = async () => {
+    if (!activePartnerId) return;
+    setSaving(true);
     try {
-      const { error } = await supabase
-        .from('payout_requests')
-        .update({ status: newStatus, updated_at: new Date().toISOString() })
-        .eq('id', payoutId);
+      const currentSelected = Array.from(selectedProductIds);
+      const initialSelected = Array.from(initialAssignedIds);
 
-      if (error) throw error;
-      fetchPayouts();
+      const toAdd = currentSelected.filter((id) => !initialAssignedIds.has(id));
+      const toRemove = initialSelected.filter((id) => !selectedProductIds.has(id));
+
+      if (toRemove.length > 0) {
+        const { error: delError } = await supabase
+          .from('affiliate_partner_products')
+          .delete()
+          .eq('partner_id', activePartnerId)
+          .in('product_id', toRemove);
+
+        if (delError) throw delError;
+      }
+
+      if (toAdd.length > 0) {
+        const upsertRows = toAdd.map((prodId) => ({
+          partner_id: activePartnerId,
+          product_id: prodId,
+          is_visible: true,
+        }));
+
+        const { error: upsertError } = await supabase
+          .from('affiliate_partner_products')
+          .upsert(upsertRows, { onConflict: 'partner_id,product_id' });
+
+        if (upsertError) throw upsertError;
+      }
+
+      setInitialAssignedIds(new Set(selectedProductIds));
+      alert('Product assignments updated successfully!');
+      if (onSuccess) onSuccess();
     } catch (err: any) {
-      alert('Failed to update status: ' + err.message);
+      alert('Failed to update product assignments: ' + err.message);
     } finally {
-      setActionLoading(null);
+      setSaving(false);
     }
   };
 
-  const filteredPayouts = payouts.filter((p) => {
-    if (statusFilter === 'ALL') return true;
-    return p.status === statusFilter;
-  });
+  const hasUnsavedChanges = useMemo(() => {
+    if (selectedProductIds.size !== initialAssignedIds.size) return true;
+    for (let id of Array.from(selectedProductIds)) {
+      if (!initialAssignedIds.has(id)) return true;
+    }
+    return false;
+  }, [selectedProductIds, initialAssignedIds]);
 
   return (
-    <div style={{ width: '100%', fontFamily: 'monospace' }}>
-      {isFilterOpen && (
-        <div className="filter-expand-content animate-fade-in" style={{ marginBottom: '16px' }}>
-          <div
-            style={{
-              backgroundColor: '#050505',
-              border: '1px solid #222',
-              padding: '14px 16px',
-              borderRadius: '2px',
-              width: '100%',
-              boxSizing: 'border-box',
-            }}
-          >
-            <label
-              style={{
-                display: 'block',
-                fontSize: '9px',
-                color: '#666',
-                marginBottom: '8px',
-                letterSpacing: '1px',
-                textTransform: 'uppercase',
-              }}
-            >
-              PAYOUT STATUS
-            </label>
-            <div style={{ display: 'flex', gap: '16px', overflowX: 'auto', width: '100%', paddingBottom: '2px' }}>
-              {(['PENDING', 'APPROVED', 'REJECTED', 'ALL'] as const).map((st) => {
-                const count = payouts.filter((p) => st === 'ALL' || p.status === st).length;
-                const isActive = statusFilter === st;
+    <div
+      style={{
+        width: '100%',
+        minHeight: '100vh',
+        backgroundColor: '#000000',
+        color: '#ffffff',
+        fontFamily: 'monospace',
+        display: 'flex',
+        flexDirection: 'column',
+      }}
+    >
+      <ProductManagerHeader
+        activeDisplayName={activeDisplayName}
+        saving={saving}
+        hasUnsavedChanges={hasUnsavedChanges}
+        onDismiss={handleDismiss}
+        onSaveChanges={handleSaveChanges}
+      />
 
-                return (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => setStatusFilter(st)}
-                    style={{
-                      backgroundColor: 'transparent',
-                      color: isActive ? '#ffffff' : '#666666',
-                      border: 'none',
-                      fontSize: '10px',
-                      fontFamily: 'monospace',
-                      letterSpacing: '1px',
-                      fontWeight: isActive ? 'bold' : 'normal',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      whiteSpace: 'nowrap',
-                      padding: 0,
-                    }}
-                  >
-                    <span>{st}</span>
-                    <span style={{ color: isActive ? '#2997ff' : '#444' }}>({count})</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
+      <ProductManagerFilters
+        searchQuery={searchQuery}
+        selectedCategory={selectedCategory}
+        categories={categories}
+        activeTab={activeTab}
+        filteredCount={filteredProducts.length}
+        totalCount={products.length}
+        assignedCount={selectedProductIds.size}
+        onSearchChange={setSearchQuery}
+        onCategoryChange={setSelectedCategory}
+        onTabChange={setActiveTab}
+        onSelectAllFiltered={handleSelectAllFiltered}
+      />
 
-      {loading ? (
-        <div style={{ color: '#666', fontSize: '11px', padding: '20px 0' }}>LOADING PAYOUT REQUESTS...</div>
-      ) : filteredPayouts.length === 0 ? (
-        <div
-          style={{
-            textAlign: 'center',
-            padding: '30px',
-            color: '#555',
-            backgroundColor: '#050505',
-            border: '1px solid #222',
-            borderRadius: '2px',
-            fontSize: '11px',
-          }}
-        >
-          NO PAYOUT REQUESTS FOUND.
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {filteredPayouts.map((item) => {
-            const profile = Array.isArray(item.profiles) ? item.profiles[0] : item.profiles;
-            const isPending = item.status === 'PENDING';
-
-            return (
-              <div
-                key={item.id}
-                style={{
-                  backgroundColor: '#050505',
-                  border: '1px solid #222',
-                  padding: '12px 14px',
-                  borderRadius: '2px',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: '12px',
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#fff' }}>
-                    {profile?.name || 'Unknown Partner'}
-                  </div>
-                  <div style={{ fontSize: '10px', color: '#666', marginTop: '2px' }}>
-                    {profile?.email || 'N/A'} • {new Date(item.created_at).toLocaleDateString('en-GB')}
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#aaa', marginTop: '6px' }}>
-                    METHOD: <span style={{ color: '#fff' }}>{item.payment_method}</span> ({item.account_details})
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: '15px', fontWeight: 'bold', color: '#64ffda' }}>
-                      ৳{item.amount.toLocaleString()}
-                    </div>
-                    <span
-                      style={{
-                        fontSize: '9px',
-                        padding: '2px 6px',
-                        borderRadius: '2px',
-                        display: 'inline-block',
-                        marginTop: '4px',
-                        backgroundColor:
-                          item.status === 'APPROVED' ? '#082210' : item.status === 'REJECTED' ? '#220808' : '#221a08',
-                        color:
-                          item.status === 'APPROVED' ? '#4dff88' : item.status === 'REJECTED' ? '#ff4d4d' : '#e3a008',
-                        border: `1px solid ${
-                          item.status === 'APPROVED' ? '#115522' : item.status === 'REJECTED' ? '#551111' : '#554411'
-                        }`,
-                      }}
-                    >
-                      {item.status}
-                    </span>
-                  </div>
-
-                  {isPending && (
-                    <div style={{ display: 'flex', gap: '6px' }}>
-                      <button
-                        type="button"
-                        disabled={actionLoading === item.id}
-                        onClick={() => handleUpdateStatus(item.id, 'APPROVED')}
-                        style={{
-                          backgroundColor: '#082210',
-                          color: '#4dff88',
-                          border: '1px solid #115522',
-                          padding: '6px 10px',
-                          fontSize: '10px',
-                          cursor: 'pointer',
-                          borderRadius: '2px',
-                          fontWeight: 'bold',
-                        }}
-                      >
-                        APPROVE
-                      </button>
-                      <button
-                        type="button"
-                        disabled={actionLoading === item.id}
-                        onClick={() => handleUpdateStatus(item.id, 'REJECTED')}
-                        style={{
-                          backgroundColor: '#220808',
-                          color: '#ff4d4d',
-                          border: '1px solid #551111',
-                          padding: '6px 10px',
-                          fontSize: '10px',
-                          cursor: 'pointer',
-                          borderRadius: '2px',
-                          fontWeight: 'bold',
-                        }}
-                      >
-                        REJECT
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <ProductManagerGrid
+        loading={loading}
+        errorMessage={errorMessage}
+        filteredProducts={filteredProducts}
+        selectedProductIds={selectedProductIds}
+        onToggleProduct={handleToggleProduct}
+      />
     </div>
   );
 }
