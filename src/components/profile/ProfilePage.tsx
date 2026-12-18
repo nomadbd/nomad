@@ -158,6 +158,7 @@ export default function ProfilePage() {
                 setNewSlug={activeSettings.setNewSlug}
                 checkingSlug={activeSettings.checkingSlug}
                 isSlugTaken={activeSettings.isSlugTaken}
+                slugCheckError={activeSettings.slugCheckError}
                 payoutMethod={ctrl.payoutMethod}
                 setPayoutMethod={ctrl.setPayoutMethod}
                 currentPayoutDetails={ctrl.currentPayoutDetails}
