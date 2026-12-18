@@ -141,6 +141,15 @@ function getInviteUsageLabel(invite: InviteLinkRecord): {
     Boolean(invite.expires_at) &&
     new Date(invite.expires_at as string).getTime() <= Date.now();
 
+  if (invite.status === 'pending_review') {
+    return {
+      label: 'PENDING REVIEW',
+      color: '#fbbf24',
+      border: 'rgba(251, 191, 36, 0.35)',
+      bg: 'rgba(251, 191, 36, 0.1)',
+    };
+  }
+
   if (invite.is_active === false || invite.status === 'blocked') {
     return {
       label: 'BLOCKED',
@@ -323,44 +332,61 @@ export function PartnerList({
             pending_balance,
             is_active,
             status,
+            deletion_requested_at,
+            access_revoked_at,
             created_at,
             affiliate_partner_products (
               id
             )
           )
         `)
-        .ilike('role', 'partner')
+        .or('role.ilike.partner,status.eq.PENDING_DELETION')
         .order('created_at', { ascending: false });
 
       if (error) throw error;
 
       if (data) {
-        const formattedData: PartnerProfile[] = data.map((item: any) => {
-          const partnerRow = Array.isArray(item.affiliate_partners)
-            ? item.affiliate_partners[0]
-            : item.affiliate_partners;
-          const productsList = partnerRow?.affiliate_partner_products || [];
+        const formattedData: PartnerProfile[] = data
+          .map((item: any) => {
+            const partnerRow = Array.isArray(item.affiliate_partners)
+              ? item.affiliate_partners[0]
+              : item.affiliate_partners;
+            if (!partnerRow) return null;
 
-          return {
-            id: item.id,
-            partner_id: partnerRow?.id || item.id,
-            ambassador_id: partnerRow?.id || item.id,
-            name: partnerRow?.display_name || item.name || 'Unnamed Partner',
-            email: partnerRow?.email || item.email || 'No Email',
-            status: partnerRow?.is_active ? 'ACTIVE' : 'INACTIVE',
-            is_active: partnerRow?.is_active ?? true,
-            avatar_url: item.avatar_url || null,
-            assigned_slug: partnerRow?.assigned_slug || '',
-            created_at: partnerRow?.created_at || item.created_at || '',
-            total_sales: partnerRow?.total_sales || 0,
-            total_earned: partnerRow?.total_earned || 0,
-            commission_rate: partnerRow?.commission_rate || 0,
-            discount_percent: partnerRow?.discount_percent || 0,
-            unpaid_balance: partnerRow?.unpaid_balance || 0,
-            pending_balance: partnerRow?.pending_balance || 0,
-            assigned_products_count: productsList.length,
-          };
-        });
+            const productsList = partnerRow?.affiliate_partner_products || [];
+            const partnerStatusLower = String(partnerRow?.status || '').toLowerCase();
+            const isPendingReview =
+              partnerStatusLower === 'pending_review' ||
+              String(item.status || '').toUpperCase() === 'PENDING_DELETION';
+
+            const computedStatus = isPendingReview
+              ? 'PENDING_REVIEW'
+              : partnerRow?.is_active
+              ? 'ACTIVE'
+              : 'INACTIVE';
+
+            return {
+              id: item.id,
+              partner_id: partnerRow?.id || item.id,
+              ambassador_id: partnerRow?.id || item.id,
+              name: partnerRow?.display_name || item.name || 'Unnamed Partner',
+              email: partnerRow?.email || item.email || 'No Email',
+              status: computedStatus,
+              is_active: isPendingReview ? false : partnerRow?.is_active ?? true,
+              avatar_url: item.avatar_url || null,
+              assigned_slug: partnerRow?.assigned_slug || '',
+              created_at: partnerRow?.created_at || item.created_at || '',
+              total_sales: partnerRow?.total_sales || 0,
+              total_earned: partnerRow?.total_earned || 0,
+              commission_rate: partnerRow?.commission_rate || 0,
+              discount_percent: partnerRow?.discount_percent || 0,
+              unpaid_balance: partnerRow?.unpaid_balance || 0,
+              pending_balance: partnerRow?.pending_balance || 0,
+              assigned_products_count: productsList.length,
+            };
+          })
+          .filter(Boolean) as PartnerProfile[];
+
         setPartners(formattedData);
       }
 
@@ -554,7 +580,8 @@ export function PartnerList({
         const matchesName = partner.name?.toLowerCase().includes(query);
         const matchesEmail = partner.email?.toLowerCase().includes(query);
         const matchesSlug = partner.assigned_slug?.toLowerCase().includes(query);
-        if (!matchesName && !matchesEmail && !matchesSlug) return false;
+        const matchesStatus = partner.status?.toLowerCase().includes(query);
+        if (!matchesName && !matchesEmail && !matchesSlug && !matchesStatus) return false;
       }
       return true;
     })
@@ -905,18 +932,39 @@ export function PartnerList({
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {filteredPartners.map((partner) => (
-                <PartnerCard
-                  key={partner.id}
-                  partner={partner}
-                  baseUrl={baseUrl}
-                  actionLoading={actionLoading}
-                  copiedSlug={copiedSlug}
-                  onSelect={setBottomSheetPartner}
-                  onOpenProducts={setSelectedPartnerForProducts}
-                  onOpenSalesBreakdown={(selected) => setSelectedPartnerForSales(selected)}
-                  onOpenPayouts={() => setActiveSubTab('PAYOUTS')}
-                  onCopyLink={handleCopyLink}
-                />
+                <div key={partner.id} style={{ position: 'relative' }}>
+                  {partner.status === 'PENDING_REVIEW' && (
+                    <div
+                      style={{
+                        marginBottom: '6px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '3px 8px',
+                        borderRadius: '9999px',
+                        fontSize: '9px',
+                        fontWeight: 700,
+                        letterSpacing: '0.8px',
+                        color: '#fbbf24',
+                        backgroundColor: 'rgba(251, 191, 36, 0.12)',
+                        border: '1px solid rgba(251, 191, 36, 0.35)',
+                      }}
+                    >
+                      ACCESS REVOKED · PENDING DELETION REVIEW
+                    </div>
+                  )}
+                  <PartnerCard
+                    partner={partner}
+                    baseUrl={baseUrl}
+                    actionLoading={actionLoading}
+                    copiedSlug={copiedSlug}
+                    onSelect={setBottomSheetPartner}
+                    onOpenProducts={setSelectedPartnerForProducts}
+                    onOpenSalesBreakdown={(selected) => setSelectedPartnerForSales(selected)}
+                    onOpenPayouts={() => setActiveSubTab('PAYOUTS')}
+                    onCopyLink={handleCopyLink}
+                  />
+                </div>
               ))}
             </div>
           )}
