@@ -10,6 +10,7 @@ import CommunicationView from '@/components/profile/CommunicationView';
 import PartnerSection from '@/components/profile/partners/PartnerSection';
 import PartnerSettings from '@/components/profile/partners/PartnerSettings';
 import PartnerProfileSheet from '@/components/profile/partners/PartnerProfileSheet';
+import ProfileErrorBoundary from '@/components/profile/ProfileErrorBoundary';
 import { getInitials } from '@/components/profile/profileTypes';
 import { useProfileController } from '@/components/profile/useProfileController';
 
@@ -28,224 +29,226 @@ export default function ProfilePage() {
     : ctrl.customerSettings ?? ctrl;
 
   return (
-    <div
-      style={{
-        backgroundColor: '#000',
-        minHeight: '100vh',
-        color: '#fff',
-        padding:
-          currentView === 'notifications' || currentView === 'communication'
-            ? '0'
-            : '40px 20px',
-        fontFamily: "'Inter', sans-serif",
-        width: '100%',
-        boxSizing: 'border-box',
-      }}
-    >
-      <input
-        type="file"
-        ref={ctrl.avatar?.fileInputRef ?? ctrl.fileInputRef}
-        onChange={ctrl.avatar?.handleFileSelect ?? ctrl.handleFileSelect}
-        accept="image/*"
-        style={{ display: 'none' }}
-      />
+    <ProfileErrorBoundary>
+      <div
+        style={{
+          backgroundColor: '#000',
+          minHeight: '100vh',
+          color: '#fff',
+          padding:
+            currentView === 'notifications' || currentView === 'communication'
+              ? '0'
+              : '40px 20px',
+          fontFamily: "'Inter', sans-serif",
+          width: '100%',
+          boxSizing: 'border-box',
+        }}
+      >
+        <input
+          type="file"
+          ref={ctrl.avatar?.fileInputRef ?? ctrl.fileInputRef}
+          onChange={ctrl.avatar?.handleFileSelect ?? ctrl.handleFileSelect}
+          accept="image/*"
+          style={{ display: 'none' }}
+        />
 
-      <DeleteAccountModal
-        isOpen={activeSettings.showConfirm}
-        deleteConfirmPassword={activeSettings.deleteConfirmPassword}
-        deleteAccountError={activeSettings.deleteAccountError}
-        deletingAccount={activeSettings.deletingAccount}
-        onPasswordChange={(value) => {
-          activeSettings.setDeleteConfirmPassword(value);
-          if (activeSettings.deleteAccountError) {
+        <DeleteAccountModal
+          isOpen={activeSettings.showConfirm}
+          deleteConfirmPassword={activeSettings.deleteConfirmPassword}
+          deleteAccountError={activeSettings.deleteAccountError}
+          deletingAccount={activeSettings.deletingAccount}
+          onPasswordChange={(value) => {
+            activeSettings.setDeleteConfirmPassword(value);
+            if (activeSettings.deleteAccountError) {
+              activeSettings.setDeleteAccountError(null);
+            }
+          }}
+          onCancel={() => {
+            activeSettings.setShowConfirm(false);
+            activeSettings.setDeleteConfirmPassword('');
             activeSettings.setDeleteAccountError(null);
+          }}
+          onConfirm={activeSettings.handleDeleteAccount}
+        />
+
+        <ImageCropModal
+          isOpen={ctrl.avatar?.cropModalOpen ?? ctrl.cropModalOpen}
+          selectedImageSrc={
+            ctrl.avatar?.selectedImageSrc ?? ctrl.selectedImageSrc
           }
-        }}
-        onCancel={() => {
-          activeSettings.setShowConfirm(false);
-          activeSettings.setDeleteConfirmPassword('');
-          activeSettings.setDeleteAccountError(null);
-        }}
-        onConfirm={activeSettings.handleDeleteAccount}
-      />
-
-      <ImageCropModal
-        isOpen={ctrl.avatar?.cropModalOpen ?? ctrl.cropModalOpen}
-        selectedImageSrc={
-          ctrl.avatar?.selectedImageSrc ?? ctrl.selectedImageSrc
-        }
-        isPartnerActive={isPartnerActive}
-        isAmbassadorActive={isPartnerActive}
-        onClose={() =>
-          (ctrl.avatar?.setCropModalOpen ?? ctrl.setCropModalOpen)?.(false)
-        }
-        onApply={
-          ctrl.avatar?.handleApplyCropAndUpload ?? ctrl.handleApplyCropAndUpload
-        }
-      />
-
-      {isPartnerActive ? (
-        <PartnerProfileSheet
-          isOpen={isDetailsSheetOpen}
-          onClose={() => setIsDetailsSheetOpen(false)}
-          profile={ctrl.profile}
-          partnerData={partnerData}
-          ambassadorData={partnerData}
-          avatarUrl={ctrl.avatarUrl}
-          getInitials={getInitials}
+          isPartnerActive={isPartnerActive}
+          isAmbassadorActive={isPartnerActive}
+          onClose={() =>
+            (ctrl.avatar?.setCropModalOpen ?? ctrl.setCropModalOpen)?.(false)
+          }
+          onApply={
+            ctrl.avatar?.handleApplyCropAndUpload ?? ctrl.handleApplyCropAndUpload
+          }
         />
-      ) : (
-        <CustomerProfileSheet
-          isOpen={isDetailsSheetOpen}
-          onClose={() => setIsDetailsSheetOpen(false)}
-          profile={ctrl.profile}
-          getInitials={getInitials}
-        />
-      )}
 
-      <div style={{ width: '100%' }}>
-        {currentView === 'notifications' ? (
-          <NotificationsView
-            userId={ctrl.profile?.id}
-            targetAudience={['CUSTOMER', 'ALL', 'SPECIFIC']}
-            onBack={() => {
-              setView('profile');
-              ctrl.fetchUnreadCounts?.();
-            }}
+        {isPartnerActive ? (
+          <PartnerProfileSheet
+            isOpen={isDetailsSheetOpen}
+            onClose={() => setIsDetailsSheetOpen(false)}
+            profile={ctrl.profile}
+            partnerData={partnerData}
+            ambassadorData={partnerData}
+            avatarUrl={ctrl.avatarUrl}
+            getInitials={getInitials}
           />
-        ) : currentView === 'communication' ? (
-          <CommunicationView
-            userId={ctrl.profile?.id}
-            userEmail={ctrl.profile?.email}
-            onBack={() => {
-              setView('profile');
-              ctrl.fetchUnreadCounts?.();
-            }}
-          />
-        ) : currentView === 'settings' ? (
-          isPartnerActive ? (
-            <PartnerSettings
-              profile={ctrl.profile}
-              avatarUrl={ctrl.avatarUrl}
-              uploadingAvatar={
-                ctrl.avatar?.uploadingAvatar ?? ctrl.uploadingAvatar
-              }
-              avatarFeedback={ctrl.avatar?.avatarFeedback ?? ctrl.avatarFeedback}
-              clearAvatarFeedback={() =>
-                (ctrl.avatar?.setAvatarFeedback ?? ctrl.setAvatarFeedback)?.(
-                  null
-                )
-              }
-              fileInputRef={ctrl.avatar?.fileInputRef ?? ctrl.fileInputRef}
-              newName={activeSettings.newName}
-              newEmail={activeSettings.newEmail}
-              currentPassword={activeSettings.currentPassword}
-              setCurrentPassword={activeSettings.setCurrentPassword}
-              newPassword={activeSettings.newPassword}
-              currentSlug={ctrl.currentSlug}
-              newSlug={activeSettings.newSlug}
-              setNewSlug={activeSettings.setNewSlug}
-              payoutMethod={ctrl.payoutMethod}
-              setPayoutMethod={ctrl.setPayoutMethod}
-              currentPayoutDetails={ctrl.currentPayoutDetails}
-              newPayoutNumber={activeSettings.newPayoutNumber}
-              setNewPayoutNumber={activeSettings.setNewPayoutNumber}
-              setNewName={activeSettings.setNewName}
-              setNewEmail={activeSettings.setNewEmail}
-              setNewPassword={activeSettings.setNewPassword}
-              getInitials={getInitials}
-              handleDeleteAvatar={
-                ctrl.avatar?.handleDeleteAvatar ?? ctrl.handleDeleteAvatar
-              }
-              handleUpdate={activeSettings.handleUpdate}
-              handleSignOut={activeSettings.handleSignOut}
-              setShowConfirm={activeSettings.setShowConfirm}
-              onChangeView={setView}
-              settingsFeedback={activeSettings.settingsFeedback}
-              clearSettingsFeedback={() =>
-                activeSettings.setSettingsFeedback(null)
-              }
-              fieldErrors={activeSettings.fieldErrors}
-              clearFieldError={(field) =>
-                activeSettings.setFieldErrors((previous: any) => ({
-                  ...previous,
-                  [field]: undefined,
-                }))
-              }
-              loading={ctrl.loading}
-            />
-          ) : (
-            <CustomerSettings
-              profile={ctrl.profile}
-              newName={activeSettings.newName}
-              newEmail={activeSettings.newEmail}
-              currentPassword={activeSettings.currentPassword}
-              setCurrentPassword={activeSettings.setCurrentPassword}
-              newPassword={activeSettings.newPassword}
-              setNewName={activeSettings.setNewName}
-              setNewEmail={activeSettings.setNewEmail}
-              setNewPassword={activeSettings.setNewPassword}
-              handleUpdate={activeSettings.handleUpdate}
-              handleSignOut={activeSettings.handleSignOut}
-              setShowConfirm={activeSettings.setShowConfirm}
-              onChangeView={setView}
-              settingsFeedback={activeSettings.settingsFeedback}
-              clearSettingsFeedback={() =>
-                activeSettings.setSettingsFeedback(null)
-              }
-              fieldErrors={activeSettings.fieldErrors}
-              clearFieldError={(field) =>
-                activeSettings.setFieldErrors((previous: any) => ({
-                  ...previous,
-                  [field]: undefined,
-                }))
-              }
-              loading={ctrl.loading}
-            />
-          )
         ) : (
-          <>
-            <ProfileHeader
-              profile={ctrl.profile}
-              avatarUrl={ctrl.avatarUrl}
-              isPartner={isPartner}
-              isPartnerActive={isPartnerActive}
-              isAmbassador={isPartner}
-              isAmbassadorActive={isPartnerActive}
-              togglePortalMode={ctrl.togglePortalMode}
-              getInitials={getInitials}
-              onChangeView={setView}
-              onOpenProfileDetails={() => setIsDetailsSheetOpen(true)}
-              onOpenNotifications={() => setView('notifications')}
-              onOpenCommunication={() => setView('communication')}
-              unreadMessagesCount={ctrl.unreadMessagesCount}
-              unreadNotifCount={ctrl.unreadNotifCount}
-              hasUnreadNotif={(ctrl.unreadNotifCount ?? 0) > 0}
-              loading={ctrl.loading}
-            />
-
-            {!ctrl.loading &&
-              ((partnerMode === 'partner' || partnerMode === 'ambassador') &&
-              isPartner ? (
-                <PartnerSection
-                  partnerData={partnerData}
-                  ambassadorData={partnerData}
-                  profile={ctrl.profile}
-                />
-              ) : (
-                <div
-                  style={{
-                    marginTop: '20px',
-                    borderTop: '1px solid #111',
-                    paddingTop: '10px',
-                  }}
-                >
-                  <OrderHistory userId={ctrl.profile?.id} />
-                </div>
-              ))}
-          </>
+          <CustomerProfileSheet
+            isOpen={isDetailsSheetOpen}
+            onClose={() => setIsDetailsSheetOpen(false)}
+            profile={ctrl.profile}
+            getInitials={getInitials}
+          />
         )}
+
+        <div style={{ width: '100%' }}>
+          {currentView === 'notifications' ? (
+            <NotificationsView
+              userId={ctrl.profile?.id}
+              targetAudience={['CUSTOMER', 'ALL', 'SPECIFIC']}
+              onBack={() => {
+                setView('profile');
+                ctrl.fetchUnreadCounts?.();
+              }}
+            />
+          ) : currentView === 'communication' ? (
+            <CommunicationView
+              userId={ctrl.profile?.id}
+              userEmail={ctrl.profile?.email}
+              onBack={() => {
+                setView('profile');
+                ctrl.fetchUnreadCounts?.();
+              }}
+            />
+          ) : currentView === 'settings' ? (
+            isPartnerActive ? (
+              <PartnerSettings
+                profile={ctrl.profile}
+                avatarUrl={ctrl.avatarUrl}
+                uploadingAvatar={
+                  ctrl.avatar?.uploadingAvatar ?? ctrl.uploadingAvatar
+                }
+                avatarFeedback={ctrl.avatar?.avatarFeedback ?? ctrl.avatarFeedback}
+                clearAvatarFeedback={() =>
+                  (ctrl.avatar?.setAvatarFeedback ?? ctrl.setAvatarFeedback)?.(
+                    null
+                  )
+                }
+                fileInputRef={ctrl.avatar?.fileInputRef ?? ctrl.fileInputRef}
+                newName={activeSettings.newName}
+                newEmail={activeSettings.newEmail}
+                currentPassword={activeSettings.currentPassword}
+                setCurrentPassword={activeSettings.setCurrentPassword}
+                newPassword={activeSettings.newPassword}
+                currentSlug={ctrl.currentSlug}
+                newSlug={activeSettings.newSlug}
+                setNewSlug={activeSettings.setNewSlug}
+                payoutMethod={ctrl.payoutMethod}
+                setPayoutMethod={ctrl.setPayoutMethod}
+                currentPayoutDetails={ctrl.currentPayoutDetails}
+                newPayoutNumber={activeSettings.newPayoutNumber}
+                setNewPayoutNumber={activeSettings.setNewPayoutNumber}
+                setNewName={activeSettings.setNewName}
+                setNewEmail={activeSettings.setNewEmail}
+                setNewPassword={activeSettings.setNewPassword}
+                getInitials={getInitials}
+                handleDeleteAvatar={
+                  ctrl.avatar?.handleDeleteAvatar ?? ctrl.handleDeleteAvatar
+                }
+                handleUpdate={activeSettings.handleUpdate}
+                handleSignOut={activeSettings.handleSignOut}
+                setShowConfirm={activeSettings.setShowConfirm}
+                onChangeView={setView}
+                settingsFeedback={activeSettings.settingsFeedback}
+                clearSettingsFeedback={() =>
+                  activeSettings.setSettingsFeedback(null)
+                }
+                fieldErrors={activeSettings.fieldErrors}
+                clearFieldError={(field) =>
+                  activeSettings.setFieldErrors((previous: any) => ({
+                    ...previous,
+                    [field]: undefined,
+                  }))
+                }
+                loading={ctrl.loading}
+              />
+            ) : (
+              <CustomerSettings
+                profile={ctrl.profile}
+                newName={activeSettings.newName}
+                newEmail={activeSettings.newEmail}
+                currentPassword={activeSettings.currentPassword}
+                setCurrentPassword={activeSettings.setCurrentPassword}
+                newPassword={activeSettings.newPassword}
+                setNewName={activeSettings.setNewName}
+                setNewEmail={activeSettings.setNewEmail}
+                setNewPassword={activeSettings.setNewPassword}
+                handleUpdate={activeSettings.handleUpdate}
+                handleSignOut={activeSettings.handleSignOut}
+                setShowConfirm={activeSettings.setShowConfirm}
+                onChangeView={setView}
+                settingsFeedback={activeSettings.settingsFeedback}
+                clearSettingsFeedback={() =>
+                  activeSettings.setSettingsFeedback(null)
+                }
+                fieldErrors={activeSettings.fieldErrors}
+                clearFieldError={(field) =>
+                  activeSettings.setFieldErrors((previous: any) => ({
+                    ...previous,
+                    [field]: undefined,
+                  }))
+                }
+                loading={ctrl.loading}
+              />
+            )
+          ) : (
+            <>
+              <ProfileHeader
+                profile={ctrl.profile}
+                avatarUrl={ctrl.avatarUrl}
+                isPartner={isPartner}
+                isPartnerActive={isPartnerActive}
+                isAmbassador={isPartner}
+                isAmbassadorActive={isPartnerActive}
+                togglePortalMode={ctrl.togglePortalMode}
+                getInitials={getInitials}
+                onChangeView={setView}
+                onOpenProfileDetails={() => setIsDetailsSheetOpen(true)}
+                onOpenNotifications={() => setView('notifications')}
+                onOpenCommunication={() => setView('communication')}
+                unreadMessagesCount={ctrl.unreadMessagesCount}
+                unreadNotifCount={ctrl.unreadNotifCount}
+                hasUnreadNotif={(ctrl.unreadNotifCount ?? 0) > 0}
+                loading={ctrl.loading}
+              />
+
+              {!ctrl.loading &&
+                ((partnerMode === 'partner' || partnerMode === 'ambassador') &&
+                isPartner ? (
+                  <PartnerSection
+                    partnerData={partnerData}
+                    ambassadorData={partnerData}
+                    profile={ctrl.profile}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      marginTop: '20px',
+                      borderTop: '1px solid #111',
+                      paddingTop: '10px',
+                    }}
+                  >
+                    <OrderHistory userId={ctrl.profile?.id} />
+                  </div>
+                ))}
+            </>
+          )}
+        </div>
       </div>
-    </div>
+    </ProfileErrorBoundary>
   );
 }
