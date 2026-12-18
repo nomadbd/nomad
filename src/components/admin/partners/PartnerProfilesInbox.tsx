@@ -1,44 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/supabaseClient';
+import {
+  InvitePrefillPayload,
+  PartnerProfileItem,
+  ProfileReviewStatus,
+  STATUS_OPTIONS,
+} from './partnerProfileInboxTypes';
+import { PartnerProfileInboxCard } from './PartnerProfileInboxCard';
 
-export type ProfileReviewStatus =
-  | 'PENDING'
-  | 'REVIEWING'
-  | 'INVITE_SENT'
-  | 'APPROVED'
-  | 'REJECTED';
-
-export interface PartnerProfileItem {
-  id: string;
-  full_name: string;
-  email: string;
-  phone: string | null;
-  preferred_slug: string;
-  platform_name: string | null;
-  platform_url: string | null;
-  channel_type: string | null;
-  audience_size: string | null;
-  location: string | null;
-  notes: string | null;
-  terms_accepted: boolean;
-  status: ProfileReviewStatus;
-  admin_notes: string | null;
-  invited_partner_id: string | null;
-  reviewed_at: string | null;
-  created_at: string;
-}
-
-export interface InvitePrefillPayload {
-  profileRecordId: string;
-  partnerId?: string | null;
-  recipientName: string;
-  email: string;
-  phone: string;
-  preferredSlug: string;
-  commissionRate?: number | null;
-  discountPercent?: number | null;
-  isProfileSubmitted?: boolean;
-}
+export type {
+  InvitePrefillPayload,
+  PartnerProfileItem,
+  ProfileReviewStatus,
+};
 
 interface PartnerProfilesInboxProps {
   searchQuery?: string;
@@ -47,22 +21,6 @@ interface PartnerProfilesInboxProps {
   lastInvitedProfileId?: string | null;
   onInviteHandled?: () => void;
 }
-
-const STATUS_OPTIONS: Array<'ALL' | ProfileReviewStatus> = [
-  'ALL',
-  'PENDING',
-  'REVIEWING',
-  'INVITE_SENT',
-  'APPROVED',
-  'REJECTED',
-];
-
-const ACTION_STATUSES: ProfileReviewStatus[] = [
-  'PENDING',
-  'REVIEWING',
-  'APPROVED',
-  'REJECTED',
-];
 
 export const PartnerProfilesInbox: React.FC<PartnerProfilesInboxProps> = ({
   searchQuery = '',
@@ -376,225 +334,23 @@ export const PartnerProfilesInbox: React.FC<PartnerProfilesInboxProps> = ({
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {filteredProfiles.map((item) => {
-            const isBusy = savingId === item.id;
-            return (
-              <div
-                key={item.id}
-                style={{
-                  backgroundColor: '#050505',
-                  border: '1px solid #1f1f23',
-                  borderRadius: '6px',
-                  padding: '12px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '10px',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'flex-start',
-                    gap: '10px',
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <div>
-                    <div
-                      style={{
-                        fontSize: '12px',
-                        fontWeight: 700,
-                        color: '#ffffff',
-                      }}
-                    >
-                      {item.full_name}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: '11px',
-                        color: '#a1a1aa',
-                        marginTop: '2px',
-                      }}
-                    >
-                      {item.email}
-                      {item.phone ? ` · ${item.phone}` : ''}
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span
-                      style={{
-                        fontSize: '10px',
-                        padding: '2px 8px',
-                        borderRadius: '4px',
-                        border: '1px solid #27272a',
-                        backgroundColor: '#111113',
-                        color: '#ffffff',
-                        fontWeight: 700,
-                      }}
-                    >
-                      {item.status}
-                    </span>
-                    <span style={{ fontSize: '10px', color: '#71717a' }}>
-                      /{item.preferred_slug}
-                    </span>
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    fontSize: '11px',
-                    color: '#d4d4d8',
-                    lineHeight: 1.5,
-                  }}
-                >
-                  {(item.platform_name || item.platform_url) && (
-                    <div>
-                      <strong>Platform:</strong> {item.platform_name || 'N/A'} (
-                      {item.channel_type || 'OTHER'})
-                      {item.platform_url ? (
-                        <>
-                          {' — '}
-                          <a
-                            href={item.platform_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            style={{
-                              color: '#93c5fd',
-                              textDecoration: 'underline',
-                              wordBreak: 'break-all',
-                            }}
-                          >
-                            {item.platform_url}
-                          </a>
-                        </>
-                      ) : null}
-                    </div>
-                  )}
-                  {(item.audience_size || item.location) && (
-                    <div style={{ color: '#a1a1aa', marginTop: '2px' }}>
-                      {item.audience_size ? `Reach: ${item.audience_size}` : ''}
-                      {item.audience_size && item.location ? ' · ' : ''}
-                      {item.location ? `Location: ${item.location}` : ''}
-                    </div>
-                  )}
-                  {item.notes && (
-                    <div style={{ color: '#a1a1aa', marginTop: '4px' }}>
-                      <strong>Notes:</strong> {item.notes}
-                    </div>
-                  )}
-                </div>
-
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                  <input
-                    type="text"
-                    placeholder="Admin internal note..."
-                    value={notesDrafts[item.id] ?? ''}
-                    onChange={(e) =>
-                      setNotesDrafts((prev) => ({
-                        ...prev,
-                        [item.id]: e.target.value,
-                      }))
-                    }
-                    style={{
-                      flex: 1,
-                      backgroundColor: '#09090b',
-                      border: '1px solid #27272a',
-                      borderRadius: '4px',
-                      padding: '6px 10px',
-                      color: '#ffffff',
-                      fontSize: '11px',
-                      fontFamily: 'inherit',
-                      outline: 'none',
-                    }}
-                  />
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => handleSaveNotes(item.id)}
-                    style={{
-                      backgroundColor: '#18181b',
-                      border: '1px solid #27272a',
-                      color: '#ffffff',
-                      fontSize: '10px',
-                      fontWeight: 700,
-                      padding: '6px 10px',
-                      borderRadius: '4px',
-                      cursor: isBusy ? 'not-allowed' : 'pointer',
-                    }}
-                  >
-                    SAVE NOTE
-                  </button>
-                </div>
-
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: '8px',
-                    flexWrap: 'wrap',
-                    paddingTop: '4px',
-                    borderTop: '1px solid #141417',
-                  }}
-                >
-                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                    {ACTION_STATUSES.map((st) => (
-                      <button
-                        key={st}
-                        type="button"
-                        disabled={isBusy || item.status === st}
-                        onClick={() => handleStatusChange(item.id, st)}
-                        style={{
-                          backgroundColor:
-                            item.status === st ? '#27272a' : 'transparent',
-                          border: '1px solid #27272a',
-                          color: item.status === st ? '#ffffff' : '#a1a1aa',
-                          fontSize: '9px',
-                          fontWeight: 700,
-                          padding: '4px 8px',
-                          borderRadius: '4px',
-                          cursor:
-                            isBusy || item.status === st ? 'default' : 'pointer',
-                        }}
-                      >
-                        {st}
-                      </button>
-                    ))}
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() =>
-                      onStartInvite({
-                        profileRecordId: item.id,
-                        partnerId: item.invited_partner_id,
-                        recipientName: item.full_name,
-                        email: item.email,
-                        phone: item.phone || '',
-                        preferredSlug: item.preferred_slug,
-                        isProfileSubmitted: true,
-                      })
-                    }
-                    style={{
-                      backgroundColor: '#ffffff',
-                      border: '1px solid #ffffff',
-                      color: '#000000',
-                      fontSize: '10px',
-                      fontWeight: 700,
-                      padding: '6px 12px',
-                      borderRadius: '4px',
-                      cursor: isBusy ? 'not-allowed' : 'pointer',
-                    }}
-                  >
-                    SEND FINAL INVITE
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+          {filteredProfiles.map((item) => (
+            <PartnerProfileInboxCard
+              key={item.id}
+              item={item}
+              noteValue={notesDrafts[item.id] ?? ''}
+              isBusy={savingId === item.id}
+              onNoteChange={(profileId, value) =>
+                setNotesDrafts((prev) => ({
+                  ...prev,
+                  [profileId]: value,
+                }))
+              }
+              onSaveNotes={handleSaveNotes}
+              onStatusChange={handleStatusChange}
+              onStartInvite={onStartInvite}
+            />
+          ))}
         </div>
       )}
     </div>
