@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '@/supabaseClient';
+import { isReservedSlug, normalizeSlug } from '@/utils/reservedSlug';
 import styles from './PartnerProfileForm.module.css';
 import onboardingStyles from './PartnerOnboarding.module.css';
 
@@ -21,58 +22,9 @@ export interface PartnerProfileFormProps {
   onSubmitted?: (payload: PartnerProfileSubmitPayload) => void;
 }
 
-const RESERVED_SLUGS = new Set([
-  'admin',
-  'profile',
-  'invite',
-  'vip',
-  'policy',
-  'update-password',
-  'category',
-  'categories',
-  'product',
-  'products',
-  'shop',
-  'store',
-  'cart',
-  'bag',
-  'checkout',
-  'orders',
-  'order',
-  'account',
-  'login',
-  'signup',
-  'register',
-  'auth',
-  'api',
-  'dashboard',
-  'partner',
-  'partners',
-  'affiliate',
-  'affiliates',
-  'about',
-  'contact',
-  'support',
-  'help',
-  'terms',
-  'privacy',
-  'search',
-  'home',
-  'index',
-  'nomad',
-  'nomadbd',
-]);
-
-function normalizeSlug(raw: string): string {
-  return raw
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9-]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
-function isLocalReservedSlug(slug: string): boolean {
-  return RESERVED_SLUGS.has(slug.toLowerCase());
+function toFormSlug(raw: string): string {
+  const cleaned = normalizeSlug(raw);
+  return cleaned.replace(/^-+|-+$/g, '').replace(/-{2,}/g, '-');
 }
 
 export default function PartnerProfileForm({
@@ -94,7 +46,7 @@ export default function PartnerProfileForm({
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const activeSlug = normalizeSlug(
+  const activeSlug = toFormSlug(
     preferredSlug || (!slugTouched ? fullName : '')
   );
 
@@ -104,23 +56,33 @@ export default function PartnerProfileForm({
       : 'https://nomadbd.vercel.app';
   const storePreviewUrl = `${origin}/${activeSlug || 'your-store'}`;
 
-  const verifySlugAvailability = async (slugToCheck: string): Promise<boolean> => {
-    const clean = normalizeSlug(slugToCheck);
+  const verifySlugAvailability = async (
+    slugToCheck: string,
+    isActiveRef?: { current: boolean }
+  ): Promise<boolean> => {
+    const clean = toFormSlug(slugToCheck);
     if (clean.length < 2) {
-      setSlugTaken(false);
-      setSlugStatusMessage(null);
+      if (!isActiveRef || isActiveRef.current) {
+        setSlugTaken(false);
+        setSlugStatusMessage(null);
+      }
       return false;
     }
 
-    if (isLocalReservedSlug(clean)) {
-      setSlugTaken(true);
-      setSlugStatusMessage(
-        'This store slug is reserved. Please choose another.'
-      );
+    if (isReservedSlug(clean)) {
+      if (!isActiveRef || isActiveRef.current) {
+        setSlugTaken(true);
+        setSlugStatusMessage(
+          'This store slug is reserved or invalid. Please choose another.'
+        );
+      }
       return false;
     }
 
-    setCheckingSlug(true);
+    if (!isActiveRef || isActiveRef.current) {
+      setCheckingSlug(true);
+    }
+
     try {
       const { data, error } = await supabase.rpc(
         'check_partner_slug_available',
@@ -131,65 +93,87 @@ export default function PartnerProfileForm({
       );
 
       if (error) {
-        setSlugTaken(false);
-        setSlugStatusMessage(null);
-        return true;
-      }
-
-      if (data && data.available === false) {
-        setSlugTaken(true);
-        setSlugStatusMessage(
-          data.reason === 'RESERVED'
-            ? 'This store slug is reserved. Please choose another.'
-            : 'This store slug is already taken. Please try another.'
-        );
+        if (!isActiveRef || isActiveRef.current) {
+          setSlugTaken(true);
+          setSlugStatusMessage(
+            'Unable to verify slug availability right now. Please try again.'
+          );
+        }
         return false;
       }
 
-      setSlugTaken(false);
-      setSlugStatusMessage(null);
+      if (data && data.available === false) {
+        if (!isActiveRef || isActiveRef.current) {
+          setSlugTaken(true);
+          setSlugStatusMessage(
+            data.reason === 'RESERVED'
+              ? 'This store slug is reserved. Please choose another.'
+              : 'This store slug is already taken. Please try another.'
+          );
+        }
+        return false;
+      }
+
+      if (!isActiveRef || isActiveRef.current) {
+        setSlugTaken(false);
+        setSlugStatusMessage(null);
+      }
       return true;
     } catch {
-      setSlugTaken(false);
-      setSlugStatusMessage(null);
-      return true;
+      if (!isActiveRef || isActiveRef.current) {
+        setSlugTaken(true);
+        setSlugStatusMessage(
+          'Unable to verify slug availability right now. Please try again.'
+        );
+      }
+      return false;
     } finally {
-      setCheckingSlug(false);
+      if (!isActiveRef || isActiveRef.current) {
+        setCheckingSlug(false);
+      }
     }
   };
 
   useEffect(() => {
-    const clean = normalizeSlug(preferredSlug);
+    const isActiveRef = { current: true };
+    const clean = toFormSlug(preferredSlug);
+
     if (clean.length < 2) {
       setSlugTaken(false);
       setSlugStatusMessage(null);
       setCheckingSlug(false);
-      return;
+      return () => {
+        isActiveRef.current = false;
+      };
     }
 
-    if (isLocalReservedSlug(clean)) {
+    if (isReservedSlug(clean)) {
       setSlugTaken(true);
       setSlugStatusMessage(
-        'This store slug is reserved. Please choose another.'
+        'This store slug is reserved or invalid. Please choose another.'
       );
       setCheckingSlug(false);
-      return;
+      return () => {
+        isActiveRef.current = false;
+      };
     }
 
     setCheckingSlug(true);
     const timer = setTimeout(() => {
-      void verifySlugAvailability(clean);
+      void verifySlugAvailability(clean, isActiveRef);
     }, 350);
 
-    return () => clearTimeout(timer);
+    return () => {
+      isActiveRef.current = false;
+      clearTimeout(timer);
+    };
   }, [preferredSlug, inviteData.token]);
 
   const handleNameChange = (value: string) => {
     setFullName(value);
     if (errorMessage) setErrorMessage(null);
     if (!slugTouched) {
-      const nextSlug = normalizeSlug(value);
-      setPreferredSlug(nextSlug);
+      setPreferredSlug(toFormSlug(value));
     }
   };
 
@@ -198,7 +182,7 @@ export default function PartnerProfileForm({
     if (errorMessage) setErrorMessage(null);
     setSlugTaken(false);
     setSlugStatusMessage(null);
-    setPreferredSlug(normalizeSlug(value));
+    setPreferredSlug(toFormSlug(value));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -209,7 +193,7 @@ export default function PartnerProfileForm({
     const cleanName = fullName.trim();
     const cleanEmail = email.trim().toLowerCase();
     const cleanPhone = phone.trim();
-    const cleanSlug = normalizeSlug(preferredSlug);
+    const cleanSlug = toFormSlug(preferredSlug);
 
     if (!cleanName) {
       setErrorMessage('FULL NAME IS REQUIRED');
@@ -219,8 +203,8 @@ export default function PartnerProfileForm({
       setErrorMessage('VALID EMAIL ADDRESS IS REQUIRED');
       return;
     }
-    if (cleanSlug.length < 2) {
-      setErrorMessage('PREFERRED STORE SLUG MUST BE AT LEAST 2 CHARACTERS');
+    if (cleanSlug.length < 2 || isReservedSlug(cleanSlug)) {
+      setErrorMessage('PREFERRED STORE SLUG IS RESERVED OR INVALID');
       return;
     }
     if (!guidelinesAccepted) {
@@ -233,7 +217,10 @@ export default function PartnerProfileForm({
     try {
       const isAvailable = await verifySlugAvailability(cleanSlug);
       if (!isAvailable) {
-        setErrorMessage('THIS STORE SLUG IS ALREADY TAKEN. PLEASE TRY ANOTHER.');
+        setErrorMessage(
+          slugStatusMessage?.toUpperCase() ||
+            'THIS STORE SLUG IS UNAVAILABLE. PLEASE TRY ANOTHER.'
+        );
         setSubmitting(false);
         return;
       }
@@ -260,7 +247,7 @@ export default function PartnerProfileForm({
         throw new Error(rpcRes?.message || 'FAILED TO SUBMIT PROFILE');
       }
 
-      const finalSlug = normalizeSlug(rpcRes.preferred_slug || cleanSlug);
+      const finalSlug = toFormSlug(rpcRes.preferred_slug || cleanSlug);
       if (onSubmitted) {
         onSubmitted({
           preferredSlug: finalSlug,
