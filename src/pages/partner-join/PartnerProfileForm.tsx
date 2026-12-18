@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '@/supabaseClient';
-import { isReservedSlug, normalizeSlug } from '@/reservedSlug';
+import { isReservedSlug, normalizeSlug } from '@/reservedSlugs';
 import styles from './PartnerProfileForm.module.css';
 import onboardingStyles from './PartnerOnboarding.module.css';
 
