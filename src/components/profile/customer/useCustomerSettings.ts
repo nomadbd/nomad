@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { supabase } from '@/supabaseClient';
 import { FeedbackState, SettingsFieldErrors } from '@/components/profile/profileTypes';
+import { deleteCustomerAccount } from './deleteAccountService';
 
 interface UseCustomerSettingsParams {
   profile: any;
@@ -48,46 +49,18 @@ export function useCustomerSettings({
 
   const handleDeleteAccount = async () => {
     setDeleteAccountError(null);
-
-    if (!deleteConfirmPassword) {
-      setDeleteAccountError('Password is required to delete account.');
-      return;
-    }
-
     setDeletingAccount(true);
 
-    try {
-      const { error: authError } = await supabase.auth.signInWithPassword({
-        email: profile.email,
-        password: deleteConfirmPassword,
-      });
+    const { error } = await deleteCustomerAccount(
+      profile.email,
+      deleteConfirmPassword
+    );
 
-      if (authError) {
-        setDeleteAccountError('Incorrect password. Account deletion failed.');
-        setDeletingAccount(false);
-        return;
-      }
-
-      const { error } = await supabase.rpc('delete_user');
-
-      if (error) {
-        setDeleteAccountError(error.message || 'Could not delete account.');
-        setDeletingAccount(false);
-      } else {
-        setShowConfirm(false);
-
-        localStorage.removeItem('currentView');
-        localStorage.removeItem('portalMode');
-
-        await supabase.auth.signOut();
-
-        window.location.href = '/';
-      }
-    } catch (err: any) {
-      setDeleteAccountError(
-        err?.message || 'Unexpected error deleting account.'
-      );
+    if (error) {
+      setDeleteAccountError(error);
       setDeletingAccount(false);
+    } else {
+      setShowConfirm(false);
     }
   };
 
