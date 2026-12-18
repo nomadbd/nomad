@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/supabaseClient';
 import { FeedbackState, SettingsFieldErrors } from '@/components/profile/profileTypes';
 import { deleteCustomerAccount } from '@/components/profile/customer/deleteAccountService';
@@ -10,6 +10,16 @@ interface UseAffiliatePartnerSettingsParams {
   payoutMethod: string;
   resetFormFields: () => void;
   fetchUserData: () => Promise<void>;
+}
+
+function normalizeSlugForCheck(slug: string): string {
+  return slug
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/[^a-z0-9-]/g, '')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-+|-+$/g, '');
 }
 
 export function useAffiliatePartnerSettings({
@@ -33,10 +43,94 @@ export function useAffiliatePartnerSettings({
   const [newSlug, setNewSlug] = useState('');
   const [newPayoutNumber, setNewPayoutNumber] = useState('');
 
+  const [checkingSlug, setCheckingSlug] = useState(false);
+  const [isSlugTaken, setIsSlugTaken] = useState(false);
+  const slugCheckSeqRef = useRef(0);
+
   const [settingsFeedback, setSettingsFeedback] =
     useState<FeedbackState | null>(null);
   const [fieldErrors, setFieldErrors] = useState<SettingsFieldErrors>({});
   const [showConfirm, setShowConfirm] = useState(false);
+
+  const clearFieldError = useCallback(
+    (field: 'name' | 'email' | 'slug' | 'payoutNumber' | 'password') => {
+      setFieldErrors((prev) => {
+        if (!prev[field]) return prev;
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    },
+    []
+  );
+
+  // Live debounced slug availability check
+  useEffect(() => {
+    const normalizedCurrent = normalizeSlugForCheck(currentSlug || '');
+    const normalizedCandidate = normalizeSlugForCheck(newSlug || '');
+
+    if (!isAffiliatePartner || !profile?.id || !normalizedCandidate) {
+      setCheckingSlug(false);
+      setIsSlugTaken(false);
+      clearFieldError('slug');
+      return;
+    }
+
+    if (normalizedCandidate === normalizedCurrent) {
+      setCheckingSlug(false);
+      setIsSlugTaken(false);
+      clearFieldError('slug');
+      return;
+    }
+
+    if (normalizedCandidate.length < 3 || normalizedCandidate.length > 20) {
+      setCheckingSlug(false);
+      setIsSlugTaken(false);
+      return;
+    }
+
+    const seq = ++slugCheckSeqRef.current;
+    setCheckingSlug(true);
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const { data: existing, error } = await supabase
+          .from('affiliate_partners')
+          .select('id, user_id')
+          .eq('assigned_slug', normalizedCandidate)
+          .neq('user_id', profile.id)
+          .maybeSingle();
+
+        if (seq !== slugCheckSeqRef.current) return;
+
+        if (error) {
+          setCheckingSlug(false);
+          return;
+        }
+
+        if (existing) {
+          setIsSlugTaken(true);
+          setFieldErrors((prev) => ({
+            ...prev,
+            slug: 'This URL slug is already taken.',
+          }));
+        } else {
+          setIsSlugTaken(false);
+          clearFieldError('slug');
+        }
+      } catch {
+        if (seq !== slugCheckSeqRef.current) return;
+      } finally {
+        if (seq === slugCheckSeqRef.current) {
+          setCheckingSlug(false);
+        }
+      }
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [newSlug, currentSlug, isAffiliatePartner, profile?.id, clearFieldError]);
 
   const resetSettingsForm = () => {
     setNewName('');
@@ -46,6 +140,9 @@ export function useAffiliatePartnerSettings({
     setDeleteConfirmPassword('');
     setNewSlug('');
     setNewPayoutNumber('');
+    setCheckingSlug(false);
+    setIsSlugTaken(false);
+    setFieldErrors({});
     resetFormFields();
   };
 
@@ -77,7 +174,26 @@ export function useAffiliatePartnerSettings({
 
   const handleUpdate = async () => {
     setSettingsFeedback(null);
-    setFieldErrors({});
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      delete next.name;
+      delete next.email;
+      delete next.payoutNumber;
+      delete next.password;
+      return next;
+    });
+
+    if (checkingSlug || isSlugTaken) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        slug:
+          prev.slug ||
+          (checkingSlug
+            ? 'Checking slug availability...'
+            : 'This URL slug is already taken.'),
+      }));
+      return;
+    }
 
     try {
       let emailChanged = false;
@@ -102,9 +218,10 @@ export function useAffiliatePartnerSettings({
         });
 
         if (error) {
-          setFieldErrors({
+          setFieldErrors((prev) => ({
+            ...prev,
             email: error.message,
-          });
+          }));
           return;
         }
 
@@ -113,16 +230,18 @@ export function useAffiliatePartnerSettings({
 
       if (newPassword) {
         if (!currentPassword) {
-          setFieldErrors({
+          setFieldErrors((prev) => ({
+            ...prev,
             password: 'Current password is required to change password.',
-          });
+          }));
           return;
         }
 
         if (newPassword.length < 6) {
-          setFieldErrors({
+          setFieldErrors((prev) => ({
+            ...prev,
             password: 'New password must be at least 6 characters long.',
-          });
+          }));
           return;
         }
 
@@ -132,9 +251,10 @@ export function useAffiliatePartnerSettings({
         });
 
         if (authError) {
-          setFieldErrors({
+          setFieldErrors((prev) => ({
+            ...prev,
             password: 'Incorrect current password.',
-          });
+          }));
           return;
         }
 
@@ -143,9 +263,10 @@ export function useAffiliatePartnerSettings({
         });
 
         if (passwordError) {
-          setFieldErrors({
+          setFieldErrors((prev) => ({
+            ...prev,
             password: passwordError.message,
-          });
+          }));
           return;
         }
 
@@ -161,20 +282,16 @@ export function useAffiliatePartnerSettings({
             return '';
           }
 
-          return name
-            .trim()
-            .toLowerCase()
-            .replace(/\s+/g, '-')
-            .replace(/[^a-z0-9-]/g, '');
+          return normalizeSlugForCheck(name);
         };
 
         const targetSlug = newSlug.trim()
-          ? newSlug.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-')
+          ? normalizeSlugForCheck(newSlug)
           : !currentSlug
             ? getFallbackSlug(profile?.name)
             : '';
 
-        if (targetSlug && targetSlug !== currentSlug) {
+        if (targetSlug && targetSlug !== normalizeSlugForCheck(currentSlug)) {
           const { data: existing } = await supabase
             .from('affiliate_partners')
             .select('id, user_id')
@@ -183,9 +300,11 @@ export function useAffiliatePartnerSettings({
             .maybeSingle();
 
           if (existing) {
-            setFieldErrors({
+            setIsSlugTaken(true);
+            setFieldErrors((prev) => ({
+              ...prev,
               slug: 'This URL slug is already taken.',
-            });
+            }));
             return;
           }
 
@@ -225,6 +344,8 @@ export function useAffiliatePartnerSettings({
       setDeleteConfirmPassword('');
       setNewSlug('');
       setNewPayoutNumber('');
+      setIsSlugTaken(false);
+      setFieldErrors({});
 
       await fetchUserData();
 
@@ -270,10 +391,13 @@ export function useAffiliatePartnerSettings({
     setNewSlug,
     newPayoutNumber,
     setNewPayoutNumber,
+    checkingSlug,
+    isSlugTaken,
     settingsFeedback,
     setSettingsFeedback,
     fieldErrors,
     setFieldErrors,
+    clearFieldError,
     showConfirm,
     setShowConfirm,
     resetSettingsForm,
