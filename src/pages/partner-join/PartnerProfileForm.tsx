@@ -22,6 +22,9 @@ export interface PartnerProfileFormProps {
   onSubmitted?: (payload: PartnerProfileSubmitPayload) => void;
 }
 
+const SLUG_MIN_LENGTH = 3;
+const SLUG_MAX_LENGTH = 20;
+
 function toFormSlug(raw: string): string {
   const cleaned = normalizeSlug(raw);
   return cleaned.replace(/^-+|-+$/g, '').replace(/-{2,}/g, '-');
@@ -61,10 +64,20 @@ export default function PartnerProfileForm({
     isActiveRef?: { current: boolean }
   ): Promise<boolean> => {
     const clean = toFormSlug(slugToCheck);
-    if (clean.length < 2) {
+    if (clean.length < SLUG_MIN_LENGTH) {
       if (!isActiveRef || isActiveRef.current) {
         setSlugTaken(false);
         setSlugStatusMessage(null);
+      }
+      return false;
+    }
+
+    if (clean.length > SLUG_MAX_LENGTH) {
+      if (!isActiveRef || isActiveRef.current) {
+        setSlugTaken(true);
+        setSlugStatusMessage(
+          `Store slug must be ${SLUG_MAX_LENGTH} characters or fewer.`
+        );
       }
       return false;
     }
@@ -138,9 +151,31 @@ export default function PartnerProfileForm({
     const isActiveRef = { current: true };
     const clean = toFormSlug(preferredSlug);
 
-    if (clean.length < 2) {
+    if (clean.length === 0) {
       setSlugTaken(false);
       setSlugStatusMessage(null);
+      setCheckingSlug(false);
+      return () => {
+        isActiveRef.current = false;
+      };
+    }
+
+    if (clean.length < SLUG_MIN_LENGTH) {
+      setSlugTaken(true);
+      setSlugStatusMessage(
+        `Store slug must be at least ${SLUG_MIN_LENGTH} characters long.`
+      );
+      setCheckingSlug(false);
+      return () => {
+        isActiveRef.current = false;
+      };
+    }
+
+    if (clean.length > SLUG_MAX_LENGTH) {
+      setSlugTaken(true);
+      setSlugStatusMessage(
+        `Store slug must be ${SLUG_MAX_LENGTH} characters or fewer.`
+      );
       setCheckingSlug(false);
       return () => {
         isActiveRef.current = false;
@@ -173,7 +208,7 @@ export default function PartnerProfileForm({
     setFullName(value);
     if (errorMessage) setErrorMessage(null);
     if (!slugTouched) {
-      setPreferredSlug(toFormSlug(value));
+      setPreferredSlug(toFormSlug(value).slice(0, SLUG_MAX_LENGTH));
     }
   };
 
@@ -182,7 +217,7 @@ export default function PartnerProfileForm({
     if (errorMessage) setErrorMessage(null);
     setSlugTaken(false);
     setSlugStatusMessage(null);
-    setPreferredSlug(toFormSlug(value));
+    setPreferredSlug(toFormSlug(value).slice(0, SLUG_MAX_LENGTH));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -203,7 +238,19 @@ export default function PartnerProfileForm({
       setErrorMessage('VALID EMAIL ADDRESS IS REQUIRED');
       return;
     }
-    if (cleanSlug.length < 2 || isReservedSlug(cleanSlug)) {
+    if (cleanSlug.length < SLUG_MIN_LENGTH) {
+      setErrorMessage(
+        `PREFERRED STORE SLUG MUST BE AT LEAST ${SLUG_MIN_LENGTH} CHARACTERS`
+      );
+      return;
+    }
+    if (cleanSlug.length > SLUG_MAX_LENGTH) {
+      setErrorMessage(
+        `PREFERRED STORE SLUG MUST BE ${SLUG_MAX_LENGTH} CHARACTERS OR FEWER`
+      );
+      return;
+    }
+    if (isReservedSlug(cleanSlug)) {
       setErrorMessage('PREFERRED STORE SLUG IS RESERVED OR INVALID');
       return;
     }
@@ -343,6 +390,7 @@ export default function PartnerProfileForm({
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
+              maxLength={SLUG_MAX_LENGTH}
               className={styles.input}
               placeholder="e.g. your-store"
               value={preferredSlug}
