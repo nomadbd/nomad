@@ -12,6 +12,13 @@ interface UseAffiliatePartnerSettingsParams {
   fetchUserData: () => Promise<void>;
 }
 
+type SlugCheckCode =
+  | 'AVAILABLE'
+  | 'TAKEN'
+  | 'RESERVED'
+  | 'INVALID_FORMAT'
+  | 'ERROR';
+
 function normalizeSlugForCheck(slug: string): string {
   return slug
     .trim()
@@ -20,6 +27,20 @@ function normalizeSlugForCheck(slug: string): string {
     .replace(/[^a-z0-9-]/g, '')
     .replace(/-{2,}/g, '-')
     .replace(/^-+|-+$/g, '');
+}
+
+function getSlugErrorMessage(code: SlugCheckCode): string {
+  switch (code) {
+    case 'RESERVED':
+      return 'This name is reserved by system. Please choose another.';
+    case 'INVALID_FORMAT':
+      return 'Slug must be 3-20 characters using letters, numbers, and hyphens.';
+    case 'ERROR':
+      return 'Unable to verify slug availability right now. Please try again.';
+    case 'TAKEN':
+    default:
+      return 'This URL slug is already taken.';
+  }
 }
 
 export function useAffiliatePartnerSettings({
@@ -45,6 +66,7 @@ export function useAffiliatePartnerSettings({
 
   const [checkingSlug, setCheckingSlug] = useState(false);
   const [isSlugTaken, setIsSlugTaken] = useState(false);
+  const [slugCheckError, setSlugCheckError] = useState(false);
   const slugCheckSeqRef = useRef(0);
 
   const [settingsFeedback, setSettingsFeedback] =
@@ -60,26 +82,34 @@ export function useAffiliatePartnerSettings({
         delete next[field];
         return next;
       });
+      if (field === 'slug') {
+        setSlugCheckError(false);
+      }
     },
     []
   );
 
   const checkSlugViaRpc = useCallback(
-    async (candidateSlug: string): Promise<{ available: boolean; reason?: string }> => {
+    async (candidateSlug: string): Promise<{ available: boolean; code: SlugCheckCode }> => {
       const { data, error } = await supabase.rpc('check_partner_slug_available', {
         p_slug: candidateSlug,
         p_invite_token: null,
       });
 
       if (error) {
-        return { available: false, reason: 'ERROR' };
+        return { available: false, code: 'ERROR' };
       }
 
       if (data && data.available === false) {
-        return { available: false, reason: data.reason || 'TAKEN' };
+        const reason = String(data.reason || 'TAKEN').toUpperCase();
+        if (reason === 'RESERVED') return { available: false, code: 'RESERVED' };
+        if (reason === 'INVALID_FORMAT') {
+          return { available: false, code: 'INVALID_FORMAT' };
+        }
+        return { available: false, code: 'TAKEN' };
       }
 
-      return { available: true };
+      return { available: true, code: 'AVAILABLE' };
     },
     []
   );
@@ -91,6 +121,7 @@ export function useAffiliatePartnerSettings({
     if (!isAffiliatePartner || !profile?.id || !normalizedCandidate) {
       setCheckingSlug(false);
       setIsSlugTaken(false);
+      setSlugCheckError(false);
       clearFieldError('slug');
       return;
     }
@@ -98,6 +129,7 @@ export function useAffiliatePartnerSettings({
     if (normalizedCandidate === normalizedCurrent) {
       setCheckingSlug(false);
       setIsSlugTaken(false);
+      setSlugCheckError(false);
       clearFieldError('slug');
       return;
     }
@@ -105,6 +137,7 @@ export function useAffiliatePartnerSettings({
     if (normalizedCandidate.length < 3 || normalizedCandidate.length > 20) {
       setCheckingSlug(false);
       setIsSlugTaken(false);
+      setSlugCheckError(false);
       return;
     }
 
@@ -117,22 +150,26 @@ export function useAffiliatePartnerSettings({
         if (seq !== slugCheckSeqRef.current) return;
 
         if (!result.available) {
-          setIsSlugTaken(true);
+          const isError = result.code === 'ERROR';
+          setIsSlugTaken(!isError);
+          setSlugCheckError(isError);
           setFieldErrors((prev) => ({
             ...prev,
-            slug:
-              result.reason === 'RESERVED'
-                ? 'This name is reserved by system. Please choose another.'
-                : result.reason === 'ERROR'
-                  ? 'Unable to verify slug availability right now.'
-                  : 'This URL slug is already taken.',
+            slug: getSlugErrorMessage(result.code),
           }));
         } else {
           setIsSlugTaken(false);
+          setSlugCheckError(false);
           clearFieldError('slug');
         }
       } catch {
         if (seq !== slugCheckSeqRef.current) return;
+        setIsSlugTaken(false);
+        setSlugCheckError(true);
+        setFieldErrors((prev) => ({
+          ...prev,
+          slug: getSlugErrorMessage('ERROR'),
+        }));
       } finally {
         if (seq === slugCheckSeqRef.current) {
           setCheckingSlug(false);
@@ -162,6 +199,7 @@ export function useAffiliatePartnerSettings({
     setNewPayoutNumber('');
     setCheckingSlug(false);
     setIsSlugTaken(false);
+    setSlugCheckError(false);
     setFieldErrors({});
     resetFormFields();
   };
@@ -203,14 +241,16 @@ export function useAffiliatePartnerSettings({
       return next;
     });
 
-    if (checkingSlug || isSlugTaken) {
+    if (checkingSlug || isSlugTaken || slugCheckError) {
       setFieldErrors((prev) => ({
         ...prev,
         slug:
           prev.slug ||
           (checkingSlug
             ? 'Checking slug availability...'
-            : 'This URL slug is already taken.'),
+            : slugCheckError
+              ? getSlugErrorMessage('ERROR')
+              : getSlugErrorMessage('TAKEN')),
       }));
       return;
     }
@@ -295,8 +335,6 @@ export function useAffiliatePartnerSettings({
       }
 
       if (isAffiliatePartner && profile?.id) {
-        const updatesToPartner: any = {};
-
         const getFallbackSlug = (name?: string) => {
           if (!name?.trim()) {
             return '';
@@ -312,46 +350,57 @@ export function useAffiliatePartnerSettings({
             : '';
 
         if (targetSlug && targetSlug !== normalizeSlugForCheck(currentSlug)) {
-          const checkResult = await checkSlugViaRpc(targetSlug);
+          const { data: rpcRes, error: rpcError } = await supabase.rpc(
+            'update_partner_slug',
+            { p_slug: targetSlug }
+          );
 
-          if (!checkResult.available) {
-            setIsSlugTaken(true);
-            setFieldErrors((prev) => ({
-              ...prev,
-              slug:
-                checkResult.reason === 'RESERVED'
-                  ? 'This name is reserved by system. Please choose another.'
-                  : checkResult.reason === 'ERROR'
-                    ? 'Unable to verify slug availability right now.'
-                    : 'This URL slug is already taken.',
-            }));
+          if (rpcError) {
+            if (rpcError.code === '23505') {
+              setIsSlugTaken(true);
+              setSlugCheckError(false);
+              setFieldErrors((prev) => ({
+                ...prev,
+                slug: getSlugErrorMessage('TAKEN'),
+              }));
+              return;
+            }
+            throw rpcError;
+          }
+
+          if (!rpcRes?.ok) {
+            const code = String(rpcRes?.code || 'ERROR').toUpperCase() as SlugCheckCode;
+            if (code === 'TAKEN' || code === 'RESERVED' || code === 'INVALID_FORMAT') {
+              setIsSlugTaken(true);
+              setSlugCheckError(false);
+              setFieldErrors((prev) => ({
+                ...prev,
+                slug: getSlugErrorMessage(code),
+              }));
+              return;
+            }
+            setSlugCheckError(true);
+            setSettingsFeedback({
+              type: 'error',
+              text: 'Unable to update store slug. Please try again.',
+            });
             return;
           }
 
-          updatesToPartner.assigned_slug = targetSlug;
+          otherChanges = true;
         }
 
         if (newPayoutNumber.trim()) {
-          updatesToPartner.payout_details = `${payoutMethod}: ${newPayoutNumber.trim()}`;
-        }
-
-        if (Object.keys(updatesToPartner).length > 0) {
           const { data: partnerUpdate, error: partnerError } =
             await supabase
               .from('affiliate_partners')
-              .update(updatesToPartner)
+              .update({
+                payout_details: `${payoutMethod}: ${newPayoutNumber.trim()}`,
+              })
               .eq('user_id', profile.id)
               .select();
 
           if (partnerError) {
-            if (partnerError.code === '23505') {
-              setIsSlugTaken(true);
-              setFieldErrors((prev) => ({
-                ...prev,
-                slug: 'This URL slug is already taken.',
-              }));
-              return;
-            }
             throw partnerError;
           }
 
@@ -373,6 +422,7 @@ export function useAffiliatePartnerSettings({
       setNewSlug('');
       setNewPayoutNumber('');
       setIsSlugTaken(false);
+      setSlugCheckError(false);
       setFieldErrors({});
 
       await fetchUserData();
@@ -421,6 +471,7 @@ export function useAffiliatePartnerSettings({
     setNewPayoutNumber,
     checkingSlug,
     isSlugTaken,
+    slugCheckError,
     settingsFeedback,
     setSettingsFeedback,
     fieldErrors,
