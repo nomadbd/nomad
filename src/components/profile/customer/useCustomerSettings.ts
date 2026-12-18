@@ -86,6 +86,25 @@ export function useCustomerSettings({
       }
 
       if (newEmail.trim() && newEmail !== profile?.email) {
+        if (!currentPassword) {
+          setFieldErrors({
+            password: 'Current password is required to change email.',
+          });
+          return;
+        }
+
+        const { error: authError } = await supabase.auth.signInWithPassword({
+          email: profile.email,
+          password: currentPassword,
+        });
+
+        if (authError) {
+          setFieldErrors({
+            password: 'Incorrect current password.',
+          });
+          return;
+        }
+
         const { error } = await supabase.auth.updateUser({
           email: newEmail.trim(),
         });
