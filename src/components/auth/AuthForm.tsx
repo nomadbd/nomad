@@ -67,9 +67,27 @@ export default function AuthForm({ isRecoveryPage = false }) {
       error = signUpError;
       if (!error) setMessage({ text: 'CHECK YOUR EMAIL TO CONFIRM!', isError: false });
     } else if (view === 'login') {
-      const { error: loginError } = await supabase.auth.signInWithPassword({ email, password });
+      const { data: loginData, error: loginError } = await supabase.auth.signInWithPassword({ email, password });
       error = loginError;
-      if (!error) window.location.href = '/profile';
+      if (!error && loginData?.user) {
+        const { data: profileData } = await supabase
+          .from('profiles')
+          .select('status')
+          .eq('id', loginData.user.id)
+          .maybeSingle();
+
+        if (String(profileData?.status || '').toUpperCase() === 'PENDING_DELETION') {
+          await supabase.auth.signOut();
+          setMessage({
+            text: 'YOUR ACCOUNT IS UNDER DELETION REVIEW. ACCESS IS DISABLED.',
+            isError: true,
+          });
+          setLoading(false);
+          return;
+        }
+
+        window.location.href = '/profile';
+      }
     } else if (view === 'forgot') {
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/update-password`,
