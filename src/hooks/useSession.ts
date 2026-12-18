@@ -72,24 +72,30 @@ export const useSession = () => {
     }
   }, []);
 
-  const fetchUserRole = useCallback(async (userId: string): Promise<string | null> => {
-    try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', userId)
-        .single();
+  const fetchUserProfile = useCallback(
+    async (userId: string): Promise<{ role: string | null; status: string | null }> => {
+      try {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('role, status')
+          .eq('id', userId)
+          .single();
 
-      if (error) {
-        return null;
+        if (error) {
+          return { role: null, status: null };
+        }
+
+        return {
+          role: data?.role ? String(data.role).toUpperCase().trim() : null,
+          status: data?.status ? String(data.status).toUpperCase().trim() : null,
+        };
+      } catch (error) {
+        console.error('Error fetching user role:', error);
+        return { role: null, status: null };
       }
-
-      return data?.role ? String(data.role).toUpperCase().trim() : null;
-    } catch (error) {
-      console.error('Error fetching user role:', error);
-      return null;
-    }
-  }, []);
+    },
+    []
+  );
 
   useEffect(() => {
     let isMounted = true;
@@ -117,12 +123,28 @@ export const useSession = () => {
       await syncPendingPartnerInvite(nextSession);
       if (!isMounted) return;
 
-      const resolvedRole = await fetchUserRole(nextUserId);
+      const resolvedProfile = await fetchUserProfile(nextUserId);
       if (!isMounted) return;
 
+      if (resolvedProfile.status === 'PENDING_DELETION') {
+        localStorage.removeItem('currentView');
+        localStorage.removeItem('portalMode');
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.setItem('deletion_notice', 'pending_review');
+        }
+        await supabase.auth.signOut();
+        if (!isMounted) return;
+        currentUserIdRef.current = null;
+        setSession(null);
+        setRole(null);
+        setLoading(false);
+        hasInitializedRef.current = true;
+        return;
+      }
+
       currentUserIdRef.current = nextUserId;
-      if (resolvedRole !== null || !isSameUser) {
-        setRole(resolvedRole);
+      if (resolvedProfile.role !== null || !isSameUser) {
+        setRole(resolvedProfile.role);
       }
       setLoading(false);
       hasInitializedRef.current = true;
@@ -169,7 +191,7 @@ export const useSession = () => {
       isMounted = false;
       subscription.unsubscribe();
     };
-  }, [fetchUserRole, syncPendingPartnerInvite]);
+  }, [fetchUserProfile, syncPendingPartnerInvite]);
 
   const normalizedRole = role ? role.toUpperCase().trim() : null;
   const isStaff = Boolean(normalizedRole && STAFF_ROLES.includes(normalizedRole));
