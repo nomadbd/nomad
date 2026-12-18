@@ -100,6 +100,15 @@ const LoadingDots = ({
   </span>
 );
 
+function cleanSlugEdges(slug: string): string {
+  return slug
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/[^a-z0-9-]/g, '')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
 export default function AffiliatePartnerSettings({
   profile,
   avatarUrl,
@@ -145,6 +154,7 @@ export default function AffiliatePartnerSettings({
   const [localFieldErrors, setLocalFieldErrors] = useState<{
     name?: string;
     email?: string;
+    slug?: string;
   }>({});
 
   const [isAvatarSheetOpen, setIsAvatarSheetOpen] = useState(false);
@@ -212,7 +222,13 @@ export default function AffiliatePartnerSettings({
   }, [pushStatus]);
 
   useEffect(() => {
-    if (!localFieldErrors.name && !localFieldErrors.email) return;
+    if (
+      !localFieldErrors.name &&
+      !localFieldErrors.email &&
+      !localFieldErrors.slug
+    ) {
+      return;
+    }
     const timer = window.setTimeout(() => setLocalFieldErrors({}), 3500);
     return () => window.clearTimeout(timer);
   }, [localFieldErrors]);
@@ -310,16 +326,14 @@ export default function AffiliatePartnerSettings({
     return details.includes(':') ? details.split(':')[1].trim() : details;
   };
 
-  const isSlugValid =
-    !newSlug ||
-    (newSlug.length >= 3 && newSlug.length <= 20 && !isReservedSlug(newSlug));
+  const normalizedNewSlug = newSlug ? cleanSlugEdges(newSlug) : '';
 
   const isDirty = Boolean(
     (newName && newName !== profile?.name) ||
-    (newEmail && newEmail !== profile?.email) ||
-    (newSlug && newSlug !== currentSlug && isSlugValid) ||
-    (newPayoutNumber &&
-      newPayoutNumber !== cleanPayoutNumber(currentPayoutDetails))
+      (newEmail && newEmail !== profile?.email) ||
+      (newSlug && normalizedNewSlug !== currentSlug) ||
+      (newPayoutNumber &&
+        newPayoutNumber !== cleanPayoutNumber(currentPayoutDetails))
   );
 
   const isPasswordDirty = currentPassword.length > 0 && newPassword.length > 0;
@@ -329,7 +343,7 @@ export default function AffiliatePartnerSettings({
     setLocalFieldErrors({});
     clearSettingsFeedback?.();
 
-    const nextLocalErrors: { name?: string; email?: string } = {};
+    const nextLocalErrors: { name?: string; email?: string; slug?: string } = {};
 
     if (newName && newName.trim().length < 2) {
       nextLocalErrors.name = 'Name must be at least 2 characters long.';
@@ -339,9 +353,24 @@ export default function AffiliatePartnerSettings({
       nextLocalErrors.email = 'Please enter a valid email address.';
     }
 
+    if (newSlug) {
+      if (isReservedSlug(normalizedNewSlug)) {
+        nextLocalErrors.slug =
+          'This name is reserved by system. Please choose another.';
+      } else if (normalizedNewSlug.length < 3) {
+        nextLocalErrors.slug = 'Slug must be at least 3 characters long.';
+      } else if (normalizedNewSlug.length > 20) {
+        nextLocalErrors.slug = 'Slug must be 20 characters or fewer.';
+      }
+    }
+
     if (Object.keys(nextLocalErrors).length > 0) {
       setLocalFieldErrors(nextLocalErrors);
       return;
+    }
+
+    if (newSlug && normalizedNewSlug !== newSlug) {
+      setNewSlug(normalizedNewSlug);
     }
 
     setIsSaving(true);
@@ -417,7 +446,7 @@ export default function AffiliatePartnerSettings({
   };
 
   const payoutOptions = ['bKash', 'Nagad', 'Rocket', 'Card'];
-  const activeSlug = newSlug || currentSlug || 'slug';
+  const activeSlug = normalizedNewSlug || currentSlug || 'slug';
 
   const openAvatarSheet = () => {
     if (uploadingAvatar) return;
@@ -459,6 +488,16 @@ export default function AffiliatePartnerSettings({
   const showSaveButton = Boolean(profile) && (isDirty || isSaving);
   const nameError = localFieldErrors.name || fieldErrors.name;
   const emailError = localFieldErrors.email || fieldErrors.email;
+  const slugError =
+    localFieldErrors.slug ||
+    fieldErrors.slug ||
+    (newSlug && isReservedSlug(normalizedNewSlug)
+      ? 'This name is reserved by system. Please choose another.'
+      : newSlug && normalizedNewSlug.length < 3
+        ? 'Slug must be at least 3 characters long.'
+        : newSlug && normalizedNewSlug.length > 20
+          ? 'Slug must be 20 characters or fewer.'
+          : undefined);
 
   return (
     <div
@@ -687,30 +726,17 @@ export default function AffiliatePartnerSettings({
             const formattedSlug = e.target.value
               .toLowerCase()
               .replace(/\s+/g, '-')
-              .replace(/[^a-z0-9-]/g, '');
+              .replace(/[^a-z0-9-]/g, '')
+              .replace(/-{2,}/g, '-');
             setNewSlug(formattedSlug);
             clearFieldError?.('slug');
             clearSettingsFeedback?.();
+            setLocalFieldErrors((prev) => ({ ...prev, slug: undefined }));
           }}
-          style={getInputStyle(
-            Boolean(
-              fieldErrors.slug ||
-                (newSlug && (isReservedSlug(newSlug) || newSlug.length < 3))
-            )
-          )}
+          style={getInputStyle(Boolean(slugError))}
         />
 
-        {fieldErrors.slug ? (
-          <p style={inlineErrorStyle}>{fieldErrors.slug}</p>
-        ) : newSlug && isReservedSlug(newSlug) ? (
-          <p style={inlineErrorStyle}>
-            This name is reserved by system. Please choose another.
-          </p>
-        ) : newSlug && !isReservedSlug(newSlug) && newSlug.length < 3 ? (
-          <p style={inlineErrorStyle}>
-            Slug must be at least 3 characters long.
-          </p>
-        ) : null}
+        {slugError && <p style={inlineErrorStyle}>{slugError}</p>}
 
         <p style={labelStyle}>DEFAULT PAYOUT METHOD</p>
         <div
@@ -888,10 +914,14 @@ export default function AffiliatePartnerSettings({
             <span style={{ fontSize: '14px', color: '#888888' }}>›</span>
           </button>
 
-          <button onClick={handleSignOut} style={navButtonStyle}>
+          <button type="button" onClick={handleSignOut} style={navButtonStyle}>
             <span>SIGN OUT</span>
           </button>
-          <button onClick={() => setShowConfirm(true)} style={actionButtonStyle}>
+          <button
+            type="button"
+            onClick={() => setShowConfirm(true)}
+            style={actionButtonStyle}
+          >
             DELETE ACCOUNT
           </button>
         </div>
@@ -1092,6 +1122,7 @@ export default function AffiliatePartnerSettings({
             CHANGE PASSWORD
           </h3>
           <button
+            type="button"
             onClick={closePasswordSheet}
             style={{
               background: 'transparent',
@@ -1153,6 +1184,7 @@ export default function AffiliatePartnerSettings({
           }}
         >
           <button
+            type="button"
             onClick={handlePasswordUpdate}
             disabled={!isPasswordDirty}
             style={{
