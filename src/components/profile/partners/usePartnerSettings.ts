@@ -64,6 +64,26 @@ export function useAffiliatePartnerSettings({
     []
   );
 
+  const checkSlugViaRpc = useCallback(
+    async (candidateSlug: string): Promise<{ available: boolean; reason?: string }> => {
+      const { data, error } = await supabase.rpc('check_partner_slug_available', {
+        p_slug: candidateSlug,
+        p_invite_token: null,
+      });
+
+      if (error) {
+        return { available: false, reason: 'ERROR' };
+      }
+
+      if (data && data.available === false) {
+        return { available: false, reason: data.reason || 'TAKEN' };
+      }
+
+      return { available: true };
+    },
+    []
+  );
+
   useEffect(() => {
     const normalizedCurrent = normalizeSlugForCheck(currentSlug || '');
     const normalizedCandidate = normalizeSlugForCheck(newSlug || '');
@@ -93,27 +113,19 @@ export function useAffiliatePartnerSettings({
 
     const timer = window.setTimeout(async () => {
       try {
-        const { data: matches, error } = await supabase
-          .from('affiliate_partners')
-          .select('id, user_id')
-          .ilike('assigned_slug', normalizedCandidate)
-          .neq('user_id', profile.id)
-          .limit(1);
-
+        const result = await checkSlugViaRpc(normalizedCandidate);
         if (seq !== slugCheckSeqRef.current) return;
 
-        if (error) {
-          setCheckingSlug(false);
-          return;
-        }
-
-        const isTaken = Array.isArray(matches) && matches.length > 0;
-
-        if (isTaken) {
+        if (!result.available) {
           setIsSlugTaken(true);
           setFieldErrors((prev) => ({
             ...prev,
-            slug: 'This URL slug is already taken.',
+            slug:
+              result.reason === 'RESERVED'
+                ? 'This name is reserved by system. Please choose another.'
+                : result.reason === 'ERROR'
+                  ? 'Unable to verify slug availability right now.'
+                  : 'This URL slug is already taken.',
           }));
         } else {
           setIsSlugTaken(false);
@@ -131,7 +143,14 @@ export function useAffiliatePartnerSettings({
     return () => {
       window.clearTimeout(timer);
     };
-  }, [newSlug, currentSlug, isAffiliatePartner, profile?.id, clearFieldError]);
+  }, [
+    newSlug,
+    currentSlug,
+    isAffiliatePartner,
+    profile?.id,
+    clearFieldError,
+    checkSlugViaRpc,
+  ]);
 
   const resetSettingsForm = () => {
     setNewName('');
@@ -293,22 +312,18 @@ export function useAffiliatePartnerSettings({
             : '';
 
         if (targetSlug && targetSlug !== normalizeSlugForCheck(currentSlug)) {
-          const { data: matches, error: checkError } = await supabase
-            .from('affiliate_partners')
-            .select('id, user_id')
-            .ilike('assigned_slug', targetSlug)
-            .neq('user_id', profile.id)
-            .limit(1);
+          const checkResult = await checkSlugViaRpc(targetSlug);
 
-          if (checkError) {
-            throw checkError;
-          }
-
-          if (Array.isArray(matches) && matches.length > 0) {
+          if (!checkResult.available) {
             setIsSlugTaken(true);
             setFieldErrors((prev) => ({
               ...prev,
-              slug: 'This URL slug is already taken.',
+              slug:
+                checkResult.reason === 'RESERVED'
+                  ? 'This name is reserved by system. Please choose another.'
+                  : checkResult.reason === 'ERROR'
+                    ? 'Unable to verify slug availability right now.'
+                    : 'This URL slug is already taken.',
             }));
             return;
           }
