@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/supabaseClient';
 import {
   ActiveView,
@@ -103,17 +103,26 @@ export function useProfileController() {
         .eq('user_id', user.id)
         .maybeSingle();
 
-      const validPartnerStatuses = ['active', 'completed'];
-      const hasPartnerRecord =
+      const blockedPartnerStatuses = [
+        'pending_review',
+        'deleted',
+        'revoked',
+        'inactive',
+      ];
+      const isPartnerRecordActive =
         Boolean(pData) &&
         pData.is_active !== false &&
-        validPartnerStatuses.includes(String(pData.status || '').toLowerCase());
-      const hasPartnerRole =
-        String(profileData?.role || '').toUpperCase() === 'PARTNER';
+        !blockedPartnerStatuses.includes(
+          String(pData.status || '').toLowerCase()
+        );
 
-      if (hasPartnerRecord || hasPartnerRole) {
+      const hasPartnerRole =
+        String(profileData?.role || '').toUpperCase() === 'PARTNER' &&
+        String(profileData?.status || '').toUpperCase() === 'ACTIVE';
+
+      if (isPartnerRecordActive && (pData?.is_registered || hasPartnerRole)) {
         setIsPartner(true);
-        setPartnerData(pData || null);
+        setPartnerData(pData);
         setCurrentSlug(pData?.assigned_slug || '');
 
         if (pData?.payout_details) {
