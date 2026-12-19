@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/supabaseClient';
-import ProductManager from './ProductManager';
 import PayoutManager from './PayoutManager';
 import { PartnerCard, PartnerProfile } from './PartnerCard';
 import { PartnerBottomSheet } from './PartnerBottomSheet';
@@ -38,7 +37,7 @@ export function PartnerList({
   const [pendingDeleteInvite, setPendingDeleteInvite] = useState<InviteLinkRecord | null>(null);
 
   const [bottomSheetPartner, setBottomSheetPartner] = useState<PartnerProfile | null>(null);
-  const [selectedPartnerForProducts, setSelectedPartnerForProducts] = useState<PartnerProfile | null>(null);
+  const [bottomSheetInitialView, setBottomSheetInitialView] = useState<'main' | 'products'>('main');
   const [selectedPartnerForSales, setSelectedPartnerForSales] = useState<PartnerProfile | null>(null);
 
   const [sortOrder, setSortOrder] = useState<'NEWEST' | 'OLDEST'>('NEWEST');
@@ -108,7 +107,7 @@ export function PartnerList({
     setInviteLinks(enriched);
   };
 
-  const fetchPartnersAndStats = async () => {
+  const fetchPartnersAndStats = async (preserveSheetView = false) => {
     setLoading(true);
     setErrorMessage(null);
     try {
@@ -148,8 +147,10 @@ export function PartnerList({
 
       if (error) throw error;
 
+      let formattedData: PartnerProfile[] = [];
+
       if (data) {
-        const formattedData: PartnerProfile[] = data
+        formattedData = data
           .map((item: any) => {
             const partnerRow = Array.isArray(item.affiliate_partners)
               ? item.affiliate_partners[0]
@@ -193,7 +194,19 @@ export function PartnerList({
         setPartners(formattedData);
       }
 
-      await fetchInviteLinks();
+      setBottomSheetPartner((current) => {
+        if (!current) return null;
+        const matched = formattedData.find(
+          (p) => p.id === current.id || p.partner_id === current.partner_id
+        );
+        return matched ? { ...current, ...matched } : current;
+      });
+
+      if (!preserveSheetView) {
+        await fetchInviteLinks();
+      } else {
+        await fetchInviteLinks();
+      }
 
       const { count } = await supabase
         .from('payout_requests')
@@ -347,6 +360,7 @@ export function PartnerList({
 
   const handleSendMessage = (partner: PartnerProfile) => {
     setBottomSheetPartner(null);
+    setBottomSheetInitialView('main');
     if (onOpenChat) {
       onOpenChat(partner.id, partner.email);
     } else {
@@ -370,10 +384,20 @@ export function PartnerList({
   };
 
   const handleStatusUpdated = (updatedPartner: PartnerProfile) => {
-    fetchPartnersAndStats();
+    fetchPartnersAndStats(true);
     if (bottomSheetPartner) {
       setBottomSheetPartner(updatedPartner);
     }
+  };
+
+  const handleOpenPartnerSheet = (partner: PartnerProfile) => {
+    setBottomSheetInitialView('main');
+    setBottomSheetPartner(partner);
+  };
+
+  const handleOpenPartnerProducts = (partner: PartnerProfile) => {
+    setBottomSheetInitialView('products');
+    setBottomSheetPartner(partner);
   };
 
   const filteredPartners = partners
@@ -521,8 +545,8 @@ export function PartnerList({
                       baseUrl={baseUrl}
                       actionLoading={actionLoading}
                       copiedSlug={copiedSlug}
-                      onSelect={setBottomSheetPartner}
-                      onOpenProducts={setSelectedPartnerForProducts}
+                      onSelect={handleOpenPartnerSheet}
+                      onOpenProducts={handleOpenPartnerProducts}
                       onOpenSalesBreakdown={(selected) => setSelectedPartnerForSales(selected)}
                       onOpenPayouts={() => setActiveSubTab('PAYOUTS')}
                       onCopyLink={handleCopyLink}
@@ -546,41 +570,28 @@ export function PartnerList({
         {bottomSheetPartner && (
           <PartnerErrorBoundary
             fallbackTitle="PARTNER SHEET ERROR"
-            onReset={() => setBottomSheetPartner(null)}
+            onReset={() => {
+              setBottomSheetPartner(null);
+              setBottomSheetInitialView('main');
+            }}
           >
             <PartnerBottomSheet
               partner={bottomSheetPartner}
-              onClose={() => setBottomSheetPartner(null)}
+              initialView={bottomSheetInitialView}
+              onClose={() => {
+                setBottomSheetPartner(null);
+                setBottomSheetInitialView('main');
+              }}
               onSendMessage={handleSendMessage}
               onOpenEmail={handleOpenEmail}
-              onOpenProducts={(partner) => {
-                setBottomSheetPartner(null);
-                setSelectedPartnerForProducts(partner);
-              }}
+              onOpenProducts={handleOpenPartnerProducts}
               onOpenPayouts={() => {
                 setBottomSheetPartner(null);
+                setBottomSheetInitialView('main');
                 setActiveSubTab('PAYOUTS');
               }}
               onToggleStatus={handleStatusUpdated}
-              onUpdateSuccess={fetchPartnersAndStats}
-            />
-          </PartnerErrorBoundary>
-        )}
-
-        {selectedPartnerForProducts && (
-          <PartnerErrorBoundary
-            fallbackTitle="PRODUCT MANAGER ERROR"
-            onReset={() => setSelectedPartnerForProducts(null)}
-          >
-            <ProductManager
-              partnerId={selectedPartnerForProducts.partner_id}
-              ambassadorId={selectedPartnerForProducts.ambassador_id}
-              partnerName={selectedPartnerForProducts.name}
-              partnerSlug={selectedPartnerForProducts.assigned_slug}
-              onClose={() => {
-                setSelectedPartnerForProducts(null);
-                fetchPartnersAndStats();
-              }}
+              onUpdateSuccess={() => fetchPartnersAndStats(true)}
             />
           </PartnerErrorBoundary>
         )}
