@@ -1,22 +1,15 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { supabase } from '@/supabaseClient';
 import { ProductItem, ProductManagerProps, ProductMedia } from './productManagerTypes';
-import { ProductManagerHeader } from './ProductManagerHeader';
 import { ProductManagerFilters } from './ProductManagerFilters';
 import { ProductManagerGrid } from './ProductManagerGrid';
 
 export default function ProductManager({
   partnerId,
   ambassadorId,
-  partnerName,
-  ambassadorName,
-  onBack,
-  onClose,
   onSuccess,
 }: ProductManagerProps) {
   const activePartnerId = partnerId || ambassadorId || '';
-  const activeDisplayName = partnerName || ambassadorName || 'Partner';
-  const handleDismiss = onBack || onClose || (() => {});
 
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
@@ -192,14 +185,6 @@ export default function ProductManager({
     }
   };
 
-  const hasUnsavedChanges = useMemo(() => {
-    if (selectedProductIds.size !== initialAssignedIds.size) return true;
-    for (let id of Array.from(selectedProductIds)) {
-      if (!initialAssignedIds.has(id)) return true;
-    }
-    return false;
-  }, [selectedProductIds, initialAssignedIds]);
-
   return (
     <div
       style={{
@@ -212,14 +197,6 @@ export default function ProductManager({
         flexDirection: 'column',
       }}
     >
-      <ProductManagerHeader
-        activeDisplayName={activeDisplayName}
-        saving={saving}
-        hasUnsavedChanges={hasUnsavedChanges}
-        onDismiss={handleDismiss}
-        onSaveChanges={handleSaveChanges}
-      />
-
       <ProductManagerFilters
         searchQuery={searchQuery}
         selectedCategory={selectedCategory}
@@ -241,6 +218,34 @@ export default function ProductManager({
         selectedProductIds={selectedProductIds}
         onToggleProduct={handleToggleProduct}
       />
+
+      {hasUnsavedChanges(selectedProductIds, initialAssignedIds) && (
+        <button
+          type="button"
+          onClick={handleSaveChanges}
+          disabled={saving}
+          style={{
+            margin: '12px 16px 24px',
+            padding: '10px 16px',
+            borderRadius: '9999px',
+            border: 'none',
+            backgroundColor: '#ffffff',
+            color: '#000000',
+            fontWeight: 700,
+            cursor: saving ? 'not-allowed' : 'pointer',
+          }}
+        >
+          {saving ? 'Saving...' : 'Save'}
+        </button>
+      )}
     </div>
   );
+}
+
+function hasUnsavedChanges(selected: Set<string>, initial: Set<string>) {
+  if (selected.size !== initial.size) return true;
+  for (const id of selected) {
+    if (!initial.has(id)) return true;
+  }
+  return false;
 }
