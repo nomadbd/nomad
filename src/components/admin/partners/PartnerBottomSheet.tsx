@@ -12,10 +12,11 @@ import ProductManager from './ProductManager';
 
 interface PartnerBottomSheetProps {
   partner: PartnerProfile;
+  initialView?: 'main' | 'products';
   onClose: () => void;
   onSendMessage: (partner: PartnerProfile) => void;
   onOpenEmail: (email: string) => void;
-  onOpenProducts: (partner: PartnerProfile) => void;
+  onOpenProducts?: (partner: PartnerProfile) => void;
   onOpenPayouts: () => void;
   onToggleStatus: (partner: PartnerProfile) => void;
   onUpdateSuccess?: () => void;
@@ -23,10 +24,10 @@ interface PartnerBottomSheetProps {
 
 export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
   partner,
+  initialView = 'main',
   onClose,
   onSendMessage,
   onOpenEmail,
-  onOpenProducts,
   onOpenPayouts,
   onToggleStatus,
   onUpdateSuccess,
@@ -39,7 +40,7 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
 
   const isBlocked = !isActive;
 
-  const [currentView, setCurrentView] = useState<'main' | 'activity_logs' | 'products'>('main');
+  const [currentView, setCurrentView] = useState<'main' | 'activity_logs' | 'products'>(initialView);
 
   const [displayCommission, setDisplayCommission] = useState<number>(partner.commission_rate ?? 0);
   const [displayDiscount, setDisplayDiscount] = useState<number>(partner.discount_percent ?? 0);
@@ -56,7 +57,7 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
   const hasChanges = commissionRate !== '' || discountPercent !== '';
 
   useEffect(() => {
-    setCurrentView('main');
+    setCurrentView(initialView);
     setDisplayCommission(partner.commission_rate ?? 0);
     setDisplayDiscount(partner.discount_percent ?? 0);
     setCommissionRate('');
@@ -64,7 +65,7 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
     setRateFeedback(null);
     setStatusFeedback(null);
     setReviewAction(null);
-  }, [partner]);
+  }, [partner.id, partner.partner_id, initialView]);
 
   const handleSaveRates = async () => {
     setRateFeedback(null);
@@ -297,7 +298,7 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
           display: 'flex',
           alignItems: 'flex-end',
           justifyContent: 'center',
-          paddingTop: '80px',
+          paddingTop: '64px',
         }}
       >
         <div
@@ -308,271 +309,276 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
             backgroundColor: '#09090b',
             borderTop: '1px solid #27272a',
             borderRadius: '20px 20px 0 0',
-            padding: currentView === 'main' ? '24px 20px 28px 20px' : '0',
+            padding: '0',
             display: 'flex',
             flexDirection: 'column',
-            gap: '16px',
-            maxHeight: 'calc(100dvh - 80px)',
-            minHeight: currentView === 'main' ? 'auto' : '450px',
-            overflowY: 'auto',
+            height: 'calc(100dvh - 64px)',
+            maxHeight: 'calc(100dvh - 64px)',
+            minHeight: 'calc(100dvh - 64px)',
+            overflow: 'hidden',
             boxSizing: 'border-box',
+            transform: 'translateZ(0)',
           }}
         >
-          {currentView === 'activity_logs' ? (
-            <ActivityLogs
-              partnerId={targetDbId}
-              ambassadorId={targetDbId}
-              onBack={() => setCurrentView('main')}
-            />
-          ) : currentView === 'products' ? (
-            <ProductManager
-              partnerId={targetDbId}
-              ambassadorId={targetDbId}
-              partnerName={partner.name}
-              ambassadorName={partner.name}
-              partnerSlug={partner.slug}
-              onBack={() => setCurrentView('main')}
-              onSuccess={() => {
-                if (onUpdateSuccess) onUpdateSuccess();
-              }}
-            />
-          ) : (
-            <>
-              <PartnerBottomSheetHeader partner={partner} onClose={onClose} />
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            {currentView === 'activity_logs' ? (
+              <ActivityLogs
+                partnerId={targetDbId}
+                ambassadorId={targetDbId}
+                onBack={() => setCurrentView('main')}
+              />
+            ) : currentView === 'products' ? (
+              <ProductManager
+                partnerId={targetDbId}
+                ambassadorId={targetDbId}
+                partnerUserId={partner.id}
+                partnerName={partner.name}
+                ambassadorName={partner.name}
+                partnerSlug={partner.assigned_slug}
+                partnerAvatarUrl={partner.avatar_url}
+                onBack={() => setCurrentView('main')}
+                onSuccess={() => {
+                  if (onUpdateSuccess) onUpdateSuccess();
+                }}
+              />
+            ) : (
+              <div style={{ padding: '24px 20px 28px 20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <PartnerBottomSheetHeader partner={partner} onClose={onClose} />
 
-              {isPendingReview && (
-                <PartnerDeletionReviewBox
-                  isSaving={isSaving}
-                  onSelectAction={(action) => {
-                    setStatusFeedback(null);
-                    setReviewAction(action);
-                  }}
-                />
-              )}
+                {isPendingReview && (
+                  <PartnerDeletionReviewBox
+                    isSaving={isSaving}
+                    onSelectAction={(action) => {
+                      setStatusFeedback(null);
+                      setReviewAction(action);
+                    }}
+                  />
+                )}
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <button
-                  type="button"
-                  onClick={() => onSendMessage(partner)}
-                  style={{
-                    backgroundColor: '#121215',
-                    border: '1px solid #27272a',
-                    borderRadius: '12px',
-                    padding: '14px 16px',
-                    color: '#ffffff',
-                    fontSize: '13px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <div style={{ width: '20px', height: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      <MessageIcon style={{ width: '18px', height: '18px', color: '#ffffff' }} />
-                    </div>
-                    <div>
-                      <div style={{ fontWeight: '600', color: '#ffffff' }}>Send Message</div>
-                      <div style={{ fontSize: '11px', color: '#a1a1aa', fontFamily: 'monospace', marginTop: '2px' }}>
-                        Chat directly with partner
-                      </div>
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onOpenEmail(partner.email)}
-                  style={{
-                    backgroundColor: '#121215',
-                    border: '1px solid #27272a',
-                    borderRadius: '12px',
-                    padding: '14px 16px',
-                    color: '#ffffff',
-                    fontSize: '13px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <div style={{ width: '20px', height: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      <EmailIcon style={{ width: '18px', height: '18px', color: '#ffffff' }} />
-                    </div>
-                    <div>
-                      <div style={{ fontWeight: '600', color: '#ffffff' }}>Send Email</div>
-                      <div style={{ fontSize: '11px', color: '#a1a1aa', fontFamily: 'monospace', marginTop: '2px' }}>
-                        Open default email client
-                      </div>
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setCurrentView('products')}
-                  style={{
-                    backgroundColor: '#121215',
-                    border: '1px solid #27272a',
-                    borderRadius: '12px',
-                    padding: '14px 16px',
-                    color: '#ffffff',
-                    fontSize: '13px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <div style={{ width: '20px', height: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      <CartIcon style={{ width: '18px', height: '18px', color: '#ffffff' }} />
-                    </div>
-                    <div>
-                      <div style={{ fontWeight: '600', color: '#ffffff' }}>Manage Products</div>
-                      <div style={{ fontSize: '11px', color: '#a1a1aa', fontFamily: 'monospace', marginTop: '2px' }}>
-                        {partner.assigned_products_count || 0} products currently assigned
-                      </div>
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onOpenPayouts}
-                  style={{
-                    backgroundColor: '#121215',
-                    border: '1px solid #27272a',
-                    borderRadius: '12px',
-                    padding: '14px 16px',
-                    color: '#ffffff',
-                    fontSize: '13px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <div style={{ width: '20px', height: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      <HistoryIcon style={{ width: '18px', height: '18px', color: '#ffffff' }} />
-                    </div>
-                    <div>
-                      <div style={{ fontWeight: '600', color: '#ffffff' }}>Payout Requests & History</div>
-                      <div style={{ fontSize: '11px', color: '#a1a1aa', fontFamily: 'monospace', marginTop: '2px' }}>
-                        View all payouts for this partner
-                      </div>
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setCurrentView('activity_logs')}
-                  style={{
-                    backgroundColor: '#121215',
-                    border: '1px solid #27272a',
-                    borderRadius: '12px',
-                    padding: '14px 16px',
-                    color: '#ffffff',
-                    fontSize: '13px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <div style={{ width: '20px', height: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      <HistoryIcon style={{ width: '18px', height: '18px', color: '#38bdf8' }} />
-                    </div>
-                    <div>
-                      <div style={{ fontWeight: '600', color: '#ffffff' }}>Activity & Audit Logs</div>
-                      <div style={{ fontSize: '11px', color: '#a1a1aa', fontFamily: 'monospace', marginTop: '2px' }}>
-                        View all audit logs and admin changes
-                      </div>
-                    </div>
-                  </div>
-                </button>
-
-                <PartnerRatesCard
-                  displayCommission={displayCommission}
-                  displayDiscount={displayDiscount}
-                  commissionRate={commissionRate}
-                  discountPercent={discountPercent}
-                  isSaving={isSaving}
-                  hasChanges={hasChanges}
-                  rateFeedback={rateFeedback}
-                  onCommissionChange={(value) => {
-                    setCommissionRate(value);
-                    if (rateFeedback) setRateFeedback(null);
-                  }}
-                  onDiscountChange={(value) => {
-                    setDiscountPercent(value);
-                    if (rateFeedback) setRateFeedback(null);
-                  }}
-                  onSaveRates={handleSaveRates}
-                />
-
-                {!isPendingReview && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   <button
                     type="button"
-                    onClick={() => {
-                      setStatusFeedback(null);
-                      setShowConfirmModal(true);
-                    }}
-                    disabled={isSaving}
+                    onClick={() => onSendMessage(partner)}
                     style={{
                       backgroundColor: '#121215',
-                      border: `1px solid ${isBlocked ? 'rgba(34, 197, 94, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
+                      border: '1px solid #27272a',
                       borderRadius: '12px',
                       padding: '14px 16px',
-                      color: isBlocked ? '#22c55e' : '#ef4444',
+                      color: '#ffffff',
                       fontSize: '13px',
-                      fontWeight: '600',
                       display: 'flex',
                       alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: isSaving ? 'not-allowed' : 'pointer',
-                      textAlign: 'center',
-                      opacity: isSaving ? 0.6 : 1,
+                      justifyContent: 'space-between',
+                      cursor: 'pointer',
+                      textAlign: 'left',
                     }}
                   >
-                    {isBlocked ? 'Activate Partner Account' : 'Deactivate Partner Account'}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <div style={{ width: '20px', height: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <MessageIcon style={{ width: '18px', height: '18px', color: '#ffffff' }} />
+                      </div>
+                      <div>
+                        <div style={{ fontWeight: '600', color: '#ffffff' }}>Send Message</div>
+                        <div style={{ fontSize: '11px', color: '#a1a1aa', fontFamily: 'monospace', marginTop: '2px' }}>
+                          Chat directly with partner
+                        </div>
+                      </div>
+                    </div>
                   </button>
-                )}
 
-                {statusFeedback && (
-                  <div
+                  <button
+                    type="button"
+                    onClick={() => onOpenEmail(partner.email)}
                     style={{
-                      fontSize: '11px',
-                      fontFamily: 'monospace',
-                      padding: '8px 10px',
-                      borderRadius: '8px',
-                      backgroundColor:
-                        statusFeedback.type === 'error'
-                          ? 'rgba(239, 68, 68, 0.12)'
-                          : 'rgba(34, 197, 94, 0.12)',
-                      border: `1px solid ${
-                        statusFeedback.type === 'error'
-                          ? 'rgba(239, 68, 68, 0.35)'
-                          : 'rgba(34, 197, 94, 0.35)'
-                      }`,
-                      color: statusFeedback.type === 'error' ? '#f87171' : '#4ade80',
+                      backgroundColor: '#121215',
+                      border: '1px solid #27272a',
+                      borderRadius: '12px',
+                      padding: '14px 16px',
+                      color: '#ffffff',
+                      fontSize: '13px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      cursor: 'pointer',
+                      textAlign: 'left',
                     }}
                   >
-                    {statusFeedback.text}
-                  </div>
-                )}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <div style={{ width: '20px', height: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <EmailIcon style={{ width: '18px', height: '18px', color: '#ffffff' }} />
+                      </div>
+                      <div>
+                        <div style={{ fontWeight: '600', color: '#ffffff' }}>Send Email</div>
+                        <div style={{ fontSize: '11px', color: '#a1a1aa', fontFamily: 'monospace', marginTop: '2px' }}>
+                          Open default email client
+                        </div>
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setCurrentView('products')}
+                    style={{
+                      backgroundColor: '#121215',
+                      border: '1px solid #27272a',
+                      borderRadius: '12px',
+                      padding: '14px 16px',
+                      color: '#ffffff',
+                      fontSize: '13px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <div style={{ width: '20px', height: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <CartIcon style={{ width: '18px', height: '18px', color: '#ffffff' }} />
+                      </div>
+                      <div>
+                        <div style={{ fontWeight: '600', color: '#ffffff' }}>Manage Products</div>
+                        <div style={{ fontSize: '11px', color: '#a1a1aa', fontFamily: 'monospace', marginTop: '2px' }}>
+                          {partner.assigned_products_count || 0} products currently assigned
+                        </div>
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={onOpenPayouts}
+                    style={{
+                      backgroundColor: '#121215',
+                      border: '1px solid #27272a',
+                      borderRadius: '12px',
+                      padding: '14px 16px',
+                      color: '#ffffff',
+                      fontSize: '13px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <div style={{ width: '20px', height: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <HistoryIcon style={{ width: '18px', height: '18px', color: '#ffffff' }} />
+                      </div>
+                      <div>
+                        <div style={{ fontWeight: '600', color: '#ffffff' }}>Payout Requests & History</div>
+                        <div style={{ fontSize: '11px', color: '#a1a1aa', fontFamily: 'monospace', marginTop: '2px' }}>
+                          View all payouts for this partner
+                        </div>
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setCurrentView('activity_logs')}
+                    style={{
+                      backgroundColor: '#121215',
+                      border: '1px solid #27272a',
+                      borderRadius: '12px',
+                      padding: '14px 16px',
+                      color: '#ffffff',
+                      fontSize: '13px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <div style={{ width: '20px', height: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <HistoryIcon style={{ width: '18px', height: '18px', color: '#38bdf8' }} />
+                      </div>
+                      <div>
+                        <div style={{ fontWeight: '600', color: '#ffffff' }}>Activity & Audit Logs</div>
+                        <div style={{ fontSize: '11px', color: '#a1a1aa', fontFamily: 'monospace', marginTop: '2px' }}>
+                          View all audit logs and admin changes
+                        </div>
+                      </div>
+                    </div>
+                  </button>
+
+                  <PartnerRatesCard
+                    displayCommission={displayCommission}
+                    displayDiscount={displayDiscount}
+                    commissionRate={commissionRate}
+                    discountPercent={discountPercent}
+                    isSaving={isSaving}
+                    hasChanges={hasChanges}
+                    rateFeedback={rateFeedback}
+                    onCommissionChange={(value) => {
+                      setCommissionRate(value);
+                      if (rateFeedback) setRateFeedback(null);
+                    }}
+                    onDiscountChange={(value) => {
+                      setDiscountPercent(value);
+                      if (rateFeedback) setRateFeedback(null);
+                    }}
+                    onSaveRates={handleSaveRates}
+                  />
+
+                  {!isPendingReview && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStatusFeedback(null);
+                        setShowConfirmModal(true);
+                      }}
+                      disabled={isSaving}
+                      style={{
+                        backgroundColor: '#121215',
+                        border: `1px solid ${isBlocked ? 'rgba(34, 197, 94, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
+                        borderRadius: '12px',
+                        padding: '14px 16px',
+                        color: isBlocked ? '#22c55e' : '#ef4444',
+                        fontSize: '13px',
+                        fontWeight: '600',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: isSaving ? 'not-allowed' : 'pointer',
+                        textAlign: 'center',
+                        opacity: isSaving ? 0.6 : 1,
+                      }}
+                    >
+                      {isBlocked ? 'Activate Partner Account' : 'Deactivate Partner Account'}
+                    </button>
+                  )}
+
+                  {statusFeedback && (
+                    <div
+                      style={{
+                        fontSize: '11px',
+                        fontFamily: 'monospace',
+                        padding: '8px 10px',
+                        borderRadius: '8px',
+                        backgroundColor:
+                          statusFeedback.type === 'error'
+                            ? 'rgba(239, 68, 68, 0.12)'
+                            : 'rgba(34, 197, 94, 0.12)',
+                        border: `1px solid ${
+                          statusFeedback.type === 'error'
+                            ? 'rgba(239, 68, 68, 0.35)'
+                            : 'rgba(34, 197, 94, 0.35)'
+                        }`,
+                        color: statusFeedback.type === 'error' ? '#f87171' : '#4ade80',
+                      }}
+                    >
+                      {statusFeedback.text}
+                    </div>
+                  )}
+                </div>
               </div>
-            </>
-          )}
+            )}
+          </div>
         </div>
       </div>
     </>
