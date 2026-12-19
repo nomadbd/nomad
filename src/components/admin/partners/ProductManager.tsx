@@ -124,6 +124,7 @@ export default function ProductManager({
           }
         }
       } catch {
+        // Ignore avatar lookup failure
       }
     };
     resolveAvatar();
@@ -383,12 +384,13 @@ export default function ProductManager({
     }
   };
 
-  const initials = activeDisplayName
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join('') || 'P';
+  const initials =
+    activeDisplayName
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase())
+      .join('') || 'P';
 
   const categoryChips = ['ALL', ...categories];
 
@@ -396,25 +398,29 @@ export default function ProductManager({
     <div
       style={{
         width: '100%',
+        height: '100%',
+        minHeight: 0,
         backgroundColor: '#09090b',
         color: '#ffffff',
         fontFamily: 'system-ui, -apple-system, sans-serif',
         display: 'flex',
         flexDirection: 'column',
+        overflow: 'hidden',
       }}
     >
+      {/* Fixed/Sticky Header: Back icon, avatar, partner name, Save pill */}
       <div
         style={{
           padding: '14px 18px',
           borderBottom: '1px solid #18181b',
-          backgroundColor: '#09090b',
+          backgroundColor: 'rgba(9, 9, 11, 0.96)',
+          backdropFilter: 'blur(10px)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: '12px',
-          position: 'sticky',
-          top: 0,
-          zIndex: 10,
+          flexShrink: 0,
+          zIndex: 20,
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
@@ -509,353 +515,402 @@ export default function ProductManager({
         </button>
       </div>
 
+      {/* Scrollable Body: Filters + Smoothly expandable product list */}
       <div
         style={{
-          padding: '12px 18px',
-          borderBottom: '1px solid #18181b',
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
+          WebkitOverflowScrolling: 'touch',
           display: 'flex',
           flexDirection: 'column',
-          gap: '10px',
         }}
       >
-        <input
-          type="text"
-          placeholder="Search products..."
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          style={{
-            width: '100%',
-            boxSizing: 'border-box',
-            backgroundColor: '#121215',
-            border: '1px solid #27272a',
-            color: '#ffffff',
-            padding: '10px 16px',
-            fontSize: '13px',
-            borderRadius: '9999px',
-            outline: 'none',
-          }}
-        />
-
         <div
           style={{
+            padding: '12px 18px',
+            borderBottom: '1px solid #18181b',
             display: 'flex',
-            gap: '8px',
-            overflowX: 'auto',
-            paddingBottom: '2px',
-            scrollbarWidth: 'none',
+            flexDirection: 'column',
+            gap: '10px',
+            flexShrink: 0,
           }}
         >
-          {categoryChips.map((cat) => {
-            const active = selectedCategory === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedCategory(cat)}
-                style={{
-                  backgroundColor: active ? '#ffffff' : '#121215',
-                  color: active ? '#09090b' : '#d4d4d8',
-                  border: `1px solid ${active ? '#ffffff' : '#27272a'}`,
-                  padding: '6px 14px',
-                  fontSize: '12px',
-                  fontWeight: active ? 700 : 500,
-                  borderRadius: '9999px',
-                  cursor: 'pointer',
-                  flexShrink: 0,
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {cat === 'ALL' ? 'All' : cat}
-              </button>
-            );
-          })}
-        </div>
+          <input
+            type="text"
+            placeholder="Search products..."
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            style={{
+              width: '100%',
+              boxSizing: 'border-box',
+              backgroundColor: '#121215',
+              border: '1px solid #27272a',
+              color: '#ffffff',
+              padding: '10px 16px',
+              fontSize: '13px',
+              borderRadius: '9999px',
+              outline: 'none',
+            }}
+          />
 
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '8px',
-          }}
-        >
-          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-            {(
-              [
-                { key: 'ALL', label: 'All' },
-                { key: 'ASSIGNED', label: 'Assigned' },
-                { key: 'UNASSIGNED', label: 'Unassigned' },
-              ] as const
-            ).map((tab) => {
-              const active = activeTab === tab.key;
+          <div
+            style={{
+              display: 'flex',
+              gap: '8px',
+              overflowX: 'auto',
+              paddingBottom: '2px',
+              scrollbarWidth: 'none',
+            }}
+          >
+            {categoryChips.map((cat) => {
+              const active = selectedCategory === cat;
               return (
                 <button
-                  key={tab.key}
+                  key={cat}
                   type="button"
-                  onClick={() => setActiveTab(tab.key)}
+                  onClick={() => setSelectedCategory(cat)}
                   style={{
-                    backgroundColor: active ? '#27272a' : 'transparent',
-                    color: active ? '#ffffff' : '#a1a1aa',
-                    border: '1px solid #27272a',
-                    padding: '5px 12px',
-                    fontSize: '11px',
-                    fontWeight: active ? 600 : 400,
+                    backgroundColor: active ? '#ffffff' : '#121215',
+                    color: active ? '#09090b' : '#d4d4d8',
+                    border: `1px solid ${active ? '#ffffff' : '#27272a'}`,
+                    padding: '6px 14px',
+                    fontSize: '12px',
+                    fontWeight: active ? 700 : 500,
                     borderRadius: '9999px',
                     cursor: 'pointer',
+                    flexShrink: 0,
+                    whiteSpace: 'nowrap',
                   }}
                 >
-                  {tab.label}
+                  {cat === 'ALL' ? 'All' : cat}
                 </button>
               );
             })}
           </div>
 
-          <div style={{ fontSize: '11px', color: '#a1a1aa', fontFamily: 'monospace', flexShrink: 0 }}>
-            <strong style={{ color: '#ffffff' }}>{selectedProductIds.size}</strong>/{totalCatalogCount}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+            }}
+          >
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              {(
+                [
+                  { key: 'ALL', label: 'All' },
+                  { key: 'ASSIGNED', label: 'Assigned' },
+                  { key: 'UNASSIGNED', label: 'Unassigned' },
+                ] as const
+              ).map((tab) => {
+                const active = activeTab === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setActiveTab(tab.key)}
+                    style={{
+                      backgroundColor: active ? '#27272a' : 'transparent',
+                      color: active ? '#ffffff' : '#a1a1aa',
+                      border: '1px solid #27272a',
+                      padding: '5px 12px',
+                      fontSize: '11px',
+                      fontWeight: active ? 600 : 400,
+                      borderRadius: '9999px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{ fontSize: '11px', color: '#a1a1aa', fontFamily: 'monospace', flexShrink: 0 }}>
+              <strong style={{ color: '#ffffff' }}>{selectedProductIds.size}</strong>/{totalCatalogCount}
+            </div>
           </div>
+
+          {feedback && (
+            <div
+              style={{
+                fontSize: '12px',
+                padding: '8px 14px',
+                borderRadius: '9999px',
+                backgroundColor:
+                  feedback.type === 'error' ? 'rgba(239, 68, 68, 0.12)' : 'rgba(34, 197, 94, 0.12)',
+                border: `1px solid ${
+                  feedback.type === 'error' ? 'rgba(239, 68, 68, 0.35)' : 'rgba(34, 197, 94, 0.35)'
+                }`,
+                color: feedback.type === 'error' ? '#f87171' : '#4ade80',
+              }}
+            >
+              {feedback.text}
+            </div>
+          )}
         </div>
 
-        {feedback && (
-          <div
-            style={{
-              fontSize: '12px',
-              padding: '8px 14px',
-              borderRadius: '9999px',
-              backgroundColor:
-                feedback.type === 'error' ? 'rgba(239, 68, 68, 0.12)' : 'rgba(34, 197, 94, 0.12)',
-              border: `1px solid ${
-                feedback.type === 'error' ? 'rgba(239, 68, 68, 0.35)' : 'rgba(34, 197, 94, 0.35)'
-              }`,
-              color: feedback.type === 'error' ? '#f87171' : '#4ade80',
-            }}
-          >
-            {feedback.text}
-          </div>
-        )}
-      </div>
+        <div style={{ padding: '14px 18px 28px 18px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {loading ? (
+            <div style={{ textAlign: 'center', padding: '40px 0', color: '#71717a', fontSize: '12px' }}>
+              Loading...
+            </div>
+          ) : errorMessage ? (
+            <div
+              style={{
+                backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                border: '1px solid rgba(239, 68, 68, 0.35)',
+                color: '#f87171',
+                padding: '12px',
+                borderRadius: '10px',
+                fontSize: '12px',
+              }}
+            >
+              {errorMessage}
+            </div>
+          ) : products.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '40px 0', color: '#71717a', fontSize: '12px' }}>
+              No products found
+            </div>
+          ) : (
+            products.map((product) => {
+              const isAssigned = selectedProductIds.has(product.id);
+              const isExpanded = expandedProductIds.has(product.id);
+              const thumb = product.image_url || product.product_media?.[0]?.media_url || null;
 
-      <div style={{ padding: '14px 18px 28px 18px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        {loading ? (
-          <div style={{ textAlign: 'center', padding: '40px 0', color: '#71717a', fontSize: '12px' }}>
-            Loading...
-          </div>
-        ) : errorMessage ? (
-          <div
-            style={{
-              backgroundColor: 'rgba(239, 68, 68, 0.12)',
-              border: '1px solid rgba(239, 68, 68, 0.35)',
-              color: '#f87171',
-              padding: '12px',
-              borderRadius: '10px',
-              fontSize: '12px',
-            }}
-          >
-            {errorMessage}
-          </div>
-        ) : products.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '40px 0', color: '#71717a', fontSize: '12px' }}>
-            No products found
-          </div>
-        ) : (
-          products.map((product) => {
-            const isAssigned = selectedProductIds.has(product.id);
-            const isExpanded = expandedProductIds.has(product.id);
-            const thumb = product.image_url || product.product_media?.[0]?.media_url || null;
+              const rawDetails = (product.details || {}) as Record<string, any>;
+              const specs: Record<string, any> = { ...rawDetails };
+              if (hasValidValue(product.sizes) && !specs.SIZES && !specs.sizes) {
+                specs.SIZES = product.sizes.join(', ');
+              }
+              if (hasValidValue(product.colors) && !specs.COLORS && !specs.colors) {
+                specs.COLORS = product.colors.join(', ');
+              }
+              const specEntries = Object.entries(specs).filter(([, v]) => hasValidValue(v));
 
-            const rawDetails = (product.details || {}) as Record<string, any>;
-            const specs: Record<string, any> = { ...rawDetails };
-            if (hasValidValue(product.sizes) && !specs.SIZES && !specs.sizes) {
-              specs.SIZES = product.sizes.join(', ');
-            }
-            if (hasValidValue(product.colors) && !specs.COLORS && !specs.colors) {
-              specs.COLORS = product.colors.join(', ');
-            }
-            const specEntries = Object.entries(specs).filter(([, v]) => hasValidValue(v));
-
-            return (
-              <div
-                key={product.id}
-                style={{
-                  backgroundColor: isAssigned ? '#0b1d14' : '#121215',
-                  border: `1px solid ${isAssigned ? '#165e31' : '#27272a'}`,
-                  borderRadius: '12px',
-                  padding: '10px 12px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '8px',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <input
-                    type="checkbox"
-                    checked={isAssigned}
-                    onChange={() => toggleAssign(product.id)}
-                    aria-label={`Assign ${product.name}`}
-                    style={{ width: '16px', height: '16px', accentColor: '#22c55e', cursor: 'pointer', flexShrink: 0 }}
-                  />
-
-                  {thumb ? (
-                    <img
-                      src={thumb}
-                      alt={product.name}
+              return (
+                <div
+                  key={product.id}
+                  style={{
+                    backgroundColor: isAssigned ? '#0b1d14' : '#121215',
+                    border: `1px solid ${isAssigned ? '#165e31' : '#27272a'}`,
+                    borderRadius: '12px',
+                    padding: '10px 12px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0px',
+                    transition: 'background-color 0.2s ease, border-color 0.2s ease',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <input
+                      type="checkbox"
+                      checked={isAssigned}
+                      onChange={() => toggleAssign(product.id)}
+                      aria-label={`Assign ${product.name}`}
                       style={{
-                        width: '44px',
-                        height: '44px',
-                        objectFit: 'cover',
-                        borderRadius: '8px',
-                        border: '1px solid #27272a',
+                        width: '16px',
+                        height: '16px',
+                        accentColor: '#22c55e',
+                        cursor: 'pointer',
                         flexShrink: 0,
                       }}
                     />
-                  ) : (
-                    <div
+
+                    {thumb ? (
+                      <img
+                        src={thumb}
+                        alt={product.name}
+                        style={{
+                          width: '44px',
+                          height: '44px',
+                          objectFit: 'cover',
+                          borderRadius: '8px',
+                          border: '1px solid #27272a',
+                          flexShrink: 0,
+                        }}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          width: '44px',
+                          height: '44px',
+                          borderRadius: '8px',
+                          backgroundColor: '#09090b',
+                          border: '1px solid #27272a',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: '9px',
+                          color: '#71717a',
+                          flexShrink: 0,
+                        }}
+                      >
+                        NO IMG
+                      </div>
+                    )}
+
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div
+                        style={{
+                          fontSize: '13px',
+                          fontWeight: 600,
+                          color: '#ffffff',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {product.name}
+                      </div>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          marginTop: '3px',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <span style={{ fontSize: '12px', color: '#64ffda', fontWeight: 600 }}>
+                          ৳{product.price}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: '11px',
+                            color: product.stock_quantity > 0 ? '#a1a1aa' : '#f87171',
+                          }}
+                        >
+                          {product.stock_quantity > 0 ? `Stock: ${product.stock_quantity}` : 'Out of stock'}
+                        </span>
+                        <span style={{ fontSize: '11px', color: '#71717a' }}>{product.category}</span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => toggleExpand(product.id)}
+                      aria-label={isExpanded ? 'Hide details' : 'Show details'}
                       style={{
-                        width: '44px',
-                        height: '44px',
-                        borderRadius: '8px',
-                        backgroundColor: '#09090b',
+                        background: 'transparent',
                         border: '1px solid #27272a',
+                        borderRadius: '9999px',
+                        color: '#a1a1aa',
+                        width: '30px',
+                        height: '30px',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        fontSize: '9px',
-                        color: '#71717a',
+                        cursor: 'pointer',
                         flexShrink: 0,
                       }}
                     >
-                      NO IMG
-                    </div>
-                  )}
-
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div
-                      style={{
-                        fontSize: '13px',
-                        fontWeight: 600,
-                        color: '#ffffff',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}
-                    >
-                      {product.name}
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '3px', flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: '12px', color: '#64ffda', fontWeight: 600 }}>
-                        ৳{product.price}
-                      </span>
-                      <span
+                      <ChevronDownIcon
+                        size={15}
+                        color="currentColor"
                         style={{
-                          fontSize: '11px',
-                          color: product.stock_quantity > 0 ? '#a1a1aa' : '#f87171',
+                          transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                          transition: 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)',
                         }}
-                      >
-                        {product.stock_quantity > 0 ? `Stock: ${product.stock_quantity}` : 'Out of stock'}
-                      </span>
-                      <span style={{ fontSize: '11px', color: '#71717a' }}>{product.category}</span>
-                    </div>
+                      />
+                    </button>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => toggleExpand(product.id)}
-                    aria-label={isExpanded ? 'Hide details' : 'Show details'}
-                    style={{
-                      background: 'transparent',
-                      border: '1px solid #27272a',
-                      borderRadius: '9999px',
-                      color: '#a1a1aa',
-                      width: '30px',
-                      height: '30px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <ChevronDownIcon
-                      size={15}
-                      color="currentColor"
-                      style={{
-                        transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
-                        transition: 'transform 0.2s ease',
-                      }}
-                    />
-                  </button>
-                </div>
-
-                {isExpanded && (
+                  {/* Smooth CSS Grid accordion transition */}
                   <div
                     style={{
-                      borderTop: '1px solid #27272a',
-                      paddingTop: '10px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '8px',
+                      display: 'grid',
+                      gridTemplateRows: isExpanded ? '1fr' : '0fr',
+                      opacity: isExpanded ? 1 : 0,
+                      transition:
+                        'grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease',
                     }}
                   >
-                    {product.description && (
-                      <div>
-                        <div style={{ fontSize: '10px', color: '#a1a1aa', textTransform: 'uppercase' }}>
-                          Description
-                        </div>
-                        <div style={{ fontSize: '12px', color: '#e4e4e7', lineHeight: 1.45, marginTop: '2px' }}>
-                          {product.description}
-                        </div>
-                      </div>
-                    )}
-
-                    {specEntries.length > 0 && (
+                    <div style={{ overflow: 'hidden' }}>
                       <div
                         style={{
-                          display: 'grid',
-                          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-                          gap: '8px 12px',
-                          backgroundColor: '#09090b',
-                          padding: '10px',
-                          borderRadius: '8px',
-                          border: '1px solid #1f1f1f',
+                          borderTop: '1px solid #27272a',
+                          marginTop: '8px',
+                          paddingTop: '10px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '8px',
                         }}
                       >
-                        {specEntries.map(([key, value]) => (
-                          <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                            <span style={{ fontSize: '9px', color: '#a1a1aa', textTransform: 'uppercase' }}>
-                              {key.replace(/_/g, ' ')}
-                            </span>
-                            <span style={{ fontSize: '12px', color: '#ffffff', wordBreak: 'break-word' }}>
-                              {Array.isArray(value) ? value.join(', ') : String(value)}
-                            </span>
+                        {product.description && (
+                          <div>
+                            <div style={{ fontSize: '10px', color: '#a1a1aa', textTransform: 'uppercase' }}>
+                              Description
+                            </div>
+                            <div
+                              style={{
+                                fontSize: '12px',
+                                color: '#e4e4e7',
+                                lineHeight: 1.45,
+                                marginTop: '2px',
+                              }}
+                            >
+                              {product.description}
+                            </div>
                           </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })
-        )}
+                        )}
 
-        {hasMore && !loading && (
-          <button
-            type="button"
-            onClick={() => fetchProductsPage(Math.floor(products.length / PAGE_SIZE), true)}
-            disabled={loadingMore}
-            style={{
-              marginTop: '6px',
-              backgroundColor: '#121215',
-              border: '1px solid #27272a',
-              color: '#e4e4e7',
-              padding: '10px',
-              borderRadius: '9999px',
-              fontSize: '12px',
-              cursor: loadingMore ? 'not-allowed' : 'pointer',
-            }}
-          >
-            {loadingMore ? 'Loading more...' : 'Load more'}
-          </button>
-        )}
+                        {specEntries.length > 0 && (
+                          <div
+                            style={{
+                              display: 'grid',
+                              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                              gap: '8px 12px',
+                              backgroundColor: '#09090b',
+                              padding: '10px',
+                              borderRadius: '8px',
+                              border: '1px solid #1f1f1f',
+                            }}
+                          >
+                            {specEntries.map(([key, value]) => (
+                              <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                                <span style={{ fontSize: '9px', color: '#a1a1aa', textTransform: 'uppercase' }}>
+                                  {key.replace(/_/g, ' ')}
+                                </span>
+                                <span
+                                  style={{ fontSize: '12px', color: '#ffffff', wordBreak: 'break-word' }}
+                                >
+                                  {Array.isArray(value) ? value.join(', ') : String(value)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+
+          {hasMore && !loading && (
+            <button
+              type="button"
+              onClick={() => fetchProductsPage(Math.floor(products.length / PAGE_SIZE), true)}
+              disabled={loadingMore}
+              style={{
+                marginTop: '6px',
+                backgroundColor: '#121215',
+                border: '1px solid #27272a',
+                color: '#e4e4e7',
+                padding: '10px',
+                borderRadius: '9999px',
+                fontSize: '12px',
+                cursor: loadingMore ? 'not-allowed' : 'pointer',
+              }}
+            >
+              {loadingMore ? 'Loading more...' : 'Load more'}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
