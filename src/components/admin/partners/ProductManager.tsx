@@ -1,19 +1,27 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { supabase } from '@/supabaseClient';
+import { ChevronDownIcon } from '@/components/icons';
 
 interface ProductMedia {
   media_url: string;
-  sort_order: number;
+  media_type?: string;
+  sort_order?: number;
 }
 
 interface ProductItem {
   id: string;
   name: string;
+  description: string;
   price: number;
-  category: string | null;
-  stock_quantity: number | null;
-  status: string | null;
+  category: string;
+  stock_quantity: number;
+  status: string;
+  created_at: string;
   image_url: string | null;
+  details: Record<string, any>;
+  sizes: string[];
+  colors: string[];
+  product_media: ProductMedia[];
 }
 
 interface ProductManagerProps {
@@ -26,6 +34,15 @@ interface ProductManagerProps {
   onClose?: () => void;
   onSuccess?: () => void;
 }
+
+const PAGE_SIZE = 25;
+
+const hasValidValue = (val: any) => {
+  if (val === null || val === undefined) return false;
+  if (typeof val === 'string' && val.trim() === '') return false;
+  if (Array.isArray(val) && val.length === 0) return false;
+  return true;
+};
 
 export default function ProductManager({
   partnerId,
@@ -41,138 +58,251 @@ export default function ProductManager({
   const handleDismiss = onBack || onClose || (() => {});
 
   const [products, setProducts] = useState<ProductItem[]>([]);
+  const [totalCatalogCount, setTotalCatalogCount] = useState<number>(0);
   const [categories, setCategories] = useState<string[]>([]);
   const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(new Set());
   const [initialAssignedIds, setInitialAssignedIds] = useState<Set<string>>(new Set());
+  const [expandedProductIds, setExpandedProductIds] = useState<Set<string>>(new Set());
 
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadingMore, setLoadingMore] = useState<boolean>(false);
+  const [hasMore, setHasMore] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [searchInput, setSearchInput] = useState<string>('');
+  const [debouncedSearch, setDebouncedSearch] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [activeTab, setActiveTab] = useState<'ALL' | 'ASSIGNED' | 'UNASSIGNED'>('ALL');
 
   useEffect(() => {
-    if (activePartnerId) {
-      loadProductsAndAssignments();
-    } else {
-      setLoading(false);
-      setErrorMessage('Missing partner identifier.');
-    }
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
+  const loadAssignedIds = useCallback(async () => {
+    if (!activePartnerId) return new Set<string>();
+    const { data, error } = await supabase
+      .from('affiliate_partner_products')
+      .select('product_id')
+      .eq('partner_id', activePartnerId)
+      .eq('is_visible', true);
+
+    if (error) throw error;
+    return new Set<string>((data || []).map((row: any) => String(row.product_id)));
   }, [activePartnerId]);
 
-  const loadProductsAndAssignments = async () => {
-    setLoading(true);
-    setErrorMessage(null);
-    try {
-      const { data: productsData, error: prodError } = await supabase
-        .from('products')
-        .select(`
-          id,
-          name,
-          price,
-          category,
-          stock_quantity,
-          status,
-          product_media (
-            media_url,
-            sort_order
+  const fetchProductsPage = useCallback(
+    async (pageIndex: number, append: boolean, assignedSetOverride?: Set<string>) => {
+      if (!activePartnerId) return;
+
+      if (append) {
+        setLoadingMore(true);
+      } else {
+        setLoading(true);
+      }
+      setErrorMessage(null);
+
+      try {
+        const from = pageIndex * PAGE_SIZE;
+        const to = from + PAGE_SIZE - 1;
+
+        let query = supabase
+          .from('products')
+          .select(
+            `
+            *,
+            product_media (
+              media_url,
+              media_type,
+              sort_order
+            )
+          `,
+            { count: 'exact' }
           )
-        `)
-        .order('created_at', { ascending: false });
+          .neq('status', 'archived')
+          .neq('status', 'hidden')
+          .order('created_at', { ascending: false });
 
-      if (prodError) throw prodError;
+        if (selectedCategory !== 'ALL') {
+          query = query.eq('category', selectedCategory);
+        }
 
-      const formattedProducts: ProductItem[] = (productsData || []).map((p: any) => {
-        const mediaList: ProductMedia[] = p.product_media || [];
-        const sortedMedia = [...mediaList].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-        return {
-          id: p.id,
-          name: p.name || 'Unnamed Product',
-          price: p.price || 0,
-          category: p.category || 'Uncategorized',
-          stock_quantity: p.stock_quantity ?? 0,
-          status: p.status || 'active',
-          image_url: sortedMedia[0]?.media_url || null,
-        };
-      });
+        if (activeTab === 'ASSIGNED') {
+          const ids = Array.from(assignedSetOverride ?? selectedProductIds);
+          if (ids.length === 0) {
+            setProducts([]);
+            setHasMore(false);
+            return;
+          }
+          query = query.in('id', ids);
+        } else if (activeTab === 'UNASSIGNED') {
+          const ids = Array.from(assignedSetOverride ?? selectedProductIds);
+          if (ids.length > 0) {
+            query = query.not('id', 'in', `(${ids.map((id) => `"${id}"`).join(',')})`);
+          }
+        }
 
-      setProducts(formattedProducts);
+        if (debouncedSearch) {
+          const escaped = debouncedSearch.replace(/[%_]/g, '\\$&');
+          query = query.or(
+            `name.ilike.%${escaped}%,category.ilike.%${escaped}%,description.ilike.%${escaped}%`
+          );
+        }
 
-      const uniqueCats = Array.from(
-        new Set(formattedProducts.map((p) => p.category).filter(Boolean) as string[])
-      );
-      setCategories(uniqueCats);
+        const { data, error, count } = await query.range(from, to);
+        if (error) throw error;
 
-      const { data: assignedData, error: assignError } = await supabase
-        .from('affiliate_partner_products')
-        .select('product_id')
-        .eq('partner_id', activePartnerId)
-        .eq('is_visible', true);
+        const formatted: ProductItem[] = (data || []).map((p: any) => {
+          const sortedMedia = [...(p.product_media || [])].sort(
+            (a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0)
+          );
+          return {
+            id: String(p.id),
+            name: p.name || 'Unnamed Product',
+            description: p.description || '',
+            price: Number(p.price || 0),
+            category: p.category || 'GENERAL',
+            stock_quantity: Number(p.stock_quantity ?? 0),
+            status: p.status || 'active',
+            created_at: p.created_at || '',
+            image_url: p.image_url || sortedMedia[0]?.media_url || null,
+            details: p.details || {},
+            sizes: Array.isArray(p.sizes) ? p.sizes : [],
+            colors: Array.isArray(p.colors) ? p.colors : [],
+            product_media: sortedMedia,
+          };
+        });
 
-      if (assignError) throw assignError;
+        setProducts((prev) => {
+          if (!append) return formatted;
+          const seen = new Set(prev.map((item) => item.id));
+          const merged = [...prev];
+          for (const item of formatted) {
+            if (!seen.has(item.id)) {
+              merged.push(item);
+              seen.add(item.id);
+            }
+          }
+          return merged;
+        });
 
-      const assignedSet = new Set((assignedData || []).map((item: any) => item.product_id));
-      setSelectedProductIds(new Set(assignedSet));
-      setInitialAssignedIds(new Set(assignedSet));
-    } catch (err: any) {
-      console.error('Error fetching products assignment:', err.message);
-      setErrorMessage(err.message || 'Failed to load product data.');
-    } finally {
-      setLoading(false);
+        if (typeof count === 'number') {
+          setTotalCatalogCount(count);
+          setHasMore(from + formatted.length < count);
+        } else {
+          setHasMore(formatted.length === PAGE_SIZE);
+        }
+      } catch (err: any) {
+        setErrorMessage(err.message || 'Failed to load products.');
+      } finally {
+        setLoading(false);
+        setLoadingMore(false);
+      }
+    },
+    [activePartnerId, selectedCategory, activeTab, debouncedSearch, selectedProductIds]
+  );
+
+  useEffect(() => {
+    let active = true;
+    const init = async () => {
+      if (!activePartnerId) {
+        setLoading(false);
+        setErrorMessage('Missing partner identifier.');
+        return;
+      }
+      try {
+        const [assignedSet, catRes] = await Promise.all([
+          loadAssignedIds(),
+          supabase
+            .from('products')
+            .select('category')
+            .neq('status', 'archived')
+            .neq('status', 'hidden'),
+        ]);
+        if (!active) return;
+
+        setSelectedProductIds(new Set(assignedSet));
+        setInitialAssignedIds(new Set(assignedSet));
+
+        if (!catRes.error && catRes.data) {
+          const uniqueCats = Array.from(
+            new Set(catRes.data.map((r: any) => r.category).filter(Boolean))
+          ) as string[];
+          setCategories(uniqueCats);
+        }
+
+        await fetchProductsPage(0, false, assignedSet);
+      } catch (err: any) {
+        if (!active) return;
+        setLoading(false);
+        setErrorMessage(err.message || 'Failed to initialize product assignments.');
+      }
+    };
+    init();
+    return () => {
+      active = false;
+    };
+  }, [activePartnerId]);
+
+  useEffect(() => {
+    if (!activePartnerId) return;
+    fetchProductsPage(0, false);
+  }, [debouncedSearch, selectedCategory, activeTab]);
+
+  const toggleExpand = (productId: string) => {
+    setExpandedProductIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(productId)) next.delete(productId);
+      else next.add(productId);
+      return next;
+    });
+  };
+
+  const toggleAssign = (productId: string) => {
+    setFeedback(null);
+    setSelectedProductIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(productId)) next.delete(productId);
+      else next.add(productId);
+      return next;
+    });
+  };
+
+  const allVisibleSelected = useMemo(() => {
+    if (products.length === 0) return false;
+    return products.every((p) => selectedProductIds.has(p.id));
+  }, [products, selectedProductIds]);
+
+  const handleToggleAllVisible = () => {
+    setFeedback(null);
+    setSelectedProductIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        products.forEach((p) => next.delete(p.id));
+      } else {
+        products.forEach((p) => next.add(p.id));
+      }
+      return next;
+    });
+  };
+
+  const hasUnsavedChanges = useMemo(() => {
+    if (selectedProductIds.size !== initialAssignedIds.size) return true;
+    for (const id of selectedProductIds) {
+      if (!initialAssignedIds.has(id)) return true;
     }
-  };
-
-  const handleToggleProduct = (productId: string) => {
-    setSelectedProductIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(productId)) {
-        next.delete(productId);
-      } else {
-        next.add(productId);
-      }
-      return next;
-    });
-  };
-
-  const filteredProducts = useMemo(() => {
-    return products.filter((prod) => {
-      if (selectedCategory !== 'ALL' && prod.category !== selectedCategory) {
-        return false;
-      }
-
-      const isAssigned = selectedProductIds.has(prod.id);
-      if (activeTab === 'ASSIGNED' && !isAssigned) return false;
-      if (activeTab === 'UNASSIGNED' && isAssigned) return false;
-
-      if (searchQuery.trim() !== '') {
-        const query = searchQuery.trim().toLowerCase();
-        const matchesName = prod.name.toLowerCase().includes(query);
-        const matchesCategory = prod.category?.toLowerCase().includes(query);
-        if (!matchesName && !matchesCategory) return false;
-      }
-
-      return true;
-    });
-  }, [products, selectedCategory, activeTab, searchQuery, selectedProductIds]);
-
-  const handleSelectAllFiltered = () => {
-    const allFilteredSelected = filteredProducts.every((p) => selectedProductIds.has(p.id));
-    setSelectedProductIds((prev) => {
-      const next = new Set(prev);
-      if (allFilteredSelected) {
-        filteredProducts.forEach((p) => next.delete(p.id));
-      } else {
-        filteredProducts.forEach((p) => next.add(p.id));
-      }
-      return next;
-    });
-  };
+    return false;
+  }, [selectedProductIds, initialAssignedIds]);
 
   const handleSaveChanges = async () => {
-    if (!activePartnerId) return;
+    if (!activePartnerId || saving || !hasUnsavedChanges) return;
     setSaving(true);
+    setFeedback(null);
+
     try {
       const currentSelected = Array.from(selectedProductIds);
       const initialSelected = Array.from(initialAssignedIds);
@@ -186,7 +316,6 @@ export default function ProductManager({
           .delete()
           .eq('partner_id', activePartnerId)
           .in('product_id', toRemove);
-
         if (delError) throw delError;
       }
 
@@ -196,38 +325,31 @@ export default function ProductManager({
           product_id: prodId,
           is_visible: true,
         }));
-
         const { error: upsertError } = await supabase
           .from('affiliate_partner_products')
           .upsert(upsertRows, { onConflict: 'partner_id,product_id' });
-
         if (upsertError) throw upsertError;
       }
 
-      setInitialAssignedIds(new Set(selectedProductIds));
-      alert('Product assignments updated successfully!');
+      const nextInitial = new Set(selectedProductIds);
+      setInitialAssignedIds(nextInitial);
+      setFeedback({ text: 'Assignments saved.', type: 'success' });
       if (onSuccess) onSuccess();
+      if (activeTab !== 'ALL') {
+        await fetchProductsPage(0, false, nextInitial);
+      }
     } catch (err: any) {
-      alert('Failed to update product assignments: ' + err.message);
+      setFeedback({ text: err.message || 'Failed to save assignments.', type: 'error' });
     } finally {
       setSaving(false);
     }
   };
 
-  const hasUnsavedChanges = useMemo(() => {
-    if (selectedProductIds.size !== initialAssignedIds.size) return true;
-    for (let id of Array.from(selectedProductIds)) {
-      if (!initialAssignedIds.has(id)) return true;
-    }
-    return false;
-  }, [selectedProductIds, initialAssignedIds]);
-
   return (
     <div
       style={{
         width: '100%',
-        minHeight: '100vh',
-        backgroundColor: '#000000',
+        backgroundColor: '#09090b',
         color: '#ffffff',
         fontFamily: 'monospace',
         display: 'flex',
@@ -238,39 +360,49 @@ export default function ProductManager({
         style={{
           padding: '16px 20px',
           borderBottom: '1px solid #1f1f1f',
-          backgroundColor: '#050505',
+          backgroundColor: '#09090b',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: '12px',
           position: 'sticky',
           top: 0,
           zIndex: 10,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
           <button
             type="button"
             onClick={handleDismiss}
             style={{
-              backgroundColor: '#111',
-              border: '1px solid #333',
-              color: '#aaa',
-              padding: '6px 12px',
+              backgroundColor: '#121215',
+              border: '1px solid #27272a',
+              color: '#e4e4e7',
+              padding: '6px 10px',
               fontSize: '11px',
               cursor: 'pointer',
-              borderRadius: '2px',
+              borderRadius: '8px',
+              flexShrink: 0,
             }}
           >
             ← BACK
           </button>
 
-          <div>
-            <h1 style={{ fontSize: '15px', margin: 0, textTransform: 'uppercase', letterSpacing: '1px' }}>
-              Assign Products
-            </h1>
-            <span style={{ fontSize: '11px', color: '#888', display: 'block', marginTop: '2px' }}>
-              Partner: <strong style={{ color: '#64ffda' }}>{activeDisplayName}</strong>
-            </span>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: '13px', fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase' }}>
+              Manage Products
+            </div>
+            <div
+              style={{
+                fontSize: '11px',
+                color: '#a1a1aa',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {activeDisplayName}
+            </div>
           </div>
         </div>
 
@@ -279,65 +411,64 @@ export default function ProductManager({
           onClick={handleSaveChanges}
           disabled={saving || !hasUnsavedChanges}
           style={{
-            backgroundColor: hasUnsavedChanges ? '#2997ff' : '#222222',
-            color: hasUnsavedChanges ? '#ffffff' : '#555555',
-            border: 'none',
-            padding: '8px 20px',
+            backgroundColor: hasUnsavedChanges ? '#2997ff' : '#18181b',
+            color: hasUnsavedChanges ? '#ffffff' : '#71717a',
+            border: '1px solid #27272a',
+            padding: '8px 14px',
             fontSize: '11px',
-            fontWeight: 'bold',
+            fontWeight: 700,
             cursor: hasUnsavedChanges && !saving ? 'pointer' : 'not-allowed',
-            borderRadius: '2px',
-            letterSpacing: '1px',
-            transition: 'all 0.2s ease',
+            borderRadius: '8px',
+            flexShrink: 0,
           }}
         >
-          {saving ? 'SAVING...' : hasUnsavedChanges ? 'SAVE CHANGES *' : 'SAVED'}
+          {saving ? 'SAVING...' : hasUnsavedChanges ? 'SAVE *' : 'SAVED'}
         </button>
       </div>
 
       <div
         style={{
-          padding: '16px 20px',
-          borderBottom: '1px solid #1a1a1a',
-          backgroundColor: '#0a0a0a',
+          padding: '12px 20px',
+          borderBottom: '1px solid #18181b',
           display: 'flex',
           flexDirection: 'column',
-          gap: '14px',
+          gap: '10px',
         }}
       >
-        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-          <input
-            type="text"
-            placeholder="SEARCH BY PRODUCT NAME OR CATEGORY..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{
-              flex: 1,
-              minWidth: '240px',
-              backgroundColor: '#111111',
-              border: '1px solid #262626',
-              color: '#ffffff',
-              padding: '10px 14px',
-              fontSize: '11px',
-              borderRadius: '2px',
-              outline: 'none',
-              fontFamily: 'monospace',
-            }}
-          />
+        <input
+          type="text"
+          placeholder="Search name, category, description..."
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+          style={{
+            width: '100%',
+            boxSizing: 'border-box',
+            backgroundColor: '#121215',
+            border: '1px solid #27272a',
+            color: '#ffffff',
+            padding: '10px 12px',
+            fontSize: '12px',
+            borderRadius: '8px',
+            outline: 'none',
+            fontFamily: 'monospace',
+          }}
+        />
 
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
           <select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
             style={{
-              backgroundColor: '#111111',
-              border: '1px solid #262626',
-              color: '#aaaaaa',
-              padding: '10px 14px',
+              flex: 1,
+              minWidth: '140px',
+              backgroundColor: '#121215',
+              border: '1px solid #27272a',
+              color: '#e4e4e7',
+              padding: '8px 10px',
               fontSize: '11px',
-              borderRadius: '2px',
+              borderRadius: '8px',
               outline: 'none',
               fontFamily: 'monospace',
-              cursor: 'pointer',
             }}
           >
             <option value="ALL">ALL CATEGORIES</option>
@@ -350,40 +481,39 @@ export default function ProductManager({
 
           <button
             type="button"
-            onClick={handleSelectAllFiltered}
+            onClick={handleToggleAllVisible}
+            disabled={products.length === 0}
             style={{
-              backgroundColor: '#161616',
-              border: '1px solid #333333',
-              color: '#aaaaaa',
+              backgroundColor: '#121215',
+              border: '1px solid #27272a',
+              color: '#e4e4e7',
+              padding: '8px 12px',
               fontSize: '11px',
-              padding: '0 16px',
-              cursor: 'pointer',
-              borderRadius: '2px',
+              borderRadius: '8px',
+              cursor: products.length === 0 ? 'not-allowed' : 'pointer',
             }}
           >
-            SELECT ALL VISIBLE ({filteredProducts.length})
+            {allVisibleSelected ? 'UNSELECT SHOWN' : `SELECT SHOWN (${products.length})`}
           </button>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-          <div style={{ display: 'flex', gap: '8px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '6px' }}>
             {(['ALL', 'ASSIGNED', 'UNASSIGNED'] as const).map((tab) => {
-              const isActive = activeTab === tab;
+              const active = activeTab === tab;
               return (
                 <button
                   key={tab}
                   type="button"
                   onClick={() => setActiveTab(tab)}
                   style={{
-                    backgroundColor: isActive ? '#222222' : 'transparent',
-                    color: isActive ? '#ffffff' : '#666666',
-                    border: '1px solid',
-                    borderColor: isActive ? '#444444' : 'transparent',
-                    padding: '5px 12px',
+                    backgroundColor: active ? '#27272a' : 'transparent',
+                    color: active ? '#ffffff' : '#a1a1aa',
+                    border: '1px solid #27272a',
+                    padding: '5px 10px',
                     fontSize: '10px',
+                    borderRadius: '6px',
                     cursor: 'pointer',
-                    borderRadius: '2px',
-                    letterSpacing: '1px',
                   }}
                 >
                   {tab}
@@ -392,72 +522,100 @@ export default function ProductManager({
             })}
           </div>
 
-          <div style={{ fontSize: '10px', color: '#888888', display: 'flex', gap: '14px' }}>
-            <span>TOTAL: <strong style={{ color: '#fff' }}>{products.length}</strong></span>
-            <span>ASSIGNED: <strong style={{ color: '#64ffda' }}>{selectedProductIds.size}</strong></span>
+          <div style={{ fontSize: '10px', color: '#a1a1aa' }}>
+            ASSIGNED: <strong style={{ color: '#64ffda' }}>{selectedProductIds.size}</strong> / {totalCatalogCount}
           </div>
         </div>
+
+        {feedback && (
+          <div
+            style={{
+              fontSize: '11px',
+              padding: '8px 10px',
+              borderRadius: '8px',
+              backgroundColor:
+                feedback.type === 'error' ? 'rgba(239, 68, 68, 0.12)' : 'rgba(34, 197, 94, 0.12)',
+              border: `1px solid ${
+                feedback.type === 'error' ? 'rgba(239, 68, 68, 0.35)' : 'rgba(34, 197, 94, 0.35)'
+              }`,
+              color: feedback.type === 'error' ? '#f87171' : '#4ade80',
+            }}
+          >
+            {feedback.text}
+          </div>
+        )}
       </div>
 
-      <div style={{ flex: 1, padding: '20px', overflowY: 'auto' }}>
+      <div style={{ padding: '14px 20px 28px 20px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '60px', color: '#666666', fontSize: '11px' }}>
+          <div style={{ textAlign: 'center', padding: '40px 0', color: '#71717a', fontSize: '11px' }}>
             LOADING PRODUCTS...
           </div>
         ) : errorMessage ? (
-          <div style={{ backgroundColor: '#110505', border: '1px solid #441111', color: '#ff6b6b', padding: '14px', borderRadius: '2px', fontSize: '11px' }}>
-            ERROR: {errorMessage}
-          </div>
-        ) : filteredProducts.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '60px', color: '#555555', fontSize: '11px', backgroundColor: '#050505', border: '1px solid #1f1f1f', borderRadius: '2px' }}>
-            NO PRODUCTS FOUND MATCHING YOUR CRITERIA.
-          </div>
-        ) : (
           <div
             style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-              gap: '12px',
+              backgroundColor: 'rgba(239, 68, 68, 0.12)',
+              border: '1px solid rgba(239, 68, 68, 0.35)',
+              color: '#f87171',
+              padding: '12px',
+              borderRadius: '8px',
+              fontSize: '11px',
             }}
           >
-            {filteredProducts.map((prod) => {
-              const isChecked = selectedProductIds.has(prod.id);
+            {errorMessage}
+          </div>
+        ) : products.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '40px 0', color: '#71717a', fontSize: '11px' }}>
+            NO PRODUCTS FOUND
+          </div>
+        ) : (
+          products.map((product) => {
+            const isAssigned = selectedProductIds.has(product.id);
+            const isExpanded = expandedProductIds.has(product.id);
+            const thumb = product.image_url || product.product_media?.[0]?.media_url || null;
 
-              return (
-                <div
-                  key={prod.id}
-                  onClick={() => handleToggleProduct(prod.id)}
-                  style={{
-                    backgroundColor: isChecked ? '#081c10' : '#050505',
-                    border: `1px solid ${isChecked ? '#165e31' : '#1a1a1a'}`,
-                    padding: '12px',
-                    borderRadius: '2px',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '12px',
-                    transition: 'all 0.15s ease',
-                    userSelect: 'none',
-                  }}
-                >
+            const rawDetails = (product.details || {}) as Record<string, any>;
+            const specs: Record<string, any> = { ...rawDetails };
+            if (hasValidValue(product.sizes) && !specs.SIZES && !specs.sizes) {
+              specs.SIZES = product.sizes.join(', ');
+            }
+            if (hasValidValue(product.colors) && !specs.COLORS && !specs.colors) {
+              specs.COLORS = product.colors.join(', ');
+            }
+            const specEntries = Object.entries(specs).filter(([, v]) => hasValidValue(v));
+
+            return (
+              <div
+                key={product.id}
+                style={{
+                  backgroundColor: isAssigned ? '#0b1d14' : '#121215',
+                  border: `1px solid ${isAssigned ? '#165e31' : '#27272a'}`,
+                  borderRadius: '10px',
+                  padding: '10px 12px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <input
                     type="checkbox"
-                    checked={isChecked}
-                    onChange={() => {}}
-                    style={{ accentColor: '#4dff88', width: '16px', height: '16px', cursor: 'pointer' }}
+                    checked={isAssigned}
+                    onChange={() => toggleAssign(product.id)}
+                    aria-label={`Assign ${product.name}`}
+                    style={{ width: '16px', height: '16px', accentColor: '#22c55e', cursor: 'pointer', flexShrink: 0 }}
                   />
 
-                  {prod.image_url ? (
+                  {thumb ? (
                     <img
-                      src={prod.image_url}
-                      alt={prod.name}
+                      src={thumb}
+                      alt={product.name}
                       style={{
                         width: '44px',
                         height: '44px',
                         objectFit: 'cover',
-                        borderRadius: '2px',
-                        backgroundColor: '#111111',
-                        border: '1px solid #222222',
+                        borderRadius: '6px',
+                        border: '1px solid #27272a',
                         flexShrink: 0,
                       }}
                     />
@@ -466,14 +624,14 @@ export default function ProductManager({
                       style={{
                         width: '44px',
                         height: '44px',
-                        backgroundColor: '#111111',
-                        border: '1px solid #222222',
-                        borderRadius: '2px',
+                        borderRadius: '6px',
+                        backgroundColor: '#09090b',
+                        border: '1px solid #27272a',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        color: '#444444',
                         fontSize: '9px',
+                        color: '#71717a',
                         flexShrink: 0,
                       }}
                     >
@@ -485,28 +643,131 @@ export default function ProductManager({
                     <div
                       style={{
                         fontSize: '12px',
-                        fontWeight: 'bold',
+                        fontWeight: 700,
                         color: '#ffffff',
                         whiteSpace: 'nowrap',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                       }}
                     >
-                      {prod.name}
+                      {product.name}
                     </div>
-
-                    <div style={{ fontSize: '10px', color: '#666666', marginTop: '2px' }}>
-                      {prod.category}
-                    </div>
-
-                    <div style={{ fontSize: '11px', color: '#64ffda', marginTop: '4px', fontWeight: 'bold' }}>
-                      ৳{prod.price}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '11px', color: '#64ffda', fontWeight: 700 }}>
+                        ৳{product.price}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: '10px',
+                          color: product.stock_quantity > 0 ? '#a1a1aa' : '#f87171',
+                        }}
+                      >
+                        {product.stock_quantity > 0 ? `Stock: ${product.stock_quantity}` : 'OUT OF STOCK'}
+                      </span>
+                      <span style={{ fontSize: '10px', color: '#71717a' }}>{product.category}</span>
                     </div>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => toggleExpand(product.id)}
+                    aria-label={isExpanded ? 'Hide details' : 'Show details'}
+                    style={{
+                      background: 'transparent',
+                      border: '1px solid #27272a',
+                      borderRadius: '6px',
+                      color: '#a1a1aa',
+                      width: '28px',
+                      height: '28px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <ChevronDownIcon
+                      size={15}
+                      color="currentColor"
+                      style={{
+                        transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                        transition: 'transform 0.2s ease',
+                      }}
+                    />
+                  </button>
                 </div>
-              );
-            })}
-          </div>
+
+                {isExpanded && (
+                  <div
+                    style={{
+                      borderTop: '1px solid #27272a',
+                      paddingTop: '10px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px',
+                      fontFamily: 'system-ui, -apple-system, sans-serif',
+                    }}
+                  >
+                    {product.description && (
+                      <div>
+                        <div style={{ fontSize: '10px', color: '#a1a1aa', textTransform: 'uppercase' }}>
+                          Description
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#e4e4e7', lineHeight: 1.45, marginTop: '2px' }}>
+                          {product.description}
+                        </div>
+                      </div>
+                    )}
+
+                    {specEntries.length > 0 && (
+                      <div
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                          gap: '8px 12px',
+                          backgroundColor: '#09090b',
+                          padding: '10px',
+                          borderRadius: '6px',
+                          border: '1px solid #1f1f1f',
+                        }}
+                      >
+                        {specEntries.map(([key, value]) => (
+                          <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                            <span style={{ fontSize: '9px', color: '#a1a1aa', textTransform: 'uppercase' }}>
+                              {key.replace(/_/g, ' ')}
+                            </span>
+                            <span style={{ fontSize: '12px', color: '#ffffff', wordBreak: 'break-word' }}>
+                              {Array.isArray(value) ? value.join(', ') : String(value)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+
+        {hasMore && !loading && (
+          <button
+            type="button"
+            onClick={() => fetchProductsPage(Math.floor(products.length / PAGE_SIZE), true)}
+            disabled={loadingMore}
+            style={{
+              marginTop: '6px',
+              backgroundColor: '#121215',
+              border: '1px solid #27272a',
+              color: '#e4e4e7',
+              padding: '10px',
+              borderRadius: '8px',
+              fontSize: '11px',
+              cursor: loadingMore ? 'not-allowed' : 'pointer',
+            }}
+          >
+            {loadingMore ? 'LOADING MORE...' : 'LOAD MORE'}
+          </button>
         )}
       </div>
     </div>
