@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { supabase } from '@/supabaseClient';
-import { ChevronDownIcon } from '@/components/icons';
+import { ChevronDownIcon, BackIcon } from '@/components/icons';
 
 interface ProductMedia {
   media_url: string;
@@ -30,6 +30,8 @@ interface ProductManagerProps {
   partnerName?: string;
   ambassadorName?: string;
   partnerSlug?: string;
+  partnerAvatarUrl?: string | null;
+  partnerUserId?: string;
   onBack?: () => void;
   onClose?: () => void;
   onSuccess?: () => void;
@@ -49,6 +51,8 @@ export default function ProductManager({
   ambassadorId,
   partnerName,
   ambassadorName,
+  partnerAvatarUrl,
+  partnerUserId,
   onBack,
   onClose,
   onSuccess,
@@ -57,6 +61,7 @@ export default function ProductManager({
   const activeDisplayName = partnerName || ambassadorName || 'Partner';
   const handleDismiss = onBack || onClose || (() => {});
 
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(partnerAvatarUrl ?? null);
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [totalCatalogCount, setTotalCatalogCount] = useState<number>(0);
   const [categories, setCategories] = useState<string[]>([]);
@@ -75,6 +80,57 @@ export default function ProductManager({
   const [debouncedSearch, setDebouncedSearch] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [activeTab, setActiveTab] = useState<'ALL' | 'ASSIGNED' | 'UNASSIGNED'>('ALL');
+
+  useEffect(() => {
+    setAvatarUrl(partnerAvatarUrl ?? null);
+  }, [partnerAvatarUrl, activePartnerId]);
+
+  useEffect(() => {
+    let active = true;
+    const resolveAvatar = async () => {
+      if (partnerAvatarUrl) {
+        setAvatarUrl(partnerAvatarUrl);
+        return;
+      }
+      if (!activePartnerId && !partnerUserId) return;
+
+      try {
+        if (partnerUserId) {
+          const { data } = await supabase
+            .from('profiles')
+            .select('avatar_url')
+            .eq('id', partnerUserId)
+            .maybeSingle();
+          if (active && data?.avatar_url) {
+            setAvatarUrl(data.avatar_url);
+            return;
+          }
+        }
+
+        const { data: partnerRow } = await supabase
+          .from('affiliate_partners')
+          .select('user_id')
+          .eq('id', activePartnerId)
+          .maybeSingle();
+
+        if (active && partnerRow?.user_id) {
+          const { data: profileRow } = await supabase
+            .from('profiles')
+            .select('avatar_url')
+            .eq('id', partnerRow.user_id)
+            .maybeSingle();
+          if (active && profileRow?.avatar_url) {
+            setAvatarUrl(profileRow.avatar_url);
+          }
+        }
+      } catch {
+      }
+    };
+    resolveAvatar();
+    return () => {
+      active = false;
+    };
+  }, [activePartnerId, partnerUserId, partnerAvatarUrl]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -272,24 +328,6 @@ export default function ProductManager({
     });
   };
 
-  const allVisibleSelected = useMemo(() => {
-    if (products.length === 0) return false;
-    return products.every((p) => selectedProductIds.has(p.id));
-  }, [products, selectedProductIds]);
-
-  const handleToggleAllVisible = () => {
-    setFeedback(null);
-    setSelectedProductIds((prev) => {
-      const next = new Set(prev);
-      if (allVisibleSelected) {
-        products.forEach((p) => next.delete(p.id));
-      } else {
-        products.forEach((p) => next.add(p.id));
-      }
-      return next;
-    });
-  };
-
   const hasUnsavedChanges = useMemo(() => {
     if (selectedProductIds.size !== initialAssignedIds.size) return true;
     for (const id of selectedProductIds) {
@@ -345,21 +383,30 @@ export default function ProductManager({
     }
   };
 
+  const initials = activeDisplayName
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('') || 'P';
+
+  const categoryChips = ['ALL', ...categories];
+
   return (
     <div
       style={{
         width: '100%',
         backgroundColor: '#09090b',
         color: '#ffffff',
-        fontFamily: 'monospace',
+        fontFamily: 'system-ui, -apple-system, sans-serif',
         display: 'flex',
         flexDirection: 'column',
       }}
     >
       <div
         style={{
-          padding: '16px 20px',
-          borderBottom: '1px solid #1f1f1f',
+          padding: '14px 18px',
+          borderBottom: '1px solid #18181b',
           backgroundColor: '#09090b',
           display: 'flex',
           alignItems: 'center',
@@ -370,39 +417,73 @@ export default function ProductManager({
           zIndex: 10,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
           <button
             type="button"
             onClick={handleDismiss}
+            aria-label="Back"
             style={{
+              width: '34px',
+              height: '34px',
+              borderRadius: '9999px',
               backgroundColor: '#121215',
               border: '1px solid #27272a',
-              color: '#e4e4e7',
-              padding: '6px 10px',
-              fontSize: '11px',
+              color: '#ffffff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
               cursor: 'pointer',
-              borderRadius: '8px',
               flexShrink: 0,
             }}
           >
-            ← BACK
+            <BackIcon size={16} color="currentColor" />
           </button>
 
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: '13px', fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase' }}>
-              Manage Products
-            </div>
+          {avatarUrl ? (
+            <img
+              src={avatarUrl}
+              alt={activeDisplayName}
+              style={{
+                width: '36px',
+                height: '36px',
+                borderRadius: '9999px',
+                objectFit: 'cover',
+                border: '1px solid #27272a',
+                flexShrink: 0,
+              }}
+            />
+          ) : (
             <div
               style={{
-                fontSize: '11px',
-                color: '#a1a1aa',
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
+                width: '36px',
+                height: '36px',
+                borderRadius: '9999px',
+                backgroundColor: '#18181b',
+                border: '1px solid #27272a',
+                color: '#e4e4e7',
+                fontSize: '12px',
+                fontWeight: 700,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
               }}
             >
-              {activeDisplayName}
+              {initials}
             </div>
+          )}
+
+          <div
+            style={{
+              fontSize: '14px',
+              fontWeight: 600,
+              color: '#ffffff',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
+            {activeDisplayName}
           </div>
         </div>
 
@@ -411,24 +492,26 @@ export default function ProductManager({
           onClick={handleSaveChanges}
           disabled={saving || !hasUnsavedChanges}
           style={{
-            backgroundColor: hasUnsavedChanges ? '#2997ff' : '#18181b',
-            color: hasUnsavedChanges ? '#ffffff' : '#71717a',
-            border: '1px solid #27272a',
-            padding: '8px 14px',
-            fontSize: '11px',
+            backgroundColor: '#ffffff',
+            color: '#09090b',
+            border: '1px solid #ffffff',
+            padding: '7px 16px',
+            fontSize: '12px',
             fontWeight: 700,
+            borderRadius: '9999px',
             cursor: hasUnsavedChanges && !saving ? 'pointer' : 'not-allowed',
-            borderRadius: '8px',
+            opacity: hasUnsavedChanges && !saving ? 1 : 0.45,
             flexShrink: 0,
+            whiteSpace: 'nowrap',
           }}
         >
-          {saving ? 'SAVING...' : hasUnsavedChanges ? 'SAVE *' : 'SAVED'}
+          {saving ? 'Saving' : 'Save'}
         </button>
       </div>
 
       <div
         style={{
-          padding: '12px 20px',
+          padding: '12px 18px',
           borderBottom: '1px solid #18181b',
           display: 'flex',
           flexDirection: 'column',
@@ -437,7 +520,7 @@ export default function ProductManager({
       >
         <input
           type="text"
-          placeholder="Search name, category, description..."
+          placeholder="Search products..."
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           style={{
@@ -446,93 +529,98 @@ export default function ProductManager({
             backgroundColor: '#121215',
             border: '1px solid #27272a',
             color: '#ffffff',
-            padding: '10px 12px',
-            fontSize: '12px',
-            borderRadius: '8px',
+            padding: '10px 16px',
+            fontSize: '13px',
+            borderRadius: '9999px',
             outline: 'none',
-            fontFamily: 'monospace',
           }}
         />
 
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <select
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
-            style={{
-              flex: 1,
-              minWidth: '140px',
-              backgroundColor: '#121215',
-              border: '1px solid #27272a',
-              color: '#e4e4e7',
-              padding: '8px 10px',
-              fontSize: '11px',
-              borderRadius: '8px',
-              outline: 'none',
-              fontFamily: 'monospace',
-            }}
-          >
-            <option value="ALL">ALL CATEGORIES</option>
-            {categories.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat.toUpperCase()}
-              </option>
-            ))}
-          </select>
-
-          <button
-            type="button"
-            onClick={handleToggleAllVisible}
-            disabled={products.length === 0}
-            style={{
-              backgroundColor: '#121215',
-              border: '1px solid #27272a',
-              color: '#e4e4e7',
-              padding: '8px 12px',
-              fontSize: '11px',
-              borderRadius: '8px',
-              cursor: products.length === 0 ? 'not-allowed' : 'pointer',
-            }}
-          >
-            {allVisibleSelected ? 'UNSELECT SHOWN' : `SELECT SHOWN (${products.length})`}
-          </button>
+        <div
+          style={{
+            display: 'flex',
+            gap: '8px',
+            overflowX: 'auto',
+            paddingBottom: '2px',
+            scrollbarWidth: 'none',
+          }}
+        >
+          {categoryChips.map((cat) => {
+            const active = selectedCategory === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                style={{
+                  backgroundColor: active ? '#ffffff' : '#121215',
+                  color: active ? '#09090b' : '#d4d4d8',
+                  border: `1px solid ${active ? '#ffffff' : '#27272a'}`,
+                  padding: '6px 14px',
+                  fontSize: '12px',
+                  fontWeight: active ? 700 : 500,
+                  borderRadius: '9999px',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {cat === 'ALL' ? 'All' : cat}
+              </button>
+            );
+          })}
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', gap: '6px' }}>
-            {(['ALL', 'ASSIGNED', 'UNASSIGNED'] as const).map((tab) => {
-              const active = activeTab === tab;
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+          }}
+        >
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            {(
+              [
+                { key: 'ALL', label: 'All' },
+                { key: 'ASSIGNED', label: 'Assigned' },
+                { key: 'UNASSIGNED', label: 'Unassigned' },
+              ] as const
+            ).map((tab) => {
+              const active = activeTab === tab.key;
               return (
                 <button
-                  key={tab}
+                  key={tab.key}
                   type="button"
-                  onClick={() => setActiveTab(tab)}
+                  onClick={() => setActiveTab(tab.key)}
                   style={{
                     backgroundColor: active ? '#27272a' : 'transparent',
                     color: active ? '#ffffff' : '#a1a1aa',
                     border: '1px solid #27272a',
-                    padding: '5px 10px',
-                    fontSize: '10px',
-                    borderRadius: '6px',
+                    padding: '5px 12px',
+                    fontSize: '11px',
+                    fontWeight: active ? 600 : 400,
+                    borderRadius: '9999px',
                     cursor: 'pointer',
                   }}
                 >
-                  {tab}
+                  {tab.label}
                 </button>
               );
             })}
           </div>
 
-          <div style={{ fontSize: '10px', color: '#a1a1aa' }}>
-            ASSIGNED: <strong style={{ color: '#64ffda' }}>{selectedProductIds.size}</strong> / {totalCatalogCount}
+          <div style={{ fontSize: '11px', color: '#a1a1aa', fontFamily: 'monospace', flexShrink: 0 }}>
+            <strong style={{ color: '#ffffff' }}>{selectedProductIds.size}</strong>/{totalCatalogCount}
           </div>
         </div>
 
         {feedback && (
           <div
             style={{
-              fontSize: '11px',
-              padding: '8px 10px',
-              borderRadius: '8px',
+              fontSize: '12px',
+              padding: '8px 14px',
+              borderRadius: '9999px',
               backgroundColor:
                 feedback.type === 'error' ? 'rgba(239, 68, 68, 0.12)' : 'rgba(34, 197, 94, 0.12)',
               border: `1px solid ${
@@ -546,10 +634,10 @@ export default function ProductManager({
         )}
       </div>
 
-      <div style={{ padding: '14px 20px 28px 20px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+      <div style={{ padding: '14px 18px 28px 18px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '40px 0', color: '#71717a', fontSize: '11px' }}>
-            LOADING PRODUCTS...
+          <div style={{ textAlign: 'center', padding: '40px 0', color: '#71717a', fontSize: '12px' }}>
+            Loading...
           </div>
         ) : errorMessage ? (
           <div
@@ -558,15 +646,15 @@ export default function ProductManager({
               border: '1px solid rgba(239, 68, 68, 0.35)',
               color: '#f87171',
               padding: '12px',
-              borderRadius: '8px',
-              fontSize: '11px',
+              borderRadius: '10px',
+              fontSize: '12px',
             }}
           >
             {errorMessage}
           </div>
         ) : products.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '40px 0', color: '#71717a', fontSize: '11px' }}>
-            NO PRODUCTS FOUND
+          <div style={{ textAlign: 'center', padding: '40px 0', color: '#71717a', fontSize: '12px' }}>
+            No products found
           </div>
         ) : (
           products.map((product) => {
@@ -590,7 +678,7 @@ export default function ProductManager({
                 style={{
                   backgroundColor: isAssigned ? '#0b1d14' : '#121215',
                   border: `1px solid ${isAssigned ? '#165e31' : '#27272a'}`,
-                  borderRadius: '10px',
+                  borderRadius: '12px',
                   padding: '10px 12px',
                   display: 'flex',
                   flexDirection: 'column',
@@ -614,7 +702,7 @@ export default function ProductManager({
                         width: '44px',
                         height: '44px',
                         objectFit: 'cover',
-                        borderRadius: '6px',
+                        borderRadius: '8px',
                         border: '1px solid #27272a',
                         flexShrink: 0,
                       }}
@@ -624,7 +712,7 @@ export default function ProductManager({
                       style={{
                         width: '44px',
                         height: '44px',
-                        borderRadius: '6px',
+                        borderRadius: '8px',
                         backgroundColor: '#09090b',
                         border: '1px solid #27272a',
                         display: 'flex',
@@ -642,8 +730,8 @@ export default function ProductManager({
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div
                       style={{
-                        fontSize: '12px',
-                        fontWeight: 700,
+                        fontSize: '13px',
+                        fontWeight: 600,
                         color: '#ffffff',
                         whiteSpace: 'nowrap',
                         overflow: 'hidden',
@@ -652,19 +740,19 @@ export default function ProductManager({
                     >
                       {product.name}
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px', flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: '11px', color: '#64ffda', fontWeight: 700 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '3px', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '12px', color: '#64ffda', fontWeight: 600 }}>
                         ৳{product.price}
                       </span>
                       <span
                         style={{
-                          fontSize: '10px',
+                          fontSize: '11px',
                           color: product.stock_quantity > 0 ? '#a1a1aa' : '#f87171',
                         }}
                       >
-                        {product.stock_quantity > 0 ? `Stock: ${product.stock_quantity}` : 'OUT OF STOCK'}
+                        {product.stock_quantity > 0 ? `Stock: ${product.stock_quantity}` : 'Out of stock'}
                       </span>
-                      <span style={{ fontSize: '10px', color: '#71717a' }}>{product.category}</span>
+                      <span style={{ fontSize: '11px', color: '#71717a' }}>{product.category}</span>
                     </div>
                   </div>
 
@@ -675,10 +763,10 @@ export default function ProductManager({
                     style={{
                       background: 'transparent',
                       border: '1px solid #27272a',
-                      borderRadius: '6px',
+                      borderRadius: '9999px',
                       color: '#a1a1aa',
-                      width: '28px',
-                      height: '28px',
+                      width: '30px',
+                      height: '30px',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -705,7 +793,6 @@ export default function ProductManager({
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '8px',
-                      fontFamily: 'system-ui, -apple-system, sans-serif',
                     }}
                   >
                     {product.description && (
@@ -727,7 +814,7 @@ export default function ProductManager({
                           gap: '8px 12px',
                           backgroundColor: '#09090b',
                           padding: '10px',
-                          borderRadius: '6px',
+                          borderRadius: '8px',
                           border: '1px solid #1f1f1f',
                         }}
                       >
@@ -761,12 +848,12 @@ export default function ProductManager({
               border: '1px solid #27272a',
               color: '#e4e4e7',
               padding: '10px',
-              borderRadius: '8px',
-              fontSize: '11px',
+              borderRadius: '9999px',
+              fontSize: '12px',
               cursor: loadingMore ? 'not-allowed' : 'pointer',
             }}
           >
-            {loadingMore ? 'LOADING MORE...' : 'LOAD MORE'}
+            {loadingMore ? 'Loading more...' : 'Load more'}
           </button>
         )}
       </div>
