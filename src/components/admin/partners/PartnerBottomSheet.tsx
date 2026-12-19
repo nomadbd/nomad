@@ -8,6 +8,7 @@ import ConfirmModal from '@/components/ui/ConfirmModal';
 import { PartnerBottomSheetHeader } from './PartnerBottomSheetHeader';
 import { PartnerDeletionReviewBox } from './PartnerDeletionReviewBox';
 import { PartnerRatesCard } from './PartnerRatesCard';
+import ProductManager from './ProductManager';
 
 interface PartnerBottomSheetProps {
   partner: PartnerProfile;
@@ -38,7 +39,7 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
 
   const isBlocked = !isActive;
 
-  const [currentView, setCurrentView] = useState<'main' | 'activity_logs'>('main');
+  const [currentView, setCurrentView] = useState<'main' | 'activity_logs' | 'products'>('main');
 
   const [displayCommission, setDisplayCommission] = useState<number>(partner.commission_rate ?? 0);
   const [displayDiscount, setDisplayDiscount] = useState<number>(partner.discount_percent ?? 0);
@@ -307,12 +308,12 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
             backgroundColor: '#09090b',
             borderTop: '1px solid #27272a',
             borderRadius: '20px 20px 0 0',
-            padding: currentView === 'activity_logs' ? '0' : '24px 20px 28px 20px',
+            padding: currentView === 'main' ? '24px 20px 28px 20px' : '0',
             display: 'flex',
             flexDirection: 'column',
             gap: '16px',
             maxHeight: 'calc(100dvh - 80px)',
-            minHeight: currentView === 'activity_logs' ? '450px' : 'auto',
+            minHeight: currentView === 'main' ? 'auto' : '450px',
             overflowY: 'auto',
             boxSizing: 'border-box',
           }}
@@ -322,6 +323,18 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
               partnerId={targetDbId}
               ambassadorId={targetDbId}
               onBack={() => setCurrentView('main')}
+            />
+          ) : currentView === 'products' ? (
+            <ProductManager
+              partnerId={targetDbId}
+              ambassadorId={targetDbId}
+              partnerName={partner.name}
+              ambassadorName={partner.name}
+              partnerSlug={partner.slug}
+              onBack={() => setCurrentView('main')}
+              onSuccess={() => {
+                if (onUpdateSuccess) onUpdateSuccess();
+              }}
             />
           ) : (
             <>
@@ -400,7 +413,7 @@ export const PartnerBottomSheet: React.FC<PartnerBottomSheetProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => onOpenProducts(partner)}
+                  onClick={() => setCurrentView('products')}
                   style={{
                     backgroundColor: '#121215',
                     border: '1px solid #27272a',
