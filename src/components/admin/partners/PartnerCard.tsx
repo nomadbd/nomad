@@ -33,7 +33,7 @@ interface PartnerCardProps {
   onToggleStatus?: (partner: PartnerProfile) => void;
   onOpenProducts: (partner: PartnerProfile) => void;
   onOpenSalesBreakdown?: (partner: PartnerProfile) => void;
-  onOpenPayouts?: () => void;
+  onOpenPayouts?: (partner: PartnerProfile) => void;
   onCopyLink: (e: React.MouseEvent, fullUrl: string, key: string) => void;
 }
 
