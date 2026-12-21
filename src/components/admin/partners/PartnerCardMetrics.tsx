@@ -5,7 +5,7 @@ interface PartnerCardMetricsProps {
   partner: PartnerProfile;
   onOpenProducts: (partner: PartnerProfile) => void;
   onOpenSalesBreakdown?: (partner: PartnerProfile) => void;
-  onOpenPayouts?: () => void;
+  onOpenPayouts?: (partner: PartnerProfile) => void;
 }
 
 export const PartnerCardMetrics: React.FC<PartnerCardMetricsProps> = ({
@@ -103,7 +103,7 @@ export const PartnerCardMetrics: React.FC<PartnerCardMetricsProps> = ({
       </div>
 
       <div
-        onClick={() => onOpenPayouts?.()}
+        onClick={() => onOpenPayouts?.(partner)}
         style={{
           backgroundColor: '#121215',
           border: '1px solid #1f1f23',
