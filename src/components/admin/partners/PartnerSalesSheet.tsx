@@ -20,7 +20,7 @@ export const PartnerSalesSheet: React.FC<PartnerSalesSheetProps> = ({
   partner,
   onClose,
 }) => {
-  const targetDbId = partner.ambassador_id || partner.partner_id || partner.id;
+  const targetPartnerId = partner.partner_id || partner.ambassador_id || partner.id;
   const [salesData, setSalesData] = useState<SalesItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +34,7 @@ export const PartnerSalesSheet: React.FC<PartnerSalesSheetProps> = ({
         const { data: orders, error: orderErr } = await supabase
           .from('orders')
           .select('id')
-          .eq('ambassador_id', targetDbId)
+          .eq('partner_id', targetPartnerId)
           .neq('status', 'CANCELLED');
 
         if (orderErr) throw orderErr;
@@ -103,12 +103,12 @@ export const PartnerSalesSheet: React.FC<PartnerSalesSheetProps> = ({
       }
     };
 
-    if (targetDbId) {
+    if (targetPartnerId) {
       fetchSalesBreakdown();
     } else {
       setLoading(false);
     }
-  }, [targetDbId]);
+  }, [targetPartnerId]);
 
   const grandTotalRevenue = salesData.reduce((acc, curr) => acc + curr.total_revenue, 0);
   const grandTotalItems = salesData.reduce((acc, curr) => acc + curr.total_quantity, 0);
