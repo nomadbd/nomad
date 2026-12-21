@@ -39,6 +39,7 @@ export function PartnerList({
   const [bottomSheetPartner, setBottomSheetPartner] = useState<PartnerProfile | null>(null);
   const [bottomSheetInitialView, setBottomSheetInitialView] = useState<'main' | 'products'>('main');
   const [selectedPartnerForSales, setSelectedPartnerForSales] = useState<PartnerProfile | null>(null);
+  const [selectedPartnerForPayouts, setSelectedPartnerForPayouts] = useState<PartnerProfile | null>(null);
 
   const [sortOrder, setSortOrder] = useState<'NEWEST' | 'OLDEST'>('NEWEST');
 
@@ -400,6 +401,13 @@ export function PartnerList({
     setBottomSheetPartner(partner);
   };
 
+  const handleOpenPayouts = (partner?: PartnerProfile) => {
+    if (partner) {
+      setSelectedPartnerForPayouts(partner);
+    }
+    setActiveSubTab('PAYOUTS');
+  };
+
   const filteredPartners = partners
     .filter((partner) => {
       if (searchQuery && searchQuery.trim() !== '') {
@@ -458,7 +466,11 @@ export function PartnerList({
             fallbackTitle="PAYOUT MANAGER ERROR"
             onReset={fetchPartnersAndStats}
           >
-            <PayoutManager isFilterOpen={isFilterOpen} />
+            <PayoutManager
+              isFilterOpen={isFilterOpen}
+              partner={selectedPartnerForPayouts}
+              partnerId={selectedPartnerForPayouts?.partner_id || selectedPartnerForPayouts?.id}
+            />
           </PartnerErrorBoundary>
         )}
 
@@ -548,7 +560,7 @@ export function PartnerList({
                       onSelect={handleOpenPartnerSheet}
                       onOpenProducts={handleOpenPartnerProducts}
                       onOpenSalesBreakdown={(selected) => setSelectedPartnerForSales(selected)}
-                      onOpenPayouts={() => setActiveSubTab('PAYOUTS')}
+                      onOpenPayouts={handleOpenPayouts}
                       onCopyLink={handleCopyLink}
                     />
                   </div>
@@ -586,9 +598,10 @@ export function PartnerList({
               onOpenEmail={handleOpenEmail}
               onOpenProducts={handleOpenPartnerProducts}
               onOpenPayouts={() => {
+                const target = bottomSheetPartner;
                 setBottomSheetPartner(null);
                 setBottomSheetInitialView('main');
-                setActiveSubTab('PAYOUTS');
+                handleOpenPayouts(target);
               }}
               onToggleStatus={handleStatusUpdated}
               onUpdateSuccess={() => fetchPartnersAndStats(true)}
