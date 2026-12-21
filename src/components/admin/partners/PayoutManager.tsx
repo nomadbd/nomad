@@ -1,251 +1,261 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/supabaseClient';
-import { ProductItem, ProductManagerProps, ProductMedia } from './productManagerTypes';
-import { ProductManagerFilters } from './ProductManagerFilters';
-import { ProductManagerGrid } from './ProductManagerGrid';
+import { PartnerProfile } from './PartnerCard';
 
-export default function ProductManager({
+interface PayoutRequestRow {
+  id: string;
+  partner_id?: string | null;
+  amount?: number | null;
+  status?: string | null;
+  created_at?: string | null;
+  [key: string]: unknown;
+}
+
+interface PayoutManagerProps {
+  isFilterOpen?: boolean;
+  partner?: PartnerProfile | null;
+  partnerId?: string;
+  onSuccess?: () => void;
+}
+
+export default function PayoutManager({
+  isFilterOpen = true,
+  partner = null,
   partnerId,
-  ambassadorId,
-  onSuccess,
-}: ProductManagerProps) {
-  const activePartnerId = partnerId || ambassadorId || '';
+}: PayoutManagerProps) {
+  const activePartnerId = partnerId || partner?.partner_id || partner?.id || '';
 
-  const [products, setProducts] = useState<ProductItem[]>([]);
-  const [categories, setCategories] = useState<string[]>([]);
-  const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(new Set());
-  const [initialAssignedIds, setInitialAssignedIds] = useState<Set<string>>(new Set());
-
+  const [requests, setRequests] = useState<PayoutRequestRow[]>([]);
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING'>('ALL');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
-  const [saving, setSaving] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
-  const [activeTab, setActiveTab] = useState<'ALL' | 'ASSIGNED' | 'UNASSIGNED'>('ALL');
-
   useEffect(() => {
-    if (activePartnerId) {
-      loadProductsAndAssignments();
-    } else {
-      setLoading(false);
-      setErrorMessage('Missing partner identifier.');
-    }
+    loadPayouts();
   }, [activePartnerId]);
 
-  const loadProductsAndAssignments = async () => {
+  const loadPayouts = async () => {
     setLoading(true);
     setErrorMessage(null);
     try {
-      const { data: productsData, error: prodError } = await supabase
-        .from('products')
-        .select(`
-          id,
-          name,
-          price,
-          category,
-          stock_quantity,
-          status,
-          product_media (
-            media_url,
-            sort_order
-          )
-        `)
+      let query = supabase
+        .from('payout_requests')
+        .select('*')
         .order('created_at', { ascending: false });
 
-      if (prodError) throw prodError;
+      if (activePartnerId) {
+        query = query.eq('partner_id', activePartnerId);
+      }
 
-      const formattedProducts: ProductItem[] = (productsData || []).map((p: any) => {
-        const mediaList: ProductMedia[] = p.product_media || [];
-        const sortedMedia = [...mediaList].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-        return {
-          id: p.id,
-          name: p.name || 'Unnamed Product',
-          price: p.price || 0,
-          category: p.category || 'Uncategorized',
-          stock_quantity: p.stock_quantity ?? 0,
-          status: p.status || 'active',
-          image_url: sortedMedia[0]?.media_url || null,
-        };
-      });
+      const { data, error } = await query;
+      if (error) throw error;
 
-      setProducts(formattedProducts);
-
-      const uniqueCats = Array.from(
-        new Set(formattedProducts.map((p) => p.category).filter(Boolean) as string[])
-      );
-      setCategories(uniqueCats);
-
-      const { data: assignedData, error: assignError } = await supabase
-        .from('affiliate_partner_products')
-        .select('product_id')
-        .eq('partner_id', activePartnerId)
-        .eq('is_visible', true);
-
-      if (assignError) throw assignError;
-
-      const assignedSet = new Set((assignedData || []).map((item: any) => item.product_id));
-      setSelectedProductIds(new Set(assignedSet));
-      setInitialAssignedIds(new Set(assignedSet));
+      setRequests((data || []) as PayoutRequestRow[]);
     } catch (err: any) {
-      console.error('Error fetching products assignment:', err.message);
-      setErrorMessage(err.message || 'Failed to load product data.');
+      setErrorMessage(err?.message || 'Failed to load payout requests.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleToggleProduct = (productId: string) => {
-    setSelectedProductIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(productId)) {
-        next.delete(productId);
-      } else {
-        next.add(productId);
-      }
-      return next;
-    });
-  };
-
-  const filteredProducts = useMemo(() => {
-    return products.filter((prod) => {
-      if (selectedCategory !== 'ALL' && prod.category !== selectedCategory) {
+  const filteredRequests = useMemo(() => {
+    return requests.filter((row) => {
+      const normalizedStatus = String(row.status || '').toUpperCase();
+      if (statusFilter === 'PENDING' && normalizedStatus !== 'PENDING') {
         return false;
       }
 
-      const isAssigned = selectedProductIds.has(prod.id);
-      if (activeTab === 'ASSIGNED' && !isAssigned) return false;
-      if (activeTab === 'UNASSIGNED' && isAssigned) return false;
-
       if (searchQuery.trim() !== '') {
-        const query = searchQuery.trim().toLowerCase();
-        const matchesName = prod.name.toLowerCase().includes(query);
-        const matchesCategory = prod.category?.toLowerCase().includes(query);
-        if (!matchesName && !matchesCategory) return false;
+        const q = searchQuery.trim().toLowerCase();
+        const matchesId = String(row.id || '').toLowerCase().includes(q);
+        const matchesPartner = String(row.partner_id || '').toLowerCase().includes(q);
+        const matchesStatus = normalizedStatus.toLowerCase().includes(q);
+        if (!matchesId && !matchesPartner && !matchesStatus) return false;
       }
 
       return true;
     });
-  }, [products, selectedCategory, activeTab, searchQuery, selectedProductIds]);
-
-  const handleSelectAllFiltered = () => {
-    const allFilteredSelected = filteredProducts.every((p) => selectedProductIds.has(p.id));
-    setSelectedProductIds((prev) => {
-      const next = new Set(prev);
-      if (allFilteredSelected) {
-        filteredProducts.forEach((p) => next.delete(p.id));
-      } else {
-        filteredProducts.forEach((p) => next.add(p.id));
-      }
-      return next;
-    });
-  };
-
-  const handleSaveChanges = async () => {
-    if (!activePartnerId) return;
-    setSaving(true);
-    try {
-      const currentSelected = Array.from(selectedProductIds);
-      const initialSelected = Array.from(initialAssignedIds);
-
-      const toAdd = currentSelected.filter((id) => !initialAssignedIds.has(id));
-      const toRemove = initialSelected.filter((id) => !selectedProductIds.has(id));
-
-      if (toRemove.length > 0) {
-        const { error: delError } = await supabase
-          .from('affiliate_partner_products')
-          .delete()
-          .eq('partner_id', activePartnerId)
-          .in('product_id', toRemove);
-
-        if (delError) throw delError;
-      }
-
-      if (toAdd.length > 0) {
-        const upsertRows = toAdd.map((prodId) => ({
-          partner_id: activePartnerId,
-          product_id: prodId,
-          is_visible: true,
-        }));
-
-        const { error: upsertError } = await supabase
-          .from('affiliate_partner_products')
-          .upsert(upsertRows, { onConflict: 'partner_id,product_id' });
-
-        if (upsertError) throw upsertError;
-      }
-
-      setInitialAssignedIds(new Set(selectedProductIds));
-      alert('Product assignments updated successfully!');
-      if (onSuccess) onSuccess();
-    } catch (err: any) {
-      alert('Failed to update product assignments: ' + err.message);
-    } finally {
-      setSaving(false);
-    }
-  };
+  }, [requests, statusFilter, searchQuery]);
 
   return (
     <div
       style={{
         width: '100%',
-        minHeight: '100vh',
+        minHeight: '320px',
         backgroundColor: '#000000',
         color: '#ffffff',
         fontFamily: 'monospace',
+        padding: '16px',
+        borderRadius: '12px',
+        border: '1px solid #1f1f23',
         display: 'flex',
         flexDirection: 'column',
+        gap: '12px',
+        boxSizing: 'border-box',
       }}
     >
-      <ProductManagerFilters
-        searchQuery={searchQuery}
-        selectedCategory={selectedCategory}
-        categories={categories}
-        activeTab={activeTab}
-        filteredCount={filteredProducts.length}
-        totalCount={products.length}
-        assignedCount={selectedProductIds.size}
-        onSearchChange={setSearchQuery}
-        onCategoryChange={setSelectedCategory}
-        onTabChange={setActiveTab}
-        onSelectAllFiltered={handleSelectAllFiltered}
-      />
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px',
+          flexWrap: 'wrap',
+        }}
+      >
+        <div>
+          <div style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '0.8px' }}>
+            PAYOUTS
+          </div>
+          <div style={{ fontSize: '10px', color: '#a1a1aa', marginTop: '2px' }}>
+            {partner
+              ? `${partner.name} · UNPAID: ৳${(partner.unpaid_balance || 0).toLocaleString()}`
+              : 'ALL PARTNERS'}
+          </div>
+        </div>
 
-      <ProductManagerGrid
-        loading={loading}
-        errorMessage={errorMessage}
-        filteredProducts={filteredProducts}
-        selectedProductIds={selectedProductIds}
-        onToggleProduct={handleToggleProduct}
-      />
-
-      {hasUnsavedChanges(selectedProductIds, initialAssignedIds) && (
         <button
           type="button"
-          onClick={handleSaveChanges}
-          disabled={saving}
+          onClick={loadPayouts}
           style={{
-            margin: '12px 16px 24px',
-            padding: '10px 16px',
-            borderRadius: '9999px',
-            border: 'none',
-            backgroundColor: '#ffffff',
-            color: '#000000',
-            fontWeight: 700,
-            cursor: saving ? 'not-allowed' : 'pointer',
+            backgroundColor: '#121215',
+            color: '#e4e4e7',
+            border: '1px solid #27272a',
+            borderRadius: '8px',
+            padding: '6px 10px',
+            fontSize: '10px',
+            cursor: 'pointer',
           }}
         >
-          {saving ? 'Saving...' : 'Save'}
+          REFRESH
         </button>
+      </div>
+
+      {isFilterOpen && (
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="SEARCH ID / STATUS"
+            style={{
+              flex: 1,
+              minWidth: '180px',
+              backgroundColor: '#09090b',
+              border: '1px solid #27272a',
+              borderRadius: '8px',
+              padding: '8px 10px',
+              color: '#ffffff',
+              fontSize: '11px',
+              outline: 'none',
+            }}
+          />
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter('ALL')}
+            style={{
+              backgroundColor: statusFilter === 'ALL' ? '#ffffff' : '#121215',
+              color: statusFilter === 'ALL' ? '#000000' : '#a1a1aa',
+              border: '1px solid #27272a',
+              borderRadius: '8px',
+              padding: '8px 12px',
+              fontSize: '10px',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            ALL
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter('PENDING')}
+            style={{
+              backgroundColor: statusFilter === 'PENDING' ? '#ffffff' : '#121215',
+              color: statusFilter === 'PENDING' ? '#000000' : '#a1a1aa',
+              border: '1px solid #27272a',
+              borderRadius: '8px',
+              padding: '8px 12px',
+              fontSize: '10px',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            PENDING
+          </button>
+        </div>
+      )}
+
+      {loading ? (
+        <div style={{ fontSize: '11px', color: '#a1a1aa', padding: '16px 0' }}>
+          LOADING PAYOUTS...
+        </div>
+      ) : errorMessage ? (
+        <div
+          style={{
+            backgroundColor: '#110505',
+            border: '1px solid #441111',
+            color: '#ff6b6b',
+            padding: '12px',
+            borderRadius: '8px',
+            fontSize: '11px',
+          }}
+        >
+          ERROR: {errorMessage}
+        </div>
+      ) : filteredRequests.length === 0 ? (
+        <div
+          style={{
+            backgroundColor: '#09090b',
+            border: '1px solid #27272a',
+            borderRadius: '8px',
+            padding: '24px',
+            textAlign: 'center',
+            fontSize: '11px',
+            color: '#a1a1aa',
+          }}
+        >
+          NO PAYOUT REQUESTS FOUND.
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {filteredRequests.map((item) => (
+            <div
+              key={item.id}
+              style={{
+                backgroundColor: '#09090b',
+                border: '1px solid #1f1f23',
+                borderRadius: '8px',
+                padding: '12px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '12px',
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '11px', fontWeight: 700 }}>
+                  ৳{Number(item.amount || 0).toLocaleString()}
+                </div>
+                <div style={{ fontSize: '10px', color: '#a1a1aa', marginTop: '2px' }}>
+                  ID: {item.id}
+                </div>
+              </div>
+              <div
+                style={{
+                  fontSize: '10px',
+                  fontWeight: 700,
+                  color: String(item.status || '').toUpperCase() === 'PENDING' ? '#eab308' : '#22c55e',
+                }}
+              >
+                {String(item.status || 'UNKNOWN').toUpperCase()}
+              </div>
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );
-}
-
-function hasUnsavedChanges(selected: Set<string>, initial: Set<string>) {
-  if (selected.size !== initial.size) return true;
-  for (const id of selected) {
-    if (!initial.has(id)) return true;
-  }
-  return false;
 }
