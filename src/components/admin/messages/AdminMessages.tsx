@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
+import React, { useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
 import {
   AdminMessagesProps,
   useAdminMessages,
@@ -53,13 +53,14 @@ export const AdminMessages: React.FC<ExtendedAdminMessagesProps> = ({
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // ১. ফার্স্ট রেন্ডারেই ডিটেক্ট করা যে চ্যাটটি এক্সটার্নাল কোনো ট্যাব (যেমন Staff Tab) থেকে ওপেন হয়েছে কি না
-  const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+  const searchParams =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search)
+      : new URLSearchParams();
   const targetUserIdFromUrl = searchParams.get('userId') || searchParams.get('recipientId');
-  
+
   const isOpenedExternally = useRef<boolean>(Boolean(targetUserIdFromUrl || propActiveThreadId));
 
-  // সেফলি ইউআরএল থেকে userId/recipientId পরিষ্কার করা
   const clearUserIdParam = () => {
     if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
@@ -81,19 +82,30 @@ export const AdminMessages: React.FC<ExtendedAdminMessagesProps> = ({
     startOfYesterday.setDate(startOfYesterday.getDate() - 1);
 
     if (date >= startOfToday) {
-      return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-    } else if (date >= startOfYesterday) {
-      return 'Yesterday';
-    } else {
-      const diffDays = Math.floor((startOfToday.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
-      if (diffDays < 6) return date.toLocaleDateString('en-US', { weekday: 'short' });
-      return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      return date.toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      });
     }
+    if (date >= startOfYesterday) {
+      return 'Yesterday';
+    }
+    const diffDays = Math.floor(
+      (startOfToday.getTime() - date.getTime()) / (1000 * 60 * 60 * 24)
+    );
+    if (diffDays < 6) return date.toLocaleDateString('en-US', { weekday: 'short' });
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   };
 
   const getDateLabel = (dateInput?: string | number | Date) => {
     if (!dateInput) return 'Today';
-    if (typeof dateInput === 'string' && /^(0?[1-9]|1[0-2]):[0-5][0-9]\s?(AM|PM)$/i.test(dateInput.trim())) return 'Today';
+    if (
+      typeof dateInput === 'string' &&
+      /^(0?[1-9]|1[0-2]):[0-5][0-9]\s?(AM|PM)$/i.test(dateInput.trim())
+    ) {
+      return 'Today';
+    }
 
     const date = new Date(dateInput);
     if (isNaN(date.getTime())) return 'Today';
@@ -105,11 +117,15 @@ export const AdminMessages: React.FC<ExtendedAdminMessagesProps> = ({
 
     if (date >= startOfToday) return 'Today';
     if (date >= startOfYesterday) return 'Yesterday';
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    return date.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
   };
 
   const handleThreadClick = (thread: any) => {
-    isOpenedExternally.current = false; // সাইডবার থেকে ক্লিক করলে এটি ইন্টারনাল নেভিগেশন
+    isOpenedExternally.current = false;
     setReadThreadIds((prev) => ({ ...prev, [thread.id]: true }));
     handleSelectThread(thread);
     if (onCloseAdd) onCloseAdd();
@@ -133,6 +149,7 @@ export const AdminMessages: React.FC<ExtendedAdminMessagesProps> = ({
 
     const originalOverflow = document.body.style.overflow;
     const originalPosition = document.body.style.position;
+    const originalWidth = document.body.style.width;
     document.body.style.overflow = 'hidden';
     document.body.style.position = 'fixed';
     document.body.style.width = '100%';
@@ -144,28 +161,24 @@ export const AdminMessages: React.FC<ExtendedAdminMessagesProps> = ({
       }
       document.body.style.overflow = originalOverflow;
       document.body.style.position = originalPosition;
-      document.body.style.width = '';
+      document.body.style.width = originalWidth;
     };
   }, [activeThreadId]);
 
-  // ২. এক চান্সে প্রোপার ব্যাক নেভিগেশন লজিক (স্মার্ট ১-ট্যাপ ব্যাক)
-  const handleBackAction = () => {
+  const handleBackAction = useCallback(() => {
     clearUserIdParam();
 
     if (isOpenedExternally.current) {
-      // যদি অন্য ট্যাব (যেমন Staff Tab) থেকে চ্যাট ওপেন হয়ে থাকে
       if (onNavigateToTab) {
-        onNavigateToTab('staff'); // সরাসরি আগের ট্যাবে নেভিগেট
+        onNavigateToTab('staff');
       } else {
-        window.history.back(); // অথবা ব্রাউজারের অরিজিনাল হিস্ট্রিতে ফেরা
+        window.history.back();
       }
     } else {
-      // সাধারণ চ্যাট লিস্ট থেকে ওপেন হলে শুধু চ্যাট ক্লোজ করে লিস্টে ফেরত
       handleSelectThread(null);
     }
-  };
+  }, [handleSelectThread, onNavigateToTab]);
 
-  // মোবাইল ব্যাক বাটন (Popstate) হ্যান্ডলিং
   useEffect(() => {
     if (!activeThreadId) return;
 
@@ -182,7 +195,7 @@ export const AdminMessages: React.FC<ExtendedAdminMessagesProps> = ({
     return () => {
       window.removeEventListener('popstate', handlePopState);
     };
-  }, [activeThreadId, handleSelectThread]);
+  }, [activeThreadId, handleBackAction]);
 
   const scrollToBottom = () => {
     if (chatContainerRef.current) {
@@ -205,7 +218,11 @@ export const AdminMessages: React.FC<ExtendedAdminMessagesProps> = ({
   const formatDate = (dateStr?: string) => {
     if (!dateStr) return 'N/A';
     try {
-      return new Date(dateStr).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+      return new Date(dateStr).toLocaleDateString('en-US', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      });
     } catch {
       return dateStr;
     }
@@ -214,10 +231,17 @@ export const AdminMessages: React.FC<ExtendedAdminMessagesProps> = ({
   const getResolvedName = (thread: any) => {
     if (!thread) return '';
     if (thread.displayName && thread.displayName.trim()) return thread.displayName;
-    if (thread.userName && thread.userName.trim() && thread.userName !== thread.assigned_slug && thread.userName !== thread.token) {
+    if (
+      thread.userName &&
+      thread.userName.trim() &&
+      thread.userName !== thread.assigned_slug &&
+      thread.userName !== thread.token
+    ) {
       return thread.userName;
     }
-    return thread.displayName || thread.userName || thread.userEmail || thread.userPhone || 'GUEST';
+    return (
+      thread.displayName || thread.userName || thread.userEmail || thread.userPhone || 'GUEST'
+    );
   };
 
   const resolvedThreadName = getResolvedName(activeThread);
@@ -227,12 +251,14 @@ export const AdminMessages: React.FC<ExtendedAdminMessagesProps> = ({
     resolvedThreadName.toLowerCase().trim() === activeThread?.userEmail?.toLowerCase().trim();
 
   const headerTitle = isEmailSameAsName
-    ? (activeThread?.userEmail || activeThread?.userPhone || resolvedThreadName)
+    ? activeThread?.userEmail || activeThread?.userPhone || resolvedThreadName
     : resolvedThreadName;
 
   const headerSubtitle = isEmailSameAsName
-    ? (activeThread?.userEmail ? activeThread?.userPhone || '' : '')
-    : (activeThread?.userEmail || activeThread?.userPhone || '');
+    ? activeThread?.userEmail
+      ? activeThread?.userPhone || ''
+      : ''
+    : activeThread?.userEmail || activeThread?.userPhone || '';
 
   const enhancedThreads = filteredThreads.map((t) => ({
     ...t,
@@ -258,88 +284,16 @@ export const AdminMessages: React.FC<ExtendedAdminMessagesProps> = ({
 
   const isOpeningDirectChat = Boolean(activeThreadId || targetUserIdFromUrl || propActiveThreadId);
 
-  // ৩. সরাসরি চ্যাট ওপেন হওয়ার সময় কেবল চ্যাট উইন্ডোর স্কেলিটন দেখানো (ফ্লিকার বন্ধ)
   if (loading || (isOpeningDirectChat && !activeThread)) {
     return (
       <div
         style={{
           ...styles.containerStyle,
-          padding: '16px',
-          display: 'flex',
-          flexDirection: 'column',
-          height: '100dvh',
-          boxSizing: 'border-box',
+          padding: 0,
+          minHeight: '100dvh',
           backgroundColor: '#000000',
         }}
-      >
-        <style>{`
-          @keyframes skeletonPulse {
-            0% { opacity: 0.25; }
-            50% { opacity: 0.65; }
-            100% { opacity: 0.25; }
-          }
-          .skeleton-pulse {
-            animation: skeletonPulse 1.4s ease-in-out infinite;
-          }
-        `}</style>
-
-        {isOpeningDirectChat ? (
-          <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-            {/* চ্যাট হেডার স্কেলিটন */}
-            <div
-              className="skeleton-pulse"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                paddingBottom: '14px',
-                borderBottom: '1px solid #18181b',
-              }}
-            >
-              <div style={{ width: '24px', height: '24px', borderRadius: '4px', backgroundColor: '#27272a' }} />
-              <div style={{ width: '40px', height: '40px', borderRadius: '50%', backgroundColor: '#27272a' }} />
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <div style={{ width: '40%', height: '12px', backgroundColor: '#27272a', borderRadius: '4px' }} />
-                <div style={{ width: '25%', height: '10px', backgroundColor: '#1f1f23', borderRadius: '4px' }} />
-              </div>
-            </div>
-
-            {/* চ্যাট মেসেজ বাবল স্কেলিটন */}
-            <div style={{ flex: 1, padding: '20px 0', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div className="skeleton-pulse" style={{ alignSelf: 'flex-start', width: '55%', height: '40px', backgroundColor: '#18181b', borderRadius: '12px' }} />
-              <div className="skeleton-pulse" style={{ alignSelf: 'flex-end', width: '65%', height: '52px', backgroundColor: '#27272a', borderRadius: '12px' }} />
-              <div className="skeleton-pulse" style={{ alignSelf: 'flex-start', width: '45%', height: '36px', backgroundColor: '#18181b', borderRadius: '12px' }} />
-            </div>
-
-            {/* চ্যাট ইনপুট স্কেলিটন */}
-            <div className="skeleton-pulse" style={{ height: '48px', backgroundColor: '#18181b', borderRadius: '24px', border: '1px solid #27272a' }} />
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {[1, 2, 3, 4, 5].map((item) => (
-              <div
-                key={item}
-                className="skeleton-pulse"
-                style={{
-                  backgroundColor: '#09090b',
-                  border: '1px solid #1f1f23',
-                  borderRadius: '12px',
-                  padding: '14px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                }}
-              >
-                <div style={{ width: '42px', height: '42px', borderRadius: '50%', backgroundColor: '#27272a', flexShrink: 0 }} />
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <div style={{ width: '45%', height: '12px', backgroundColor: '#27272a', borderRadius: '4px' }} />
-                  <div style={{ width: '70%', height: '10px', backgroundColor: '#1f1f23', borderRadius: '4px' }} />
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      />
     );
   }
 
@@ -347,7 +301,9 @@ export const AdminMessages: React.FC<ExtendedAdminMessagesProps> = ({
     return (
       <div style={{ ...styles.statusContainerStyle, color: '#f87171' }}>
         <span>ERROR: {errorMsg}</span>
-        <button onClick={fetchCommunicationsAndUsers} style={styles.retryBtnStyle}>RETRY</button>
+        <button type="button" onClick={fetchCommunicationsAndUsers} style={styles.retryBtnStyle}>
+          RETRY
+        </button>
       </div>
     );
   }
