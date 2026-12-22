@@ -38,6 +38,8 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const timeoutsRef = useRef<number[]>([]);
+  const shouldStickToBottomRef = useRef<boolean>(true);
+  const prevMessagesLengthRef = useRef<number>(0);
 
   const normalizedReaderEmail = (userEmail || userId || '').trim().toLowerCase();
 
@@ -57,12 +59,29 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
     };
   }, []);
 
-  const jumpToBottom = () => {
-    if (chatContainerRef.current) {
+  const jumpToBottom = useCallback((force = false) => {
+    const container = chatContainerRef.current;
+    if (!container) return;
+
+    if (!force && !shouldStickToBottomRef.current) return;
+
+    window.requestAnimationFrame(() => {
+      if (!chatContainerRef.current) return;
       chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
-    } else {
-      chatEndRef.current?.scrollIntoView({ behavior: 'auto' });
-    }
+
+      window.requestAnimationFrame(() => {
+        if (!chatContainerRef.current) return;
+        chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
+      });
+    });
+  }, []);
+
+  const handleChatScroll = () => {
+    const container = chatContainerRef.current;
+    if (!container) return;
+    const distanceFromBottom =
+      container.scrollHeight - container.scrollTop - container.clientHeight;
+    shouldStickToBottomRef.current = distanceFromBottom < 120;
   };
 
   useEffect(() => {
@@ -73,6 +92,9 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
       if (window.visualViewport) {
         setViewportHeight(`${window.visualViewport.height}px`);
         window.scrollTo(0, 0);
+        if (shouldStickToBottomRef.current) {
+          jumpToBottom(true);
+        }
       }
     };
 
@@ -89,7 +111,7 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
         window.visualViewport.removeEventListener('scroll', handleResize);
       }
     };
-  }, []);
+  }, [jumpToBottom]);
 
   const unreadMessageCount = useMemo(() => {
     return messages.filter((m) => m.sender_role !== 'ambassador' && !m.is_read).length;
@@ -194,6 +216,7 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
       if (error) throw error;
 
       const fetchedMessages = (data || []) as CommunicationMessage[];
+      shouldStickToBottomRef.current = true;
       setMessages(fetchedMessages);
 
       registerTimeout(() => {
@@ -262,10 +285,16 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
   }, [userId, fetchMessages, markMessagesReadWithReceipt]);
 
   useLayoutEffect(() => {
-    if (!loading) {
-      jumpToBottom();
+    if (loading) return;
+
+    const isNewMessageAdded = messages.length > prevMessagesLengthRef.current;
+    prevMessagesLengthRef.current = messages.length;
+
+    if (isNewMessageAdded || shouldStickToBottomRef.current) {
+      shouldStickToBottomRef.current = true;
+      jumpToBottom(true);
     }
-  }, [messages, loading]);
+  }, [messages, loading, jumpToBottom]);
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -274,6 +303,7 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
     const messageText = inputText.trim();
     setInputText('');
     setSending(true);
+    shouldStickToBottomRef.current = true;
 
     try {
       const payload = {
@@ -300,6 +330,7 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
           if (prev.some((m) => m.id === data.id)) return prev;
           return [...prev, data as CommunicationMessage];
         });
+        jumpToBottom(true);
       }
     } catch (err) {
       console.error('Error sending message:', err);
@@ -310,10 +341,15 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
   };
 
   const handleInputFocus = () => {
+    shouldStickToBottomRef.current = true;
     registerTimeout(() => {
       window.scrollTo(0, 0);
-      jumpToBottom();
-    }, 100);
+      jumpToBottom(true);
+    }, 120);
+    registerTimeout(() => {
+      window.scrollTo(0, 0);
+      jumpToBottom(true);
+    }, 360);
   };
 
   const formatTime = (dateString: string) => {
@@ -412,14 +448,16 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
 
       <div
         ref={chatContainerRef}
+        onScroll={handleChatScroll}
         style={{
           flex: 1,
           overflowY: 'auto',
-          padding: '16px 12px',
+          padding: '16px 12px 24px 12px',
           display: 'flex',
           flexDirection: 'column',
           gap: '12px',
-          WebkitOverflowScrolling: 'touch'
+          WebkitOverflowScrolling: 'touch',
+          overflowAnchor: 'auto'
         }}
       >
         {loading ? (
