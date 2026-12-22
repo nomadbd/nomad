@@ -23,8 +23,8 @@ export interface Thread {
   role: string;
   designation?: string;
   avatarUrl?: string;
-  createdAt?: string;      // profiles টেবিলের created_at
-  inviteSentAt?: string;   // ambassadors টেবিলের invite_sent_at
+  createdAt?: string;
+  inviteSentAt?: string;
   unreadCount: number;
   lastMessage: string;
   lastMessageTime: string;
