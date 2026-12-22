@@ -33,6 +33,9 @@ export const useAdminMessages = (
   const adminEmailRef = useRef<string>('');
   const currentAdminIdRef = useRef<string>('');
   const activeThreadIdRef = useRef<string | null>(internalActiveThreadId);
+  const pendingOptimisticRef = useRef<
+    Record<string, { tempId: string; text: string; createdAtMs: number }>
+  >({});
 
   const activeThreadId =
     propActiveThreadId !== undefined && propActiveThreadId !== null
@@ -134,23 +137,25 @@ export const useAdminMessages = (
       });
 
       if (unreadMsgs.length > 0) {
-        const msgIds = unreadMsgs.map((m) => m.id);
-        const { data: commsData } = await supabase
-          .from('communications')
-          .select('id, read_by')
-          .in('id', msgIds);
-        if (commsData) {
-          for (const comm of commsData) {
-            const existingReadBy = Array.isArray(comm.read_by) ? comm.read_by : [];
-            if (!existingReadBy.some((r: any) => r.user_email?.trim().toLowerCase() === myEmail)) {
-              const updatedReadBy = [
-                ...existingReadBy,
-                { user_email: myEmail, seen_at: new Date().toISOString() },
-              ];
-              await supabase
-                .from('communications')
-                .update({ read_by: updatedReadBy, is_read: true })
-                .eq('id', comm.id);
+        const msgIds = unreadMsgs.map((m) => m.id).filter((id) => !String(id).startsWith('temp_'));
+        if (msgIds.length > 0) {
+          const { data: commsData } = await supabase
+            .from('communications')
+            .select('id, read_by')
+            .in('id', msgIds);
+          if (commsData) {
+            for (const comm of commsData) {
+              const existingReadBy = Array.isArray(comm.read_by) ? comm.read_by : [];
+              if (!existingReadBy.some((r: any) => r.user_email?.trim().toLowerCase() === myEmail)) {
+                const updatedReadBy = [
+                  ...existingReadBy,
+                  { user_email: myEmail, seen_at: new Date().toISOString() },
+                ];
+                await supabase
+                  .from('communications')
+                  .update({ read_by: updatedReadBy, is_read: true })
+                  .eq('id', comm.id);
+              }
             }
           }
         }
@@ -328,7 +333,7 @@ export const useAdminMessages = (
 
           if (isGroupMsg) {
             threadMap['all_staff'].messages.push({
-              id: item.id || String(Math.random()),
+              id: String(item.id || Math.random()),
               sender: isMyOwnMessage ? 'ADMIN' : 'USER',
               senderEmail: itemSenderEmail,
               senderName:
@@ -429,7 +434,7 @@ export const useAdminMessages = (
           }
 
           threadMap[threadId].messages.push({
-            id: item.id || String(Math.random()),
+            id: String(item.id || Math.random()),
             sender: isMyOwnMessage ? 'ADMIN' : 'USER',
             senderEmail: itemSenderEmail,
             senderName: targetProfile?.name || displayName,
@@ -496,42 +501,89 @@ export const useAdminMessages = (
             const senderEmail = (newMsg.sender_email || '').trim().toLowerCase();
             const myEmail = adminEmailRef.current.trim().toLowerCase();
             const openId = activeThreadIdRef.current;
+            const incomingId = String(newMsg.id ?? '');
+            const incomingText = newMsg.message || '';
+            const incomingCreatedAt = newMsg.created_at || new Date().toISOString();
+            const incomingTime = new Date(incomingCreatedAt).toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit',
+            });
+            const incomingChannelId = String(newMsg.channel_id || '').trim().toLowerCase();
 
             setThreads((prevThreads) => {
               return prevThreads
                 .map((t) => {
                   const isTargetThread =
                     (newMsg.channel_type === 'staff_group' && t.id === 'all_staff') ||
-                    t.id === newMsg.channel_id ||
+                    t.id.toLowerCase() === incomingChannelId ||
                     (t.userEmail && t.userEmail.toLowerCase() === senderEmail);
 
-                  if (isTargetThread) {
-                    const isMyMsg = senderEmail === myEmail;
-                    const isCurrentlyOpen = openId === t.id;
+                  if (!isTargetThread) return t;
 
+                  const isMyMsg = senderEmail === myEmail;
+                  const isCurrentlyOpen = openId === t.id;
+                  const currentMessages = t.messages || [];
+
+                  const existingByIdIndex = incomingId
+                    ? currentMessages.findIndex((m) => String(m.id) === incomingId)
+                    : -1;
+
+                  if (existingByIdIndex !== -1) {
+                    const updatedMessages = currentMessages.map((m, idx) =>
+                      idx === existingByIdIndex
+                        ? { ...m, read_by: newMsg.read_by || m.read_by || [] }
+                        : m
+                    );
                     return {
                       ...t,
-                      lastMessage: newMsg.message || '',
-                      lastMessageTime: newMsg.created_at || new Date().toISOString(),
-                      unreadCount:
-                        !isMyMsg && !isCurrentlyOpen ? t.unreadCount + 1 : t.unreadCount,
-                      messages: [
-                        ...t.messages,
-                        {
-                          id: newMsg.id || String(Date.now()),
-                          sender: isMyMsg ? 'ADMIN' : 'USER',
-                          senderEmail: senderEmail,
-                          text: newMsg.message || '',
-                          timestamp: new Date(newMsg.created_at || Date.now()).toLocaleTimeString(
-                            [],
-                            { hour: '2-digit', minute: '2-digit' }
-                          ),
-                          read_by: newMsg.read_by || [],
-                        },
-                      ],
+                      messages: updatedMessages,
                     };
                   }
-                  return t;
+
+                  const pendingMatchKey = Object.keys(pendingOptimisticRef.current).find((k) => {
+                    const pending = pendingOptimisticRef.current[k];
+                    const isWithinWindow =
+                      Math.abs(new Date(incomingCreatedAt).getTime() - pending.createdAtMs) < 15000;
+                    return pending.text === incomingText && isWithinWindow;
+                  });
+
+                  const tempIndex = pendingMatchKey
+                    ? currentMessages.findIndex(
+                        (m) => String(m.id) === pendingOptimisticRef.current[pendingMatchKey].tempId
+                      )
+                    : currentMessages.findIndex(
+                        (m) =>
+                          String(m.id).startsWith('temp_') &&
+                          m.sender === 'ADMIN' &&
+                          m.text === incomingText
+                      );
+
+                  if (pendingMatchKey) {
+                    delete pendingOptimisticRef.current[pendingMatchKey];
+                  }
+
+                  const resolvedMessage: Message = {
+                    id: incomingId || String(Date.now()),
+                    sender: isMyMsg ? 'ADMIN' : 'USER',
+                    senderEmail,
+                    text: incomingText,
+                    timestamp: incomingTime,
+                    read_by: newMsg.read_by || [],
+                  };
+
+                  const nextMessages =
+                    tempIndex !== -1
+                      ? currentMessages.map((m, idx) => (idx === tempIndex ? resolvedMessage : m))
+                      : [...currentMessages, resolvedMessage];
+
+                  return {
+                    ...t,
+                    lastMessage: incomingText,
+                    lastMessageTime: incomingCreatedAt,
+                    unreadCount:
+                      !isMyMsg && !isCurrentlyOpen ? t.unreadCount + 1 : t.unreadCount,
+                    messages: nextMessages,
+                  };
                 })
                 .sort(
                   (a, b) =>
@@ -599,9 +651,17 @@ export const useAdminMessages = (
     if (!inputText.trim() || !activeThread) return;
 
     const messageText = inputText.trim();
-    const nowIso = new Date().toISOString();
-    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const tempId = String(Date.now());
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const nowTime = new Date(nowMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const tempId = `temp_${nowMs}_${Math.random().toString(36).slice(2, 7)}`;
+
+    const pendingKey = `${activeThread.id}_${tempId}`;
+    pendingOptimisticRef.current[pendingKey] = {
+      tempId,
+      text: messageText,
+      createdAtMs: nowMs,
+    };
 
     const newMsg: Message = {
       id: tempId,
@@ -675,13 +735,47 @@ export const useAdminMessages = (
             read_by: [],
           };
 
-      const { error } = await supabase.from('communications').insert([payload]);
+      const { data, error } = await supabase
+        .from('communications')
+        .insert([payload])
+        .select('id, created_at, read_by')
+        .single();
 
       if (error) {
+        delete pendingOptimisticRef.current[pendingKey];
         console.error('Send error:', error.message);
+        setThreads((prevThreads) =>
+          prevThreads.map((t) =>
+            t.id === activeThread.id
+              ? { ...t, messages: (t.messages || []).filter((m) => m.id !== tempId) }
+              : t
+          )
+        );
         fetchCommunicationsAndUsers(true);
+        return;
+      }
+
+      if (data?.id) {
+        delete pendingOptimisticRef.current[pendingKey];
+        const realId = String(data.id);
+        setThreads((prevThreads) =>
+          prevThreads.map((t) => {
+            if (t.id !== activeThread.id) return t;
+            const messages = t.messages || [];
+            const alreadyHasRealId = messages.some((m) => String(m.id) === realId);
+            const nextMessages = alreadyHasRealId
+              ? messages.filter((m) => String(m.id) !== tempId)
+              : messages.map((m) =>
+                  String(m.id) === tempId
+                    ? { ...m, id: realId, read_by: data.read_by || m.read_by || [] }
+                    : m
+                );
+            return { ...t, messages: nextMessages };
+          })
+        );
       }
     } catch (err: any) {
+      delete pendingOptimisticRef.current[pendingKey];
       console.error('Send error:', err);
     }
   };
