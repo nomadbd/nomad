@@ -153,7 +153,13 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
       const currentOrder = orders.find(o => o.id === orderId);
       const oldStatus = currentOrder?.status;
 
-      const updateData: { status: string; return_reason?: string | null } = { status: newStatus };
+      const updateData: { status: string; is_seen?: boolean; seen_at?: string; return_reason?: string | null } = {
+        status: newStatus,
+      };
+      if (newStatus !== 'Pending') {
+        updateData.is_seen = true;
+        updateData.seen_at = new Date().toISOString();
+      }
       if (newStatus === 'Cancelled') {
         updateData.return_reason = cancelReason || null;
       } else {
@@ -240,9 +246,15 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
     if (selectedOrderIds.length === 0) return;
     try {
       setLoading(true);
+      const updateData: { status: string; is_seen?: boolean; seen_at?: string } = { status: newStatus };
+      if (newStatus !== 'Pending') {
+        updateData.is_seen = true;
+        updateData.seen_at = new Date().toISOString();
+      }
+
       const { error } = await supabase
         .from('orders')
-        .update({ status: newStatus })
+        .update(updateData)
         .in('id', selectedOrderIds);
 
       if (error) throw error;
