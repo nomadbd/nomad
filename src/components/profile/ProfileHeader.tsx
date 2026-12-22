@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { MessageIcon, NotificationIcon, SettingsIcon } from '@/components/icons';
+import { supabase } from '@/supabaseClient';
 
 const animatedProfiles = new Set<string>();
 
@@ -61,9 +62,74 @@ export default function ProfileHeader({
   const [showGreeting, setShowGreeting] = useState(!hasAlreadyAnimated);
   const [titleVisible, setTitleVisible] = useState(true);
   const [subtitleVisible, setSubtitleVisible] = useState(false);
+  const [liveUnreadMessages, setLiveUnreadMessages] = useState<number>(0);
 
   const timersRef = useRef<number[]>([]);
   const animationFrameRef = useRef<number | null>(null);
+
+  const userId = profile?.id ? String(profile.id) : '';
+  const userEmail = profile?.email ? String(profile.email).trim().toLowerCase() : '';
+
+  const fetchLiveUnreadMessages = useCallback(async () => {
+    if (!partnerActiveFlag || (!userId && !userEmail)) {
+      setLiveUnreadMessages(0);
+      return;
+    }
+
+    try {
+      let query = supabase
+        .from('communications')
+        .select('id, channel_id, sender_email, sender_role, recipient_email, is_read')
+        .eq('is_read', false);
+
+      if (userId && userEmail) {
+        query = query.or(
+          `channel_id.eq.${userId},recipient_email.eq.${userEmail}`
+        );
+      } else if (userId) {
+        query = query.eq('channel_id', userId);
+      } else if (userEmail) {
+        query = query.eq('recipient_email', userEmail);
+      }
+
+      const { data, error } = await query;
+      if (error || !data) return;
+
+      const count = data.filter((row: any) => {
+        const sender = String(row.sender_email || '').trim().toLowerCase();
+        if (userEmail && sender === userEmail) return false;
+        return row.sender_role !== 'ambassador';
+      }).length;
+
+      setLiveUnreadMessages(count);
+    } catch (err) {
+      console.error('Failed to fetch header unread messages:', err);
+    }
+  }, [partnerActiveFlag, userId, userEmail]);
+
+  useEffect(() => {
+    if (!partnerActiveFlag || (!userId && !userEmail)) {
+      setLiveUnreadMessages(0);
+      return;
+    }
+
+    fetchLiveUnreadMessages();
+
+    const channel = supabase
+      .channel(`profile-header-unread-${userId || userEmail}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'communications' },
+        () => {
+          fetchLiveUnreadMessages();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [partnerActiveFlag, userId, userEmail, fetchLiveUnreadMessages]);
 
   useEffect(() => {
     return () => {
@@ -146,12 +212,16 @@ export default function ProfileHeader({
     }
   };
 
-  const msgCount =
+  const propMsgCount =
     unreadMessagesCount !== undefined
       ? unreadMessagesCount
       : partnerActiveFlag
         ? unreadCount
         : 0;
+
+  const msgCount = partnerActiveFlag
+    ? Math.max(liveUnreadMessages, propMsgCount)
+    : 0;
 
   const notifCount =
     unreadNotifCount !== undefined
