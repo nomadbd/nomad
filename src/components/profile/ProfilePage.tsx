@@ -237,8 +237,6 @@ export default function ProfilePage() {
                 onOpenNotifications={() => setView('notifications')}
                 onOpenCommunication={() => setView('communication')}
                 unreadMessagesCount={ctrl.unreadMessagesCount}
-                unreadNotifCount={ctrl.unreadNotifCount}
-                hasUnreadNotif={(ctrl.unreadNotifCount ?? 0) > 0}
                 loading={ctrl.loading}
               />
 
