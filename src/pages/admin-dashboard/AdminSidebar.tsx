@@ -10,6 +10,7 @@ interface AdminSidebarProps {
   userEmail: string;
   userDesignation: string;
   onOpenProfile: () => void;
+  unreadMessagesCount?: number;
 }
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({
@@ -21,6 +22,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   userEmail,
   userDesignation,
   onOpenProfile,
+  unreadMessagesCount = 0,
 }) => {
   const navScrollRef = useRef<HTMLElement | null>(null);
 
@@ -45,21 +47,66 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { id: 'history', label: 'ACTIVITY LOGS' },
   ];
 
+  const safeUnread = Math.max(0, Number(unreadMessagesCount) || 0);
+  const badgeText = safeUnread > 99 ? '99+' : String(safeUnread);
+
   return (
     <aside
       className={`${styles.nomadSidebar} ${menuOpen ? styles.menuOpen : ''}`}
     >
       <nav ref={navScrollRef} className={styles.nomadNav} data-nomad-nav>
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            className={`${styles.navBtn} ${activeTab === tab.id ? styles.navBtnActive : ''}`}
-            onClick={() => onTabChange(tab.id)}
-          >
-            {tab.label}
-          </button>
-        ))}
+        {tabs.map((tab) => {
+          const isMessagesTab = tab.id === 'messages';
+          const showBadge = isMessagesTab && safeUnread > 0;
+          const isActive = activeTab === tab.id;
+
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              className={`${styles.navBtn} ${isActive ? styles.navBtnActive : ''} ${
+                showBadge ? styles.navBtnUnread || '' : ''
+              }`}
+              style={
+                showBadge
+                  ? {
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      color: '#ffffff',
+                      fontWeight: 700,
+                      borderLeft: '3px solid #38bdf8',
+                      backgroundColor: isActive
+                        ? undefined
+                        : 'rgba(56, 189, 248, 0.1)',
+                    }
+                  : undefined
+              }
+              onClick={() => onTabChange(tab.id)}
+            >
+              <span>{tab.label}</span>
+              {showBadge && (
+                <span
+                  style={{
+                    minWidth: '20px',
+                    height: '20px',
+                    padding: '0 6px',
+                    borderRadius: '999px',
+                    backgroundColor: '#38bdf8',
+                    color: '#09090b',
+                    fontSize: '11px',
+                    fontWeight: 800,
+                    lineHeight: '20px',
+                    textAlign: 'center',
+                    letterSpacing: 0,
+                  }}
+                >
+                  {badgeText}
+                </span>
+              )}
+            </button>
+          );
+        })}
 
         <div className={styles.sidebarDivider} />
 
