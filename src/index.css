@@ -38,17 +38,14 @@ body {
 @keyframes enterpriseFadeUpIn {
   0% {
     opacity: 0;
-    transform: translate3d(0, 10px, 0);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
   }
 }
 
 .enterprise-page-transition {
   animation: enterpriseFadeUpIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  will-change: opacity, transform;
 }
 
 @keyframes enterpriseHeaderFadeUpIn {
