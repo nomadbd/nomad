@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styles from './AdminDashboard.module.css';
 import { supabase } from '@/supabaseClient';
@@ -70,11 +70,44 @@ export const AdminDashboard: React.FC = () => {
   const [userRole, setUserRole] = useState<string>('');
   const [userDesignation, setUserDesignation] = useState<string>('');
   const [profileData, setProfileData] = useState<any>(null);
+  const [unreadMessagesCount, setUnreadMessagesCount] = useState<number>(0);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [isProfileOpen, setIsProfileOpen] = useState<boolean>(false);
 
   const mainScrollRef = useRef<HTMLElement | null>(null);
+  const userEmailRef = useRef<string>('');
+
+  useEffect(() => {
+    userEmailRef.current = userEmail.trim().toLowerCase();
+  }, [userEmail]);
+
+  const fetchUnreadMessagesCount = useCallback(async (emailOverride?: string) => {
+    const myEmail = (emailOverride ?? userEmailRef.current).trim().toLowerCase();
+    try {
+      const { data, error } = await supabase
+        .from('communications')
+        .select('sender_email, channel_id, channel_type')
+        .eq('is_read', false);
+
+      if (error || !data) return;
+
+      const uniqueSenders = new Set<string>();
+      data.forEach((row: any) => {
+        const sender = (row.sender_email || '').trim().toLowerCase();
+        if (!sender || (myEmail && sender === myEmail)) return;
+        const key =
+          row.channel_type === 'staff_group' || row.channel_id === 'all_staff'
+            ? 'all_staff'
+            : String(row.channel_id || sender).trim().toLowerCase();
+        uniqueSenders.add(key);
+      });
+
+      setUnreadMessagesCount(uniqueSenders.size);
+    } catch (err) {
+      console.error('Failed to fetch unread message count:', err);
+    }
+  }, []);
 
   const handleTabChange = (tab: TabType) => {
     setActiveTab(tab);
@@ -121,7 +154,9 @@ export const AdminDashboard: React.FC = () => {
       const { data: { user } } = await supabase.auth.getUser();
 
       if (user) {
-        setUserEmail(user.email || '');
+        const email = user.email || '';
+        setUserEmail(email);
+        userEmailRef.current = email.trim().toLowerCase();
 
         const { data: profile, error } = await supabase
           .from('profiles')
@@ -133,10 +168,12 @@ export const AdminDashboard: React.FC = () => {
           setUserName(profile.name || '');
           setUserRole(profile.role || '');
           setUserDesignation(profile.designation || '');
-          setProfileData({ ...profile, email: user.email });
+          setProfileData({ ...profile, email });
         } else {
-          setProfileData({ email: user.email });
+          setProfileData({ email });
         }
+
+        fetchUnreadMessagesCount(email);
         return true;
       } else {
         navigate('/', { replace: true });
@@ -165,6 +202,27 @@ export const AdminDashboard: React.FC = () => {
       isMounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!userEmail) return;
+
+    fetchUnreadMessagesCount(userEmail);
+
+    const channel = supabase
+      .channel('dashboard-unread-messages')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'communications' },
+        () => {
+          fetchUnreadMessagesCount();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [userEmail, fetchUnreadMessagesCount]);
 
   const normalizedRole = userRole.toUpperCase().trim();
   const hasAdminAccess = ['SUPER_ADMIN', 'ADMIN', 'STAFF'].includes(normalizedRole);
@@ -221,6 +279,7 @@ export const AdminDashboard: React.FC = () => {
           userEmail={userEmail}
           userDesignation={userDesignation}
           onOpenProfile={() => setIsProfileOpen(true)}
+          unreadMessagesCount={unreadMessagesCount}
         />
 
         {menuOpen && (
