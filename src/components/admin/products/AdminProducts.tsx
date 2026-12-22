@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AdminProductsProps } from './products.types';
 import { ProductShowroomCard } from './ProductShowroomCard';
@@ -6,9 +6,10 @@ import { ProductCreateView } from './ProductCreateView';
 import { ProductEditView } from './ProductEditView';
 import { ProductDeleteModal } from './ProductDeleteModal';
 import { ProductFilterPanel } from './ProductFilterPanel';
+import { ProductsErrorBoundary } from './ProductsErrorBoundary';
 import { useAdminProducts } from './useAdminProducts';
 
-const AdminProducts: React.FC<AdminProductsProps> = ({
+const AdminProductsContent: React.FC<AdminProductsProps> = ({
   showAddModal: externalShowAddModal,
   setShowAddModal: externalSetShowAddModal,
   searchQuery = '',
@@ -278,9 +279,7 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
         </div>
       )}
 
-      {loading ? (
-        <div style={{ textAlign: 'center', padding: '60px 0', color: '#666', fontSize: '11px' }}>LOADING PRODUCTS...</div>
-      ) : (
+      {!loading && (
         <div style={{ marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {filteredProducts.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '50px 0', color: '#555', fontSize: '11px', fontFamily: 'monospace' }}>NO PRODUCTS FOUND</div>
@@ -350,6 +349,21 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
         }
       `}</style>
     </div>
+  );
+};
+
+const AdminProducts: React.FC<AdminProductsProps> = (props) => {
+  const [boundaryKey, setBoundaryKey] = useState(0);
+
+  return (
+    <ProductsErrorBoundary
+      key={boundaryKey}
+      onReset={() => {
+        setBoundaryKey((k) => k + 1);
+      }}
+    >
+      <AdminProductsContent {...props} />
+    </ProductsErrorBoundary>
   );
 };
 
