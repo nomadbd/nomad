@@ -5,7 +5,14 @@ import { BackIcon } from '../icons';
 interface CommunicationViewProps {
   userId: string;
   userEmail?: string;
+  userName?: string;
   onBack: () => void;
+}
+
+interface ReadReceiptEntry {
+  user_email: string;
+  user_name?: string;
+  seen_at: string;
 }
 
 interface CommunicationMessage {
@@ -17,10 +24,11 @@ interface CommunicationMessage {
   recipient_email?: string;
   message: string;
   is_read?: boolean;
+  read_by?: ReadReceiptEntry[];
   created_at: string;
 }
 
-export default function CommunicationView({ userId, userEmail, onBack }: CommunicationViewProps) {
+export default function CommunicationView({ userId, userEmail, userName, onBack }: CommunicationViewProps) {
   const [messages, setMessages] = useState<CommunicationMessage[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [inputText, setInputText] = useState<string>('');
@@ -30,6 +38,8 @@ export default function CommunicationView({ userId, userEmail, onBack }: Communi
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const timeoutsRef = useRef<number[]>([]);
+
+  const normalizedReaderEmail = (userEmail || userId || '').trim().toLowerCase();
 
   const registerTimeout = (fn: () => void, delay: number) => {
     const timerId = window.setTimeout(() => {
@@ -85,26 +95,86 @@ export default function CommunicationView({ userId, userEmail, onBack }: Communi
     return messages.filter((m) => m.sender_role !== 'ambassador' && !m.is_read).length;
   }, [messages]);
 
-  const markUnreadAsRead = useCallback(async (msgList: CommunicationMessage[]) => {
-    const unreadIds = msgList
-      .filter((m) => m.sender_role !== 'ambassador' && !m.is_read)
-      .map((m) => m.id);
+  const markMessagesReadWithReceipt = useCallback(
+    async (msgList: CommunicationMessage[]) => {
+      const toMark = msgList.filter((m) => {
+        if (m.sender_role === 'ambassador') return false;
+        const existing = Array.isArray(m.read_by) ? m.read_by : [];
+        const alreadyInReadBy =
+          normalizedReaderEmail &&
+          existing.some(
+            (entry) => (entry?.user_email || '').trim().toLowerCase() === normalizedReaderEmail
+          );
+        return !m.is_read || !alreadyInReadBy;
+      });
 
-    if (unreadIds.length === 0) return;
+      if (toMark.length === 0) return;
 
-    try {
-      await supabase
-        .from('communications')
-        .update({ is_read: true })
-        .in('id', unreadIds);
+      const nowIso = new Date().toISOString();
 
-      setMessages((prev) =>
-        prev.map((m) => (unreadIds.includes(m.id) ? { ...m, is_read: true } : m))
-      );
-    } catch (err) {
-      console.error('Failed to mark messages as read:', err);
-    }
-  }, []);
+      try {
+        await Promise.all(
+          toMark.map(async (msg) => {
+            const existing: ReadReceiptEntry[] = Array.isArray(msg.read_by) ? msg.read_by : [];
+            const alreadyInReadBy =
+              normalizedReaderEmail &&
+              existing.some(
+                (entry) => (entry?.user_email || '').trim().toLowerCase() === normalizedReaderEmail
+              );
+
+            const updatedReadBy: ReadReceiptEntry[] = alreadyInReadBy
+              ? existing
+              : [
+                  ...existing,
+                  {
+                    user_email: normalizedReaderEmail,
+                    user_name: userName || userEmail || 'Partner',
+                    seen_at: nowIso,
+                  },
+                ];
+
+            await supabase
+              .from('communications')
+              .update({
+                is_read: true,
+                read_by: updatedReadBy,
+              })
+              .eq('id', msg.id);
+          })
+        );
+
+        const markedIds = new Set(toMark.map((m) => m.id));
+        setMessages((prev) =>
+          prev.map((m) => {
+            if (!markedIds.has(m.id)) return m;
+            const existing: ReadReceiptEntry[] = Array.isArray(m.read_by) ? m.read_by : [];
+            const alreadyInReadBy =
+              normalizedReaderEmail &&
+              existing.some(
+                (entry) => (entry?.user_email || '').trim().toLowerCase() === normalizedReaderEmail
+              );
+            return {
+              ...m,
+              is_read: true,
+              read_by: alreadyInReadBy
+                ? existing
+                : [
+                    ...existing,
+                    {
+                      user_email: normalizedReaderEmail,
+                      user_name: userName || userEmail || 'Partner',
+                      seen_at: nowIso,
+                    },
+                  ],
+            };
+          })
+        );
+      } catch (err) {
+        console.error('Failed to mark messages as read:', err);
+      }
+    },
+    [normalizedReaderEmail, userEmail, userName]
+  );
 
   const fetchMessages = useCallback(async () => {
     if (!userId) {
@@ -123,18 +193,18 @@ export default function CommunicationView({ userId, userEmail, onBack }: Communi
 
       if (error) throw error;
 
-      const fetchedMessages = data || [];
+      const fetchedMessages = (data || []) as CommunicationMessage[];
       setMessages(fetchedMessages);
 
       registerTimeout(() => {
-        markUnreadAsRead(fetchedMessages);
+        markMessagesReadWithReceipt(fetchedMessages);
       }, 1000);
     } catch (err) {
       console.error('Error fetching communication messages:', err);
     } finally {
       setLoading(false);
     }
-  }, [userId, userEmail, markUnreadAsRead]);
+  }, [userId, userEmail, markMessagesReadWithReceipt]);
 
   useEffect(() => {
     if (!userId) {
@@ -153,7 +223,7 @@ export default function CommunicationView({ userId, userEmail, onBack }: Communi
           event: 'INSERT',
           schema: 'public',
           table: 'communications',
-          filter: `channel_id=eq.${userId}`
+          filter: `channel_id=eq.${userId}`,
         },
         (payload) => {
           const newMsg = payload.new as CommunicationMessage;
@@ -163,21 +233,25 @@ export default function CommunicationView({ userId, userEmail, onBack }: Communi
           });
 
           if (newMsg.sender_role !== 'ambassador') {
-            registerTimeout(async () => {
-              try {
-                await supabase
-                  .from('communications')
-                  .update({ is_read: true })
-                  .eq('id', newMsg.id);
-
-                setMessages((prev) =>
-                  prev.map((m) => (m.id === newMsg.id ? { ...m, is_read: true } : m))
-                );
-              } catch (err) {
-                console.error('Failed to mark incoming message as read:', err);
-              }
+            registerTimeout(() => {
+              markMessagesReadWithReceipt([newMsg]);
             }, 1200);
           }
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'communications',
+          filter: `channel_id=eq.${userId}`,
+        },
+        (payload) => {
+          const updatedMsg = payload.new as CommunicationMessage;
+          setMessages((prev) =>
+            prev.map((m) => (m.id === updatedMsg.id ? { ...m, ...updatedMsg } : m))
+          );
         }
       )
       .subscribe();
@@ -185,7 +259,7 @@ export default function CommunicationView({ userId, userEmail, onBack }: Communi
     return () => {
       supabase.removeChannel(chatChannel);
     };
-  }, [userId, fetchMessages]);
+  }, [userId, fetchMessages, markMessagesReadWithReceipt]);
 
   useLayoutEffect(() => {
     if (!loading) {
@@ -209,7 +283,8 @@ export default function CommunicationView({ userId, userEmail, onBack }: Communi
         sender_role: 'ambassador',
         recipient_email: '',
         message: messageText,
-        is_read: false
+        is_read: false,
+        read_by: [],
       };
 
       const { data, error } = await supabase
@@ -223,7 +298,7 @@ export default function CommunicationView({ userId, userEmail, onBack }: Communi
       if (data) {
         setMessages((prev) => {
           if (prev.some((m) => m.id === data.id)) return prev;
-          return [...prev, data];
+          return [...prev, data as CommunicationMessage];
         });
       }
     } catch (err) {
@@ -278,8 +353,6 @@ export default function CommunicationView({ userId, userEmail, onBack }: Communi
       backgroundColor: loading ? 'transparent' : '#000000',
       color: '#FFFFFF',
       overflow: 'hidden',
-      // Keep this view below the App-level skeleton overlay; its header remains
-      // visible because that overlay starts below the header.
       zIndex: 998
     }}>
       <div style={{
