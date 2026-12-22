@@ -9,6 +9,7 @@ import {
   NewChatModal,
   UserDetailDrawer,
 } from './index';
+import { MessagesErrorBoundary } from './MessagesErrorBoundary';
 import * as styles from './AdminMessages.styles';
 
 interface ExtendedAdminMessagesProps extends AdminMessagesProps {
@@ -17,7 +18,7 @@ interface ExtendedAdminMessagesProps extends AdminMessagesProps {
   isSearchOpen?: boolean;
 }
 
-export const AdminMessages: React.FC<ExtendedAdminMessagesProps> = ({
+const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
   searchQuery = '',
   isFilterOpen = false,
   isAddOpen = false,
@@ -371,6 +372,14 @@ export const AdminMessages: React.FC<ExtendedAdminMessagesProps> = ({
         onNavigateToTab={onNavigateToTab}
       />
     </div>
+  );
+};
+
+export const AdminMessages: React.FC<ExtendedAdminMessagesProps> = (props) => {
+  return (
+    <MessagesErrorBoundary>
+      <AdminMessagesContent {...props} />
+    </MessagesErrorBoundary>
   );
 };
 
