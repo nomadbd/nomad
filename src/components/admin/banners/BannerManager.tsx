@@ -99,37 +99,15 @@ const BannerManagerContent: React.FC<BannerManagerProps> = ({
   return (
     <div
       style={{
-        padding: '14px 12px',
+        padding: 0,
         color: '#f4f4f5',
         backgroundColor: '#09090b',
         minHeight: '100vh',
+        width: '100%',
         fontFamily: 'inherit',
       }}
     >
-      <div style={{ maxWidth: '580px', margin: '0 auto' }}>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'flex-end',
-            alignItems: 'center',
-            marginBottom: '12px',
-          }}
-        >
-          <span
-            style={{
-              fontSize: '11px',
-              letterSpacing: '0.04em',
-              color: '#a1a1aa',
-              backgroundColor: '#111114',
-              border: '1px solid #222229',
-              padding: '4px 10px',
-              borderRadius: '999px',
-            }}
-          >
-            {banners.length} posts
-          </span>
-        </div>
-
+      <div style={{ width: '100%', margin: 0 }}>
         <BannerPostModal
           isOpen={isModalOpen}
           editingItem={editingBanner}
@@ -145,8 +123,7 @@ const BannerManagerContent: React.FC<BannerManagerProps> = ({
           <div
             style={{
               backgroundColor: '#0e0e12',
-              border: '1px solid #1f1f25',
-              borderRadius: '14px',
+              borderBottom: '1px solid #1f1f25',
               padding: '22px 14px',
               textAlign: 'center',
               fontSize: '12px',
@@ -156,7 +133,7 @@ const BannerManagerContent: React.FC<BannerManagerProps> = ({
             No posts yet. Tap + in header to create one.
           </div>
         ) : (
-          <div style={{ display: 'grid', gap: '10px' }}>
+          <div style={{ display: 'grid', gap: 0 }}>
             {banners.map((item) => (
               <BannerListItem
                 key={item.id}
