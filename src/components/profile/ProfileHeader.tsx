@@ -63,6 +63,7 @@ export default function ProfileHeader({
   const [titleVisible, setTitleVisible] = useState(true);
   const [subtitleVisible, setSubtitleVisible] = useState(false);
   const [liveUnreadMessages, setLiveUnreadMessages] = useState<number>(0);
+  const [liveUnreadNotifications, setLiveUnreadNotifications] = useState<number>(0);
 
   const timersRef = useRef<number[]>([]);
   const animationFrameRef = useRef<number | null>(null);
@@ -107,6 +108,26 @@ export default function ProfileHeader({
     }
   }, [partnerActiveFlag, userId, userEmail]);
 
+  const fetchLiveUnreadNotifications = useCallback(async () => {
+    if (!userId) {
+      setLiveUnreadNotifications(0);
+      return;
+    }
+
+    try {
+      const { data, error } = await supabase
+        .from('notification_recipients')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('is_read', false);
+
+      if (error || !data) return;
+      setLiveUnreadNotifications(data.length);
+    } catch (err) {
+      console.error('Failed to fetch header unread notifications:', err);
+    }
+  }, [userId]);
+
   useEffect(() => {
     if (!partnerActiveFlag || (!userId && !userEmail)) {
       setLiveUnreadMessages(0);
@@ -130,6 +151,35 @@ export default function ProfileHeader({
       supabase.removeChannel(channel);
     };
   }, [partnerActiveFlag, userId, userEmail, fetchLiveUnreadMessages]);
+
+  useEffect(() => {
+    if (!userId) {
+      setLiveUnreadNotifications(0);
+      return;
+    }
+
+    fetchLiveUnreadNotifications();
+
+    const channel = supabase
+      .channel(`profile-header-notifs-${userId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'notification_recipients',
+          filter: `user_id=eq.${userId}`,
+        },
+        () => {
+          fetchLiveUnreadNotifications();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [userId, fetchLiveUnreadNotifications]);
 
   useEffect(() => {
     return () => {
@@ -223,12 +273,16 @@ export default function ProfileHeader({
     ? Math.max(liveUnreadMessages, propMsgCount)
     : 0;
 
-  const notifCount =
+  const propNotifCount =
     unreadNotifCount !== undefined
       ? unreadNotifCount
       : !partnerActiveFlag
         ? unreadCount
         : 0;
+
+  const notifCount = !partnerActiveFlag
+    ? Math.max(liveUnreadNotifications, propNotifCount)
+    : 0;
 
   const isNotifUnread =
     hasUnreadNotif !== undefined
