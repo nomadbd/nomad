@@ -75,26 +75,6 @@ export const ProductMediaViewer: React.FC<ProductMediaViewerProps> = ({
           No Media
         </div>
       )}
-
-      {media.length > 1 && (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: '3px',
-            right: '3px',
-            padding: '1px 4px',
-            borderRadius: '3px',
-            backgroundColor: 'rgba(0, 0, 0, 0.72)',
-            color: '#e4e4e7',
-            fontSize: '8px',
-            fontFamily: 'monospace',
-            lineHeight: 1.2,
-            pointerEvents: 'none',
-          }}
-        >
-          {currentIndex + 1}/{media.length}
-        </div>
-      )}
     </div>
   );
 };
