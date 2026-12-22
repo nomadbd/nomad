@@ -329,7 +329,6 @@ export default function ProfileHeader({
         alignItems: 'center',
         width: '100%',
         boxSizing: 'border-box',
-        transform: 'translateZ(0)',
       }}
     >
       <div
