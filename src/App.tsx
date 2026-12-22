@@ -503,7 +503,10 @@ const AppContent: React.FC<AppContentProps> = ({
         }
       >
         <Suspense fallback={renderLoader()}>
-          <div key={location.pathname} className="enterprise-page-transition">
+          <div
+            key={location.pathname}
+            className={isProfileRoute ? undefined : 'enterprise-page-transition'}
+          >
             <Routes location={location}>
               <Route
                 path="/"
