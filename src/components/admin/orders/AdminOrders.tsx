@@ -251,11 +251,7 @@ const AdminOrders: React.FC<AdminOrdersProps> = ({
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        {loading ? (
-          <div style={{ padding: '40px', textAlign: 'center', color: '#666', fontSize: '11px', letterSpacing: '1px' }}>
-            LOADING ORDERS...
-          </div>
-        ) : filteredOrders.length === 0 ? (
+        {!loading && filteredOrders.length === 0 ? (
           <div style={{ padding: '40px', textAlign: 'center', color: '#666', fontSize: '11px', letterSpacing: '1px' }}>
             NO ORDERS FOUND
           </div>
