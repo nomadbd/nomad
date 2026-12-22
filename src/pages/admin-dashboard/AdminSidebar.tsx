@@ -11,6 +11,7 @@ interface AdminSidebarProps {
   userDesignation: string;
   onOpenProfile: () => void;
   unreadMessagesCount?: number;
+  pendingOrdersCount?: number;
 }
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({
@@ -23,6 +24,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   userDesignation,
   onOpenProfile,
   unreadMessagesCount = 0,
+  pendingOrdersCount = 0,
 }) => {
   const navScrollRef = useRef<HTMLElement | null>(null);
 
@@ -48,7 +50,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   ];
 
   const safeUnread = Math.max(0, Number(unreadMessagesCount) || 0);
-  const badgeText = safeUnread > 99 ? '99+' : String(safeUnread);
+  const safePendingOrders = Math.max(0, Number(pendingOrdersCount) || 0);
 
   return (
     <aside
@@ -57,7 +59,10 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       <nav ref={navScrollRef} className={styles.nomadNav} data-nomad-nav>
         {tabs.map((tab) => {
           const isMessagesTab = tab.id === 'messages';
-          const showBadge = isMessagesTab && safeUnread > 0;
+          const isOrdersTab = tab.id === 'orders';
+          const badgeCount = isMessagesTab ? safeUnread : isOrdersTab ? safePendingOrders : 0;
+          const showBadge = badgeCount > 0;
+          const badgeText = badgeCount > 99 ? '99+' : String(badgeCount);
           const isActive = activeTab === tab.id;
 
           return (
