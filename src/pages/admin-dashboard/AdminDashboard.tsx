@@ -35,6 +35,27 @@ export type TabType =
   | 'history'
   | 'footer';
 
+const SEEN_PENDING_ORDERS_STORAGE_KEY = 'nomad_seen_pending_order_ids_v1';
+
+const readSeenOrderIds = (): Set<string> => {
+  if (typeof window === 'undefined') return new Set();
+  try {
+    const raw = window.localStorage.getItem(SEEN_PENDING_ORDERS_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.map(String)) : new Set();
+  } catch {
+    return new Set();
+  }
+};
+
+const writeSeenOrderIds = (ids: Set<string>) => {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(SEEN_PENDING_ORDERS_STORAGE_KEY, JSON.stringify(Array.from(ids)));
+  } catch {}
+};
+
 export const AdminDashboard: React.FC = () => {
   const navigate = useNavigate();
 
@@ -71,16 +92,98 @@ export const AdminDashboard: React.FC = () => {
   const [userDesignation, setUserDesignation] = useState<string>('');
   const [profileData, setProfileData] = useState<any>(null);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState<number>(0);
+  const [pendingOrdersCount, setPendingOrdersCount] = useState<number>(0);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [isProfileOpen, setIsProfileOpen] = useState<boolean>(false);
 
   const mainScrollRef = useRef<HTMLElement | null>(null);
   const userEmailRef = useRef<string>('');
+  const activeTabRef = useRef<TabType>(activeTab);
+  const pendingOrderIdsRef = useRef<Set<string>>(new Set());
+  const seenOrderIdsRef = useRef<Set<string>>(readSeenOrderIds());
 
   useEffect(() => {
     userEmailRef.current = userEmail.trim().toLowerCase();
   }, [userEmail]);
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
+
+  const markPendingOrdersAsSeen = useCallback((idsToMark?: string[]) => {
+    const targetIds = idsToMark ?? Array.from(pendingOrderIdsRef.current);
+    if (targetIds.length === 0) {
+      setPendingOrdersCount(0);
+      return;
+    }
+
+    let changed = false;
+    targetIds.forEach((id) => {
+      const normalizedId = String(id);
+      if (!seenOrderIdsRef.current.has(normalizedId)) {
+        seenOrderIdsRef.current.add(normalizedId);
+        changed = true;
+      }
+    });
+
+    if (changed) {
+      writeSeenOrderIds(seenOrderIdsRef.current);
+    }
+
+    let unseenCount = 0;
+    pendingOrderIdsRef.current.forEach((id) => {
+      if (!seenOrderIdsRef.current.has(id)) {
+        unseenCount += 1;
+      }
+    });
+    setPendingOrdersCount(unseenCount);
+  }, []);
+
+  const syncPendingOrdersCount = useCallback(async () => {
+    try {
+      const { data, error } = await supabase
+        .from('orders')
+        .select('id, status');
+
+      if (error || !data) return;
+
+      const currentPendingIds = new Set<string>();
+      data.forEach((row: any) => {
+        const rawStatus = String(row.status ?? 'Pending').trim().toLowerCase();
+        const isPending = rawStatus === '' || rawStatus === 'pending';
+        if (isPending && row.id != null) {
+          currentPendingIds.add(String(row.id));
+        }
+      });
+
+      pendingOrderIdsRef.current = currentPendingIds;
+
+      const cleanedSeen = new Set<string>();
+      seenOrderIdsRef.current.forEach((id) => {
+        if (currentPendingIds.has(id)) {
+          cleanedSeen.add(id);
+        }
+      });
+      seenOrderIdsRef.current = cleanedSeen;
+      writeSeenOrderIds(cleanedSeen);
+
+      if (activeTabRef.current === 'orders') {
+        markPendingOrdersAsSeen(Array.from(currentPendingIds));
+        return;
+      }
+
+      let unseen = 0;
+      currentPendingIds.forEach((id) => {
+        if (!cleanedSeen.has(id)) {
+          unseen += 1;
+        }
+      });
+      setPendingOrdersCount(unseen);
+    } catch (err) {
+      console.error('Failed to sync pending orders count:', err);
+    }
+  }, [markPendingOrdersAsSeen]);
 
   const fetchUnreadMessagesCount = useCallback(async (emailOverride?: string) => {
     const myEmail = (emailOverride ?? userEmailRef.current).trim().toLowerCase();
@@ -118,6 +221,10 @@ export const AdminDashboard: React.FC = () => {
     setSearchQuery('');
     setActiveChat(null);
 
+    if (tab === 'orders') {
+      markPendingOrdersAsSeen();
+    }
+
     if (mainScrollRef.current) {
       mainScrollRef.current.scrollTop = 0;
     }
@@ -142,12 +249,16 @@ export const AdminDashboard: React.FC = () => {
 
   useEffect(() => {
     const handlePopState = () => {
-      setActiveTab(getTabFromURL());
+      const nextTab = getTabFromURL();
+      setActiveTab(nextTab);
+      if (nextTab === 'orders') {
+        markPendingOrdersAsSeen();
+      }
     };
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
+  }, [markPendingOrdersAsSeen]);
 
   const fetchCurrentUserAndRole = async (): Promise<boolean> => {
     try {
@@ -174,6 +285,7 @@ export const AdminDashboard: React.FC = () => {
         }
 
         fetchUnreadMessagesCount(email);
+        syncPendingOrdersCount();
         return true;
       } else {
         navigate('/', { replace: true });
@@ -224,6 +336,90 @@ export const AdminDashboard: React.FC = () => {
     };
   }, [userEmail, fetchUnreadMessagesCount]);
 
+  useEffect(() => {
+    if (!userEmail) return;
+
+    syncPendingOrdersCount();
+
+    const channel = supabase
+      .channel('dashboard-pending-orders')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'orders' },
+        (payload: any) => {
+          const newRow = payload?.new;
+          if (!newRow || newRow.id == null) return;
+          const id = String(newRow.id);
+          const rawStatus = String(newRow.status ?? 'Pending').trim().toLowerCase();
+          const isPending = rawStatus === '' || rawStatus === 'pending';
+
+          if (isPending) {
+            pendingOrderIdsRef.current.add(id);
+            seenOrderIdsRef.current.delete(id);
+            writeSeenOrderIds(seenOrderIdsRef.current);
+
+            if (activeTabRef.current === 'orders') {
+              markPendingOrdersAsSeen([id]);
+            } else {
+              let unseen = 0;
+              pendingOrderIdsRef.current.forEach((orderId) => {
+                if (!seenOrderIdsRef.current.has(orderId)) unseen += 1;
+              });
+              setPendingOrdersCount(unseen);
+            }
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'orders' },
+        (payload: any) => {
+          const updatedRow = payload?.new;
+          if (!updatedRow || updatedRow.id == null) return;
+          const id = String(updatedRow.id);
+          const rawStatus = String(updatedRow.status ?? 'Pending').trim().toLowerCase();
+          const isPending = rawStatus === '' || rawStatus === 'pending';
+
+          if (!isPending) {
+            pendingOrderIdsRef.current.delete(id);
+            seenOrderIdsRef.current.delete(id);
+            writeSeenOrderIds(seenOrderIdsRef.current);
+          } else {
+            pendingOrderIdsRef.current.add(id);
+          }
+
+          let unseen = 0;
+          pendingOrderIdsRef.current.forEach((orderId) => {
+            if (!seenOrderIdsRef.current.has(orderId)) unseen += 1;
+          });
+          setPendingOrdersCount(unseen);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'orders' },
+        (payload: any) => {
+          const oldRow = payload?.old;
+          if (!oldRow || oldRow.id == null) return;
+          const id = String(oldRow.id);
+          pendingOrderIdsRef.current.delete(id);
+          seenOrderIdsRef.current.delete(id);
+          writeSeenOrderIds(seenOrderIdsRef.current);
+
+          let unseen = 0;
+          pendingOrderIdsRef.current.forEach((orderId) => {
+            if (!seenOrderIdsRef.current.has(orderId)) unseen += 1;
+          });
+          setPendingOrdersCount(unseen);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [userEmail, syncPendingOrdersCount, markPendingOrdersAsSeen]);
+
   const normalizedRole = userRole.toUpperCase().trim();
   const hasAdminAccess = ['SUPER_ADMIN', 'ADMIN', 'STAFF'].includes(normalizedRole);
 
@@ -266,6 +462,8 @@ export const AdminDashboard: React.FC = () => {
           onToggleLogisticsSettings={() => setIsLogisticsSettingsOpen(!isLogisticsSettingsOpen)}
           menuOpen={menuOpen}
           onToggleMenu={toggleMenu}
+          unreadMessagesCount={unreadMessagesCount}
+          pendingOrdersCount={pendingOrdersCount}
         />
       )}
 
@@ -280,6 +478,7 @@ export const AdminDashboard: React.FC = () => {
           userDesignation={userDesignation}
           onOpenProfile={() => setIsProfileOpen(true)}
           unreadMessagesCount={unreadMessagesCount}
+          pendingOrdersCount={pendingOrdersCount}
         />
 
         {menuOpen && (
