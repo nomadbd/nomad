@@ -21,6 +21,8 @@ interface AdminHeaderProps {
   menuOpen: boolean;
   onToggleMenu: () => void;
   subPage?: string | null;
+  unreadMessagesCount?: number;
+  pendingOrdersCount?: number;
 }
 
 export const AdminHeader: React.FC<AdminHeaderProps> = ({
@@ -40,7 +42,12 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
   menuOpen,
   onToggleMenu,
   subPage,
+  unreadMessagesCount = 0,
+  pendingOrdersCount = 0,
 }) => {
+  const hasMenuIndicator =
+    !menuOpen && (Math.max(0, Number(unreadMessagesCount) || 0) + Math.max(0, Number(pendingOrdersCount) || 0)) > 0;
+
   const getHeaderTitle = () => {
     if (subPage === 'history') return 'ACTIVITY LOGS';
 
@@ -157,11 +164,27 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
               className={`${styles.nomadMenuToggle} ${styles.nomadMenuToggleBtn} ${menuOpen ? styles.nomadMenuToggleBtnActive : ''}`}
               onClick={onToggleMenu}
               title="Toggle Navigation"
+              style={{ position: 'relative' }}
             >
               {menuOpen ? (
                 <CloseIcon width={18} height={18} stroke="#ffffff" />
               ) : (
                 <MenuIcon width={20} height={18} stroke="#888888" />
+              )}
+              {hasMenuIndicator && (
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    top: '6px',
+                    right: '6px',
+                    width: '8px',
+                    height: '8px',
+                    borderRadius: '999px',
+                    backgroundColor: '#38bdf8',
+                    boxShadow: '0 0 0 2px #09090b',
+                  }}
+                />
               )}
             </button>
           </div>
