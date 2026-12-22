@@ -80,14 +80,13 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
     fetchAdminOrders();
   }, []);
 
-  // Helper Function: audit_logs টেবিলে ইউজার আইডিসহ নিরাপদ লগ তৈরি করা
   const logOrderAction = async (actionType: string, entityId: string, changes: any) => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       await supabase.from('audit_logs').insert({
         entity_type: 'orders',
         action_type: actionType,
-        user_id: user?.id || null, // profiles টেবিল থেকে নাম, পদবী ও ইমেইল পাওয়ার জন্য user_id সেভ
+        user_id: user?.id || null,
         changes: changes,
         metadata: { order_id: entityId },
         created_at: new Date().toISOString(),
@@ -125,7 +124,6 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
 
       if (error) throw error;
 
-      // audit_logs টেবিলে অডিট হিস্ট্রি ইনসার্ট
       await logOrderAction('UPDATE_ORDER_DETAILS', orderId, {
         payment_status: { old: currentOrder?.payment_status, new: updatedFields.payment_status },
         courier_name: { old: currentOrder?.courier_name, new: updatedFields.courier_name },
@@ -194,7 +192,6 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
         }
       }
 
-      // audit_logs টেবিলে স্ট্যাটাস পরিবর্তনের হিস্ট্রি যুক্ত করা হলো
       await logOrderAction('UPDATE_ORDER_STATUS', orderId, {
         status: { old: oldStatus, new: newStatus },
         return_reason: { old: currentOrder?.return_reason, new: cancelReason || null }
@@ -219,7 +216,6 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
 
       if (error) throw error;
 
-      // বাল্ক আপডেটের জন্য audit_logs সেভ
       for (const id of selectedOrderIds) {
         const oldStatus = orders.find(o => o.id === id)?.payment_status;
         await logOrderAction('BULK_UPDATE_PAYMENT_STATUS', id, {
@@ -251,7 +247,6 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
 
       if (error) throw error;
 
-      // বাল্ক অর্ডার স্ট্যাটাস আপডেটের জন্য audit_logs সেভ
       for (const id of selectedOrderIds) {
         const oldStatus = orders.find(o => o.id === id)?.status;
         await logOrderAction('BULK_UPDATE_ORDER_STATUS', id, {
