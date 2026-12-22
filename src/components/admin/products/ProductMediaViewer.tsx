@@ -17,32 +17,23 @@ export const ProductMediaViewer: React.FC<ProductMediaViewerProps> = ({
     setCurrentIndex(0);
   }, [media]);
 
-  const handlePrev = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setCurrentIndex((prev) => (prev > 0 ? prev - 1 : media.length - 1));
-  };
-
-  const handleNext = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setCurrentIndex((prev) => (prev < media.length - 1 ? prev + 1 : 0));
-  };
-
-  const handleMediaClick = () => {
-    if (media.length > 0 && onOpenZoom) {
-      onOpenZoom(currentIndex);
-    }
-  };
-
   const currentMedia = media[currentIndex];
   const isVideo =
     currentMedia?.media_type === 'video' ||
     (currentMedia?.media_url && /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(currentMedia.media_url));
 
+  const handleOpen = () => {
+    if (media.length > 0 && onOpenZoom) {
+      onOpenZoom(currentIndex);
+    }
+  };
+
   return (
     <div
-      onClick={handleMediaClick}
+      onClick={handleOpen}
       style={{
         width: '100%',
+        height: '100%',
         position: 'relative',
         overflow: 'hidden',
         backgroundColor: '#0a0a0a',
@@ -60,24 +51,25 @@ export const ProductMediaViewer: React.FC<ProductMediaViewerProps> = ({
             muted
             loop
             playsInline
-            style={{ width: '100%', height: 'auto', display: 'block', objectFit: 'cover' }}
+            style={{ width: '100%', height: '100%', display: 'block', objectFit: 'cover' }}
           />
         ) : (
           <img
             src={currentMedia.media_url}
             alt={productName}
-            style={{ width: '100%', height: 'auto', display: 'block' }}
+            style={{ width: '100%', height: '100%', display: 'block', objectFit: 'cover' }}
           />
         )
       ) : (
         <div
           style={{
             width: '100%',
-            height: '250px',
+            height: '100%',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#333',
+            color: '#555',
+            fontSize: '9px',
           }}
         >
           No Media
@@ -85,41 +77,23 @@ export const ProductMediaViewer: React.FC<ProductMediaViewerProps> = ({
       )}
 
       {media.length > 1 && (
-        <>
-          <div
-            style={{ position: 'absolute', top: 0, left: 0, width: '50%', height: '100%', cursor: 'pointer' }}
-            onClick={handlePrev}
-          />
-          <div
-            style={{ position: 'absolute', top: 0, right: 0, width: '50%', height: '100%', cursor: 'pointer' }}
-            onClick={handleNext}
-          />
-          <div
-            style={{
-              position: 'absolute',
-              bottom: '15px',
-              left: 0,
-              width: '100%',
-              display: 'flex',
-              justifyContent: 'center',
-              gap: '6px',
-              zIndex: 2,
-            }}
-          >
-            {media.map((_, idx) => (
-              <div
-                key={idx}
-                className="smooth-transition"
-                style={{
-                  width: '6px',
-                  height: '6px',
-                  borderRadius: '50%',
-                  background: currentIndex === idx ? '#fff' : 'rgba(255,255,255,0.4)',
-                }}
-              />
-            ))}
-          </div>
-        </>
+        <div
+          style={{
+            position: 'absolute',
+            bottom: '3px',
+            right: '3px',
+            padding: '1px 4px',
+            borderRadius: '3px',
+            backgroundColor: 'rgba(0, 0, 0, 0.72)',
+            color: '#e4e4e7',
+            fontSize: '8px',
+            fontFamily: 'monospace',
+            lineHeight: 1.2,
+            pointerEvents: 'none',
+          }}
+        >
+          {currentIndex + 1}/{media.length}
+        </div>
       )}
     </div>
   );
