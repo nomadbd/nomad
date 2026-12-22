@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Product } from './products.types';
 import { ProductMediaViewer } from './ProductMediaViewer';
 import { ProductActionToolbar } from './ProductActionToolbar';
+import { ProductZoomModal } from './ProductZoomModal';
 import { ChevronDownIcon } from '../../icons';
 
 interface ProductShowroomCardProps {
@@ -19,6 +20,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isStockEditing, setIsStockEditing] = useState(false);
+  const [zoomOpen, setZoomOpen] = useState(false);
 
   const mediaList =
     product.product_media && product.product_media.length > 0
@@ -98,6 +100,16 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px', width: '100%' }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', flex: 1, minWidth: 0 }}>
           <div
+            role="button"
+            tabIndex={0}
+            aria-label={`Zoom ${product.name}`}
+            onClick={() => mediaList.length > 0 && setZoomOpen(true)}
+            onKeyDown={(e) => {
+              if ((e.key === 'Enter' || e.key === ' ') && mediaList.length > 0) {
+                e.preventDefault();
+                setZoomOpen(true);
+              }
+            }}
             style={{
               width: '46px',
               height: '46px',
@@ -106,6 +118,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
               flexShrink: 0,
               backgroundColor: '#000',
               border: '1px solid #222',
+              cursor: mediaList.length > 0 ? 'zoom-in' : 'default',
             }}
           >
             <ProductMediaViewer media={mediaList} productName={product.name} />
@@ -336,6 +349,14 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
             </div>
           )}
         </div>
+      )}
+
+      {zoomOpen && (
+        <ProductZoomModal
+          mediaList={mediaList}
+          title={product.name}
+          onClose={() => setZoomOpen(false)}
+        />
       )}
     </div>
   );
