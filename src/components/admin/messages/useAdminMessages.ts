@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/supabaseClient';
 import { Thread, Message } from './types';
 
@@ -18,7 +18,9 @@ export const useAdminMessages = (
 
   const [threads, setThreads] = useState<Thread[]>([]);
   const [allUsers, setAllUsers] = useState<any[]>([]);
-  const [internalActiveThreadId, setInternalActiveThreadId] = useState<string | null>(getInitialThreadId());
+  const [internalActiveThreadId, setInternalActiveThreadId] = useState<string | null>(
+    getInitialThreadId()
+  );
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
   const [inputText, setInputText] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
@@ -26,6 +28,28 @@ export const useAdminMessages = (
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
   const [adminEmail, setAdminEmail] = useState<string>('');
   const [currentAdminId, setCurrentAdminId] = useState<string>('');
+
+  const hasLoadedRef = useRef<boolean>(false);
+  const adminEmailRef = useRef<string>('');
+  const currentAdminIdRef = useRef<string>('');
+  const activeThreadIdRef = useRef<string | null>(internalActiveThreadId);
+
+  const activeThreadId =
+    propActiveThreadId !== undefined && propActiveThreadId !== null
+      ? propActiveThreadId
+      : internalActiveThreadId;
+
+  useEffect(() => {
+    activeThreadIdRef.current = activeThreadId;
+  }, [activeThreadId]);
+
+  useEffect(() => {
+    adminEmailRef.current = adminEmail;
+  }, [adminEmail]);
+
+  useEffect(() => {
+    currentAdminIdRef.current = currentAdminId;
+  }, [currentAdminId]);
 
   useEffect(() => {
     if (propActiveThreadId !== undefined && propActiveThreadId !== null) {
@@ -35,17 +59,21 @@ export const useAdminMessages = (
 
   useEffect(() => {
     const fetchCurrentAdmin = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (user) {
-        if (user.email) setAdminEmail(user.email.trim().toLowerCase());
+        if (user.email) {
+          const email = user.email.trim().toLowerCase();
+          setAdminEmail(email);
+          adminEmailRef.current = email;
+        }
         setCurrentAdminId(user.id);
+        currentAdminIdRef.current = user.id;
       }
     };
     fetchCurrentAdmin();
   }, []);
-
-  const activeThreadId =
-    propActiveThreadId !== undefined && propActiveThreadId !== null ? propActiveThreadId : internalActiveThreadId;
 
   const markThreadAsRead = async (thread: Thread) => {
     setThreads((prevThreads) =>
@@ -53,9 +81,18 @@ export const useAdminMessages = (
     );
 
     try {
-      const query = thread.id === 'all_staff'
-        ? supabase.from('communications').update({ is_read: true }).eq('channel_type', 'staff_group').eq('is_read', false)
-        : supabase.from('communications').update({ is_read: true }).eq('channel_id', thread.id).eq('is_read', false);
+      const query =
+        thread.id === 'all_staff'
+          ? supabase
+              .from('communications')
+              .update({ is_read: true })
+              .eq('channel_type', 'staff_group')
+              .eq('is_read', false)
+          : supabase
+              .from('communications')
+              .update({ is_read: true })
+              .eq('channel_id', thread.id)
+              .eq('is_read', false);
 
       const { error } = await query;
       if (error) console.error('Failed to mark messages as read in DB:', error.message);
@@ -65,13 +102,21 @@ export const useAdminMessages = (
   };
 
   const handleSelectThread = async (thread: Thread | null) => {
-    // নিজের সাথে চ্যাট বন্ধ করার গার্ড
-    if (thread && (thread.id === currentAdminId || thread.userEmail?.toLowerCase() === adminEmail.toLowerCase())) {
+    if (
+      thread &&
+      (thread.id === currentAdminIdRef.current ||
+        thread.userEmail?.toLowerCase() === adminEmailRef.current.toLowerCase())
+    ) {
       return;
     }
 
     const threadId = thread ? thread.id : null;
     setInternalActiveThreadId(threadId);
+    activeThreadIdRef.current = threadId;
+
+    if (onSelectThread) {
+      onSelectThread(threadId, thread);
+    }
 
     if (thread && !threads.some((t) => t.id === thread.id)) {
       setThreads((prev) => [thread, ...prev]);
@@ -81,53 +126,73 @@ export const useAdminMessages = (
       markThreadAsRead(thread);
     }
 
-    if (thread && adminEmail && thread.messages) {
+    const myEmail = adminEmailRef.current;
+    if (thread && myEmail && thread.messages) {
       const unreadMsgs = thread.messages.filter((m) => {
         const readBy = Array.isArray(m.read_by) ? m.read_by : [];
-        return !readBy.some((r) => r.user_email?.trim().toLowerCase() === adminEmail);
+        return !readBy.some((r) => r.user_email?.trim().toLowerCase() === myEmail);
       });
 
       if (unreadMsgs.length > 0) {
         const msgIds = unreadMsgs.map((m) => m.id);
-        const { data: commsData } = await supabase.from('communications').select('id, read_by').in('id', msgIds);
+        const { data: commsData } = await supabase
+          .from('communications')
+          .select('id, read_by')
+          .in('id', msgIds);
         if (commsData) {
           for (const comm of commsData) {
             const existingReadBy = Array.isArray(comm.read_by) ? comm.read_by : [];
-            if (!existingReadBy.some((r: any) => r.user_email?.trim().toLowerCase() === adminEmail)) {
-              const updatedReadBy = [...existingReadBy, { user_email: adminEmail, seen_at: new Date().toISOString() }];
-              await supabase.from('communications').update({ read_by: updatedReadBy, is_read: true }).eq('id', comm.id);
+            if (!existingReadBy.some((r: any) => r.user_email?.trim().toLowerCase() === myEmail)) {
+              const updatedReadBy = [
+                ...existingReadBy,
+                { user_email: myEmail, seen_at: new Date().toISOString() },
+              ];
+              await supabase
+                .from('communications')
+                .update({ read_by: updatedReadBy, is_read: true })
+                .eq('id', comm.id);
             }
           }
         }
       }
-    }
-
-    if (onSelectThread) {
-      onSelectThread(threadId, thread);
     }
   };
 
   const openDrawer = () => setIsDrawerOpen(true);
   const closeDrawer = () => setIsDrawerOpen(false);
 
-  const fetchCommunicationsAndUsers = async (isBackground = false) => {
+  const fetchCommunicationsAndUsers = useCallback(async (isBackground = false) => {
     try {
-      if (!isBackground) setLoading(true);
+      if (!isBackground && !hasLoadedRef.current) {
+        setLoading(true);
+      }
       setErrorMsg(null);
 
       const [authRes, commsRes, profilesRes, ambRes] = await Promise.all([
         supabase.auth.getUser(),
         supabase.from('communications').select('*').order('created_at', { ascending: true }),
-        supabase.from('profiles').select('id, email, name, role, designation, avatar_url, created_at, status'),
-        supabase.from('ambassador').select('id, user_id, display_name, email, phone, recipient_identifier, assigned_slug, token, invite_sent_at, expires_at, is_registered'),
+        supabase
+          .from('profiles')
+          .select('id, email, name, role, designation, avatar_url, created_at, status'),
+        supabase
+          .from('ambassador')
+          .select(
+            'id, user_id, display_name, email, phone, recipient_identifier, assigned_slug, token, invite_sent_at, expires_at, is_registered'
+          ),
       ]);
 
       const currentAuthUser = authRes.data.user;
-      const currentEmail = currentAuthUser?.email?.trim().toLowerCase() || adminEmail;
-      const myId = currentAuthUser?.id || currentAdminId;
+      const currentEmail = currentAuthUser?.email?.trim().toLowerCase() || adminEmailRef.current;
+      const myId = currentAuthUser?.id || currentAdminIdRef.current;
 
-      if (currentEmail) setAdminEmail(currentEmail);
-      if (myId) setCurrentAdminId(myId);
+      if (currentEmail) {
+        setAdminEmail(currentEmail);
+        adminEmailRef.current = currentEmail;
+      }
+      if (myId) {
+        setCurrentAdminId(myId);
+        currentAdminIdRef.current = myId;
+      }
 
       if (commsRes.error) throw commsRes.error;
 
@@ -140,7 +205,6 @@ export const useAdminMessages = (
           const userRole = (p.role || 'CUSTOMER').toUpperCase();
           const pEmail = p.email ? p.email.trim().toLowerCase() : '';
 
-          // কাস্টমার বা নিজের অ্যাকাউন্ট বাদ দেওয়া
           if (userRole === 'CUSTOMER' || p.id === myId || pEmail === currentEmail) {
             return;
           }
@@ -151,9 +215,10 @@ export const useAdminMessages = (
             name: p.name || '',
             role: userRole,
             designation: p.designation || '',
-            avatarUrl: p.avatar_url && p.avatar_url !== 'NULL' && String(p.avatar_url).trim() !== '' 
-              ? String(p.avatar_url).trim() 
-              : '',
+            avatarUrl:
+              p.avatar_url && p.avatar_url !== 'NULL' && String(p.avatar_url).trim() !== ''
+                ? String(p.avatar_url).trim()
+                : '',
             createdAt: p.created_at || '',
           };
 
@@ -266,7 +331,8 @@ export const useAdminMessages = (
               id: item.id || String(Math.random()),
               sender: isMyOwnMessage ? 'ADMIN' : 'USER',
               senderEmail: itemSenderEmail,
-              senderName: senderProfile?.name || item.sender_name || (isMyOwnMessage ? 'You' : 'Staff Member'),
+              senderName:
+                senderProfile?.name || item.sender_name || (isMyOwnMessage ? 'You' : 'Staff Member'),
               senderDesignation: senderProfile?.designation || item.sender_designation || '',
               text: item.message || '',
               timestamp: formattedTime,
@@ -286,17 +352,20 @@ export const useAdminMessages = (
           const threadId = channelId || 'general';
 
           const partnerEmail = isMyOwnMessage
-            ? (item.recipient_email && item.recipient_email !== 'EMPTY' ? item.recipient_email.trim().toLowerCase() : '')
+            ? item.recipient_email && item.recipient_email !== 'EMPTY'
+              ? item.recipient_email.trim().toLowerCase()
+              : ''
             : itemSenderEmail;
 
-          const targetProfile = partnerEmail && partnerEmail !== currentEmail 
-            ? profilesByEmail[partnerEmail] 
-            : (profilesById[channelId] || null);
+          const targetProfile =
+            partnerEmail && partnerEmail !== currentEmail
+              ? profilesByEmail[partnerEmail]
+              : profilesById[channelId] || null;
 
-          // কাস্টমার বা নিজের সাথে পার্সোনাল চ্যাট বাদ
           if (targetProfile && targetProfile.role === 'CUSTOMER') return;
 
-          const targetAmbassador = ambassadorBySlug[channelId] || (partnerEmail ? ambassadorBySlug[partnerEmail] : null);
+          const targetAmbassador =
+            ambassadorBySlug[channelId] || (partnerEmail ? ambassadorBySlug[partnerEmail] : null);
 
           let displayName = '';
           let userRole = '';
@@ -404,14 +473,14 @@ export const useAdminMessages = (
 
       setThreads(updatedThreads);
       setAllUsers(Object.values(masterUserMap));
-
+      hasLoadedRef.current = true;
     } catch (err: any) {
       console.error('Fetch error:', err);
       setErrorMsg(err.message || 'FAILED TO LOAD COMMUNICATIONS');
     } finally {
-      if (!isBackground) setLoading(false);
+      setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchCommunicationsAndUsers(false);
@@ -425,39 +494,50 @@ export const useAdminMessages = (
           if (payload.eventType === 'INSERT') {
             const newMsg = payload.new;
             const senderEmail = (newMsg.sender_email || '').trim().toLowerCase();
-            const myEmail = adminEmail.trim().toLowerCase();
+            const myEmail = adminEmailRef.current.trim().toLowerCase();
+            const openId = activeThreadIdRef.current;
 
             setThreads((prevThreads) => {
-              return prevThreads.map((t) => {
-                const isTargetThread =
-                  (newMsg.channel_type === 'staff_group' && t.id === 'all_staff') ||
-                  t.id === newMsg.channel_id ||
-                  (t.userEmail && t.userEmail.toLowerCase() === senderEmail);
+              return prevThreads
+                .map((t) => {
+                  const isTargetThread =
+                    (newMsg.channel_type === 'staff_group' && t.id === 'all_staff') ||
+                    t.id === newMsg.channel_id ||
+                    (t.userEmail && t.userEmail.toLowerCase() === senderEmail);
 
-                if (isTargetThread) {
-                  const isMyMsg = senderEmail === myEmail;
-                  const isCurrentlyOpen = internalActiveThreadId === t.id;
+                  if (isTargetThread) {
+                    const isMyMsg = senderEmail === myEmail;
+                    const isCurrentlyOpen = openId === t.id;
 
-                  return {
-                    ...t,
-                    lastMessage: newMsg.message || '',
-                    lastMessageTime: newMsg.created_at || new Date().toISOString(),
-                    unreadCount: (!isMyMsg && !isCurrentlyOpen) ? t.unreadCount + 1 : t.unreadCount,
-                    messages: [
-                      ...t.messages,
-                      {
-                        id: newMsg.id || String(Date.now()),
-                        sender: isMyMsg ? 'ADMIN' : 'USER',
-                        senderEmail: senderEmail,
-                        text: newMsg.message || '',
-                        timestamp: new Date(newMsg.created_at || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                        read_by: newMsg.read_by || [],
-                      },
-                    ],
-                  };
-                }
-                return t;
-              }).sort((a, b) => new Date(b.lastMessageTime || 0).getTime() - new Date(a.lastMessageTime || 0).getTime());
+                    return {
+                      ...t,
+                      lastMessage: newMsg.message || '',
+                      lastMessageTime: newMsg.created_at || new Date().toISOString(),
+                      unreadCount:
+                        !isMyMsg && !isCurrentlyOpen ? t.unreadCount + 1 : t.unreadCount,
+                      messages: [
+                        ...t.messages,
+                        {
+                          id: newMsg.id || String(Date.now()),
+                          sender: isMyMsg ? 'ADMIN' : 'USER',
+                          senderEmail: senderEmail,
+                          text: newMsg.message || '',
+                          timestamp: new Date(newMsg.created_at || Date.now()).toLocaleTimeString(
+                            [],
+                            { hour: '2-digit', minute: '2-digit' }
+                          ),
+                          read_by: newMsg.read_by || [],
+                        },
+                      ],
+                    };
+                  }
+                  return t;
+                })
+                .sort(
+                  (a, b) =>
+                    new Date(b.lastMessageTime || 0).getTime() -
+                    new Date(a.lastMessageTime || 0).getTime()
+                );
             });
           } else {
             fetchCommunicationsAndUsers(true);
@@ -469,13 +549,13 @@ export const useAdminMessages = (
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [adminEmail, internalActiveThreadId]);
+  }, [fetchCommunicationsAndUsers]);
 
   const filteredThreads = threads.filter((t) => {
     if (t.id === 'all_staff') return true;
 
     const threadRole = (t.role || '').toUpperCase();
-    if (threadRole === 'CUSTOMER') return false; // গার্ড: কাস্টমার বাদ
+    if (threadRole === 'CUSTOMER') return false;
 
     const filterRole = (roleFilter || 'ALL').toUpperCase();
 
@@ -511,7 +591,10 @@ export const useAdminMessages = (
     allUsers.find((u) => u.id === activeThreadId) ||
     null;
 
-  const handleSendMessage = async (e?: React.FormEvent, textareaRef?: React.RefObject<HTMLTextAreaElement>) => {
+  const handleSendMessage = async (
+    e?: React.FormEvent,
+    textareaRef?: React.RefObject<HTMLTextAreaElement>
+  ) => {
     if (e) e.preventDefault();
     if (!inputText.trim() || !activeThread) return;
 
@@ -523,7 +606,7 @@ export const useAdminMessages = (
     const newMsg: Message = {
       id: tempId,
       sender: 'ADMIN',
-      senderEmail: adminEmail,
+      senderEmail: adminEmailRef.current,
       text: messageText,
       timestamp: nowTime,
       read_by: [],
@@ -556,7 +639,10 @@ export const useAdminMessages = (
         updated = [newThreadObj, ...prevThreads];
       }
 
-      return updated.sort((a, b) => new Date(b.lastMessageTime || 0).getTime() - new Date(a.lastMessageTime || 0).getTime());
+      return updated.sort(
+        (a, b) =>
+          new Date(b.lastMessageTime || 0).getTime() - new Date(a.lastMessageTime || 0).getTime()
+      );
     });
 
     setInputText('');
@@ -569,7 +655,7 @@ export const useAdminMessages = (
 
       const payload = isGroup
         ? {
-            sender_email: adminEmail || 'admin@nomadbd.com',
+            sender_email: adminEmailRef.current || 'admin@nomadbd.com',
             sender_role: 'admin',
             recipient_email: null,
             message: messageText,
@@ -579,7 +665,7 @@ export const useAdminMessages = (
             read_by: [],
           }
         : {
-            sender_email: adminEmail || 'admin@nomadbd.com',
+            sender_email: adminEmailRef.current || 'admin@nomadbd.com',
             sender_role: 'admin',
             recipient_email: activeThread.userEmail || null,
             message: messageText,
