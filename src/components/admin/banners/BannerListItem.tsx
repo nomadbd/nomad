@@ -203,12 +203,16 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
     <article
       style={{
         backgroundColor: '#0b0b0e',
-        border: isPinned ? '1px solid rgba(74, 222, 128, 0.45)' : '1px solid #1b1b20',
-        borderRadius: '16px',
-        padding: '16px',
+        borderTop: 'none',
+        borderRight: 'none',
+        borderBottom: '1px solid #1b1b20',
+        borderLeft: isPinned ? '3px solid #4ade80' : 'none',
+        borderRadius: 0,
+        padding: '18px 16px',
         display: 'grid',
         gap: '12px',
         boxSizing: 'border-box',
+        width: '100%',
         minWidth: 0,
         maxWidth: '100%',
         overflow: 'hidden',
@@ -606,8 +610,11 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
                 display: 'flex',
                 justifyContent: 'center',
                 backgroundColor: '#09090c',
-                borderRadius: '12px',
-                border: '1px solid #222229',
+                borderRadius: 0,
+                borderTop: '1px solid #222229',
+                borderBottom: '1px solid #222229',
+                borderLeft: 'none',
+                borderRight: 'none',
                 overflow: 'hidden',
               }}
             >
@@ -616,7 +623,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
                 alt={item.title || 'Banner image'}
                 style={{
                   maxWidth: '100%',
-                  width: 'auto',
+                  width: '100%',
                   height: 'auto',
                   maxHeight: '420px',
                   objectFit: 'contain',
@@ -634,8 +641,11 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
                 display: 'flex',
                 justifyContent: 'center',
                 backgroundColor: '#000',
-                borderRadius: '12px',
-                border: '1px solid #222229',
+                borderRadius: 0,
+                borderTop: '1px solid #222229',
+                borderBottom: '1px solid #222229',
+                borderLeft: 'none',
+                borderRight: 'none',
                 overflow: 'hidden',
               }}
             >
@@ -646,7 +656,7 @@ export const BannerListItem: React.FC<BannerListItemProps> = ({
                 preload="metadata"
                 style={{
                   maxWidth: '100%',
-                  width: 'auto',
+                  width: '100%',
                   height: 'auto',
                   maxHeight: '420px',
                   objectFit: 'contain',
