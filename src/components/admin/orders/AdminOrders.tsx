@@ -5,69 +5,10 @@ import OrderCard from './OrderCard';
 import BulkMessageView from './BulkMessageView';
 import OrderStatusModal from './OrderStatusModal';
 import OrderFiltersBar from './OrderFiltersBar';
+import OrdersErrorBoundary from './OrdersErrorBoundary';
 
 import { AdminOrdersProps } from './adminOrders.types';
 import { useAdminOrders } from './useAdminOrders';
-
-interface OrdersErrorBoundaryState {
-  hasError: boolean;
-}
-
-class OrdersErrorBoundary extends React.Component<
-  { children: React.ReactNode; onReset?: () => void },
-  OrdersErrorBoundaryState
-> {
-  state: OrdersErrorBoundaryState = { hasError: false };
-
-  static getDerivedStateFromError(): OrdersErrorBoundaryState {
-    return { hasError: true };
-  }
-
-  handleRetry = () => {
-    this.setState({ hasError: false });
-    this.props.onReset?.();
-  };
-
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div
-          style={{
-            padding: '24px',
-            textAlign: 'center',
-            color: '#e4e4e7',
-            backgroundColor: '#09090b',
-            border: '1px solid #27272f',
-            fontSize: '12px',
-            display: 'grid',
-            gap: '10px',
-          }}
-        >
-          <div>Orders section failed to load.</div>
-          <div>
-            <button
-              type="button"
-              onClick={this.handleRetry}
-              style={{
-                padding: '6px 14px',
-                backgroundColor: '#fafafa',
-                color: '#09090b',
-                border: 'none',
-                fontWeight: 600,
-                fontSize: '11px',
-                cursor: 'pointer',
-              }}
-            >
-              Retry
-            </button>
-          </div>
-        </div>
-      );
-    }
-
-    return this.props.children;
-  }
-}
 
 const STATUS_OPTIONS = ['Pending', 'Received', 'Processing', 'Shipped', 'Delivered', 'Cancelled'];
 const PAYMENT_STATUS_OPTIONS = ['ALL', 'Paid', 'Unpaid / COD', 'Partial Paid'];
@@ -182,13 +123,13 @@ const AdminOrdersContent: React.FC<AdminOrdersProps> = ({
           phoneMatch = rawPhone.includes(term);
           if (!phoneMatch && cleanTermDigits.length > 0) {
             const termNoLeadingZero = cleanTermDigits.replace(/^0+/, '');
-            phoneMatch = cleanPhoneDigits.includes(cleanTermDigits) || 
+            phoneMatch = cleanPhoneDigits.includes(cleanTermDigits) ||
                          (termNoLeadingZero.length >= 3 && cleanPhoneDigits.includes(termNoLeadingZero));
           }
         }
 
         matchesSearch = Boolean(
-          idMatch || nameMatch || emailMatch || addressMatch || courierMatch || 
+          idMatch || nameMatch || emailMatch || addressMatch || courierMatch ||
           trackingMatch || customerNotesMatch || adminNotesMatch || returnReasonMatch || itemMatch || phoneMatch
         );
       }
@@ -346,8 +287,15 @@ const AdminOrdersContent: React.FC<AdminOrdersProps> = ({
 };
 
 const AdminOrders: React.FC<AdminOrdersProps> = (props) => {
+  const [boundaryKey, setBoundaryKey] = useState(0);
+
   return (
-    <OrdersErrorBoundary>
+    <OrdersErrorBoundary
+      key={boundaryKey}
+      onReset={() => {
+        setBoundaryKey((k) => k + 1);
+      }}
+    >
       <AdminOrdersContent {...props} />
     </OrdersErrorBoundary>
   );
