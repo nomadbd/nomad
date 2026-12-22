@@ -22,10 +22,9 @@ const BannerManagerContent: React.FC<BannerManagerProps> = ({
 }) => {
   const [banners, setBanners] = useState<BannerRecord[]>([]);
   const [editingBanner, setEditingBanner] = useState<BannerRecord | null>(null);
-  const [loading, setLoading] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(true);
 
   const fetchBanners = useCallback(async () => {
-    setLoading(true);
     const { data, error } = await supabase
       .from(BANNERS_TABLE)
       .select('*')
@@ -115,11 +114,7 @@ const BannerManagerContent: React.FC<BannerManagerProps> = ({
           onSaved={fetchBanners}
         />
 
-        {loading ? (
-          <p style={{ color: '#71717a', fontSize: '13px', textAlign: 'center', margin: '18px 0' }}>
-            Loading...
-          </p>
-        ) : banners.length === 0 ? (
+        {!loading && banners.length === 0 ? (
           <div
             style={{
               backgroundColor: '#0e0e12',
