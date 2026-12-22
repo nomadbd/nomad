@@ -308,23 +308,28 @@ export default function ProfileHeader({
   };
 
   return (
-    <div
+    <header
       style={{
         position: 'fixed',
         top: 0,
         left: 0,
         right: 0,
         zIndex: 1000,
-        backgroundColor: 'rgba(0, 0, 0, 0.92)',
+        backgroundColor: 'rgba(0, 0, 0, 0.94)',
         backdropFilter: 'blur(12px)',
         WebkitBackdropFilter: 'blur(12px)',
         borderBottom: '1px solid #1F1F22',
-        padding: '10px 16px',
+        paddingTop: 'calc(10px + env(safe-area-inset-top, 0px))',
+        paddingBottom: '10px',
+        paddingLeft: '16px',
+        paddingRight: '16px',
+        minHeight: '62px',
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
         width: '100%',
         boxSizing: 'border-box',
+        transform: 'translateZ(0)',
       }}
     >
       <div
@@ -604,6 +609,6 @@ export default function ProfileHeader({
           />
         </button>
       </div>
-    </div>
+    </header>
   );
 }
