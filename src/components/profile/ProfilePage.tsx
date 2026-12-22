@@ -28,6 +28,11 @@ export default function ProfilePage() {
     ? ctrl.partnerSettings ?? ctrl.ambassadorSettings ?? ctrl
     : ctrl.customerSettings ?? ctrl;
 
+  const isSubView =
+    currentView === 'notifications' ||
+    currentView === 'communication' ||
+    currentView === 'settings';
+
   return (
     <ProfileErrorBoundary>
       <div
@@ -37,12 +42,10 @@ export default function ProfilePage() {
           minHeight: '100dvh',
           overflow: currentView === 'settings' ? 'hidden' : 'visible',
           color: '#fff',
-          padding:
-            currentView === 'notifications' ||
-            currentView === 'communication' ||
-            currentView === 'settings'
-              ? '0'
-              : '40px 20px',
+          paddingTop: isSubView ? '0' : 'calc(76px + env(safe-area-inset-top, 0px))',
+          paddingRight: isSubView ? '0' : '20px',
+          paddingBottom: isSubView ? '0' : '40px',
+          paddingLeft: isSubView ? '0' : '20px',
           fontFamily: "'Inter', sans-serif",
           width: '100%',
           boxSizing: 'border-box',
@@ -200,7 +203,7 @@ export default function ProfilePage() {
                 newPassword={activeSettings.newPassword}
                 setNewName={activeSettings.setNewName}
                 setNewEmail={activeSettings.setNewEmail}
-                setNewPassword={activeSettings.setNewPassword}
+                setNewPassword={activeSettings.newPassword}
                 handleUpdate={activeSettings.handleUpdate}
                 handleSignOut={activeSettings.handleSignOut}
                 setShowConfirm={activeSettings.setShowConfirm}
@@ -251,7 +254,7 @@ export default function ProfilePage() {
                 ) : (
                   <div
                     style={{
-                      marginTop: '20px',
+                      marginTop: '8px',
                       borderTop: '1px solid #111',
                       paddingTop: '10px',
                     }}
