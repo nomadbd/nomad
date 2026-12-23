@@ -1,4 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
+import {
+  isUserSubscribed,
+  subscribeUserToPush,
+  unsubscribeUserFromPush,
+} from '@/utils/pushManager';
 import ChangePasswordSheet from './ChangePasswordSheet';
 
 interface CustomerSettingsProps {
@@ -89,6 +94,13 @@ export default function CustomerSettings({
   clearFieldError,
   loading = false,
 }: CustomerSettingsProps) {
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushLoading, setPushLoading] = useState(true);
+  const [pushStatus, setPushStatus] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
   const [isSaving, setIsSaving] = useState(false);
   const [localFieldErrors, setLocalFieldErrors] = useState<{
     name?: string;
@@ -144,6 +156,12 @@ export default function CustomerSettings({
   }, []);
 
   useEffect(() => {
+    if (!pushStatus) return;
+    const timer = window.setTimeout(() => setPushStatus(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [pushStatus]);
+
+  useEffect(() => {
     if (!localFieldErrors.name && !localFieldErrors.email && !localFieldErrors.password) return;
     const timer = window.setTimeout(() => setLocalFieldErrors({}), 3500);
     return () => window.clearTimeout(timer);
@@ -158,9 +176,84 @@ export default function CustomerSettings({
     return () => window.clearTimeout(timer);
   }, [fieldErrors, clearFieldError]);
 
+  useEffect(() => {
+    let active = true;
+    async function checkPushStatus() {
+      try {
+        const status = await isUserSubscribed();
+        if (active) setPushEnabled(Boolean(status));
+      } catch {
+        if (active) setPushEnabled(false);
+      } finally {
+        if (active) setPushLoading(false);
+      }
+    }
+    checkPushStatus();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   if (!profile && !loading) {
     return null;
   }
+
+  const handlePushToggle = async () => {
+    if (pushLoading) return;
+    setPushLoading(true);
+    setPushStatus(null);
+
+    try {
+      if (pushEnabled) {
+        const result: any = await unsubscribeUserFromPush();
+        const isOk =
+          typeof result === 'boolean' ? result : Boolean(result?.ok);
+        if (isOk) {
+          setPushEnabled(false);
+          setPushStatus({
+            type: 'error',
+            text:
+              (typeof result === 'object' && result?.message) ||
+              'Real-time alerts disabled.',
+          });
+        } else {
+          setPushStatus({
+            type: 'error',
+            text:
+              (typeof result === 'object' && result?.message) ||
+              'Failed to disable alerts.',
+          });
+        }
+      } else {
+        const result: any = await subscribeUserToPush();
+        const isOk =
+          typeof result === 'boolean' ? result : Boolean(result?.ok);
+        if (isOk) {
+          setPushEnabled(true);
+          setPushStatus({
+            type: 'success',
+            text:
+              (typeof result === 'object' && result?.message) ||
+              'Real-time alerts enabled.',
+          });
+        } else {
+          setPushStatus({
+            type: 'error',
+            text:
+              (typeof result === 'object' && result?.message) ||
+              'Failed to enable alerts.',
+          });
+        }
+      }
+    } catch (err: any) {
+      setPushStatus({
+        type: 'error',
+        text: err?.message || 'Unexpected error updating alert preferences.',
+      });
+    } finally {
+      setPushLoading(false);
+    }
+  };
 
   const isEmailChanging = Boolean(newEmail && newEmail !== profile?.email);
   const isDirty = Boolean(
@@ -450,6 +543,96 @@ export default function CustomerSettings({
             {passwordError && <p style={inlineErrorStyle}>{passwordError}</p>}
           </>
         )}
+
+        <p style={labelStyle}>PUSH NOTIFICATIONS</p>
+        <div
+          style={{
+            background: '#111111',
+            border: '1px solid #222222',
+            padding: '12px 14px',
+            borderRadius: '6px',
+            marginBottom: '20px',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+            }}
+          >
+            <span
+              style={{
+                fontSize: '12px',
+                color: '#FFFFFF',
+                letterSpacing: '0.3px',
+              }}
+            >
+              Order & admin alerts
+            </span>
+            <button
+              type="button"
+              disabled={pushLoading}
+              onClick={handlePushToggle}
+              style={{
+                minWidth: '82px',
+                height: '26px',
+                padding: '0 14px',
+                borderRadius: '16px',
+                background: pushLoading
+                  ? pushEnabled
+                    ? '#262626'
+                    : '#E5E5E5'
+                  : pushEnabled
+                    ? 'transparent'
+                    : '#FFFFFF',
+                color: pushLoading
+                  ? pushEnabled
+                    ? '#FFFFFF'
+                    : '#000000'
+                  : pushEnabled
+                    ? '#FFFFFF'
+                    : '#000000',
+                border: pushEnabled
+                  ? '1px solid #3A3A3C'
+                  : '1px solid #FFFFFF',
+                fontSize: '10px',
+                fontWeight: '700',
+                letterSpacing: '1px',
+                cursor: pushLoading ? 'wait' : 'pointer',
+                transition:
+                  'background 0.15s ease, color 0.15s ease, border-color 0.15s ease',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+                boxSizing: 'border-box',
+              }}
+            >
+              {pushLoading ? (
+                <LoadingDots />
+              ) : pushEnabled ? (
+                'DISABLE'
+              ) : (
+                'ENABLE'
+              )}
+            </button>
+          </div>
+
+          {pushStatus && (
+            <p
+              style={{
+                margin: '8px 0 0 0',
+                fontSize: '11px',
+                color: pushStatus.type === 'success' ? '#4ADE80' : '#F87171',
+                letterSpacing: '0.3px',
+              }}
+            >
+              {pushStatus.text}
+            </p>
+          )}
+        </div>
 
         <div
           style={{
