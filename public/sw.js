@@ -1,3 +1,8 @@
+const PUSH_ASSETS = {
+  icon: '/push/brand.jpg',
+  badge: '/push/badge.png',
+};
+
 self.addEventListener('install', () => {
   self.skipWaiting();
 });
@@ -25,8 +30,8 @@ self.addEventListener('push', (event) => {
 
   const options = {
     body: data.body || 'You have a new private update.',
-    icon: data.icon || '/icon-192x192.png',
-    badge: data.badge || '/badge-72x72.png',
+    icon: data.icon || PUSH_ASSETS.icon,
+    badge: data.badge || PUSH_ASSETS.badge,
     tag: data.tag || undefined,
     renotify: Boolean(data.renotify),
     requireInteraction: Boolean(data.requireInteraction),
