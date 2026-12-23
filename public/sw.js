@@ -1,19 +1,41 @@
-// @ts-check
-/// <reference lib="webworker" />
+self.addEventListener('install', () => {
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim());
+});
 
 self.addEventListener('push', (event) => {
   if (!event.data) return;
 
-  const data = event.data.json();
+  let data = {};
+  try {
+    data = event.data.json();
+  } catch {
+    const text = event.data.text();
+    data = { body: text || 'You have a new private update.' };
+  }
+
   const title = data.title || 'NOMAD';
+  const targetUrl =
+    typeof data.url === 'string' && data.url.trim()
+      ? data.url.trim()
+      : '/';
 
   const options = {
     body: data.body || 'You have a new private update.',
-    icon: '/icon-192x192.png',
-    badge: '/badge-72x72.png',
+    icon: data.icon || '/icon-192x192.png',
+    badge: data.badge || '/badge-72x72.png',
+    tag: data.tag || undefined,
+    renotify: Boolean(data.renotify),
+    requireInteraction: Boolean(data.requireInteraction),
+    timestamp: data.timestamp || Date.now(),
     data: {
-      url: data.url || '/'
-    }
+      url: targetUrl,
+      id: data.id || null,
+      type: data.type || 'general',
+    },
   };
 
   event.waitUntil(
@@ -24,16 +46,68 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
+  const rawUrl = event.notification.data?.url || '/';
+  const resolvedUrl = new URL(rawUrl, self.location.origin).href;
+
   event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      for (const client of clientList) {
-        if (client.url === event.notification.data.url && 'focus' in client) {
-          return client.focus();
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((clientList) => {
+        for (const client of clientList) {
+          if (client.url === resolvedUrl && 'focus' in client) {
+            return client.focus();
+          }
         }
-      }
-      if (clients.openWindow) {
-        return clients.openWindow(event.notification.data.url);
-      }
-    })
+
+        const sameOriginClient = clientList.find((client) => {
+          try {
+            return new URL(client.url).origin === self.location.origin;
+          } catch {
+            return false;
+          }
+        });
+
+        if (sameOriginClient && 'navigate' in sameOriginClient && 'focus' in sameOriginClient) {
+          return sameOriginClient
+            .navigate(resolvedUrl)
+            .then(() => sameOriginClient.focus())
+            .catch(() => self.clients.openWindow(resolvedUrl));
+        }
+
+        if (self.clients.openWindow) {
+          return self.clients.openWindow(resolvedUrl);
+        }
+      })
   );
-}); 
+});
+
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const oldKey = event.oldSubscription?.options?.applicationServerKey;
+        if (!oldKey) return;
+
+        const newSubscription = await self.registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: oldKey,
+        });
+
+        const clientList = await self.clients.matchAll({
+          type: 'window',
+          includeUncontrolled: true,
+        });
+
+        for (const client of clientList) {
+          client.postMessage({
+            type: 'PUSH_SUBSCRIPTION_CHANGED',
+            oldEndpoint: event.oldSubscription?.endpoint || null,
+            newSubscription: newSubscription.toJSON(),
+          });
+        }
+      } catch {
+        return;
+      }
+    })()
+  );
+});
