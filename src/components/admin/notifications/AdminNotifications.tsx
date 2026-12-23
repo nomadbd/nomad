@@ -182,6 +182,21 @@ export default function AdminNotifications() {
 
       if (recipientError) throw recipientError;
 
+      try {
+        await supabase.functions.invoke('send-push', {
+          body: {
+            notification_id: notification.id,
+            title: title.trim(),
+            body: message.trim(),
+            url: link.trim() || '/',
+            type,
+            user_ids: selectedUserIds
+          }
+        });
+      } catch (pushErr) {
+        console.error('Push dispatch error:', pushErr);
+      }
+
       setBtnState('success');
       setTitle('');
       setMessage('');
