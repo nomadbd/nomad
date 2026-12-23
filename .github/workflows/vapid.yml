@@ -1,0 +1,7 @@
+name: Gen VAPID
+on: workflow_dispatch
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx web-push generate-vapid-keys
