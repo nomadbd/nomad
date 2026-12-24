@@ -316,7 +316,9 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
         },
         (payload) => {
           const updatedProfile = payload.new as { messaging_paused?: boolean };
-          setMessagingPaused(Boolean(updatedProfile.messaging_paused));
+          const paused = Boolean(updatedProfile.messaging_paused);
+          setMessagingPaused(paused);
+          if (!paused) setSendError(null);
         }
       )
       .subscribe();
@@ -381,9 +383,9 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
 
       if (rawMsg.includes('MESSAGING_PAUSED_BY_AUTHORITY')) {
         setMessagingPaused(true);
-        setSendError('Messaging is currently paused by Nomad Authority.');
+        setSendError('Messaging is temporarily paused by Nomad Authority.');
       } else if (rawMsg.includes('AWAITING_AUTHORITY_REPLY')) {
-        setSendError('Wait for Nomad Authority to reply before sending another message.');
+        setSendError('Waiting for Nomad Authority reply.');
       } else {
         setSendError('Failed to send message. Try again.');
       }
@@ -691,15 +693,26 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
             gap: '8px'
           }}
         >
-          {(messagingPaused || awaitingAuthorityReply || sendError) && (
-            <div style={{ fontSize: '11px', color: '#A1A1AA', paddingLeft: '4px' }}>
-              {sendError
-                ? sendError
-                : messagingPaused
-                  ? 'Messaging is paused by Nomad Authority.'
-                  : 'Waiting for Nomad Authority reply.'}
+          {messagingPaused ? (
+            <div
+              role="status"
+              style={{
+                padding: '8px 12px',
+                borderRadius: '10px',
+                backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                border: '1px solid rgba(239, 68, 68, 0.45)',
+                color: '#fca5a5',
+                fontSize: '11px',
+                fontWeight: 500,
+              }}
+            >
+              Messaging is temporarily paused by Nomad Authority.
             </div>
-          )}
+          ) : (awaitingAuthorityReply || sendError) ? (
+            <div style={{ fontSize: '11px', color: '#A1A1AA', paddingLeft: '4px' }}>
+              {sendError || 'Waiting for Nomad Authority reply.'}
+            </div>
+          ) : null}
 
           <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
             <input
@@ -718,7 +731,7 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
               style={{
                 flex: 1,
                 backgroundColor: '#121212',
-                border: '1px solid #27272A',
+                border: messagingPaused ? '1px solid rgba(239, 68, 68, 0.35)' : '1px solid #27272A',
                 borderRadius: '24px',
                 padding: '12px 18px',
                 color: '#FFFFFF',
