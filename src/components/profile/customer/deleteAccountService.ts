@@ -16,8 +16,18 @@ export async function deleteCustomerAccount(
   }
 
   try {
+    let targetEmail = email?.trim();
+    if (!targetEmail) {
+      const { data: userData } = await supabase.auth.getUser();
+      targetEmail = userData.user?.email ?? '';
+    }
+
+    if (!targetEmail) {
+      return { error: 'Unable to verify account email.' };
+    }
+
     const { error: authError } = await supabase.auth.signInWithPassword({
-      email,
+      email: targetEmail,
       password,
     });
 
@@ -33,17 +43,22 @@ export async function deleteCustomerAccount(
       return { error: error.message || 'Could not delete account.' };
     }
 
-    const mode = data?.mode as 'partner_review' | 'deleted' | undefined;
-    const status = data?.status as string | undefined;
+    const payload = Array.isArray(data) ? data[0] : data;
+    const mode = payload?.mode as 'partner_review' | 'deleted' | undefined;
+    const status = payload?.status as string | undefined;
 
-    localStorage.removeItem('currentView');
-    localStorage.removeItem('portalMode');
+    try {
+      localStorage.removeItem('currentView');
+      localStorage.removeItem('portalMode');
 
-    if (mode === 'partner_review' && typeof sessionStorage !== 'undefined') {
-      sessionStorage.setItem('deletion_notice', 'pending_review');
+      if (mode === 'partner_review' && typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem('deletion_notice', 'pending_review');
+      }
+    } catch {
+      // Ignore storage access errors in restricted browser modes
     }
 
-    await supabase.auth.signOut();
+    await supabase.auth.signOut().catch(() => {});
 
     window.location.href = '/';
 
