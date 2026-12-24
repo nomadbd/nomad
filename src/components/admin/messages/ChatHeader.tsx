@@ -127,28 +127,13 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
       </button>
 
       {!isGroupChat && activeThread?.id && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+        <div style={styles.headerActionsGroupStyle}>
           {onToggleHistoryMode && (
             <button
               type="button"
               onClick={onToggleHistoryMode}
               aria-label="Pause and resume history"
-              style={{
-                width: '34px',
-                height: '34px',
-                borderRadius: '50%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                border: isHistoryMode
-                  ? '1px solid rgba(255, 255, 255, 0.45)'
-                  : '1px solid rgba(255, 255, 255, 0.16)',
-                backgroundColor: isHistoryMode
-                  ? 'rgba(255, 255, 255, 0.16)'
-                  : 'rgba(255, 255, 255, 0.06)',
-                color: '#ffffff',
-              }}
+              style={styles.headerIconBtnStyle(isHistoryMode, 'neutral', false)}
             >
               <HistoryIcon width={16} height={16} />
             </button>
@@ -160,24 +145,11 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
               disabled={togglingPause}
               onClick={onToggleControlPanel}
               aria-label="Messaging pause settings"
-              style={{
-                width: '34px',
-                height: '34px',
-                borderRadius: '50%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: togglingPause ? 'default' : 'pointer',
-                border: paused
-                  ? '1px solid rgba(239, 68, 68, 0.65)'
-                  : isControlOpen
-                    ? '1px solid rgba(255, 255, 255, 0.45)'
-                    : '1px solid rgba(255, 255, 255, 0.16)',
-                backgroundColor: paused
-                  ? 'rgba(239, 68, 68, 0.18)'
-                  : 'rgba(255, 255, 255, 0.06)',
-                color: paused ? '#fca5a5' : '#e4e4e7',
-              }}
+              style={styles.headerIconBtnStyle(
+                isControlOpen,
+                paused ? 'danger' : 'neutral',
+                togglingPause
+              )}
             >
               <SettingsIcon width={16} height={16} />
             </button>
