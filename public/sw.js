@@ -4,7 +4,7 @@ const PUSH_ASSETS = {
 };
 
 const NOTIFICATIONS_PATH = '/notifications';
-const MESSAGES_PATH = '/partner/messages';
+const MESSAGES_PATH = '/partner?tab=messages';
 
 function resolveSafeNotificationUrl(rawUrl, type = '') {
   const normalizedType = String(type || '').toUpperCase();
@@ -16,6 +16,10 @@ function resolveSafeNotificationUrl(rawUrl, type = '') {
   }
 
   const trimmed = rawUrl.trim();
+  if (trimmed.includes('/admin')) {
+    return new URL(fallbackPath, self.location.origin).href;
+  }
+
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
     return new URL(trimmed, self.location.origin).href;
   }
