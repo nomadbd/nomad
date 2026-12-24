@@ -214,14 +214,14 @@ export default function CustomerSettings({
             type: 'error',
             text:
               (typeof result === 'object' && result?.message) ||
-              'Real-time alerts disabled.',
+              'Push notifications disabled.',
           });
         } else {
           setPushStatus({
             type: 'error',
             text:
               (typeof result === 'object' && result?.message) ||
-              'Failed to disable alerts.',
+              'Failed to disable push notifications.',
           });
         }
       } else {
@@ -234,21 +234,21 @@ export default function CustomerSettings({
             type: 'success',
             text:
               (typeof result === 'object' && result?.message) ||
-              'Real-time alerts enabled.',
+              'Push notifications enabled.',
           });
         } else {
           setPushStatus({
             type: 'error',
             text:
               (typeof result === 'object' && result?.message) ||
-              'Failed to enable alerts.',
+              'Failed to enable push notifications.',
           });
         }
       }
     } catch (err: any) {
       setPushStatus({
         type: 'error',
-        text: err?.message || 'Unexpected error updating alert preferences.',
+        text: err?.message || 'Unexpected error updating notification preferences.',
       });
     } finally {
       setPushLoading(false);
@@ -544,95 +544,89 @@ export default function CustomerSettings({
           </>
         )}
 
-        <p style={labelStyle}>PUSH NOTIFICATIONS</p>
         <div
           style={{
-            background: '#111111',
-            border: '1px solid #222222',
-            padding: '12px 14px',
-            borderRadius: '6px',
-            marginBottom: '20px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            padding: '12px 0',
+            marginBottom: pushStatus ? '4px' : '16px',
+            borderBottom: '1px solid #282828',
           }}
         >
-          <div
+          <span style={{ ...labelStyle, marginBottom: 0 }}>
+            PUSH NOTIFICATIONS
+          </span>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={pushEnabled}
+            aria-label="Push notifications"
+            disabled={pushLoading}
+            onClick={handlePushToggle}
             style={{
-              display: 'flex',
+              position: 'relative',
+              width: '44px',
+              height: '24px',
+              padding: '2px',
+              borderRadius: '999px',
+              border: pushEnabled
+                ? '1px solid #22C55E'
+                : '1px solid #333333',
+              backgroundColor: pushEnabled ? '#22C55E' : '#141414',
+              cursor: pushLoading ? 'wait' : 'pointer',
+              transition:
+                'background-color 0.2s ease, border-color 0.2s ease',
+              display: 'inline-flex',
               alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '12px',
+              justifyContent: pushEnabled ? 'flex-end' : 'flex-start',
+              flexShrink: 0,
+              boxSizing: 'border-box',
+              opacity: pushLoading ? 0.7 : 1,
             }}
           >
-            <span
-              style={{
-                fontSize: '12px',
-                color: '#FFFFFF',
-                letterSpacing: '0.3px',
-              }}
-            >
-              Order & admin alerts
-            </span>
-            <button
-              type="button"
-              disabled={pushLoading}
-              onClick={handlePushToggle}
-              style={{
-                minWidth: '82px',
-                height: '26px',
-                padding: '0 14px',
-                borderRadius: '16px',
-                background: pushLoading
-                  ? pushEnabled
-                    ? '#262626'
-                    : '#E5E5E5'
-                  : pushEnabled
-                    ? 'transparent'
-                    : '#FFFFFF',
-                color: pushLoading
-                  ? pushEnabled
-                    ? '#FFFFFF'
-                    : '#000000'
-                  : pushEnabled
-                    ? '#FFFFFF'
-                    : '#000000',
-                border: pushEnabled
-                  ? '1px solid #3A3A3C'
-                  : '1px solid #FFFFFF',
-                fontSize: '10px',
-                fontWeight: '700',
-                letterSpacing: '1px',
-                cursor: pushLoading ? 'wait' : 'pointer',
-                transition:
-                  'background 0.15s ease, color 0.15s ease, border-color 0.15s ease',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-                boxSizing: 'border-box',
-              }}
-            >
-              {pushLoading ? (
-                <LoadingDots />
-              ) : pushEnabled ? (
-                'DISABLE'
-              ) : (
-                'ENABLE'
-              )}
-            </button>
-          </div>
-
-          {pushStatus && (
-            <p
-              style={{
-                margin: '8px 0 0 0',
-                fontSize: '11px',
-                color: pushStatus.type === 'success' ? '#4ADE80' : '#F87171',
-                letterSpacing: '0.3px',
-              }}
-            >
-              {pushStatus.text}
-            </p>
-          )}
+            {pushLoading ? (
+              <span
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  justifyContent: 'center',
+                  color: pushEnabled ? '#000000' : '#FFFFFF',
+                }}
+              >
+                <LoadingDots dotSize="3px" gap="2px" />
+              </span>
+            ) : (
+              <span
+                style={{
+                  width: '18px',
+                  height: '18px',
+                  borderRadius: '50%',
+                  backgroundColor: pushEnabled ? '#000000' : 'transparent',
+                  border: pushEnabled
+                    ? '1px solid #000000'
+                    : '1px solid #555555',
+                  transition: 'all 0.2s ease',
+                  display: 'block',
+                  boxSizing: 'border-box',
+                }}
+              />
+            )}
+          </button>
         </div>
+
+        {pushStatus && (
+          <p
+            style={{
+              ...inlineErrorStyle,
+              color: pushStatus.type === 'success' ? '#4ADE80' : '#F87171',
+            }}
+          >
+            {pushStatus.text}
+          </p>
+        )}
 
         <div
           style={{
@@ -681,3 +675,5 @@ export default function CustomerSettings({
     </div>
   );
 }
+
+>
