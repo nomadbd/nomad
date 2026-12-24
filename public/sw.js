@@ -27,6 +27,28 @@ function resolveSafeNotificationUrl(rawUrl) {
   return new URL(NOTIFICATIONS_PATH, self.location.origin).href;
 }
 
+function isUserViewingMessages(clientList, data) {
+  const type = String(data?.type || '').toUpperCase();
+  if (type !== 'MESSAGE') return false;
+
+  return clientList.some((client) => {
+    try {
+      const url = new URL(client.url);
+      const onMessagesRoute =
+        url.pathname.includes('messages') ||
+        url.searchParams.get('tab') === 'messages';
+      return (
+        url.origin === self.location.origin &&
+        onMessagesRoute &&
+        client.visibilityState === 'visible' &&
+        (client.focused || clientList.length === 1)
+      );
+    } catch {
+      return false;
+    }
+  });
+}
+
 self.addEventListener('install', () => {
   self.skipWaiting();
 });
@@ -49,22 +71,32 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'NOMAD';
   const targetUrl = resolveSafeNotificationUrl(data.url || NOTIFICATIONS_PATH);
 
-  const options = {
-    body: data.body || 'You have a new private update.',
-    icon: data.icon || PUSH_ASSETS.icon,
-    badge: data.badge || PUSH_ASSETS.badge,
-    tag: data.tag || undefined,
-    renotify: Boolean(data.renotify),
-    requireInteraction: Boolean(data.requireInteraction),
-    timestamp: data.timestamp || Date.now(),
-    data: {
-      url: targetUrl,
-      id: data.id || null,
-      type: data.type || 'general',
-    },
-  };
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((clientList) => {
+        if (isUserViewingMessages(clientList, data)) {
+          return;
+        }
 
-  event.waitUntil(self.registration.showNotification(title, options));
+        const options = {
+          body: data.body || 'You have a new private update.',
+          icon: data.icon || PUSH_ASSETS.icon,
+          badge: data.badge || PUSH_ASSETS.badge,
+          tag: data.tag || undefined,
+          renotify: Boolean(data.renotify ?? data.tag),
+          requireInteraction: Boolean(data.requireInteraction),
+          timestamp: data.timestamp || Date.now(),
+          data: {
+            url: targetUrl,
+            id: data.id || null,
+            type: data.type || 'general',
+          },
+        };
+
+        return self.registration.showNotification(title, options);
+      })
+  );
 });
 
 self.addEventListener('notificationclick', (event) => {
