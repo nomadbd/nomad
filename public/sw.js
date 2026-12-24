@@ -3,6 +3,30 @@ const PUSH_ASSETS = {
   badge: '/push/badge.png',
 };
 
+const NOTIFICATIONS_PATH = '/notifications';
+
+function resolveSafeNotificationUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
+    return new URL(NOTIFICATIONS_PATH, self.location.origin).href;
+  }
+
+  const trimmed = rawUrl.trim();
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return new URL(trimmed, self.location.origin).href;
+  }
+
+  try {
+    const parsed = new URL(trimmed, self.location.origin);
+    if (parsed.origin === self.location.origin) {
+      return parsed.href;
+    }
+  } catch {
+    return new URL(NOTIFICATIONS_PATH, self.location.origin).href;
+  }
+
+  return new URL(NOTIFICATIONS_PATH, self.location.origin).href;
+}
+
 self.addEventListener('install', () => {
   self.skipWaiting();
 });
@@ -23,10 +47,7 @@ self.addEventListener('push', (event) => {
   }
 
   const title = data.title || 'NOMAD';
-  const targetUrl =
-    typeof data.url === 'string' && data.url.trim()
-      ? data.url.trim()
-      : '/';
+  const targetUrl = resolveSafeNotificationUrl(data.url || NOTIFICATIONS_PATH);
 
   const options = {
     body: data.body || 'You have a new private update.',
@@ -43,16 +64,15 @@ self.addEventListener('push', (event) => {
     },
   };
 
-  event.waitUntil(
-    self.registration.showNotification(title, options)
-  );
+  event.waitUntil(self.registration.showNotification(title, options));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
-  const rawUrl = event.notification.data?.url || '/';
-  const resolvedUrl = new URL(rawUrl, self.location.origin).href;
+  const resolvedUrl = resolveSafeNotificationUrl(
+    event.notification.data?.url || NOTIFICATIONS_PATH
+  );
 
   event.waitUntil(
     self.clients
@@ -72,7 +92,11 @@ self.addEventListener('notificationclick', (event) => {
           }
         });
 
-        if (sameOriginClient && 'navigate' in sameOriginClient && 'focus' in sameOriginClient) {
+        if (
+          sameOriginClient &&
+          'navigate' in sameOriginClient &&
+          'focus' in sameOriginClient
+        ) {
           return sameOriginClient
             .navigate(resolvedUrl)
             .then(() => sameOriginClient.focus())
