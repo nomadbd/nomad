@@ -64,6 +64,8 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const prevMessageCountRef = useRef<number>(0);
+  const prevThreadIdRef = useRef<string | null>(null);
 
   const searchParams =
     typeof window !== 'undefined'
@@ -76,6 +78,41 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
   const targetProfileId = activeThread?.profileId || activeThread?.id;
   const isGroupChat = activeThread?.id === 'all_staff';
   const paused = Boolean(activeThread?.messagingPaused);
+
+  useEffect(() => {
+    const currentId = activeThread?.id || null;
+    const messages = activeThread?.messages || [];
+    const currentCount = messages.length;
+
+    if (prevThreadIdRef.current !== currentId) {
+      prevThreadIdRef.current = currentId;
+      prevMessageCountRef.current = currentCount;
+      return;
+    }
+
+    if (!isGroupChat && targetProfileId && currentCount > prevMessageCountRef.current) {
+      const latestMsg = messages[currentCount - 1];
+      if (latestMsg && latestMsg.sender === 'ADMIN') {
+        const preview = latestMsg.text || '';
+        supabase.functions
+          .invoke('send-push', {
+            body: {
+              notification_id: `msg_${latestMsg.id}`,
+              title: 'New Message from Admin',
+              body: preview.length > 80 ? `${preview.slice(0, 80)}...` : preview,
+              url: '/partner?tab=messages',
+              type: 'MESSAGE',
+              tag: `chat-${activeThread.id}`,
+              renotify: true,
+              user_ids: [targetProfileId],
+            },
+          })
+          .catch((err) => console.error('Message push error:', err));
+      }
+    }
+
+    prevMessageCountRef.current = currentCount;
+  }, [activeThread?.id, activeThread?.messages, isGroupChat, targetProfileId]);
 
   const loadAuditLogs = useCallback(async () => {
     if (!targetProfileId || isGroupChat) return;
