@@ -4,7 +4,7 @@ import ImageCropModal from '@/components/ui/ImageCropModal';
 import ProfileHeader from '@/components/profile/ProfileHeader';
 import CustomerSettings from '@/components/profile/customer/CustomerSettings';
 import CustomerProfileSheet from '@/components/profile/customer/CustomerProfileSheet';
-import DeleteAccountModal from './DeleteAccountModal';
+import DeleteAccountModal from '@/components/profile/DeleteAccountModal';
 import OrderHistory from '@/components/orders/OrderHistory';
 import NotificationsView from '@/components/profile/NotificationsView';
 import CommunicationView from '@/components/profile/CommunicationView';
