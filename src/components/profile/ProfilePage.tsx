@@ -74,6 +74,8 @@ export default function ProfilePage({ initialTab }: ProfilePageProps) {
 
         <DeleteAccountModal
           isOpen={activeSettings.showConfirm}
+          role={ctrl.profile?.role}
+          isPartner={isPartner}
           deleteConfirmPassword={activeSettings.deleteConfirmPassword}
           deleteAccountError={activeSettings.deleteAccountError}
           deletingAccount={activeSettings.deletingAccount}
