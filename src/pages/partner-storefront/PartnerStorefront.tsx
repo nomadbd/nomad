@@ -202,6 +202,13 @@ export default function PartnerStorefront({
     });
   }, [products, selectedCategory, searchQuery]);
 
+  const hasActiveFilter =
+    Boolean(searchQuery.trim()) || selectedCategory !== 'ALL';
+
+  const emptyLines = hasActiveFilter
+    ? ['NO', 'MATCHING', 'PRODUCTS']
+    : ['THIS', 'STOREFRONT', 'IS EMPTY'];
+
   return (
     <section
       style={{
@@ -339,23 +346,74 @@ export default function PartnerStorefront({
         ) : filteredProducts.length === 0 ? (
           <div
             style={{
-              border: '1px dashed #222226',
-              backgroundColor: '#050506',
-              padding: '48px 16px',
-              textAlign: 'center',
+              minHeight: '55vh',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'center',
+              alignItems: 'flex-start',
+              padding: '48px 4px',
             }}
           >
-            <p
+            <h3
               style={{
                 margin: 0,
-                fontSize: '12px',
-                color: '#888888',
-                letterSpacing: '1px',
+                fontSize: 'clamp(34px, 11vw, 52px)',
+                fontWeight: 900,
+                lineHeight: 0.98,
+                letterSpacing: '0.03em',
                 textTransform: 'uppercase',
+                color: '#3f3f46',
               }}
             >
-              NO PRODUCTS AVAILABLE IN THIS STOREFRONT YET.
-            </p>
+              {emptyLines.map((line) => (
+                <span key={line} style={{ display: 'block' }}>
+                  {line}
+                </span>
+              ))}
+            </h3>
+
+            {hasActiveFilter && (
+              <div style={{ display: 'flex', gap: '16px', marginTop: '24px' }}>
+                {selectedCategory !== 'ALL' && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategory('ALL')}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      padding: 0,
+                      color: '#a1a1aa',
+                      fontSize: '11px',
+                      letterSpacing: '1.5px',
+                      textTransform: 'uppercase',
+                      cursor: 'pointer',
+                      textDecoration: 'underline',
+                    }}
+                  >
+                    RESET CATEGORY
+                  </button>
+                )}
+                {searchQuery.trim() && onClearSearch && (
+                  <button
+                    type="button"
+                    onClick={onClearSearch}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      padding: 0,
+                      color: '#ffffff',
+                      fontSize: '11px',
+                      letterSpacing: '1.5px',
+                      textTransform: 'uppercase',
+                      cursor: 'pointer',
+                      textDecoration: 'underline',
+                    }}
+                  >
+                    CLEAR SEARCH
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         ) : (
           <div className="showroom-section" style={{ marginBottom: '25px' }}>
