@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import ImageCropModal from '@/components/ui/ImageCropModal';
 import ProfileHeader from '@/components/profile/ProfileHeader';
 import CustomerSettings from '@/components/profile/customer/CustomerSettings';
@@ -14,12 +15,24 @@ import ProfileErrorBoundary from '@/components/profile/ProfileErrorBoundary';
 import { getInitials } from '@/components/profile/profileTypes';
 import { useProfileController } from '@/components/profile/useProfileController';
 
-export default function ProfilePage() {
+interface ProfilePageProps {
+  initialTab?: 'profile' | 'notifications' | 'communication' | 'settings';
+}
+
+export default function ProfilePage({ initialTab }: ProfilePageProps) {
   const ctrl = useProfileController();
+  const navigate = useNavigate();
   const [isDetailsSheetOpen, setIsDetailsSheetOpen] = useState(false);
 
   const currentView = ctrl.activeView ?? ctrl.view ?? 'profile';
   const setView = ctrl.handleSetActiveView ?? ctrl.changeView ?? (() => {});
+
+  useEffect(() => {
+    if (initialTab && currentView !== initialTab) {
+      setView(initialTab);
+    }
+  }, [initialTab]);
+
   const isPartnerActive = ctrl.isPartnerActive ?? ctrl.isAmbassadorActive;
   const isPartner = ctrl.isPartner ?? ctrl.isAmbassador;
   const partnerMode = ctrl.partnerMode ?? ctrl.portalMode;
@@ -125,6 +138,9 @@ export default function ProfilePage() {
               onBack={() => {
                 setView('profile');
                 ctrl.fetchUnreadCounts?.();
+                if (initialTab === 'notifications') {
+                  navigate('/profile', { replace: true });
+                }
               }}
             />
           ) : currentView === 'communication' ? (
@@ -203,7 +219,7 @@ export default function ProfilePage() {
                 newPassword={activeSettings.newPassword}
                 setNewName={activeSettings.setNewName}
                 setNewEmail={activeSettings.setNewEmail}
-                setNewPassword={activeSettings.newPassword}
+                setNewPassword={activeSettings.setNewPassword}
                 handleUpdate={activeSettings.handleUpdate}
                 handleSignOut={activeSettings.handleSignOut}
                 setShowConfirm={activeSettings.setShowConfirm}
