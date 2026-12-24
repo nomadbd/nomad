@@ -4,10 +4,15 @@ const PUSH_ASSETS = {
 };
 
 const NOTIFICATIONS_PATH = '/notifications';
+const MESSAGES_PATH = '/partner/messages';
 
-function resolveSafeNotificationUrl(rawUrl) {
+function resolveSafeNotificationUrl(rawUrl, type = '') {
+  const normalizedType = String(type || '').toUpperCase();
+  const fallbackPath =
+    normalizedType === 'MESSAGE' ? MESSAGES_PATH : NOTIFICATIONS_PATH;
+
   if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
-    return new URL(NOTIFICATIONS_PATH, self.location.origin).href;
+    return new URL(fallbackPath, self.location.origin).href;
   }
 
   const trimmed = rawUrl.trim();
@@ -21,10 +26,10 @@ function resolveSafeNotificationUrl(rawUrl) {
       return parsed.href;
     }
   } catch {
-    return new URL(NOTIFICATIONS_PATH, self.location.origin).href;
+    return new URL(fallbackPath, self.location.origin).href;
   }
 
-  return new URL(NOTIFICATIONS_PATH, self.location.origin).href;
+  return new URL(fallbackPath, self.location.origin).href;
 }
 
 function isUserViewingMessages(clientList, data) {
@@ -68,8 +73,9 @@ self.addEventListener('push', (event) => {
     data = { body: text || 'You have a new private update.' };
   }
 
+  const type = data.type || 'general';
   const title = data.title || 'NOMAD';
-  const targetUrl = resolveSafeNotificationUrl(data.url || NOTIFICATIONS_PATH);
+  const targetUrl = resolveSafeNotificationUrl(data.url, type);
 
   event.waitUntil(
     self.clients
@@ -90,7 +96,7 @@ self.addEventListener('push', (event) => {
           data: {
             url: targetUrl,
             id: data.id || null,
-            type: data.type || 'general',
+            type,
           },
         };
 
@@ -102,9 +108,8 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
-  const resolvedUrl = resolveSafeNotificationUrl(
-    event.notification.data?.url || NOTIFICATIONS_PATH
-  );
+  const notifData = event.notification.data || {};
+  const resolvedUrl = resolveSafeNotificationUrl(notifData.url, notifData.type);
 
   event.waitUntil(
     self.clients
