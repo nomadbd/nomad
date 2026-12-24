@@ -5,6 +5,7 @@ import * as styles from './AdminMessages.styles';
 interface ChatThread {
   id?: string;
   avatarUrl?: string | null;
+  messagingPaused?: boolean;
 }
 
 interface ChatHeaderProps {
@@ -13,6 +14,9 @@ interface ChatHeaderProps {
   headerSubtitle?: string;
   onBack: () => void;
   openDrawer: () => void;
+  isMessagingPaused?: boolean;
+  togglingPause?: boolean;
+  onTogglePause?: () => void;
 }
 
 export const ChatHeader: React.FC<ChatHeaderProps> = ({
@@ -21,6 +25,9 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   headerSubtitle,
   onBack,
   openDrawer,
+  isMessagingPaused = false,
+  togglingPause = false,
+  onTogglePause,
 }) => {
   const [imageFailed, setImageFailed] = useState(false);
 
@@ -102,6 +109,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           textAlign: 'left',
           cursor: 'pointer',
           minWidth: 0,
+          flex: 1,
         }}
       >
         <span style={{ ...styles.headerNameTitle, color: '#ffffff', display: 'block' }}>
@@ -113,6 +121,35 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           </span>
         )}
       </button>
+
+      {!isGroupChat && activeThread?.id && onTogglePause && (
+        <button
+          type="button"
+          disabled={togglingPause}
+          onClick={onTogglePause}
+          title={isMessagingPaused ? 'Click to resume messaging' : 'Click to pause messaging'}
+          style={{
+            padding: '5px 10px',
+            borderRadius: '999px',
+            fontSize: '11px',
+            fontWeight: 600,
+            cursor: togglingPause ? 'default' : 'pointer',
+            flexShrink: 0,
+            outline: 'none',
+            border: isMessagingPaused
+              ? '1px solid rgba(239, 68, 68, 0.55)'
+              : '1px solid rgba(255, 255, 255, 0.16)',
+            backgroundColor: isMessagingPaused
+              ? 'rgba(239, 68, 68, 0.18)'
+              : 'rgba(255, 255, 255, 0.06)',
+            color: isMessagingPaused ? '#fca5a5' : '#e4e4e7',
+            opacity: togglingPause ? 0.6 : 1,
+            transition: 'all 0.18s ease',
+          }}
+        >
+          {togglingPause ? '...' : isMessagingPaused ? 'Paused' : 'Pause'}
+        </button>
+      )}
     </div>
   );
 };
