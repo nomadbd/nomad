@@ -9,7 +9,9 @@ import {
   NewChatModal,
   UserDetailDrawer,
 } from './index';
+import { PauseAuditEntry } from './types';
 import { MessagesErrorBoundary } from './MessagesErrorBoundary';
+import { supabase } from '@/supabaseClient';
 import * as styles from './AdminMessages.styles';
 
 interface ExtendedAdminMessagesProps extends AdminMessagesProps {
@@ -53,6 +55,12 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
   const [readThreadIds, setReadThreadIds] = useState<Record<string, boolean>>({});
   const [togglingPause, setTogglingPause] = useState<boolean>(false);
 
+  const [isHistoryMode, setIsHistoryMode] = useState<boolean>(false);
+  const [isControlOpen, setIsControlOpen] = useState<boolean>(false);
+  const [reasonInput, setReasonInput] = useState<string>('');
+  const [auditLogs, setAuditLogs] = useState<PauseAuditEntry[]>([]);
+  const [loadingAudit, setLoadingAudit] = useState<boolean>(false);
+
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -63,6 +71,90 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
   const targetUserIdFromUrl = searchParams.get('userId') || searchParams.get('recipientId');
 
   const isOpenedExternally = useRef<boolean>(Boolean(targetUserIdFromUrl || propActiveThreadId));
+
+  const targetProfileId = activeThread?.profileId || activeThread?.id;
+  const isGroupChat = activeThread?.id === 'all_staff';
+  const paused = Boolean(activeThread?.messagingPaused);
+
+  const loadAuditLogs = useCallback(async () => {
+    if (!targetProfileId || isGroupChat) return;
+    setLoadingAudit(true);
+    try {
+      const { data: logs, error } = await supabase
+        .from('messaging_pause_audit_logs')
+        .select('id, action, actor_profile_id, reason, created_at')
+        .eq('target_profile_id', targetProfileId)
+        .order('created_at', { ascending: false })
+        .limit(30);
+
+      if (error || !logs) return;
+
+      const actorIds = Array.from(new Set(logs.map((l) => l.actor_profile_id).filter(Boolean)));
+      let actorMap: Record<string, { name?: string; email?: string }> = {};
+
+      if (actorIds.length > 0) {
+        const { data: actors } = await supabase
+          .from('profiles')
+          .select('id, name, email')
+          .in('id', actorIds);
+
+        if (actors) {
+          actorMap = actors.reduce((acc, a) => {
+            acc[a.id] = { name: a.name, email: a.email };
+            return acc;
+          }, {} as Record<string, { name?: string; email?: string }>);
+        }
+      }
+
+      setAuditLogs(
+        logs.map((l) => ({
+          id: l.id,
+          action: l.action,
+          actor_profile_id: l.actor_profile_id,
+          actor_name:
+            actorMap[l.actor_profile_id]?.name || actorMap[l.actor_profile_id]?.email || 'Admin',
+          actor_email: actorMap[l.actor_profile_id]?.email,
+          reason: l.reason,
+          created_at: l.created_at,
+        }))
+      );
+    } finally {
+      setLoadingAudit(false);
+    }
+  }, [targetProfileId, isGroupChat]);
+
+  useEffect(() => {
+    setIsHistoryMode(false);
+    setIsControlOpen(false);
+    setReasonInput('');
+    setAuditLogs([]);
+  }, [activeThreadId]);
+
+  const handleToggleHistoryMode = () => {
+    const next = !isHistoryMode;
+    setIsHistoryMode(next);
+    setIsControlOpen(false);
+    if (next) loadAuditLogs();
+  };
+
+  const handleToggleControlPanel = () => {
+    setIsControlOpen((prev) => !prev);
+  };
+
+  const handleConfirmPauseChange = async () => {
+    if (!activeThread?.id || isGroupChat || togglingPause) return;
+    setTogglingPause(true);
+    try {
+      await setThreadMessagingPaused(activeThread.id, !paused, reasonInput);
+      setReasonInput('');
+      setIsControlOpen(false);
+      if (isHistoryMode) await loadAuditLogs();
+    } catch (err) {
+      console.error('Failed to update pause state:', err);
+    } finally {
+      setTogglingPause(false);
+    }
+  };
 
   const clearUserIdParam = () => {
     if (typeof window === 'undefined') return;
@@ -132,18 +224,6 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
     setReadThreadIds((prev) => ({ ...prev, [thread.id]: true }));
     handleSelectThread(thread);
     if (onCloseAdd) onCloseAdd();
-  };
-
-  const handleTogglePause = async () => {
-    if (!activeThread?.id || activeThread.id === 'all_staff' || togglingPause) return;
-    setTogglingPause(true);
-    try {
-      await setThreadMessagingPaused(activeThread.id, !Boolean(activeThread.messagingPaused));
-    } catch (err) {
-      console.error('Failed to toggle pause:', err);
-    } finally {
-      setTogglingPause(false);
-    }
   };
 
   useEffect(() => {
@@ -219,7 +299,7 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
   };
 
   useLayoutEffect(() => {
-    if (activeThreadId) {
+    if (activeThreadId && !isHistoryMode) {
       scrollToBottom();
       const t1 = setTimeout(scrollToBottom, 50);
       const t2 = setTimeout(scrollToBottom, 150);
@@ -228,7 +308,7 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
         clearTimeout(t2);
       };
     }
-  }, [activeThreadId, activeThread?.messages?.length, viewportHeight]);
+  }, [activeThreadId, activeThread?.messages?.length, viewportHeight, isHistoryMode]);
 
   const formatDate = (dateStr?: string) => {
     if (!dateStr) return 'N/A';
@@ -349,25 +429,250 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
             headerSubtitle={headerSubtitle}
             onBack={handleBackAction}
             openDrawer={openDrawer}
-            isMessagingPaused={Boolean(activeThread?.messagingPaused)}
+            isMessagingPaused={paused}
             togglingPause={togglingPause}
-            onTogglePause={handleTogglePause}
+            isHistoryMode={isHistoryMode}
+            isControlOpen={isControlOpen}
+            onToggleHistoryMode={handleToggleHistoryMode}
+            onToggleControlPanel={handleToggleControlPanel}
           />
 
-          <MessageList
-            activeThread={activeThread}
-            chatContainerRef={chatContainerRef as React.RefObject<HTMLDivElement>}
-            getDateLabel={getDateLabel}
-            currentUserEmail={adminEmail}
-          />
+          {isControlOpen && !isGroupChat && (
+            <div
+              style={{
+                padding: '12px 14px',
+                borderBottom: '1px solid #27272a',
+                backgroundColor: '#09090b',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '12px', fontWeight: 600, color: '#e4e4e7' }}>
+                  {paused ? 'Confirm Resume Messaging' : 'Confirm Pause Messaging'}
+                </span>
+                <span
+                  style={{
+                    fontSize: '10px',
+                    fontWeight: 600,
+                    color: paused ? '#fca5a5' : '#86efac',
+                  }}
+                >
+                  {paused ? 'Currently Paused' : 'Active'}
+                </span>
+              </div>
 
-          <ChatInput
-            inputText={inputText}
-            setInputText={setInputText}
-            handleSendMessage={handleSendMessage}
-            textareaRef={textareaRef as React.RefObject<HTMLTextAreaElement>}
-            scrollToBottom={scrollToBottom}
-          />
+              <input
+                type="text"
+                value={reasonInput}
+                onChange={(e) => setReasonInput(e.target.value)}
+                placeholder={
+                  paused
+                    ? 'Optional resume note...'
+                    : 'Optional reason (e.g., Policy review)...'
+                }
+                style={{
+                  width: '100%',
+                  backgroundColor: '#121214',
+                  border: '1px solid #27272a',
+                  borderRadius: '8px',
+                  padding: '9px 12px',
+                  color: '#ffffff',
+                  fontSize: '12px',
+                  outline: 'none',
+                }}
+              />
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                <button
+                  type="button"
+                  disabled={togglingPause}
+                  onClick={() => {
+                    setIsControlOpen(false);
+                    setReasonInput('');
+                  }}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: '8px',
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    backgroundColor: '#18181b',
+                    color: '#a1a1aa',
+                    border: '1px solid #27272a',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={togglingPause}
+                  onClick={handleConfirmPauseChange}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: '8px',
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    backgroundColor: paused ? '#16a34a' : '#dc2626',
+                    color: '#ffffff',
+                    border: 'none',
+                    cursor: togglingPause ? 'default' : 'pointer',
+                  }}
+                >
+                  {togglingPause ? 'Saving...' : paused ? 'Confirm Resume' : 'Confirm Pause'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {isHistoryMode ? (
+            <div
+              style={{
+                flex: 1,
+                overflowY: 'auto',
+                padding: '16px 14px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px',
+                backgroundColor: '#000000',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  paddingBottom: '8px',
+                  borderBottom: '1px solid #18181b',
+                }}
+              >
+                <span style={{ fontSize: '12px', fontWeight: 600, color: '#e4e4e7' }}>
+                  Pause / Resume History
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsHistoryMode(false)}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: '8px',
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    backgroundColor: '#121214',
+                    color: '#ffffff',
+                    border: '1px solid #27272a',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Back to Chat
+                </button>
+              </div>
+
+              {loadingAudit ? (
+                <div style={{ fontSize: '12px', color: '#71717a', padding: '16px 0' }}>
+                  Loading history...
+                </div>
+              ) : auditLogs.length === 0 ? (
+                <div style={{ fontSize: '12px', color: '#71717a', padding: '16px 0' }}>
+                  No pause/resume history yet.
+                </div>
+              ) : (
+                auditLogs.map((log) => {
+                  const isPausedLog = log.action === 'PAUSED';
+                  return (
+                    <div
+                      key={log.id}
+                      style={{
+                        alignSelf: isPausedLog ? 'flex-start' : 'flex-end',
+                        maxWidth: '88%',
+                        width: '100%',
+                        padding: '12px 14px',
+                        borderRadius: isPausedLog
+                          ? '14px 14px 14px 2px'
+                          : '14px 14px 2px 14px',
+                        backgroundColor: isPausedLog
+                          ? 'rgba(239, 68, 68, 0.10)'
+                          : 'rgba(34, 197, 94, 0.10)',
+                        border: isPausedLog
+                          ? '1px solid rgba(239, 68, 68, 0.40)'
+                          : '1px solid rgba(34, 197, 94, 0.40)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '6px',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: '8px',
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            color: isPausedLog ? '#fca5a5' : '#86efac',
+                          }}
+                        >
+                          {log.action} by {log.actor_name}
+                        </span>
+                        <span style={{ fontSize: '10px', color: '#a1a1aa' }}>
+                          {new Date(log.created_at).toLocaleString()}
+                        </span>
+                      </div>
+
+                      <div
+                        style={{
+                          padding: '8px 10px',
+                          borderRadius: '8px',
+                          backgroundColor: isPausedLog
+                            ? 'rgba(127, 29, 29, 0.25)'
+                            : 'rgba(20, 83, 45, 0.25)',
+                          border: isPausedLog
+                            ? '1px solid rgba(248, 113, 113, 0.30)'
+                            : '1px solid rgba(74, 222, 128, 0.30)',
+                          fontSize: '12px',
+                          color: '#f4f4f5',
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontSize: '10px',
+                            fontWeight: 700,
+                            textTransform: 'uppercase',
+                            marginRight: '6px',
+                            color: isPausedLog ? '#fca5a5' : '#86efac',
+                          }}
+                        >
+                          Reason:
+                        </span>
+                        {log.reason || 'No reason recorded'}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          ) : (
+            <>
+              <MessageList
+                activeThread={activeThread}
+                chatContainerRef={chatContainerRef as React.RefObject<HTMLDivElement>}
+                getDateLabel={getDateLabel}
+                currentUserEmail={adminEmail}
+              />
+
+              <ChatInput
+                inputText={inputText}
+                setInputText={setInputText}
+                handleSendMessage={handleSendMessage}
+                textareaRef={textareaRef as React.RefObject<HTMLTextAreaElement>}
+                scrollToBottom={scrollToBottom}
+              />
+            </>
+          )}
         </div>
       )}
 
