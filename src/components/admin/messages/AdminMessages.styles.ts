@@ -1,10 +1,31 @@
 import React from 'react';
 
+export const theme = {
+  bgVoid: '#000000',
+  bgSurface: '#0a0a0a',
+  bgElevated: '#121214',
+  borderSubtle: 'rgba(255, 255, 255, 0.08)',
+  borderDefault: 'rgba(255, 255, 255, 0.15)',
+  borderStrong: 'rgba(255, 255, 255, 0.35)',
+  textPrimary: '#ffffff',
+  textSecondary: '#a1a1aa',
+  textMuted: '#666666',
+  dangerBg: 'rgba(239, 68, 68, 0.12)',
+  dangerBorder: 'rgba(239, 68, 68, 0.45)',
+  dangerText: '#fca5a5',
+  dangerSolid: '#dc2626',
+  successBg: 'rgba(34, 197, 94, 0.12)',
+  successBorder: 'rgba(34, 197, 94, 0.45)',
+  successText: '#86efac',
+  successSolid: '#16a34a',
+  accentUnread: '#25D366',
+} as const;
+
 export const containerStyle: React.CSSProperties = {
   width: '100%',
   height: '100%',
-  backgroundColor: '#000000',
-  color: '#ffffff',
+  backgroundColor: theme.bgVoid,
+  color: theme.textPrimary,
   fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif',
   boxSizing: 'border-box',
 };
@@ -22,9 +43,9 @@ export const statusContainerStyle: React.CSSProperties = {
 };
 
 export const retryBtnStyle: React.CSSProperties = {
-  backgroundColor: '#ffffff',
+  backgroundColor: theme.textPrimary,
   border: 'none',
-  color: '#000000',
+  color: theme.bgVoid,
   padding: '8px 16px',
   fontSize: '10px',
   fontWeight: 600,
@@ -64,7 +85,7 @@ export const listContainerStyle: React.CSSProperties = {
 export const emptyTextStyle: React.CSSProperties = {
   padding: '40px 20px',
   textAlign: 'center',
-  color: '#666666',
+  color: theme.textMuted,
   fontSize: '11px',
   letterSpacing: '1.5px',
   fontWeight: 300,
@@ -91,7 +112,7 @@ export const avatarStyle: React.CSSProperties = {
   justifyContent: 'center',
   fontSize: '14px',
   fontWeight: 600,
-  color: '#ffffff',
+  color: theme.textPrimary,
   flexShrink: 0,
 };
 
@@ -113,12 +134,12 @@ export const userNameStyle: React.CSSProperties = {
   fontSize: '13px',
   fontWeight: 500,
   letterSpacing: '0.5px',
-  color: '#ffffff',
+  color: theme.textPrimary,
 };
 
 export const timeStyle: React.CSSProperties = {
   fontSize: '10px',
-  color: '#666666',
+  color: theme.textMuted,
   fontWeight: 300,
 };
 
@@ -151,8 +172,8 @@ export const roleBadgeStyle: React.CSSProperties = {
 };
 
 export const unreadBadgeStyle: React.CSSProperties = {
-  backgroundColor: '#25D366',
-  color: '#000000',
+  backgroundColor: theme.accentUnread,
+  color: theme.bgVoid,
   fontSize: '9px',
   fontWeight: 700,
   padding: '1px 6px',
@@ -169,26 +190,60 @@ export const chatScreenContainerStyle: React.CSSProperties = {
   zIndex: 9999,
   display: 'flex',
   flexDirection: 'column',
-  backgroundColor: '#000000',
+  backgroundColor: theme.bgVoid,
   overflow: 'hidden',
 };
 
-/* --- চ্যাট হেডারে টেক্সট যাতে স্ক্রিনের বাইরে না যায় তার আপডেট --- */
 export const whatsappHeaderStyle: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: '10px',
   padding: '12px 14px',
-  backgroundColor: '#0a0a0a',
-  borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
+  backgroundColor: theme.bgSurface,
+  borderBottom: `1px solid ${theme.borderSubtle}`,
   flexShrink: 0,
   justifyContent: 'space-between',
 };
 
+export const headerActionsGroupStyle: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: '8px',
+  flexShrink: 0,
+};
+
+export const headerIconBtnStyle = (
+  active: boolean,
+  variant: 'neutral' | 'danger' = 'neutral',
+  disabled = false
+): React.CSSProperties => ({
+  width: '36px',
+  height: '36px',
+  borderRadius: '50%',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  cursor: disabled ? 'default' : 'pointer',
+  transition: 'all 0.2s ease',
+  border:
+    variant === 'danger'
+      ? `1px solid ${theme.dangerBorder}`
+      : active
+        ? `1px solid ${theme.borderStrong}`
+        : `1px solid ${theme.borderDefault}`,
+  backgroundColor:
+    variant === 'danger'
+      ? theme.dangerBg
+      : active
+        ? 'rgba(255, 255, 255, 0.14)'
+        : 'rgba(255, 255, 255, 0.05)',
+  color: variant === 'danger' ? theme.dangerText : theme.textPrimary,
+});
+
 export const backBtnStyle: React.CSSProperties = {
   background: 'none',
   border: 'none',
-  color: '#ffffff',
+  color: theme.textPrimary,
   fontSize: '28px',
   lineHeight: '1',
   cursor: 'pointer',
@@ -209,7 +264,7 @@ export const headerAvatarStyle: React.CSSProperties = {
   justifyContent: 'center',
   fontSize: '13px',
   fontWeight: 600,
-  color: '#ffffff',
+  color: theme.textPrimary,
   flexShrink: 0,
   cursor: 'pointer',
 };
@@ -225,7 +280,7 @@ export const headerInfoStyle: React.CSSProperties = {
 export const headerNameTitle: React.CSSProperties = {
   fontSize: '13px',
   fontWeight: 500,
-  color: '#ffffff',
+  color: theme.textPrimary,
   letterSpacing: '0.5px',
   whiteSpace: 'nowrap',
   overflow: 'hidden',
@@ -270,15 +325,15 @@ export const chatInputAreaStyle: React.CSSProperties = {
   padding: '10px 14px',
   paddingBottom: 'max(10px, env(safe-area-inset-bottom))',
   flexShrink: 0,
-  backgroundColor: '#0a0a0a',
-  borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+  backgroundColor: theme.bgSurface,
+  borderTop: `1px solid ${theme.borderSubtle}`,
 };
 
 export const chatInputFormStyle: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   backgroundColor: 'rgba(255, 255, 255, 0.05)',
-  border: '1px solid rgba(255, 255, 255, 0.15)',
+  border: `1px solid ${theme.borderDefault}`,
   borderRadius: '24px',
   padding: '2px 6px 2px 14px',
   gap: '8px',
@@ -290,7 +345,7 @@ export const textareaInputStyle: React.CSSProperties = {
   flex: 1,
   backgroundColor: 'transparent',
   border: 'none',
-  color: '#ffffff',
+  color: theme.textPrimary,
   fontSize: '13px',
   fontWeight: 300,
   outline: 'none',
@@ -301,7 +356,58 @@ export const textareaInputStyle: React.CSSProperties = {
   fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif',
 };
 
-/* --- কুইক প্রোফাইল ড্রয়ারের নতুন স্টাইলসমূহ --- */
+export const focusPaneStyle: React.CSSProperties = {
+  flex: 1,
+  overflowY: 'auto',
+  padding: '18px 16px',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '14px',
+  backgroundColor: theme.bgVoid,
+  WebkitOverflowScrolling: 'touch',
+};
+
+export const focusTopBarStyle: React.CSSProperties = {
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  paddingBottom: '12px',
+  borderBottom: `1px solid ${theme.borderSubtle}`,
+};
+
+export const focusBackBtnStyle: React.CSSProperties = {
+  padding: '6px 12px',
+  borderRadius: '999px',
+  fontSize: '11px',
+  fontWeight: 600,
+  backgroundColor: theme.bgElevated,
+  color: theme.textPrimary,
+  border: `1px solid ${theme.borderDefault}`,
+  cursor: 'pointer',
+};
+
+export const controlCardStyle: React.CSSProperties = {
+  backgroundColor: theme.bgSurface,
+  border: `1px solid ${theme.borderDefault}`,
+  borderRadius: '16px',
+  padding: '18px 16px',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '14px',
+};
+
+export const reasonInputStyle: React.CSSProperties = {
+  width: '100%',
+  backgroundColor: theme.bgElevated,
+  border: `1px solid ${theme.borderDefault}`,
+  borderRadius: '12px',
+  padding: '12px 14px',
+  color: theme.textPrimary,
+  fontSize: '13px',
+  outline: 'none',
+  boxSizing: 'border-box',
+};
+
 export const drawerOverlayStyle: React.CSSProperties = {
   position: 'fixed',
   top: 0,
@@ -319,10 +425,10 @@ export const drawerOverlayStyle: React.CSSProperties = {
 export const drawerContainerStyle: React.CSSProperties = {
   width: '100%',
   maxWidth: '500px',
-  backgroundColor: '#0a0a0a',
+  backgroundColor: theme.bgSurface,
   borderTopLeftRadius: '18px',
   borderTopRightRadius: '18px',
-  border: '1px solid rgba(255, 255, 255, 0.15)',
+  border: `1px solid ${theme.borderDefault}`,
   borderBottom: 'none',
   padding: '20px 18px 30px 18px',
   display: 'flex',
@@ -360,7 +466,7 @@ export const profileHeroStyle: React.CSSProperties = {
   alignItems: 'center',
   gap: '14px',
   paddingBottom: '14px',
-  borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+  borderBottom: `1px solid ${theme.borderSubtle}`,
 };
 
 export const drawerAvatarStyle: React.CSSProperties = {
@@ -374,7 +480,7 @@ export const drawerAvatarStyle: React.CSSProperties = {
   justifyContent: 'center',
   fontSize: '18px',
   fontWeight: 600,
-  color: '#ffffff',
+  color: theme.textPrimary,
   flexShrink: 0,
 };
 
@@ -388,7 +494,7 @@ export const drawerHeroTextStyle: React.CSSProperties = {
 export const drawerNameStyle: React.CSSProperties = {
   fontSize: '16px',
   fontWeight: 600,
-  color: '#ffffff',
+  color: theme.textPrimary,
   whiteSpace: 'nowrap',
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -409,7 +515,7 @@ export const actionBtnStyle: React.CSSProperties = {
   backgroundColor: 'rgba(255, 255, 255, 0.04)',
   border: '1px solid rgba(255, 255, 255, 0.1)',
   borderRadius: '10px',
-  color: '#ffffff',
+  color: theme.textPrimary,
   fontSize: '10px',
   fontWeight: 500,
   textDecoration: 'none',
@@ -451,8 +557,8 @@ export const infoValueStyle: React.CSSProperties = {
 export const fullProfileBtnStyle: React.CSSProperties = {
   width: '100%',
   padding: '12px',
-  backgroundColor: '#ffffff',
-  color: '#000000',
+  backgroundColor: theme.textPrimary,
+  color: theme.bgVoid,
   border: 'none',
   borderRadius: '8px',
   fontSize: '11px',
