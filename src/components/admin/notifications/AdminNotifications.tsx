@@ -39,7 +39,8 @@ export default function AdminNotifications() {
   >('idle');
   const [btnErrorText, setBtnErrorText] = useState('');
 
-  const mutedText = '#666666';
+  const mutedText = '#9A9AA2';
+  const softText = '#C4C4CC';
 
   useEffect(() => {
     fetchUsers();
@@ -264,7 +265,7 @@ export default function AdminNotifications() {
     width: '100%',
     background: 'transparent',
     border: 'none',
-    borderBottom: '1px solid #1A1A1A',
+    borderBottom: '1px solid #2A2A30',
     padding: '12px 0',
     color: '#FFFFFF',
     fontSize: '13px',
@@ -294,7 +295,7 @@ export default function AdminNotifications() {
       <style>{`
         input::placeholder, textarea::placeholder { color: ${mutedText} !important; opacity: 1 !important; }
         textarea::-webkit-scrollbar, .sheet-scroll::-webkit-scrollbar { width: 2px; }
-        textarea::-webkit-scrollbar-thumb, .sheet-scroll::-webkit-scrollbar-thumb { background: #222222; }
+        textarea::-webkit-scrollbar-thumb, .sheet-scroll::-webkit-scrollbar-thumb { background: #34343C; }
       `}</style>
 
       <div
@@ -322,7 +323,7 @@ export default function AdminNotifications() {
           style={{
             background: 'transparent',
             border: 'none',
-            color: mutedText,
+            color: softText,
             display: 'flex',
             alignItems: 'center',
             gap: '6px',
@@ -334,7 +335,7 @@ export default function AdminNotifications() {
             transition: 'color 0.2s',
           }}
           onMouseEnter={(e) => (e.currentTarget.style.color = '#FFF')}
-          onMouseLeave={(e) => (e.currentTarget.style.color = mutedText)}
+          onMouseLeave={(e) => (e.currentTarget.style.color = softText)}
         >
           <HistoryIcon style={{ width: 13, height: 13 }} />
           <span>LOGS</span>
@@ -349,8 +350,8 @@ export default function AdminNotifications() {
           <span
             style={{
               display: 'block',
-              fontSize: '9px',
-              color: mutedText,
+              fontSize: '9.5px',
+              color: softText,
               fontWeight: '700',
               letterSpacing: '1.5px',
               marginBottom: '8px',
@@ -361,9 +362,9 @@ export default function AdminNotifications() {
 
           <div
             style={{
-              background: '#050505',
-              border: '1px solid #141414',
-              borderRadius: '6px',
+              background: '#0A0A0D',
+              border: '1px solid #222228',
+              borderRadius: '8px',
               padding: '12px 14px',
               display: 'flex',
               flexDirection: 'column',
@@ -379,8 +380,8 @@ export default function AdminNotifications() {
             >
               <span
                 style={{
-                  fontSize: '11px',
-                  color: selectedUserIds.length > 0 ? '#FFF' : mutedText,
+                  fontSize: '11.5px',
+                  color: selectedUserIds.length > 0 ? '#FFF' : softText,
                   fontWeight: '500',
                 }}
               >
@@ -399,8 +400,8 @@ export default function AdminNotifications() {
                     style={{
                       background: 'none',
                       border: 'none',
-                      color: mutedText,
-                      fontSize: '9px',
+                      color: softText,
+                      fontSize: '9.5px',
                       fontWeight: '700',
                       letterSpacing: '1px',
                       cursor: 'pointer',
@@ -417,8 +418,8 @@ export default function AdminNotifications() {
                     width: '24px',
                     height: '24px',
                     borderRadius: '50%',
-                    background: '#111111',
-                    border: '1px solid #222',
+                    background: '#16161B',
+                    border: '1px solid #303038',
                     color: '#FFF',
                     display: 'flex',
                     alignItems: 'center',
@@ -452,12 +453,12 @@ export default function AdminNotifications() {
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '6px',
-                        background: '#0F0F0F',
-                        border: '1px solid #222222',
+                        background: '#15151A',
+                        border: '1px solid #2E2E36',
                         borderRadius: '12px',
                         padding: '3px 8px',
                         fontSize: '10px',
-                        color: '#DDD',
+                        color: '#E6E6EC',
                       }}
                     >
                       <span>{u?.name || u?.email || id}</span>
@@ -467,7 +468,7 @@ export default function AdminNotifications() {
                         style={{
                           background: 'none',
                           border: 'none',
-                          color: '#666',
+                          color: softText,
                           cursor: 'pointer',
                           padding: '0 1px',
                           display: 'flex',
@@ -488,8 +489,8 @@ export default function AdminNotifications() {
           <span
             style={{
               display: 'block',
-              fontSize: '9px',
-              color: mutedText,
+              fontSize: '9.5px',
+              color: softText,
               fontWeight: '700',
               letterSpacing: '1.5px',
               marginBottom: '8px',
@@ -511,10 +512,10 @@ export default function AdminNotifications() {
                     fontSize: '10px',
                     fontWeight: '700',
                     letterSpacing: '1px',
-                    background: 'transparent',
-                    color: active ? '#FFFFFF' : mutedText,
-                    border: `1px solid ${active ? '#FFFFFF' : '#141414'}`,
-                    borderRadius: '4px',
+                    background: active ? '#141419' : 'transparent',
+                    color: active ? '#FFFFFF' : softText,
+                    border: `1px solid ${active ? '#FFFFFF' : '#24242B'}`,
+                    borderRadius: '6px',
                     cursor: 'pointer',
                     transition: 'all 0.2s ease',
                   }}
@@ -545,15 +546,15 @@ export default function AdminNotifications() {
           >
             <span
               style={{
-                fontSize: '9px',
-                color: mutedText,
+                fontSize: '9.5px',
+                color: softText,
                 fontWeight: '700',
                 letterSpacing: '1.5px',
               }}
             >
               MESSAGE
             </span>
-            <span style={{ fontSize: '9px', color: mutedText }}>
+            <span style={{ fontSize: '9.5px', color: mutedText }}>
               {message.length} chars
             </span>
           </div>
@@ -574,62 +575,12 @@ export default function AdminNotifications() {
           style={underlineInputStyle}
         />
 
-        <div
-          onClick={() => setSendPush((prev) => !prev)}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            background: '#050505',
-            border: '1px solid #141414',
-            borderRadius: '6px',
-            padding: '12px 14px',
-            cursor: 'pointer',
-            userSelect: 'none',
-          }}
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <span
-              style={{
-                fontSize: '10px',
-                fontWeight: '700',
-                letterSpacing: '1.5px',
-                color: sendPush ? '#FFFFFF' : mutedText,
-              }}
-            >
-              SEND PUSH NOTIFICATION
-            </span>
-            <span style={{ fontSize: '10px', color: mutedText }}>
-              {sendPush
-                ? 'Delivers to active subscribed devices'
-                : 'In-app notification center only'}
-            </span>
-          </div>
-
-          <div
-            style={{
-              width: '16px',
-              height: '16px',
-              borderRadius: '3px',
-              border: `1px solid ${sendPush ? '#FFFFFF' : '#333333'}`,
-              background: sendPush ? '#FFFFFF' : 'transparent',
-              color: '#000000',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'all 0.2s ease',
-            }}
-          >
-            {sendPush && <CheckIcon style={{ width: 10, height: 10 }} />}
-          </div>
-        </div>
-
         <div>
           <span
             style={{
               display: 'block',
-              fontSize: '9px',
-              color: mutedText,
+              fontSize: '9.5px',
+              color: softText,
               fontWeight: '700',
               letterSpacing: '1.5px',
               marginBottom: '8px',
@@ -639,9 +590,9 @@ export default function AdminNotifications() {
           </span>
           <div
             style={{
-              background: '#050505',
-              border: '1px solid #141414',
-              borderRadius: '6px',
+              background: '#0A0A0D',
+              border: '1px solid #222228',
+              borderRadius: '8px',
               padding: '12px 14px',
               display: 'flex',
               gap: '10px',
@@ -650,10 +601,10 @@ export default function AdminNotifications() {
           >
             <div
               style={{
-                width: '5px',
-                height: '5px',
+                width: '6px',
+                height: '6px',
                 borderRadius: '50%',
-                background: type ? '#FFFFFF' : '#333333',
+                background: type ? '#FFFFFF' : '#555560',
                 marginTop: '5px',
               }}
             />
@@ -666,18 +617,18 @@ export default function AdminNotifications() {
                 }}
               >
                 <span
-                  style={{ fontSize: '11px', fontWeight: '600', color: '#FFF' }}
+                  style={{ fontSize: '11.5px', fontWeight: '600', color: '#FFF' }}
                 >
                   {title || 'Notification Title'}
                 </span>
-                <span style={{ fontSize: '9px', color: mutedText }}>Now</span>
+                <span style={{ fontSize: '9.5px', color: mutedText }}>Now</span>
               </div>
               <p
                 style={{
                   margin: '3px 0 0 0',
-                  fontSize: '11px',
-                  color: '#777',
-                  lineHeight: '1.4',
+                  fontSize: '11.5px',
+                  color: softText,
+                  lineHeight: '1.45',
                 }}
               >
                 {message || 'Notification content will appear here...'}
@@ -686,35 +637,94 @@ export default function AdminNotifications() {
           </div>
         </div>
 
-        <button
-          type="submit"
-          disabled={btnState !== 'idle'}
+        <div
           style={{
-            marginTop: '6px',
-            padding: '12px',
-            background: btnState === 'success' ? '#FFFFFF' : '#080808',
-            color: btnState === 'success' ? '#000000' : '#FFFFFF',
-            fontWeight: '700',
-            fontSize: '10px',
-            letterSpacing: '2px',
-            border: `1px solid ${
-              btnState === 'success'
-                ? '#FFFFFF'
-                : btnState === 'error'
-                  ? '#666666'
-                  : '#222222'
-            }`,
-            borderRadius: '4px',
-            cursor: btnState !== 'idle' ? 'default' : 'pointer',
-            opacity: btnState === 'loading' ? 0.6 : 1,
-            transition: 'all 0.25s ease',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '10px',
+            marginTop: '2px',
           }}
         >
-          {btnState === 'loading' && 'SENDING...'}
-          {btnState === 'success' && 'SENT SUCCESSFULLY'}
-          {btnState === 'error' && (btnErrorText || 'FAILED')}
-          {btnState === 'idle' && `DISPATCH (${selectedUserIds.length})`}
-        </button>
+          <div
+            onClick={() => setSendPush((prev) => !prev)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              background: sendPush ? '#101015' : '#0A0A0D',
+              border: `1px solid ${sendPush ? '#353540' : '#222228'}`,
+              borderRadius: '8px',
+              padding: '11px 14px',
+              cursor: 'pointer',
+              userSelect: 'none',
+              transition: 'all 0.2s ease',
+            }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+              <span
+                style={{
+                  fontSize: '10px',
+                  fontWeight: '700',
+                  letterSpacing: '1.5px',
+                  color: sendPush ? '#FFFFFF' : softText,
+                }}
+              >
+                SEND PUSH NOTIFICATION
+              </span>
+              <span style={{ fontSize: '10.5px', color: mutedText }}>
+                {sendPush
+                  ? 'Delivers to active subscribed devices'
+                  : 'In-app notification center only'}
+              </span>
+            </div>
+
+            <div
+              style={{
+                width: '17px',
+                height: '17px',
+                borderRadius: '4px',
+                border: `1px solid ${sendPush ? '#FFFFFF' : '#52525C'}`,
+                background: sendPush ? '#FFFFFF' : 'transparent',
+                color: '#000000',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                transition: 'all 0.2s ease',
+              }}
+            >
+              {sendPush && <CheckIcon style={{ width: 10, height: 10 }} />}
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={btnState !== 'idle'}
+            style={{
+              padding: '13px',
+              background: btnState === 'success' ? '#FFFFFF' : '#111116',
+              color: btnState === 'success' ? '#000000' : '#FFFFFF',
+              fontWeight: '700',
+              fontSize: '10.5px',
+              letterSpacing: '2px',
+              border: `1px solid ${
+                btnState === 'success'
+                  ? '#FFFFFF'
+                  : btnState === 'error'
+                    ? '#A1A1AA'
+                    : '#3A3A44'
+              }`,
+              borderRadius: '6px',
+              cursor: btnState !== 'idle' ? 'default' : 'pointer',
+              opacity: btnState === 'loading' ? 0.65 : 1,
+              transition: 'all 0.25s ease',
+            }}
+          >
+            {btnState === 'loading' && 'SENDING...'}
+            {btnState === 'success' && 'SENT SUCCESSFULLY'}
+            {btnState === 'error' && (btnErrorText || 'FAILED')}
+            {btnState === 'idle' && `DISPATCH (${selectedUserIds.length})`}
+          </button>
+        </div>
       </form>
 
       {isModalOpen && (
@@ -725,7 +735,7 @@ export default function AdminNotifications() {
             left: 0,
             right: 0,
             bottom: 0,
-            background: '#000000',
+            background: '#050507',
             zIndex: 150,
             display: 'flex',
             flexDirection: 'column',
@@ -734,7 +744,7 @@ export default function AdminNotifications() {
           <div
             style={{
               padding: '16px 20px',
-              borderBottom: '1px solid #141414',
+              borderBottom: '1px solid #222228',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
@@ -742,7 +752,7 @@ export default function AdminNotifications() {
           >
             <span
               style={{
-                fontSize: '10px',
+                fontSize: '10.5px',
                 fontWeight: '700',
                 letterSpacing: '1.5px',
               }}
@@ -767,7 +777,7 @@ export default function AdminNotifications() {
           <div
             style={{
               padding: '14px 20px',
-              borderBottom: '1px solid #111111',
+              borderBottom: '1px solid #1C1C22',
               display: 'flex',
               flexDirection: 'column',
               gap: '12px',
@@ -780,9 +790,9 @@ export default function AdminNotifications() {
               onChange={(e) => setSearchQuery(e.target.value)}
               style={{
                 width: '100%',
-                background: '#080808',
-                border: '1px solid #1A1A1A',
-                borderRadius: '4px',
+                background: '#0E0E12',
+                border: '1px solid #2A2A32',
+                borderRadius: '6px',
                 padding: '8px 12px',
                 color: '#FFF',
                 fontSize: '12px',
@@ -800,12 +810,12 @@ export default function AdminNotifications() {
                     onClick={() => setRoleFilter(role)}
                     style={{
                       padding: '4px 10px',
-                      fontSize: '9px',
+                      fontSize: '9.5px',
                       fontWeight: '700',
                       borderRadius: '12px',
-                      background: 'transparent',
-                      color: active ? '#FFF' : mutedText,
-                      border: `1px solid ${active ? '#FFF' : '#1A1A1A'}`,
+                      background: active ? '#16161C' : 'transparent',
+                      color: active ? '#FFF' : softText,
+                      border: `1px solid ${active ? '#FFF' : '#2A2A32'}`,
                       cursor: 'pointer',
                       whiteSpace: 'nowrap',
                     }}
@@ -826,8 +836,8 @@ export default function AdminNotifications() {
             >
               <span
                 style={{
-                  fontSize: '9px',
-                  color: mutedText,
+                  fontSize: '9.5px',
+                  color: softText,
                   letterSpacing: '1px',
                   fontWeight: '600',
                 }}
@@ -840,8 +850,8 @@ export default function AdminNotifications() {
                 style={{
                   background: 'transparent',
                   border: 'none',
-                  color: isAllFilteredSelected ? '#FFFFFF' : mutedText,
-                  fontSize: '9px',
+                  color: isAllFilteredSelected ? '#FFFFFF' : softText,
+                  fontSize: '9.5px',
                   fontWeight: '700',
                   letterSpacing: '1.5px',
                   cursor: 'pointer',
@@ -870,7 +880,7 @@ export default function AdminNotifications() {
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     padding: '10px 0',
-                    borderBottom: '1px solid #0F0F0F',
+                    borderBottom: '1px solid #18181E',
                     cursor: 'pointer',
                   }}
                 >
@@ -883,10 +893,10 @@ export default function AdminNotifications() {
                   >
                     <div
                       style={{
-                        width: '14px',
-                        height: '14px',
-                        borderRadius: '2px',
-                        border: `1px solid ${isSelected ? '#FFF' : '#222'}`,
+                        width: '15px',
+                        height: '15px',
+                        borderRadius: '3px',
+                        border: `1px solid ${isSelected ? '#FFF' : '#4A4A54'}`,
                         background: isSelected ? '#FFF' : 'transparent',
                         color: '#000',
                         display: 'flex',
@@ -901,7 +911,7 @@ export default function AdminNotifications() {
                         style={{
                           fontSize: '12px',
                           fontWeight: '500',
-                          color: isSelected ? '#FFF' : '#888',
+                          color: isSelected ? '#FFF' : '#D4D4DC',
                           display: 'block',
                         }}
                       >
@@ -920,13 +930,13 @@ export default function AdminNotifications() {
           <div
             style={{
               padding: '14px 20px',
-              borderTop: '1px solid #141414',
+              borderTop: '1px solid #222228',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
             }}
           >
-            <span style={{ fontSize: '11px', color: mutedText }}>
+            <span style={{ fontSize: '11px', color: softText }}>
               {selectedUserIds.length} selected
             </span>
             <button
@@ -940,7 +950,7 @@ export default function AdminNotifications() {
                 fontSize: '10px',
                 letterSpacing: '1px',
                 border: 'none',
-                borderRadius: '2px',
+                borderRadius: '4px',
                 cursor: 'pointer',
               }}
             >
