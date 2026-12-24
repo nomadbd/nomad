@@ -3,6 +3,21 @@ import { useLocation } from 'react-router-dom';
 import { supabase } from '@/supabaseClient';
 import { VisibilityIcon } from '@/components/icons/VisibilityIcon';
 
+const POST_AUTH_REDIRECT_KEY = 'nomad_post_auth_redirect';
+
+const resolveSafePostAuthTarget = (): string => {
+  try {
+    const pending = sessionStorage.getItem(POST_AUTH_REDIRECT_KEY);
+    if (!pending) return '/profile';
+    const trimmed = pending.trim();
+    if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return '/profile';
+    if (trimmed === '/admin' || trimmed.startsWith('/admin/')) return '/profile';
+    return trimmed;
+  } catch {
+    return '/profile';
+  }
+};
+
 export default function AuthForm({ isRecoveryPage = false }) {
   const [view, setView] = useState<'login' | 'signup' | 'forgot' | 'update'>('login');
   const [email, setEmail] = useState('');
@@ -86,7 +101,11 @@ export default function AuthForm({ isRecoveryPage = false }) {
           return;
         }
 
-        window.location.href = '/profile';
+        const targetPath = resolveSafePostAuthTarget();
+        try {
+          sessionStorage.removeItem(POST_AUTH_REDIRECT_KEY);
+        } catch {}
+        window.location.href = targetPath;
       }
     } else if (view === 'forgot') {
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
@@ -98,8 +117,14 @@ export default function AuthForm({ isRecoveryPage = false }) {
       const { error: updateError } = await supabase.auth.updateUser({ password: password });
       error = updateError;
       if (!error) {
+        const targetPath = resolveSafePostAuthTarget();
+        try {
+          sessionStorage.removeItem(POST_AUTH_REDIRECT_KEY);
+        } catch {}
         setMessage({ text: 'PASSWORD UPDATED SUCCESSFULLY!', isError: false });
-        setTimeout(() => window.location.href = '/profile', 2000);
+        setTimeout(() => {
+          window.location.href = targetPath;
+        }, 2000);
       }
     }
 
