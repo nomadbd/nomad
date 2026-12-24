@@ -94,10 +94,7 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
       const latestMsg = messages[currentCount - 1];
       if (latestMsg && latestMsg.sender === 'ADMIN') {
         const preview = latestMsg.text || '';
-        const targetUrl =
-          activeThread.role === 'PARTNER'
-            ? '/partner?tab=messages'
-            : '/messages';
+        const targetUrl = '/messages';
         supabase.functions
           .invoke('send-push', {
             body: {
@@ -116,7 +113,7 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
     }
 
     prevMessageCountRef.current = currentCount;
-  }, [activeThread?.id, activeThread?.messages, activeThread?.role, isGroupChat, targetProfileId]);
+  }, [activeThread?.id, activeThread?.messages, isGroupChat, targetProfileId]);
 
   const loadAuditLogs = useCallback(async () => {
     if (!targetProfileId || isGroupChat) return;
