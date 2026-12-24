@@ -21,6 +21,7 @@ export interface PauseAuditEntry {
   actor_profile_id: string;
   actor_name?: string;
   actor_email?: string;
+  reason?: string | null;
   created_at: string;
 }
 
@@ -34,6 +35,7 @@ export interface Thread {
   designation?: string;
   avatarUrl?: string;
   messagingPaused?: boolean;
+  messagingPausedReason?: string | null;
   messagingPausedAt?: string | null;
   messagingPausedBy?: string | null;
   messagingResumedAt?: string | null;
