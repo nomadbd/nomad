@@ -113,14 +113,16 @@ const ProtectedNotificationRedirect: React.FC<{
   onRequireAuth: () => void;
 }> = ({ onRequireAuth }) => {
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(POST_AUTH_REDIRECT_KEY, '/notifications');
+      const fullTarget = `${location.pathname}${location.search}` || '/notifications';
+      sessionStorage.setItem(POST_AUTH_REDIRECT_KEY, fullTarget);
     } catch {}
     onRequireAuth();
     navigate('/', { replace: true });
-  }, [navigate, onRequireAuth]);
+  }, [navigate, onRequireAuth, location.pathname, location.search]);
 
   return <div style={silentBlackScreenStyle} />;
 };
@@ -145,11 +147,12 @@ const PostAuthRedirectHandler: React.FC<{
       onCloseAuth();
 
       const nextPath = isStaff ? '/admin' : target;
-      if (location.pathname !== nextPath) {
+      const currentFull = `${location.pathname}${location.search}`;
+      if (currentFull !== nextPath) {
         navigate(nextPath, { replace: true });
       }
     } catch {}
-  }, [loading, session, isStaff, location.pathname, navigate, onCloseAuth]);
+  }, [loading, session, isStaff, location.pathname, location.search, navigate, onCloseAuth]);
 
   return null;
 };
