@@ -492,7 +492,7 @@ export default function AffiliatePartnerSettings({
   const actionButtonStyle = {
     background: 'transparent',
     border: 'none',
-    color: '#FFFFFF',
+    color: '#F87171',
     cursor: 'pointer',
     fontSize: '11px',
     letterSpacing: '1.5px',
@@ -899,9 +899,9 @@ export default function AffiliatePartnerSettings({
               padding: '2px',
               borderRadius: '999px',
               border: pushEnabled
-                ? '1px solid #22C55E'
+                ? '1px solid #FFFFFF'
                 : '1px solid #333333',
-              backgroundColor: pushEnabled ? '#22C55E' : '#141414',
+              backgroundColor: pushEnabled ? '#FFFFFF' : '#141414',
               cursor: pushLoading ? 'wait' : 'pointer',
               transition:
                 'background-color 0.2s ease, border-color 0.2s ease',
@@ -947,7 +947,7 @@ export default function AffiliatePartnerSettings({
           <p
             style={{
               ...inlineErrorStyle,
-              color: pushStatus.type === 'success' ? '#4ADE80' : '#F87171',
+              color: pushStatus.type === 'success' ? '#FFFFFF' : '#F87171',
             }}
           >
             {pushStatus.text}
