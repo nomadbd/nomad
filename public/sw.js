@@ -4,7 +4,11 @@ const PUSH_ASSETS = {
 };
 
 const NOTIFICATIONS_PATH = '/notifications';
-const MESSAGES_PATH = '/partner?tab=messages';
+const MESSAGES_PATH = '/messages';
+
+function isAdminPath(pathname = '') {
+  return pathname === '/admin' || pathname.startsWith('/admin/');
+}
 
 function resolveSafeNotificationUrl(rawUrl, type = '') {
   const normalizedType = String(type || '').toUpperCase();
@@ -16,24 +20,24 @@ function resolveSafeNotificationUrl(rawUrl, type = '') {
   }
 
   const trimmed = rawUrl.trim();
-  if (trimmed.includes('/admin')) {
-    return new URL(fallbackPath, self.location.origin).href;
-  }
 
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
-    return new URL(trimmed, self.location.origin).href;
+    const parsed = new URL(trimmed, self.location.origin);
+    if (isAdminPath(parsed.pathname)) {
+      return new URL(fallbackPath, self.location.origin).href;
+    }
+    return parsed.href;
   }
 
   try {
     const parsed = new URL(trimmed, self.location.origin);
-    if (parsed.origin === self.location.origin) {
-      return parsed.href;
+    if (parsed.origin !== self.location.origin || isAdminPath(parsed.pathname)) {
+      return new URL(fallbackPath, self.location.origin).href;
     }
+    return parsed.href;
   } catch {
     return new URL(fallbackPath, self.location.origin).href;
   }
-
-  return new URL(fallbackPath, self.location.origin).href;
 }
 
 function isUserViewingMessages(clientList, data) {
@@ -43,11 +47,14 @@ function isUserViewingMessages(clientList, data) {
   return clientList.some((client) => {
     try {
       const url = new URL(client.url);
+      if (url.origin !== self.location.origin || isAdminPath(url.pathname)) {
+        return false;
+      }
       const onMessagesRoute =
-        url.pathname.includes('messages') ||
+        url.pathname === MESSAGES_PATH ||
+        url.pathname.startsWith(`${MESSAGES_PATH}/`) ||
         url.searchParams.get('tab') === 'messages';
       return (
-        url.origin === self.location.origin &&
         onMessagesRoute &&
         client.visibilityState === 'visible' &&
         (client.focused || clientList.length === 1)
@@ -127,7 +134,8 @@ self.addEventListener('notificationclick', (event) => {
 
         const sameOriginClient = clientList.find((client) => {
           try {
-            return new URL(client.url).origin === self.location.origin;
+            const url = new URL(client.url);
+            return url.origin === self.location.origin && !isAdminPath(url.pathname);
           } catch {
             return false;
           }
