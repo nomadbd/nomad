@@ -206,8 +206,12 @@ export default function PartnerStorefront({
     Boolean(searchQuery.trim()) || selectedCategory !== 'ALL';
 
   const emptyLines = hasActiveFilter
-    ? ['NO', 'MATCHING', 'PRODUCTS']
-    : ['THIS', 'STOREFRONT', 'IS EMPTY'];
+    ? ['NOTHING', 'MATCHES']
+    : [partnerInfo.displayName, 'ARCHIVE', 'IS QUIET'];
+
+  const emptySubtext = hasActiveFilter
+    ? 'Try another keyword or reset the active category.'
+    : `Curated pieces by ${partnerInfo.displayName} will appear here shortly.`;
 
   return (
     <section
@@ -357,12 +361,12 @@ export default function PartnerStorefront({
             <h3
               style={{
                 margin: 0,
-                fontSize: 'clamp(34px, 11vw, 52px)',
+                fontSize: 'clamp(32px, 10.5vw, 50px)',
                 fontWeight: 900,
                 lineHeight: 0.98,
                 letterSpacing: '0.03em',
                 textTransform: 'uppercase',
-                color: '#3f3f46',
+                color: '#52525b',
               }}
             >
               {emptyLines.map((line) => (
@@ -372,8 +376,21 @@ export default function PartnerStorefront({
               ))}
             </h3>
 
+            <p
+              style={{
+                margin: '18px 0 0 0',
+                maxWidth: '300px',
+                fontSize: '12px',
+                lineHeight: 1.5,
+                letterSpacing: '0.04em',
+                color: '#a1a1aa',
+              }}
+            >
+              {emptySubtext}
+            </p>
+
             {hasActiveFilter && (
-              <div style={{ display: 'flex', gap: '16px', marginTop: '24px' }}>
+              <div style={{ display: 'flex', gap: '16px', marginTop: '20px' }}>
                 {selectedCategory !== 'ALL' && (
                   <button
                     type="button"
