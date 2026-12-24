@@ -68,7 +68,7 @@ export default function AdminNotifications() {
 
       if (roleFilter !== 'ALL') {
         if (roleFilter === 'INTERNAL') {
-          if (!['SUPER_ADMIN', 'ADMIN', 'STAFF'].includes(userRole)) return false;
+          if (!['ADMIN', 'MANAGER', 'STAFF'].includes(userRole)) return false;
         } else if (userRole !== roleFilter) {
           return false;
         }
@@ -157,7 +157,7 @@ export default function AdminNotifications() {
         (u) => (u.role || '').toUpperCase() === 'CUSTOMER'
       ).length;
       const totalInternal = allUsers.filter((u) =>
-        ['SUPER_ADMIN', 'ADMIN', 'STAFF'].includes(
+        ['ADMIN', 'MANAGER', 'STAFF'].includes(
           (u.role || '').toUpperCase()
         )
       ).length;
