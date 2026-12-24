@@ -1,5 +1,7 @@
 interface DeleteAccountModalProps {
   isOpen: boolean;
+  role?: string | null;
+  isPartner?: boolean;
   deleteConfirmPassword: string;
   deleteAccountError: string | null;
   deletingAccount: boolean;
@@ -10,6 +12,8 @@ interface DeleteAccountModalProps {
 
 export default function DeleteAccountModal({
   isOpen,
+  role,
+  isPartner: isPartnerProp,
   deleteConfirmPassword,
   deleteAccountError,
   deletingAccount,
@@ -18,6 +22,24 @@ export default function DeleteAccountModal({
   onConfirm,
 }: DeleteAccountModalProps) {
   if (!isOpen) return null;
+
+  const normalizedRole = (role ?? '').trim().toUpperCase();
+  const isPartner =
+    typeof isPartnerProp === 'boolean'
+      ? isPartnerProp
+      : normalizedRole === 'PARTNER' || normalizedRole === 'AFFILIATE_PARTNER';
+
+  const descriptionText = isPartner
+    ? 'Your partner access will be revoked upon submission, and your deletion request will undergo a review before final removal. Enter your password to confirm:'
+    : 'This will permanently delete your account without a review period. Enter your password to confirm:';
+
+  const confirmLabel = isPartner
+    ? deletingAccount
+      ? 'SUBMITTING...'
+      : 'SUBMIT REQUEST'
+    : deletingAccount
+      ? 'DELETING...'
+      : 'DELETE';
 
   return (
     <div
@@ -61,11 +83,10 @@ export default function DeleteAccountModal({
             fontSize: '13px',
             color: '#ccc',
             marginBottom: '20px',
+            lineHeight: '1.5',
           }}
         >
-          If your account has affiliate partner records, your access will be
-          revoked and your request will be reviewed before final deletion. Enter
-          your password to confirm:
+          {descriptionText}
         </p>
 
         <input
@@ -141,7 +162,7 @@ export default function DeleteAccountModal({
               letterSpacing: '1px',
             }}
           >
-            {deletingAccount ? 'PROCESSING...' : 'DELETE'}
+            {confirmLabel}
           </button>
         </div>
       </div>
