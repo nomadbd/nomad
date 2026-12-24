@@ -150,6 +150,9 @@ export default function ProfilePage({ initialTab }: ProfilePageProps) {
               onBack={() => {
                 setView('profile');
                 ctrl.fetchUnreadCounts?.();
+                if (initialTab === 'communication') {
+                  navigate('/profile', { replace: true });
+                }
               }}
             />
           ) : currentView === 'settings' ? (
