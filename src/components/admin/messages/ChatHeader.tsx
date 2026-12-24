@@ -1,8 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { BackIcon, GroupIcon } from '@/components/icons';
-import { supabase } from '@/supabaseClient';
+import { BackIcon, GroupIcon, HistoryIcon, SettingsIcon } from '@/components/icons';
 import * as styles from './AdminMessages.styles';
-import { PauseAuditEntry } from './types';
 
 interface ChatThread {
   id?: string;
@@ -19,7 +17,10 @@ interface ChatHeaderProps {
   openDrawer: () => void;
   isMessagingPaused?: boolean;
   togglingPause?: boolean;
-  onTogglePause?: () => void;
+  isHistoryMode?: boolean;
+  isControlOpen?: boolean;
+  onToggleHistoryMode?: () => void;
+  onToggleControlPanel?: () => void;
 }
 
 export const ChatHeader: React.FC<ChatHeaderProps> = ({
@@ -30,73 +31,19 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   openDrawer,
   isMessagingPaused = false,
   togglingPause = false,
-  onTogglePause,
+  isHistoryMode = false,
+  isControlOpen = false,
+  onToggleHistoryMode,
+  onToggleControlPanel,
 }) => {
   const [imageFailed, setImageFailed] = useState(false);
-  const [showAuditPopover, setShowAuditPopover] = useState(false);
-  const [auditLogs, setAuditLogs] = useState<PauseAuditEntry[]>([]);
-  const [loadingAudit, setLoadingAudit] = useState(false);
 
-  const targetProfileId = activeThread?.profileId || activeThread?.id;
   const isGroupChat = activeThread?.id === 'all_staff';
   const paused = Boolean(isMessagingPaused ?? activeThread?.messagingPaused);
 
   useEffect(() => {
     setImageFailed(false);
-    setShowAuditPopover(false);
-    setAuditLogs([]);
   }, [activeThread?.avatarUrl, activeThread?.id]);
-
-  const loadAuditLogs = async () => {
-    if (!targetProfileId || isGroupChat) return;
-    setLoadingAudit(true);
-    try {
-      const { data: logs, error } = await supabase
-        .from('messaging_pause_audit_logs')
-        .select('id, action, actor_profile_id, created_at')
-        .eq('target_profile_id', targetProfileId)
-        .order('created_at', { ascending: false })
-        .limit(8);
-
-      if (error || !logs) return;
-
-      const actorIds = Array.from(new Set(logs.map((l) => l.actor_profile_id).filter(Boolean)));
-      let actorMap: Record<string, { name?: string; email?: string }> = {};
-
-      if (actorIds.length > 0) {
-        const { data: actors } = await supabase
-          .from('profiles')
-          .select('id, name, email')
-          .in('id', actorIds);
-
-        if (actors) {
-          actorMap = actors.reduce((acc, a) => {
-            acc[a.id] = { name: a.name, email: a.email };
-            return acc;
-          }, {} as Record<string, { name?: string; email?: string }>);
-        }
-      }
-
-      setAuditLogs(
-        logs.map((l) => ({
-          id: l.id,
-          action: l.action,
-          actor_profile_id: l.actor_profile_id,
-          actor_name: actorMap[l.actor_profile_id]?.name || actorMap[l.actor_profile_id]?.email || 'Admin',
-          actor_email: actorMap[l.actor_profile_id]?.email,
-          created_at: l.created_at,
-        }))
-      );
-    } finally {
-      setLoadingAudit(false);
-    }
-  };
-
-  const handleBadgeClick = () => {
-    const next = !showAuditPopover;
-    setShowAuditPopover(next);
-    if (next) loadAuditLogs();
-  };
 
   const handleBackClick = () => {
     if (typeof window !== 'undefined') {
@@ -179,111 +126,61 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
         )}
       </button>
 
-      {!isGroupChat && activeThread?.id && onTogglePause && (
-        <button
-          type="button"
-          disabled={togglingPause}
-          onClick={handleBadgeClick}
-          style={{
-            padding: '5px 10px',
-            borderRadius: '999px',
-            fontSize: '11px',
-            fontWeight: 600,
-            cursor: togglingPause ? 'default' : 'pointer',
-            flexShrink: 0,
-            outline: 'none',
-            border: paused
-              ? '1px solid rgba(239, 68, 68, 0.55)'
-              : '1px solid rgba(255, 255, 255, 0.16)',
-            backgroundColor: paused
-              ? 'rgba(239, 68, 68, 0.18)'
-              : 'rgba(255, 255, 255, 0.06)',
-            color: paused ? '#fca5a5' : '#e4e4e7',
-          }}
-        >
-          {togglingPause ? '...' : paused ? 'Paused' : 'Pause'}
-        </button>
-      )}
+      {!isGroupChat && activeThread?.id && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+          {onToggleHistoryMode && (
+            <button
+              type="button"
+              onClick={onToggleHistoryMode}
+              aria-label="Pause and resume history"
+              style={{
+                width: '34px',
+                height: '34px',
+                borderRadius: '50%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                border: isHistoryMode
+                  ? '1px solid rgba(255, 255, 255, 0.45)'
+                  : '1px solid rgba(255, 255, 255, 0.16)',
+                backgroundColor: isHistoryMode
+                  ? 'rgba(255, 255, 255, 0.16)'
+                  : 'rgba(255, 255, 255, 0.06)',
+                color: '#ffffff',
+              }}
+            >
+              <HistoryIcon width={16} height={16} />
+            </button>
+          )}
 
-      {showAuditPopover && (
-        <div
-          style={{
-            position: 'absolute',
-            top: '100%',
-            right: '12px',
-            marginTop: '6px',
-            width: '270px',
-            backgroundColor: '#09090b',
-            border: '1px solid #27272a',
-            borderRadius: '12px',
-            padding: '10px',
-            zIndex: 50,
-            boxShadow: '0 12px 32px rgba(0,0,0,0.65)',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '8px',
-            }}
-          >
-            <span style={{ fontSize: '11px', fontWeight: 600, color: '#e4e4e7' }}>
-              Pause / Resume Log
-            </span>
+          {onToggleControlPanel && (
             <button
               type="button"
               disabled={togglingPause}
-              onClick={async () => {
-                if (!onTogglePause) return;
-                await onTogglePause();
-                await loadAuditLogs();
-              }}
+              onClick={onToggleControlPanel}
+              aria-label="Messaging pause settings"
               style={{
-                padding: '3px 8px',
-                borderRadius: '8px',
-                fontSize: '10px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                border: '1px solid #3f3f46',
-                backgroundColor: paused ? '#18181b' : 'rgba(239, 68, 68, 0.18)',
-                color: paused ? '#ffffff' : '#fca5a5',
+                width: '34px',
+                height: '34px',
+                borderRadius: '50%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: togglingPause ? 'default' : 'pointer',
+                border: paused
+                  ? '1px solid rgba(239, 68, 68, 0.65)'
+                  : isControlOpen
+                    ? '1px solid rgba(255, 255, 255, 0.45)'
+                    : '1px solid rgba(255, 255, 255, 0.16)',
+                backgroundColor: paused
+                  ? 'rgba(239, 68, 68, 0.18)'
+                  : 'rgba(255, 255, 255, 0.06)',
+                color: paused ? '#fca5a5' : '#e4e4e7',
               }}
             >
-              {paused ? 'Resume' : 'Pause Now'}
+              <SettingsIcon width={16} height={16} />
             </button>
-          </div>
-
-          {loadingAudit ? (
-            <div style={{ fontSize: '11px', color: '#71717a', padding: '6px 0' }}>Loading...</div>
-          ) : auditLogs.length === 0 ? (
-            <div style={{ fontSize: '11px', color: '#71717a', padding: '6px 0' }}>
-              No pause/resume history yet.
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '180px', overflowY: 'auto' }}>
-              {auditLogs.map((log) => (
-                <div
-                  key={log.id}
-                  style={{
-                    fontSize: '10px',
-                    padding: '6px 8px',
-                    borderRadius: '8px',
-                    backgroundColor: '#121214',
-                    border: '1px solid #27272a',
-                    color: '#d4d4d8',
-                  }}
-                >
-                  <div style={{ fontWeight: 600, color: log.action === 'PAUSED' ? '#fca5a5' : '#86efac' }}>
-                    {log.action} by {log.actor_name}
-                  </div>
-                  <div style={{ color: '#71717a', marginTop: '2px' }}>
-                    {new Date(log.created_at).toLocaleString()}
-                  </div>
-                </div>
-              ))}
-            </div>
           )}
         </div>
       )}
