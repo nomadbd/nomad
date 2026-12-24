@@ -102,9 +102,6 @@ export default function AuthForm({ isRecoveryPage = false }) {
         }
 
         const targetPath = resolveSafePostAuthTarget();
-        try {
-          sessionStorage.removeItem(POST_AUTH_REDIRECT_KEY);
-        } catch {}
         window.location.href = targetPath;
       }
     } else if (view === 'forgot') {
@@ -118,9 +115,6 @@ export default function AuthForm({ isRecoveryPage = false }) {
       error = updateError;
       if (!error) {
         const targetPath = resolveSafePostAuthTarget();
-        try {
-          sessionStorage.removeItem(POST_AUTH_REDIRECT_KEY);
-        } catch {}
         setMessage({ text: 'PASSWORD UPDATED SUCCESSFULLY!', isError: false });
         setTimeout(() => {
           window.location.href = targetPath;
