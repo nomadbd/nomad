@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/supabaseClient';
 import { FeedbackState, SettingsFieldErrors } from '@/components/profile/profileTypes';
-import { deleteCustomerAccount } from '@/components/profile/customer/deleteAccountService';
+import { deleteCustomerAccount } from '@/components/profile/deleteAccountService';
 
 interface UseAffiliatePartnerSettingsParams {
   profile: any;
