@@ -163,6 +163,7 @@ export default function AffiliatePartnerSettings({
     name?: string;
     email?: string;
     slug?: string;
+    password?: string;
   }>({});
 
   const [isAvatarSheetOpen, setIsAvatarSheetOpen] = useState(false);
@@ -245,7 +246,11 @@ export default function AffiliatePartnerSettings({
   }, [pushStatus]);
 
   useEffect(() => {
-    if (!localFieldErrors.name && !localFieldErrors.email) {
+    if (
+      !localFieldErrors.name &&
+      !localFieldErrors.email &&
+      !localFieldErrors.password
+    ) {
       return;
     }
     const timer = window.setTimeout(
@@ -254,11 +259,12 @@ export default function AffiliatePartnerSettings({
           ...prev,
           name: undefined,
           email: undefined,
+          password: undefined,
         })),
       3500
     );
     return () => window.clearTimeout(timer);
-  }, [localFieldErrors.name, localFieldErrors.email]);
+  }, [localFieldErrors.name, localFieldErrors.email, localFieldErrors.password]);
 
   useEffect(() => {
     const activeField = (
@@ -358,10 +364,11 @@ export default function AffiliatePartnerSettings({
   const hasSlugChange = Boolean(
     newSlug && normalizedNewSlug !== normalizedCurrentSlug
   );
+  const isEmailChanging = Boolean(newEmail && newEmail !== profile?.email);
 
   const isDirty = Boolean(
     (newName && newName !== profile?.name) ||
-      (newEmail && newEmail !== profile?.email) ||
+      isEmailChanging ||
       hasSlugChange ||
       (newPayoutNumber &&
         newPayoutNumber !== cleanPayoutNumber(currentPayoutDetails))
@@ -396,7 +403,12 @@ export default function AffiliatePartnerSettings({
     setLocalFieldErrors({});
     clearSettingsFeedback?.();
 
-    const nextLocalErrors: { name?: string; email?: string; slug?: string } = {};
+    const nextLocalErrors: {
+      name?: string;
+      email?: string;
+      slug?: string;
+      password?: string;
+    } = {};
 
     if (newName && newName.trim().length < 2) {
       nextLocalErrors.name = 'Name must be at least 2 characters long.';
@@ -404,6 +416,10 @@ export default function AffiliatePartnerSettings({
 
     if (newEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail.trim())) {
       nextLocalErrors.email = 'Please enter a valid email address.';
+    }
+
+    if (isEmailChanging && !currentPassword) {
+      nextLocalErrors.password = 'Current password is required to change email.';
     }
 
     if (newSlug) {
@@ -546,6 +562,7 @@ export default function AffiliatePartnerSettings({
 
   const nameError = localFieldErrors.name || fieldErrors.name;
   const emailError = localFieldErrors.email || fieldErrors.email;
+  const passwordError = localFieldErrors.password || fieldErrors.password;
 
   return (
     <div
@@ -757,6 +774,25 @@ export default function AffiliatePartnerSettings({
           style={getInputStyle(Boolean(emailError))}
         />
         {emailError && <p style={inlineErrorStyle}>{emailError}</p>}
+
+        {isEmailChanging && (
+          <>
+            <p style={labelStyle}>CURRENT PASSWORD</p>
+            <input
+              type="password"
+              placeholder="Current Password"
+              value={currentPassword}
+              onChange={(e) => {
+                setCurrentPassword(e.target.value);
+                clearFieldError?.('password');
+                clearSettingsFeedback?.();
+                setLocalFieldErrors((prev) => ({ ...prev, password: undefined }));
+              }}
+              style={getInputStyle(Boolean(passwordError))}
+            />
+            {passwordError && <p style={inlineErrorStyle}>{passwordError}</p>}
+          </>
+        )}
 
         <div
           style={{
