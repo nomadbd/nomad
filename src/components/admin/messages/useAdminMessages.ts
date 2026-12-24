@@ -163,6 +163,30 @@ export const useAdminMessages = (
     }
   };
 
+  const setThreadMessagingPaused = useCallback(async (threadId: string, paused: boolean) => {
+    const target =
+      threads.find((t) => t.id === threadId) || allUsers.find((u) => u.id === threadId);
+    const profileId = target?.profileId || threadId;
+
+    const { error } = await supabase
+      .from('profiles')
+      .update({ messaging_paused: paused })
+      .eq('id', profileId);
+
+    if (error) throw error;
+
+    setThreads((prev) =>
+      prev.map((t) =>
+        t.id === threadId || t.profileId === profileId ? { ...t, messagingPaused: paused } : t
+      )
+    );
+    setAllUsers((prev) =>
+      prev.map((u) =>
+        u.id === threadId || u.profileId === profileId ? { ...u, messagingPaused: paused } : u
+      )
+    );
+  }, [threads, allUsers]);
+
   const openDrawer = () => setIsDrawerOpen(true);
   const closeDrawer = () => setIsDrawerOpen(false);
 
@@ -178,7 +202,7 @@ export const useAdminMessages = (
         supabase.from('communications').select('*').order('created_at', { ascending: true }),
         supabase
           .from('profiles')
-          .select('id, email, name, role, designation, avatar_url, created_at, status'),
+          .select('id, email, name, role, designation, avatar_url, created_at, status, messaging_paused'),
         supabase
           .from('ambassador')
           .select(
@@ -224,6 +248,7 @@ export const useAdminMessages = (
               p.avatar_url && p.avatar_url !== 'NULL' && String(p.avatar_url).trim() !== ''
                 ? String(p.avatar_url).trim()
                 : '',
+            messagingPaused: Boolean(p.messaging_paused),
             createdAt: p.created_at || '',
           };
 
@@ -232,6 +257,7 @@ export const useAdminMessages = (
 
           masterUserMap[profileObj.id] = {
             id: profileObj.id,
+            profileId: profileObj.id,
             userName: profileObj.name || profileObj.email || 'User',
             displayName: profileObj.name || profileObj.email,
             userEmail: profileObj.email,
@@ -239,6 +265,7 @@ export const useAdminMessages = (
             role: profileObj.role,
             designation: profileObj.designation,
             avatarUrl: profileObj.avatarUrl,
+            messagingPaused: profileObj.messagingPaused,
             createdAt: profileObj.createdAt,
             lastMessage: '',
             lastMessageTime: '',
@@ -259,9 +286,12 @@ export const useAdminMessages = (
           const ambEmail = a.email ? a.email.trim().toLowerCase() : '';
           if (ambEmail === currentEmail || a.user_id === myId) return;
 
+          const linkedProfile =
+            (a.user_id && profilesById[a.user_id]) || (ambEmail && profilesByEmail[ambEmail]) || null;
+
           const ambObj = {
             id: a.id,
-            userId: a.user_id || '',
+            userId: a.user_id || linkedProfile?.id || '',
             displayName: a.display_name || a.assigned_slug || a.token || '',
             slug: a.assigned_slug || a.token || '',
             email: ambEmail,
@@ -282,13 +312,15 @@ export const useAdminMessages = (
           if (ambKey && !masterUserMap[ambKey]) {
             masterUserMap[ambKey] = {
               id: ambKey,
+              profileId: linkedProfile?.id || a.user_id || undefined,
               userName: a.display_name || a.assigned_slug || a.token || 'Ambassador',
               displayName: a.display_name || a.assigned_slug,
               userEmail: ambEmail,
               userPhone: a.phone || '',
               role: 'INVITED AMBASSADOR',
               designation: '',
-              avatarUrl: '',
+              avatarUrl: linkedProfile?.avatarUrl || '',
+              messagingPaused: Boolean(linkedProfile?.messagingPaused),
               createdAt: a.invite_sent_at || '',
               lastMessage: '',
               lastMessageTime: '',
@@ -309,6 +341,7 @@ export const useAdminMessages = (
           role: 'GROUP',
           designation: '',
           avatarUrl: '',
+          messagingPaused: false,
           createdAt: '',
           inviteSentAt: '',
           unreadCount: 0,
@@ -378,6 +411,8 @@ export const useAdminMessages = (
           let userAvatar = '';
           let userEmail = '';
           let userPhone = '';
+          let profileId: string | undefined = targetProfile?.id;
+          let messagingPaused = Boolean(targetProfile?.messagingPaused);
 
           if (targetProfile) {
             displayName = targetProfile.name || targetProfile.email || channelId;
@@ -392,6 +427,10 @@ export const useAdminMessages = (
             userAvatar = '';
             userEmail = targetAmbassador.email;
             userPhone = targetAmbassador.phone;
+            profileId = targetAmbassador.userId || undefined;
+            if (profileId && profilesById[profileId]) {
+              messagingPaused = Boolean(profilesById[profileId].messagingPaused);
+            }
           } else {
             displayName = channelId || 'Guest';
             userRole = 'GUEST';
@@ -403,6 +442,7 @@ export const useAdminMessages = (
           if (!threadMap[threadId]) {
             threadMap[threadId] = {
               id: threadId,
+              profileId,
               userName: displayName,
               displayName: displayName,
               userEmail: userEmail,
@@ -410,6 +450,7 @@ export const useAdminMessages = (
               role: userRole,
               designation: userDesignation,
               avatarUrl: userAvatar,
+              messagingPaused,
               createdAt: targetProfile?.createdAt || '',
               inviteSentAt: targetAmbassador?.inviteSentAt || '',
               unreadCount: item.is_read === false && !isMyOwnMessage ? 1 : 0,
@@ -426,6 +467,10 @@ export const useAdminMessages = (
             }
             if (!threadMap[threadId].designation && userDesignation) {
               threadMap[threadId].designation = userDesignation;
+            }
+            if (!threadMap[threadId].profileId && profileId) {
+              threadMap[threadId].profileId = profileId;
+              threadMap[threadId].messagingPaused = messagingPaused;
             }
             if (displayName && threadMap[threadId].userName === threadId) {
               threadMap[threadId].userName = displayName;
@@ -453,6 +498,7 @@ export const useAdminMessages = (
         if (!threadMap[userObj.id]) {
           threadMap[userObj.id] = {
             id: userObj.id,
+            profileId: userObj.profileId,
             userName: userObj.userName,
             displayName: userObj.displayName,
             userEmail: userObj.userEmail,
@@ -460,6 +506,7 @@ export const useAdminMessages = (
             role: userObj.role,
             designation: userObj.designation,
             avatarUrl: userObj.avatarUrl,
+            messagingPaused: Boolean(userObj.messagingPaused),
             createdAt: userObj.createdAt,
             inviteSentAt: '',
             unreadCount: 0,
@@ -491,7 +538,7 @@ export const useAdminMessages = (
     fetchCommunicationsAndUsers(false);
 
     const channel = supabase
-      .channel('public:communications')
+      .channel('public:communications_and_profiles')
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'communications' },
@@ -594,6 +641,30 @@ export const useAdminMessages = (
           } else {
             fetchCommunicationsAndUsers(true);
           }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'profiles' },
+        (payload) => {
+          const updatedProfile = payload.new as { id?: string; messaging_paused?: boolean };
+          if (!updatedProfile?.id) return;
+          const nextPaused = Boolean(updatedProfile.messaging_paused);
+
+          setThreads((prev) =>
+            prev.map((t) =>
+              t.id === updatedProfile.id || t.profileId === updatedProfile.id
+                ? { ...t, messagingPaused: nextPaused }
+                : t
+            )
+          );
+          setAllUsers((prev) =>
+            prev.map((u) =>
+              u.id === updatedProfile.id || u.profileId === updatedProfile.id
+                ? { ...u, messagingPaused: nextPaused }
+                : u
+            )
+          );
         }
       )
       .subscribe();
@@ -797,6 +868,7 @@ export const useAdminMessages = (
     closeDrawer,
     handleSelectThread,
     handleSendMessage,
+    setThreadMessagingPaused,
     fetchCommunicationsAndUsers,
     adminEmail,
     currentAdminId,
