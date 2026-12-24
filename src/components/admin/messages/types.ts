@@ -23,6 +23,7 @@ export interface Thread {
   role: string;
   designation?: string;
   avatarUrl?: string;
+  messagingPaused?: boolean;
   createdAt?: string;
   inviteSentAt?: string;
   unreadCount: number;
