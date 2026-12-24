@@ -17,6 +17,7 @@ export interface Message {
 
 export interface Thread {
   id: string;
+  profileId?: string;
   userName: string;
   userEmail: string;
   userPhone?: string;
