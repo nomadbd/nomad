@@ -47,6 +47,14 @@ export function toCategorySlug(value: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+const sanitizePostAuthTarget = (rawTarget: string | null): string | null => {
+  if (!rawTarget) return null;
+  const trimmed = rawTarget.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return null;
+  if (trimmed === '/admin' || trimmed.startsWith('/admin/')) return null;
+  return trimmed;
+};
+
 const readInitialCheckoutFromUrl = (): boolean => {
   if (typeof window === 'undefined') return false;
   const params = new URLSearchParams(window.location.search);
@@ -118,8 +126,9 @@ const ProtectedRouteRedirect: React.FC<{
 
   useEffect(() => {
     try {
-      const fullTarget = `${location.pathname}${location.search}` || targetPath;
-      sessionStorage.setItem(POST_AUTH_REDIRECT_KEY, fullTarget);
+      const candidate = `${location.pathname}${location.search}` || targetPath;
+      const safeTarget = sanitizePostAuthTarget(candidate) ?? targetPath;
+      sessionStorage.setItem(POST_AUTH_REDIRECT_KEY, safeTarget);
     } catch {}
     onRequireAuth();
     navigate('/', { replace: true });
@@ -141,13 +150,30 @@ const PostAuthRedirectHandler: React.FC<{
     if (loading || !session) return;
 
     try {
-      const target = sessionStorage.getItem(POST_AUTH_REDIRECT_KEY);
-      if (!target) return;
+      const rawTarget = sessionStorage.getItem(POST_AUTH_REDIRECT_KEY);
+      if (!rawTarget) return;
+
+      const safeTarget = sanitizePostAuthTarget(rawTarget);
+      const isExplicitInboxRoute =
+        safeTarget === '/messages' ||
+        safeTarget?.startsWith('/messages?') ||
+        safeTarget === '/notifications' ||
+        safeTarget?.startsWith('/notifications?');
+
+      const nextPath = isExplicitInboxRoute
+        ? safeTarget
+        : isStaff
+          ? '/admin'
+          : safeTarget;
+
+      if (!nextPath) {
+        sessionStorage.removeItem(POST_AUTH_REDIRECT_KEY);
+        return;
+      }
 
       sessionStorage.removeItem(POST_AUTH_REDIRECT_KEY);
       onCloseAuth();
 
-      const nextPath = isStaff ? '/admin' : target;
       const currentFull = `${location.pathname}${location.search}`;
       if (currentFull !== nextPath) {
         navigate(nextPath, { replace: true });
