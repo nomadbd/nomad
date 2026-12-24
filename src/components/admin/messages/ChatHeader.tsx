@@ -53,6 +53,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   const isGroupChat = activeThread?.id === 'all_staff';
   const showAvatarImage = Boolean(activeThread?.avatarUrl) && !imageFailed && !isGroupChat;
   const fallbackInitial = headerTitle ? headerTitle.trim().charAt(0).toUpperCase() || 'U' : 'U';
+  const paused = Boolean(isMessagingPaused ?? activeThread?.messagingPaused);
 
   return (
     <div style={styles.whatsappHeaderStyle}>
@@ -127,7 +128,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           type="button"
           disabled={togglingPause}
           onClick={onTogglePause}
-          title={isMessagingPaused ? 'Click to resume messaging' : 'Click to pause messaging'}
+          title={paused ? 'Click to unlock messaging' : 'Click to pause messaging'}
           style={{
             padding: '5px 10px',
             borderRadius: '999px',
@@ -136,18 +137,18 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             cursor: togglingPause ? 'default' : 'pointer',
             flexShrink: 0,
             outline: 'none',
-            border: isMessagingPaused
+            border: paused
               ? '1px solid rgba(239, 68, 68, 0.55)'
               : '1px solid rgba(255, 255, 255, 0.16)',
-            backgroundColor: isMessagingPaused
+            backgroundColor: paused
               ? 'rgba(239, 68, 68, 0.18)'
               : 'rgba(255, 255, 255, 0.06)',
-            color: isMessagingPaused ? '#fca5a5' : '#e4e4e7',
+            color: paused ? '#fca5a5' : '#e4e4e7',
             opacity: togglingPause ? 0.6 : 1,
             transition: 'all 0.18s ease',
           }}
         >
-          {togglingPause ? '...' : isMessagingPaused ? 'Paused' : 'Pause'}
+          {togglingPause ? '...' : paused ? 'Paused' : 'Pause'}
         </button>
       )}
     </div>
