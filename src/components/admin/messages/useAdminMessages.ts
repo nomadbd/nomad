@@ -163,29 +163,38 @@ export const useAdminMessages = (
     }
   };
 
-  const setThreadMessagingPaused = useCallback(async (threadId: string, paused: boolean) => {
-    const target =
-      threads.find((t) => t.id === threadId) || allUsers.find((u) => u.id === threadId);
-    const profileId = target?.profileId || threadId;
+  const setThreadMessagingPaused = useCallback(
+    async (threadId: string, paused: boolean, reason?: string) => {
+      const target =
+        threads.find((t) => t.id === threadId) || allUsers.find((u) => u.id === threadId);
+      const profileId = target?.profileId || threadId;
+      const cleanReason = reason?.trim() ? reason.trim() : null;
 
-    const { error } = await supabase
-      .from('profiles')
-      .update({ messaging_paused: paused })
-      .eq('id', profileId);
+      const { error } = await supabase.rpc('set_messaging_pause_state', {
+        p_target_profile_id: profileId,
+        p_paused: paused,
+        p_reason: cleanReason,
+      });
 
-    if (error) throw error;
+      if (error) throw error;
 
-    setThreads((prev) =>
-      prev.map((t) =>
-        t.id === threadId || t.profileId === profileId ? { ...t, messagingPaused: paused } : t
-      )
-    );
-    setAllUsers((prev) =>
-      prev.map((u) =>
-        u.id === threadId || u.profileId === profileId ? { ...u, messagingPaused: paused } : u
-      )
-    );
-  }, [threads, allUsers]);
+      setThreads((prev) =>
+        prev.map((t) =>
+          t.id === threadId || t.profileId === profileId
+            ? { ...t, messagingPaused: paused, messagingPausedReason: paused ? cleanReason : null }
+            : t
+        )
+      );
+      setAllUsers((prev) =>
+        prev.map((u) =>
+          u.id === threadId || u.profileId === profileId
+            ? { ...u, messagingPaused: paused, messagingPausedReason: paused ? cleanReason : null }
+            : u
+        )
+      );
+    },
+    [threads, allUsers]
+  );
 
   const openDrawer = () => setIsDrawerOpen(true);
   const closeDrawer = () => setIsDrawerOpen(false);
@@ -202,7 +211,9 @@ export const useAdminMessages = (
         supabase.from('communications').select('*').order('created_at', { ascending: true }),
         supabase
           .from('profiles')
-          .select('id, email, name, role, designation, avatar_url, created_at, status, messaging_paused'),
+          .select(
+            'id, email, name, role, designation, avatar_url, created_at, status, messaging_paused, messaging_paused_reason'
+          ),
         supabase
           .from('ambassador')
           .select(
@@ -249,6 +260,7 @@ export const useAdminMessages = (
                 ? String(p.avatar_url).trim()
                 : '',
             messagingPaused: Boolean(p.messaging_paused),
+            messagingPausedReason: p.messaging_paused_reason || null,
             createdAt: p.created_at || '',
           };
 
@@ -266,6 +278,7 @@ export const useAdminMessages = (
             designation: profileObj.designation,
             avatarUrl: profileObj.avatarUrl,
             messagingPaused: profileObj.messagingPaused,
+            messagingPausedReason: profileObj.messagingPausedReason,
             createdAt: profileObj.createdAt,
             lastMessage: '',
             lastMessageTime: '',
@@ -321,6 +334,7 @@ export const useAdminMessages = (
               designation: '',
               avatarUrl: linkedProfile?.avatarUrl || '',
               messagingPaused: Boolean(linkedProfile?.messagingPaused),
+              messagingPausedReason: linkedProfile?.messagingPausedReason || null,
               createdAt: a.invite_sent_at || '',
               lastMessage: '',
               lastMessageTime: '',
@@ -342,6 +356,7 @@ export const useAdminMessages = (
           designation: '',
           avatarUrl: '',
           messagingPaused: false,
+          messagingPausedReason: null,
           createdAt: '',
           inviteSentAt: '',
           unreadCount: 0,
@@ -413,6 +428,7 @@ export const useAdminMessages = (
           let userPhone = '';
           let profileId: string | undefined = targetProfile?.id;
           let messagingPaused = Boolean(targetProfile?.messagingPaused);
+          let messagingPausedReason: string | null = targetProfile?.messagingPausedReason || null;
 
           if (targetProfile) {
             displayName = targetProfile.name || targetProfile.email || channelId;
@@ -430,6 +446,7 @@ export const useAdminMessages = (
             profileId = targetAmbassador.userId || undefined;
             if (profileId && profilesById[profileId]) {
               messagingPaused = Boolean(profilesById[profileId].messagingPaused);
+              messagingPausedReason = profilesById[profileId].messagingPausedReason || null;
             }
           } else {
             displayName = channelId || 'Guest';
@@ -451,6 +468,7 @@ export const useAdminMessages = (
               designation: userDesignation,
               avatarUrl: userAvatar,
               messagingPaused,
+              messagingPausedReason,
               createdAt: targetProfile?.createdAt || '',
               inviteSentAt: targetAmbassador?.inviteSentAt || '',
               unreadCount: item.is_read === false && !isMyOwnMessage ? 1 : 0,
@@ -471,6 +489,7 @@ export const useAdminMessages = (
             if (!threadMap[threadId].profileId && profileId) {
               threadMap[threadId].profileId = profileId;
               threadMap[threadId].messagingPaused = messagingPaused;
+              threadMap[threadId].messagingPausedReason = messagingPausedReason;
             }
             if (displayName && threadMap[threadId].userName === threadId) {
               threadMap[threadId].userName = displayName;
@@ -507,6 +526,7 @@ export const useAdminMessages = (
             designation: userObj.designation,
             avatarUrl: userObj.avatarUrl,
             messagingPaused: Boolean(userObj.messagingPaused),
+            messagingPausedReason: userObj.messagingPausedReason || null,
             createdAt: userObj.createdAt,
             inviteSentAt: '',
             unreadCount: 0,
@@ -647,21 +667,26 @@ export const useAdminMessages = (
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'profiles' },
         (payload) => {
-          const updatedProfile = payload.new as { id?: string; messaging_paused?: boolean };
+          const updatedProfile = payload.new as {
+            id?: string;
+            messaging_paused?: boolean;
+            messaging_paused_reason?: string | null;
+          };
           if (!updatedProfile?.id) return;
           const nextPaused = Boolean(updatedProfile.messaging_paused);
+          const nextReason = updatedProfile.messaging_paused_reason ?? null;
 
           setThreads((prev) =>
             prev.map((t) =>
               t.id === updatedProfile.id || t.profileId === updatedProfile.id
-                ? { ...t, messagingPaused: nextPaused }
+                ? { ...t, messagingPaused: nextPaused, messagingPausedReason: nextReason }
                 : t
             )
           );
           setAllUsers((prev) =>
             prev.map((u) =>
               u.id === updatedProfile.id || u.profileId === updatedProfile.id
-                ? { ...u, messagingPaused: nextPaused }
+                ? { ...u, messagingPaused: nextPaused, messagingPausedReason: nextReason }
                 : u
             )
           );
