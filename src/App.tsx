@@ -109,20 +109,21 @@ const silentBlackScreenStyle: React.CSSProperties = {
   backgroundColor: '#000000',
 };
 
-const ProtectedNotificationRedirect: React.FC<{
+const ProtectedRouteRedirect: React.FC<{
+  targetPath: '/notifications' | '/messages';
   onRequireAuth: () => void;
-}> = ({ onRequireAuth }) => {
+}> = ({ targetPath, onRequireAuth }) => {
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
     try {
-      const fullTarget = `${location.pathname}${location.search}` || '/notifications';
+      const fullTarget = `${location.pathname}${location.search}` || targetPath;
       sessionStorage.setItem(POST_AUTH_REDIRECT_KEY, fullTarget);
     } catch {}
     onRequireAuth();
     navigate('/', { replace: true });
-  }, [navigate, onRequireAuth, location.pathname, location.search]);
+  }, [navigate, onRequireAuth, targetPath, location.pathname, location.search]);
 
   return <div style={silentBlackScreenStyle} />;
 };
@@ -152,7 +153,15 @@ const PostAuthRedirectHandler: React.FC<{
         navigate(nextPath, { replace: true });
       }
     } catch {}
-  }, [loading, session, isStaff, location.pathname, location.search, navigate, onCloseAuth]);
+  }, [
+    loading,
+    session,
+    isStaff,
+    location.pathname,
+    location.search,
+    navigate,
+    onCloseAuth,
+  ]);
 
   return null;
 };
@@ -322,6 +331,7 @@ const AppContent: React.FC<AppContentProps> = ({
   const isProfileRoute =
     location.pathname === '/profile' ||
     location.pathname === '/notifications' ||
+    location.pathname === '/messages' ||
     location.pathname.startsWith('/profile/');
   const isInviteRoute =
     pathSegments[0] === 'invite' || pathSegments[0] === 'vip';
@@ -622,7 +632,28 @@ const AppContent: React.FC<AppContentProps> = ({
                       <ProfilePage initialTab="notifications" />
                     )
                   ) : (
-                    <ProtectedNotificationRedirect
+                    <ProtectedRouteRedirect
+                      targetPath="/notifications"
+                      onRequireAuth={() => setIsAuthOpen(true)}
+                    />
+                  )
+                }
+              />
+
+              <Route
+                path="/messages"
+                element={
+                  sessionLoading ? (
+                    renderLoader()
+                  ) : session ? (
+                    isStaff ? (
+                      <Navigate to="/admin" replace />
+                    ) : (
+                      <ProfilePage initialTab="communication" />
+                    )
+                  ) : (
+                    <ProtectedRouteRedirect
+                      targetPath="/messages"
                       onRequireAuth={() => setIsAuthOpen(true)}
                     />
                   )
