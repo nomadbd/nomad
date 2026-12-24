@@ -37,6 +37,8 @@ const PartnerPortal = lazy(
   () => import('./pages/partner-join/PartnerPortal')
 );
 
+const POST_AUTH_REDIRECT_KEY = 'nomad_post_auth_redirect';
+
 export function toCategorySlug(value: string): string {
   return value
     .trim()
@@ -105,6 +107,51 @@ const silentBlackScreenStyle: React.CSSProperties = {
   minHeight: '100vh',
   width: '100%',
   backgroundColor: '#000000',
+};
+
+const ProtectedNotificationRedirect: React.FC<{
+  onRequireAuth: () => void;
+}> = ({ onRequireAuth }) => {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(POST_AUTH_REDIRECT_KEY, '/notifications');
+    } catch {}
+    onRequireAuth();
+    navigate('/', { replace: true });
+  }, [navigate, onRequireAuth]);
+
+  return <div style={silentBlackScreenStyle} />;
+};
+
+const PostAuthRedirectHandler: React.FC<{
+  session: any;
+  isStaff: boolean;
+  loading: boolean;
+  onCloseAuth: () => void;
+}> = ({ session, isStaff, loading, onCloseAuth }) => {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    if (loading || !session) return;
+
+    try {
+      const target = sessionStorage.getItem(POST_AUTH_REDIRECT_KEY);
+      if (!target) return;
+
+      sessionStorage.removeItem(POST_AUTH_REDIRECT_KEY);
+      onCloseAuth();
+
+      const nextPath = isStaff ? '/admin' : target;
+      if (location.pathname !== nextPath) {
+        navigate(nextPath, { replace: true });
+      }
+    } catch {}
+  }, [loading, session, isStaff, location.pathname, navigate, onCloseAuth]);
+
+  return null;
 };
 
 const InviteTokenRoute: React.FC = () => {
@@ -271,6 +318,7 @@ const AppContent: React.FC<AppContentProps> = ({
   const isAdminRoute = location.pathname.startsWith('/admin');
   const isProfileRoute =
     location.pathname === '/profile' ||
+    location.pathname === '/notifications' ||
     location.pathname.startsWith('/profile/');
   const isInviteRoute =
     pathSegments[0] === 'invite' || pathSegments[0] === 'vip';
@@ -300,7 +348,9 @@ const AppContent: React.FC<AppContentProps> = ({
 
       const { data: partnerRecord, error } = await supabase
         .from('affiliate_partners')
-        .select('is_registered, is_active, assigned_slug, display_name, discount_percent')
+        .select(
+          'is_registered, is_active, assigned_slug, display_name, discount_percent'
+        )
         .eq('assigned_slug', cleanSlug)
         .eq('is_registered', true)
         .eq('is_active', true)
@@ -331,7 +381,13 @@ const AppContent: React.FC<AppContentProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [isSingleSlugRoute, firstSegment, isInviteRoute, matchedCategory, categoriesLoaded]);
+  }, [
+    isSingleSlugRoute,
+    firstSegment,
+    isInviteRoute,
+    matchedCategory,
+    categoriesLoaded,
+  ]);
 
   const shouldHidePartnerChrome =
     isInviteRoute ||
@@ -489,7 +545,9 @@ const AppContent: React.FC<AppContentProps> = ({
                 paddingTop: 0,
                 opacity: isWaitingForInitialData ? 0 : 1,
                 pointerEvents: isWaitingForInitialData ? 'none' : 'auto',
-                transition: shouldHidePartnerChrome ? 'none' : 'opacity 0.25s ease',
+                transition: shouldHidePartnerChrome
+                  ? 'none'
+                  : 'opacity 0.25s ease',
               }
             : {
                 minHeight: '100vh',
@@ -498,14 +556,18 @@ const AppContent: React.FC<AppContentProps> = ({
                 paddingTop: `${activeTopPadding}px`,
                 opacity: isWaitingForInitialData ? 0 : 1,
                 pointerEvents: isWaitingForInitialData ? 'none' : 'auto',
-                transition: shouldHidePartnerChrome ? 'none' : 'opacity 0.25s ease',
+                transition: shouldHidePartnerChrome
+                  ? 'none'
+                  : 'opacity 0.25s ease',
               }
         }
       >
         <Suspense fallback={renderLoader()}>
           <div
             key={location.pathname}
-            className={isProfileRoute ? undefined : 'enterprise-page-transition'}
+            className={
+              isProfileRoute ? undefined : 'enterprise-page-transition'
+            }
           >
             <Routes location={location}>
               <Route
@@ -541,6 +603,25 @@ const AppContent: React.FC<AppContentProps> = ({
                     )
                   ) : (
                     <Navigate to="/" replace />
+                  )
+                }
+              />
+
+              <Route
+                path="/notifications"
+                element={
+                  sessionLoading ? (
+                    renderLoader()
+                  ) : session ? (
+                    isStaff ? (
+                      <Navigate to="/admin" replace />
+                    ) : (
+                      <ProfilePage initialTab="notifications" />
+                    )
+                  ) : (
+                    <ProtectedNotificationRedirect
+                      onRequireAuth={() => setIsAuthOpen(true)}
+                    />
                   )
                 }
               />
@@ -688,6 +769,13 @@ const App: React.FC = () => {
     <LoadingProvider>
       <CartProvider>
         <Router>
+          <PostAuthRedirectHandler
+            session={session}
+            isStaff={isStaff}
+            loading={loading}
+            onCloseAuth={() => setIsAuthOpen(false)}
+          />
+
           <AppContent
             session={session}
             isStaff={isStaff}
