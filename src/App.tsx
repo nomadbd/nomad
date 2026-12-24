@@ -55,6 +55,16 @@ const sanitizePostAuthTarget = (rawTarget: string | null): string | null => {
   return trimmed;
 };
 
+const isExplicitInboxTarget = (target: string | null): boolean => {
+  if (!target) return false;
+  return (
+    target === '/messages' ||
+    target.startsWith('/messages?') ||
+    target === '/notifications' ||
+    target.startsWith('/notifications?')
+  );
+};
+
 const readInitialCheckoutFromUrl = (): boolean => {
   if (typeof window === 'undefined') return false;
   const params = new URLSearchParams(window.location.search);
@@ -154,21 +164,21 @@ const PostAuthRedirectHandler: React.FC<{
       if (!rawTarget) return;
 
       const safeTarget = sanitizePostAuthTarget(rawTarget);
-      const isExplicitInboxRoute =
-        safeTarget === '/messages' ||
-        safeTarget?.startsWith('/messages?') ||
-        safeTarget === '/notifications' ||
-        safeTarget?.startsWith('/notifications?');
-
-      const nextPath = isExplicitInboxRoute
-        ? safeTarget
-        : isStaff
-          ? '/admin'
-          : safeTarget;
-
-      if (!nextPath) {
+      if (!safeTarget) {
         sessionStorage.removeItem(POST_AUTH_REDIRECT_KEY);
         return;
+      }
+
+      const inboxIntent = isExplicitInboxTarget(safeTarget);
+      const nextPath = inboxIntent ? safeTarget : isStaff ? '/admin' : safeTarget;
+
+      if (inboxIntent) {
+        try {
+          localStorage.setItem(
+            'currentView',
+            safeTarget.startsWith('/messages') ? 'communication' : 'notifications'
+          );
+        } catch {}
       }
 
       sessionStorage.removeItem(POST_AUTH_REDIRECT_KEY);
@@ -652,11 +662,7 @@ const AppContent: React.FC<AppContentProps> = ({
                   sessionLoading ? (
                     renderLoader()
                   ) : session ? (
-                    isStaff ? (
-                      <Navigate to="/admin" replace />
-                    ) : (
-                      <ProfilePage initialTab="notifications" />
-                    )
+                    <ProfilePage initialTab="notifications" />
                   ) : (
                     <ProtectedRouteRedirect
                       targetPath="/notifications"
@@ -672,11 +678,7 @@ const AppContent: React.FC<AppContentProps> = ({
                   sessionLoading ? (
                     renderLoader()
                   ) : session ? (
-                    isStaff ? (
-                      <Navigate to="/admin" replace />
-                    ) : (
-                      <ProfilePage initialTab="communication" />
-                    )
+                    <ProfilePage initialTab="communication" />
                   ) : (
                     <ProtectedRouteRedirect
                       targetPath="/messages"
