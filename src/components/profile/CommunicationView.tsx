@@ -28,12 +28,17 @@ interface CommunicationMessage {
   created_at: string;
 }
 
+const PARTNER_ROLES = new Set(['PARTNER', 'AMBASSADOR']);
+const isPartnerRole = (role?: string) => PARTNER_ROLES.has((role || '').trim().toUpperCase());
+
 export default function CommunicationView({ userId, userEmail, userName, onBack }: CommunicationViewProps) {
   const [messages, setMessages] = useState<CommunicationMessage[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [inputText, setInputText] = useState<string>('');
   const [sending, setSending] = useState<boolean>(false);
   const [viewportHeight, setViewportHeight] = useState<string>('100vh');
+  const [messagingPaused, setMessagingPaused] = useState<boolean>(false);
+  const [sendError, setSendError] = useState<string | null>(null);
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
@@ -114,13 +119,21 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
   }, [jumpToBottom]);
 
   const unreadMessageCount = useMemo(() => {
-    return messages.filter((m) => m.sender_role !== 'ambassador' && !m.is_read).length;
+    return messages.filter((m) => !isPartnerRole(m.sender_role) && !m.is_read).length;
   }, [messages]);
+
+  const awaitingAuthorityReply = useMemo(() => {
+    if (messages.length === 0) return false;
+    const lastMessage = messages[messages.length - 1];
+    return isPartnerRole(lastMessage.sender_role);
+  }, [messages]);
+
+  const canSendMessage = !messagingPaused && !awaitingAuthorityReply && !sending;
 
   const markMessagesReadWithReceipt = useCallback(
     async (msgList: CommunicationMessage[]) => {
       const toMark = msgList.filter((m) => {
-        if (m.sender_role === 'ambassador') return false;
+        if (isPartnerRole(m.sender_role)) return false;
         const existing = Array.isArray(m.read_by) ? m.read_by : [];
         const alreadyInReadBy =
           normalizedReaderEmail &&
@@ -198,6 +211,19 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
     [normalizedReaderEmail, userEmail, userName]
   );
 
+  const fetchProfilePauseState = useCallback(async () => {
+    if (!userId) return;
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('messaging_paused')
+      .eq('id', userId)
+      .single();
+
+    if (!error && data) {
+      setMessagingPaused(Boolean(data.messaging_paused));
+    }
+  }, [userId]);
+
   const fetchMessages = useCallback(async () => {
     if (!userId) {
       setMessages([]);
@@ -207,6 +233,8 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
 
     try {
       setLoading(true);
+      await fetchProfilePauseState();
+
       const { data, error } = await supabase
         .from('communications')
         .select('*')
@@ -227,7 +255,7 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
     } finally {
       setLoading(false);
     }
-  }, [userId, userEmail, markMessagesReadWithReceipt]);
+  }, [userId, userEmail, fetchProfilePauseState, markMessagesReadWithReceipt]);
 
   useEffect(() => {
     if (!userId) {
@@ -250,12 +278,13 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
         },
         (payload) => {
           const newMsg = payload.new as CommunicationMessage;
+          setSendError(null);
           setMessages((prev) => {
             if (prev.some((m) => m.id === newMsg.id)) return prev;
             return [...prev, newMsg];
           });
 
-          if (newMsg.sender_role !== 'ambassador') {
+          if (!isPartnerRole(newMsg.sender_role)) {
             registerTimeout(() => {
               markMessagesReadWithReceipt([newMsg]);
             }, 1200);
@@ -275,6 +304,19 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
           setMessages((prev) =>
             prev.map((m) => (m.id === updatedMsg.id ? { ...m, ...updatedMsg } : m))
           );
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'profiles',
+          filter: `id=eq.${userId}`,
+        },
+        (payload) => {
+          const updatedProfile = payload.new as { messaging_paused?: boolean };
+          setMessagingPaused(Boolean(updatedProfile.messaging_paused));
         }
       )
       .subscribe();
@@ -298,19 +340,20 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inputText.trim() || sending) return;
+    if (!inputText.trim() || !canSendMessage) return;
 
     const messageText = inputText.trim();
     setInputText('');
+    setSendError(null);
     setSending(true);
     shouldStickToBottomRef.current = true;
 
     try {
       const payload = {
-        channel_type: 'ambassador',
+        channel_type: 'partner',
         channel_id: userId,
         sender_email: userEmail || '',
-        sender_role: 'ambassador',
+        sender_role: 'partner',
         recipient_email: '',
         message: messageText,
         is_read: false,
@@ -332,9 +375,18 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
         });
         jumpToBottom(true);
       }
-    } catch (err) {
-      console.error('Error sending message:', err);
+    } catch (err: any) {
+      const rawMsg = String(err?.message || '');
       setInputText(messageText);
+
+      if (rawMsg.includes('MESSAGING_PAUSED_BY_AUTHORITY')) {
+        setMessagingPaused(true);
+        setSendError('Messaging is currently paused by Nomad Authority.');
+      } else if (rawMsg.includes('AWAITING_AUTHORITY_REPLY')) {
+        setSendError('Wait for Nomad Authority to reply before sending another message.');
+      } else {
+        setSendError('Failed to send message. Try again.');
+      }
     } finally {
       setSending(false);
     }
@@ -512,7 +564,7 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
           </div>
         ) : (
           messages.map((item) => {
-            const isAmbassador = item.sender_role === 'ambassador';
+            const isOwnMessage = isPartnerRole(item.sender_role);
             const currentDateLabel = getDateLabel(item.created_at);
             let showDateDivider = false;
 
@@ -543,7 +595,7 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
                   style={{
                     display: 'flex',
                     flexDirection: 'column',
-                    alignItems: isAmbassador ? 'flex-end' : 'flex-start',
+                    alignItems: isOwnMessage ? 'flex-end' : 'flex-start',
                     width: '100%'
                   }}
                 >
@@ -552,20 +604,20 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
                     color: '#52525B',
                     marginBottom: '4px',
                     fontWeight: '500',
-                    paddingLeft: isAmbassador ? '0' : '4px',
-                    paddingRight: isAmbassador ? '4px' : '0'
+                    paddingLeft: isOwnMessage ? '0' : '4px',
+                    paddingRight: isOwnMessage ? '4px' : '0'
                   }}>
-                    {isAmbassador ? 'You' : 'Nomad Authority'}
+                    {isOwnMessage ? 'You' : 'Nomad Authority'}
                   </span>
 
                   <div style={{
                     maxWidth: '82%',
                     padding: '12px 16px',
-                    borderRadius: isAmbassador ? '16px 16px 2px 16px' : '16px 16px 16px 2px',
-                    backgroundColor: isAmbassador ? '#121212' : '#09090B',
+                    borderRadius: isOwnMessage ? '16px 16px 2px 16px' : '16px 16px 16px 2px',
+                    backgroundColor: isOwnMessage ? '#121212' : '#09090B',
                     border: '1px solid',
-                    borderColor: isAmbassador ? 'rgba(255, 255, 255, 0.2)' : '#27272A',
-                    color: isAmbassador ? '#FFFFFF' : '#E4E4E7',
+                    borderColor: isOwnMessage ? 'rgba(255, 255, 255, 0.2)' : '#27272A',
+                    color: isOwnMessage ? '#FFFFFF' : '#E4E4E7',
                     fontSize: '13px',
                     lineHeight: '1.5',
                     wordBreak: 'break-word',
@@ -578,8 +630,8 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
                     fontSize: '9px',
                     color: '#71717A',
                     marginTop: '4px',
-                    paddingLeft: isAmbassador ? '0' : '4px',
-                    paddingRight: isAmbassador ? '4px' : '0'
+                    paddingLeft: isOwnMessage ? '0' : '4px',
+                    paddingRight: isOwnMessage ? '4px' : '0'
                   }}>
                     {formatTime(item.created_at)}
                   </span>
@@ -635,56 +687,76 @@ export default function CommunicationView({ userId, userEmail, userName, onBack 
             backdropFilter: 'blur(16px)',
             WebkitBackdropFilter: 'blur(16px)',
             display: 'flex',
-            gap: '10px',
-            alignItems: 'center'
+            flexDirection: 'column',
+            gap: '8px'
           }}
         >
-          <input
-            type="text"
-            value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
-            onFocus={handleInputFocus}
-            placeholder="Message Authority..."
-            style={{
-              flex: 1,
-              backgroundColor: '#121212',
-              border: '1px solid #27272A',
-              borderRadius: '24px',
-              padding: '12px 18px',
-              color: '#FFFFFF',
-              fontSize: '13px',
-              outline: 'none',
-              transition: 'border-color 0.2s ease'
-            }}
-          />
-          <button
-            type="submit"
-            disabled={!inputText.trim() || sending}
-            style={{
-              width: '42px',
-              height: '42px',
-              borderRadius: '50%',
-              backgroundColor: inputText.trim() && !sending ? '#FFFFFF' : '#121212',
-              color: inputText.trim() && !sending ? '#000000' : '#52525B',
-              border: '1px solid #27272A',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: inputText.trim() && !sending ? 'pointer' : 'default',
-              transition: 'all 0.2s ease',
-              flexShrink: 0,
-              outline: 'none'
-            }}
-          >
-            {sending ? (
-              <span style={{ fontSize: '11px', fontWeight: '600' }}>...</span>
-            ) : (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="22" y1="2" x2="11" y2="13"></line>
-                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-              </svg>
-            )}
-          </button>
+          {(messagingPaused || awaitingAuthorityReply || sendError) && (
+            <div style={{ fontSize: '11px', color: '#A1A1AA', paddingLeft: '4px' }}>
+              {sendError
+                ? sendError
+                : messagingPaused
+                  ? 'Messaging is paused by Nomad Authority.'
+                  : 'Waiting for Nomad Authority reply.'}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+            <input
+              type="text"
+              value={inputText}
+              disabled={messagingPaused || awaitingAuthorityReply || sending}
+              onChange={(e) => setInputText(e.target.value)}
+              onFocus={handleInputFocus}
+              placeholder={
+                messagingPaused
+                  ? 'Messaging paused...'
+                  : awaitingAuthorityReply
+                    ? 'Waiting for reply...'
+                    : 'Message Authority...'
+              }
+              style={{
+                flex: 1,
+                backgroundColor: '#121212',
+                border: '1px solid #27272A',
+                borderRadius: '24px',
+                padding: '12px 18px',
+                color: '#FFFFFF',
+                fontSize: '13px',
+                outline: 'none',
+                opacity: messagingPaused || awaitingAuthorityReply ? 0.55 : 1,
+                transition: 'border-color 0.2s ease'
+              }}
+            />
+            <button
+              type="submit"
+              disabled={!inputText.trim() || !canSendMessage}
+              style={{
+                width: '42px',
+                height: '42px',
+                borderRadius: '50%',
+                backgroundColor: inputText.trim() && canSendMessage ? '#FFFFFF' : '#121212',
+                color: inputText.trim() && canSendMessage ? '#000000' : '#52525B',
+                border: '1px solid #27272A',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: inputText.trim() && canSendMessage ? 'pointer' : 'default',
+                transition: 'all 0.2s ease',
+                flexShrink: 0,
+                outline: 'none'
+              }}
+            >
+              {sending ? (
+                <span style={{ fontSize: '11px', fontWeight: '600' }}>...</span>
+              ) : (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="22" y1="2" x2="11" y2="13"></line>
+                  <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                </svg>
+              )}
+            </button>
+          </div>
         </form>
       )}
     </div>
