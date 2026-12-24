@@ -14,6 +14,8 @@ import { MessagesErrorBoundary } from './MessagesErrorBoundary';
 import { supabase } from '@/supabaseClient';
 import * as styles from './AdminMessages.styles';
 
+type ThreadViewMode = 'chat' | 'history' | 'settings';
+
 interface ExtendedAdminMessagesProps extends AdminMessagesProps {
   isAddOpen?: boolean;
   onCloseAdd?: () => void;
@@ -55,8 +57,7 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
   const [readThreadIds, setReadThreadIds] = useState<Record<string, boolean>>({});
   const [togglingPause, setTogglingPause] = useState<boolean>(false);
 
-  const [isHistoryMode, setIsHistoryMode] = useState<boolean>(false);
-  const [isControlOpen, setIsControlOpen] = useState<boolean>(false);
+  const [viewMode, setViewMode] = useState<ThreadViewMode>('chat');
   const [reasonInput, setReasonInput] = useState<string>('');
   const [auditLogs, setAuditLogs] = useState<PauseAuditEntry[]>([]);
   const [loadingAudit, setLoadingAudit] = useState<boolean>(false);
@@ -124,21 +125,22 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
   }, [targetProfileId, isGroupChat]);
 
   useEffect(() => {
-    setIsHistoryMode(false);
-    setIsControlOpen(false);
+    setViewMode('chat');
     setReasonInput('');
     setAuditLogs([]);
   }, [activeThreadId]);
 
   const handleToggleHistoryMode = () => {
-    const next = !isHistoryMode;
-    setIsHistoryMode(next);
-    setIsControlOpen(false);
-    if (next) loadAuditLogs();
+    if (viewMode === 'history') {
+      setViewMode('chat');
+      return;
+    }
+    setViewMode('history');
+    loadAuditLogs();
   };
 
   const handleToggleControlPanel = () => {
-    setIsControlOpen((prev) => !prev);
+    setViewMode((prev) => (prev === 'settings' ? 'chat' : 'settings'));
   };
 
   const handleConfirmPauseChange = async () => {
@@ -147,8 +149,8 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
     try {
       await setThreadMessagingPaused(activeThread.id, !paused, reasonInput);
       setReasonInput('');
-      setIsControlOpen(false);
-      if (isHistoryMode) await loadAuditLogs();
+      setViewMode('history');
+      await loadAuditLogs();
     } catch (err) {
       console.error('Failed to update pause state:', err);
     } finally {
@@ -299,7 +301,7 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
   };
 
   useLayoutEffect(() => {
-    if (activeThreadId && !isHistoryMode) {
+    if (activeThreadId && viewMode === 'chat') {
       scrollToBottom();
       const t1 = setTimeout(scrollToBottom, 50);
       const t2 = setTimeout(scrollToBottom, 150);
@@ -308,7 +310,7 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
         clearTimeout(t2);
       };
     }
-  }, [activeThreadId, activeThread?.messages?.length, viewportHeight, isHistoryMode]);
+  }, [activeThreadId, activeThread?.messages?.length, viewportHeight, viewMode]);
 
   const formatDate = (dateStr?: string) => {
     if (!dateStr) return 'N/A';
@@ -386,7 +388,7 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
           ...styles.containerStyle,
           padding: 0,
           minHeight: '100dvh',
-          backgroundColor: '#000000',
+          backgroundColor: styles.theme.bgVoid,
         }}
       />
     );
@@ -431,138 +433,121 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
             openDrawer={openDrawer}
             isMessagingPaused={paused}
             togglingPause={togglingPause}
-            isHistoryMode={isHistoryMode}
-            isControlOpen={isControlOpen}
+            isHistoryMode={viewMode === 'history'}
+            isControlOpen={viewMode === 'settings'}
             onToggleHistoryMode={handleToggleHistoryMode}
             onToggleControlPanel={handleToggleControlPanel}
           />
 
-          {isControlOpen && !isGroupChat && (
-            <div
-              style={{
-                padding: '12px 14px',
-                borderBottom: '1px solid #27272a',
-                backgroundColor: '#09090b',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '10px',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          {viewMode === 'settings' && !isGroupChat ? (
+            <div style={styles.focusPaneStyle}>
+              <div style={styles.focusTopBarStyle}>
                 <span style={{ fontSize: '12px', fontWeight: 600, color: '#e4e4e7' }}>
-                  {paused ? 'Confirm Resume Messaging' : 'Confirm Pause Messaging'}
+                  Messaging Control
                 </span>
-                <span
-                  style={{
-                    fontSize: '10px',
-                    fontWeight: 600,
-                    color: paused ? '#fca5a5' : '#86efac',
-                  }}
-                >
-                  {paused ? 'Currently Paused' : 'Active'}
-                </span>
-              </div>
-
-              <input
-                type="text"
-                value={reasonInput}
-                onChange={(e) => setReasonInput(e.target.value)}
-                placeholder={
-                  paused
-                    ? 'Optional resume note...'
-                    : 'Optional reason (e.g., Policy review)...'
-                }
-                style={{
-                  width: '100%',
-                  backgroundColor: '#121214',
-                  border: '1px solid #27272a',
-                  borderRadius: '8px',
-                  padding: '9px 12px',
-                  color: '#ffffff',
-                  fontSize: '12px',
-                  outline: 'none',
-                }}
-              />
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
                 <button
                   type="button"
-                  disabled={togglingPause}
                   onClick={() => {
-                    setIsControlOpen(false);
+                    setViewMode('chat');
                     setReasonInput('');
                   }}
-                  style={{
-                    padding: '6px 12px',
-                    borderRadius: '8px',
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    backgroundColor: '#18181b',
-                    color: '#a1a1aa',
-                    border: '1px solid #27272a',
-                    cursor: 'pointer',
-                  }}
+                  style={styles.focusBackBtnStyle}
                 >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={togglingPause}
-                  onClick={handleConfirmPauseChange}
-                  style={{
-                    padding: '6px 12px',
-                    borderRadius: '8px',
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    backgroundColor: paused ? '#16a34a' : '#dc2626',
-                    color: '#ffffff',
-                    border: 'none',
-                    cursor: togglingPause ? 'default' : 'pointer',
-                  }}
-                >
-                  {togglingPause ? 'Saving...' : paused ? 'Confirm Resume' : 'Confirm Pause'}
+                  Back to Chat
                 </button>
               </div>
-            </div>
-          )}
 
-          {isHistoryMode ? (
-            <div
-              style={{
-                flex: 1,
-                overflowY: 'auto',
-                padding: '16px 14px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '12px',
-                backgroundColor: '#000000',
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  paddingBottom: '8px',
-                  borderBottom: '1px solid #18181b',
-                }}
-              >
+              <div style={styles.controlCardStyle}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div>
+                    <div style={{ fontSize: '14px', fontWeight: 600, color: '#ffffff' }}>
+                      {paused ? 'Resume Partner Messaging' : 'Pause Partner Messaging'}
+                    </div>
+                    <div style={{ fontSize: '11px', color: '#a1a1aa', marginTop: '3px' }}>
+                      {paused
+                        ? 'Partner is currently locked. Admin messages remain active.'
+                        : 'Locks partner messaging immediately while keeping admin access.'}
+                    </div>
+                  </div>
+                  <span
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '999px',
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      backgroundColor: paused ? styles.theme.dangerBg : styles.theme.successBg,
+                      border: `1px solid ${paused ? styles.theme.dangerBorder : styles.theme.successBorder}`,
+                      color: paused ? styles.theme.dangerText : styles.theme.successText,
+                      flexShrink: 0,
+                    }}
+                  >
+                    {paused ? 'PAUSED' : 'ACTIVE'}
+                  </span>
+                </div>
+
+                <input
+                  type="text"
+                  value={reasonInput}
+                  onChange={(e) => setReasonInput(e.target.value)}
+                  placeholder={
+                    paused
+                      ? 'Optional resume note...'
+                      : 'Optional reason (e.g., Policy review)...'
+                  }
+                  style={styles.reasonInputStyle}
+                />
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                  <button
+                    type="button"
+                    disabled={togglingPause}
+                    onClick={() => {
+                      setViewMode('chat');
+                      setReasonInput('');
+                    }}
+                    style={{
+                      padding: '9px 14px',
+                      borderRadius: '10px',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      backgroundColor: styles.theme.bgElevated,
+                      color: styles.theme.textSecondary,
+                      border: `1px solid ${styles.theme.borderDefault}`,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={togglingPause}
+                    onClick={handleConfirmPauseChange}
+                    style={{
+                      padding: '9px 16px',
+                      borderRadius: '10px',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      backgroundColor: paused ? styles.theme.successSolid : styles.theme.dangerSolid,
+                      color: styles.theme.textPrimary,
+                      border: 'none',
+                      cursor: togglingPause ? 'default' : 'pointer',
+                    }}
+                  >
+                    {togglingPause ? 'Saving...' : paused ? 'Confirm Resume' : 'Confirm Pause'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : viewMode === 'history' ? (
+            <div style={styles.focusPaneStyle}>
+              <div style={styles.focusTopBarStyle}>
                 <span style={{ fontSize: '12px', fontWeight: 600, color: '#e4e4e7' }}>
                   Pause / Resume History
                 </span>
                 <button
                   type="button"
-                  onClick={() => setIsHistoryMode(false)}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: '8px',
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    backgroundColor: '#121214',
-                    color: '#ffffff',
-                    border: '1px solid #27272a',
-                    cursor: 'pointer',
-                  }}
+                  onClick={() => setViewMode('chat')}
+                  style={styles.focusBackBtnStyle}
                 >
                   Back to Chat
                 </button>
@@ -591,11 +576,9 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
                           ? '14px 14px 14px 2px'
                           : '14px 14px 2px 14px',
                         backgroundColor: isPausedLog
-                          ? 'rgba(239, 68, 68, 0.10)'
-                          : 'rgba(34, 197, 94, 0.10)',
-                        border: isPausedLog
-                          ? '1px solid rgba(239, 68, 68, 0.40)'
-                          : '1px solid rgba(34, 197, 94, 0.40)',
+                          ? styles.theme.dangerBg
+                          : styles.theme.successBg,
+                        border: `1px solid ${isPausedLog ? styles.theme.dangerBorder : styles.theme.successBorder}`,
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '6px',
@@ -613,12 +596,12 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
                           style={{
                             fontSize: '11px',
                             fontWeight: 700,
-                            color: isPausedLog ? '#fca5a5' : '#86efac',
+                            color: isPausedLog ? styles.theme.dangerText : styles.theme.successText,
                           }}
                         >
                           {log.action} by {log.actor_name}
                         </span>
-                        <span style={{ fontSize: '10px', color: '#a1a1aa' }}>
+                        <span style={{ fontSize: '10px', color: styles.theme.textSecondary }}>
                           {new Date(log.created_at).toLocaleString()}
                         </span>
                       </div>
@@ -630,9 +613,7 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
                           backgroundColor: isPausedLog
                             ? 'rgba(127, 29, 29, 0.25)'
                             : 'rgba(20, 83, 45, 0.25)',
-                          border: isPausedLog
-                            ? '1px solid rgba(248, 113, 113, 0.30)'
-                            : '1px solid rgba(74, 222, 128, 0.30)',
+                          border: `1px solid ${isPausedLog ? 'rgba(248, 113, 113, 0.30)' : 'rgba(74, 222, 128, 0.30)'}`,
                           fontSize: '12px',
                           color: '#f4f4f5',
                         }}
@@ -643,7 +624,7 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
                             fontWeight: 700,
                             textTransform: 'uppercase',
                             marginRight: '6px',
-                            color: isPausedLog ? '#fca5a5' : '#86efac',
+                            color: isPausedLog ? styles.theme.dangerText : styles.theme.successText,
                           }}
                         >
                           Reason:
