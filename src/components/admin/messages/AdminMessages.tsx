@@ -43,6 +43,7 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
     closeDrawer,
     handleSelectThread,
     handleSendMessage,
+    setThreadMessagingPaused,
     fetchCommunicationsAndUsers,
     adminEmail,
   } = useAdminMessages(searchQuery, propActiveThreadId, onSelectThread);
@@ -50,6 +51,7 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
   const [viewportHeight, setViewportHeight] = useState<number | null>(null);
   const [newChatSearch, setNewChatSearch] = useState<string>('');
   const [readThreadIds, setReadThreadIds] = useState<Record<string, boolean>>({});
+  const [togglingPause, setTogglingPause] = useState<boolean>(false);
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -130,6 +132,18 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
     setReadThreadIds((prev) => ({ ...prev, [thread.id]: true }));
     handleSelectThread(thread);
     if (onCloseAdd) onCloseAdd();
+  };
+
+  const handleTogglePause = async () => {
+    if (!activeThread?.id || activeThread.id === 'all_staff' || togglingPause) return;
+    setTogglingPause(true);
+    try {
+      await setThreadMessagingPaused(activeThread.id, !Boolean(activeThread.messagingPaused));
+    } catch (err) {
+      console.error('Failed to toggle pause:', err);
+    } finally {
+      setTogglingPause(false);
+    }
   };
 
   useEffect(() => {
@@ -335,6 +349,9 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
             headerSubtitle={headerSubtitle}
             onBack={handleBackAction}
             openDrawer={openDrawer}
+            isMessagingPaused={Boolean(activeThread?.messagingPaused)}
+            togglingPause={togglingPause}
+            onTogglePause={handleTogglePause}
           />
 
           <MessageList
