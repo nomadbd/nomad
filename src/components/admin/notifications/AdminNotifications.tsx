@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/supabaseClient';
-import { 
-  HistoryIcon, 
-  PlusIcon, 
-  CloseIcon, 
-  CheckIcon 
+import {
+  HistoryIcon,
+  PlusIcon,
+  CloseIcon,
+  CheckIcon,
 } from '@/components/icons';
 import NotificationLogs from './NotificationLogs';
 
@@ -33,7 +33,9 @@ export default function AdminNotifications() {
   const [type, setType] = useState<CategoryType>(null);
   const [link, setLink] = useState('');
 
-  const [btnState, setBtnState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [btnState, setBtnState] = useState<
+    'idle' | 'loading' | 'success' | 'error'
+  >('idle');
   const [btnErrorText, setBtnErrorText] = useState('');
 
   const mutedText = '#666666';
@@ -75,7 +77,9 @@ export default function AdminNotifications() {
         const name = (user.name || '').toLowerCase();
         const email = (user.email || '').toLowerCase();
         const id = user.id.toLowerCase();
-        return name.includes(query) || email.includes(query) || id.includes(query);
+        return (
+          name.includes(query) || email.includes(query) || id.includes(query)
+        );
       }
 
       return true;
@@ -90,9 +94,13 @@ export default function AdminNotifications() {
   const toggleSelectAllFiltered = () => {
     const filteredIds = filteredUsers.map((u) => u.id);
     if (isAllFilteredSelected) {
-      setSelectedUserIds((prev) => prev.filter((id) => !filteredIds.includes(id)));
+      setSelectedUserIds((prev) =>
+        prev.filter((id) => !filteredIds.includes(id))
+      );
     } else {
-      setSelectedUserIds((prev) => Array.from(new Set([...prev, ...filteredIds])));
+      setSelectedUserIds((prev) =>
+        Array.from(new Set([...prev, ...filteredIds]))
+      );
     }
   };
 
@@ -130,28 +138,57 @@ export default function AdminNotifications() {
     setBtnState('loading');
 
     try {
-      const { data: { user: currentUser }, error: authError } = await supabase.auth.getUser();
+      const {
+        data: { user: currentUser },
+        error: authError,
+      } = await supabase.auth.getUser();
       if (authError || !currentUser) {
         throw new Error('AUTHENTICATION FAILED');
       }
 
       let targetAudience = 'SPECIFIC';
       const totalUsers = allUsers.length;
-      const totalPartners = allUsers.filter(u => (u.role || '').toUpperCase() === 'PARTNER').length;
-      const totalCustomers = allUsers.filter(u => (u.role || '').toUpperCase() === 'CUSTOMER').length;
-      const totalInternal = allUsers.filter(u => ['SUPER_ADMIN', 'ADMIN', 'STAFF'].includes((u.role || '').toUpperCase())).length;
+      const totalPartners = allUsers.filter(
+        (u) => (u.role || '').toUpperCase() === 'PARTNER'
+      ).length;
+      const totalCustomers = allUsers.filter(
+        (u) => (u.role || '').toUpperCase() === 'CUSTOMER'
+      ).length;
+      const totalInternal = allUsers.filter((u) =>
+        ['SUPER_ADMIN', 'ADMIN', 'STAFF'].includes(
+          (u.role || '').toUpperCase()
+        )
+      ).length;
 
       if (totalUsers > 0 && selectedUserIds.length === totalUsers) {
         targetAudience = 'ALL';
-      } else if (roleFilter === 'PARTNER' && selectedUserIds.length === totalPartners && totalPartners > 0) {
+      } else if (
+        roleFilter === 'PARTNER' &&
+        selectedUserIds.length === totalPartners &&
+        totalPartners > 0
+      ) {
         targetAudience = 'PARTNER';
-      } else if (roleFilter === 'CUSTOMER' && selectedUserIds.length === totalCustomers && totalCustomers > 0) {
+      } else if (
+        roleFilter === 'CUSTOMER' &&
+        selectedUserIds.length === totalCustomers &&
+        totalCustomers > 0
+      ) {
         targetAudience = 'CUSTOMER';
-      } else if (roleFilter === 'INTERNAL' && selectedUserIds.length === totalInternal && totalInternal > 0) {
+      } else if (
+        roleFilter === 'INTERNAL' &&
+        selectedUserIds.length === totalInternal &&
+        totalInternal > 0
+      ) {
         targetAudience = 'INTERNAL';
       } else {
         targetAudience = 'SPECIFIC';
       }
+
+      const rawLink = link.trim();
+      const safePushUrl =
+        rawLink && (rawLink.startsWith('/') || rawLink.startsWith('https://'))
+          ? rawLink
+          : '/notifications';
 
       const { data: notification, error: notifError } = await supabase
         .from('notifications')
@@ -160,10 +197,10 @@ export default function AdminNotifications() {
             title: title.trim(),
             message: message.trim(),
             type,
-            link: link.trim() || null,
+            link: rawLink || null,
             target_audience: targetAudience,
-            created_by: currentUser.id
-          }
+            created_by: currentUser.id,
+          },
         ])
         .select()
         .single();
@@ -173,7 +210,7 @@ export default function AdminNotifications() {
       const recipientData = selectedUserIds.map((userId) => ({
         notification_id: notification.id,
         user_id: userId,
-        is_read: false
+        is_read: false,
       }));
 
       const { error: recipientError } = await supabase
@@ -188,10 +225,10 @@ export default function AdminNotifications() {
             notification_id: notification.id,
             title: title.trim(),
             body: message.trim(),
-            url: link.trim() || '/',
+            url: safePushUrl,
             type,
-            user_ids: selectedUserIds
-          }
+            user_ids: selectedUserIds,
+          },
         });
       } catch (pushErr) {
         console.error('Push dispatch error:', pushErr);
@@ -207,9 +244,10 @@ export default function AdminNotifications() {
       setTimeout(() => {
         setBtnState('idle');
       }, 2500);
-
     } catch (err: any) {
-      triggerError(err.message ? err.message.toUpperCase() : 'FAILED TO DISPATCH');
+      triggerError(
+        err.message ? err.message.toUpperCase() : 'FAILED TO DISPATCH'
+      );
     }
   };
 
@@ -234,16 +272,40 @@ export default function AdminNotifications() {
   }
 
   return (
-    <div style={{ maxWidth: '540px', margin: '0 auto', color: '#FFF', fontFamily: 'system-ui, -apple-system, sans-serif', padding: '16px 12px', paddingBottom: '120px' }}>
-
+    <div
+      style={{
+        maxWidth: '540px',
+        margin: '0 auto',
+        color: '#FFF',
+        fontFamily: 'system-ui, -apple-system, sans-serif',
+        padding: '16px 12px',
+        paddingBottom: '120px',
+      }}
+    >
       <style>{`
         input::placeholder, textarea::placeholder { color: ${mutedText} !important; opacity: 1 !important; }
         textarea::-webkit-scrollbar, .sheet-scroll::-webkit-scrollbar { width: 2px; }
         textarea::-webkit-scrollbar-thumb, .sheet-scroll::-webkit-scrollbar-thumb { background: #222222; }
       `}</style>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px' }}>
-        <span style={{ fontSize: '11px', fontWeight: '700', letterSpacing: '2px', color: '#FFF' }}>DISPATCH</span>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: '28px',
+        }}
+      >
+        <span
+          style={{
+            fontSize: '11px',
+            fontWeight: '700',
+            letterSpacing: '2px',
+            color: '#FFF',
+          }}
+        >
+          DISPATCH
+        </span>
 
         <button
           type="button"
@@ -260,7 +322,7 @@ export default function AdminNotifications() {
             letterSpacing: '1px',
             cursor: 'pointer',
             padding: '2px 0',
-            transition: 'color 0.2s'
+            transition: 'color 0.2s',
           }}
           onMouseEnter={(e) => (e.currentTarget.style.color = '#FFF')}
           onMouseLeave={(e) => (e.currentTarget.style.color = mutedText)}
@@ -270,33 +332,71 @@ export default function AdminNotifications() {
         </button>
       </div>
 
-      <form onSubmit={handleSend} style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
-
+      <form
+        onSubmit={handleSend}
+        style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}
+      >
         <div>
-          <span style={{ display: 'block', fontSize: '9px', color: mutedText, fontWeight: '700', letterSpacing: '1.5px', marginBottom: '8px' }}>
+          <span
+            style={{
+              display: 'block',
+              fontSize: '9px',
+              color: mutedText,
+              fontWeight: '700',
+              letterSpacing: '1.5px',
+              marginBottom: '8px',
+            }}
+          >
             RECIPIENTS
           </span>
 
-          <div style={{
-            background: '#050505',
-            border: '1px solid #141414',
-            borderRadius: '6px',
-            padding: '12px 14px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '8px'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '11px', color: selectedUserIds.length > 0 ? '#FFF' : mutedText, fontWeight: '500' }}>
-                {selectedUserIds.length === 0 ? 'No recipients selected' : `${selectedUserIds.length} recipient(s)`}
+          <div
+            style={{
+              background: '#050505',
+              border: '1px solid #141414',
+              borderRadius: '6px',
+              padding: '12px 14px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
+              <span
+                style={{
+                  fontSize: '11px',
+                  color: selectedUserIds.length > 0 ? '#FFF' : mutedText,
+                  fontWeight: '500',
+                }}
+              >
+                {selectedUserIds.length === 0
+                  ? 'No recipients selected'
+                  : `${selectedUserIds.length} recipient(s)`}
               </span>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div
+                style={{ display: 'flex', alignItems: 'center', gap: '12px' }}
+              >
                 {selectedUserIds.length > 0 && (
                   <button
                     type="button"
                     onClick={() => setSelectedUserIds([])}
-                    style={{ background: 'none', border: 'none', color: mutedText, fontSize: '9px', fontWeight: '700', letterSpacing: '1px', cursor: 'pointer', padding: 0 }}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: mutedText,
+                      fontSize: '9px',
+                      fontWeight: '700',
+                      letterSpacing: '1px',
+                      cursor: 'pointer',
+                      padding: 0,
+                    }}
                   >
                     CLEAR
                   </button>
@@ -304,7 +404,18 @@ export default function AdminNotifications() {
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(true)}
-                  style={{ width: '24px', height: '24px', borderRadius: '50%', background: '#111111', border: '1px solid #222', color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                  style={{
+                    width: '24px',
+                    height: '24px',
+                    borderRadius: '50%',
+                    background: '#111111',
+                    border: '1px solid #222',
+                    color: '#FFF',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                  }}
                 >
                   <PlusIcon style={{ width: 11, height: 11 }} />
                 </button>
@@ -312,7 +423,17 @@ export default function AdminNotifications() {
             </div>
 
             {selectedUserIds.length > 0 && (
-              <div className="sheet-scroll" style={{ maxHeight: '90px', overflowY: 'auto', display: 'flex', flexWrap: 'wrap', gap: '6px', paddingTop: '4px' }}>
+              <div
+                className="sheet-scroll"
+                style={{
+                  maxHeight: '90px',
+                  overflowY: 'auto',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: '6px',
+                  paddingTop: '4px',
+                }}
+              >
                 {selectedUserIds.map((id) => {
                   const u = allUsers.find((x) => x.id === id);
                   return (
@@ -327,14 +448,22 @@ export default function AdminNotifications() {
                         borderRadius: '12px',
                         padding: '3px 8px',
                         fontSize: '10px',
-                        color: '#DDD'
+                        color: '#DDD',
                       }}
                     >
                       <span>{u?.name || u?.email || id}</span>
                       <button
                         type="button"
                         onClick={() => toggleSelectUser(id)}
-                        style={{ background: 'none', border: 'none', color: '#666', cursor: 'pointer', padding: '0 1px', display: 'flex', alignItems: 'center' }}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: '#666',
+                          cursor: 'pointer',
+                          padding: '0 1px',
+                          display: 'flex',
+                          alignItems: 'center',
+                        }}
                       >
                         <CloseIcon style={{ width: 9, height: 9 }} />
                       </button>
@@ -347,7 +476,16 @@ export default function AdminNotifications() {
         </div>
 
         <div>
-          <span style={{ display: 'block', fontSize: '9px', color: mutedText, fontWeight: '700', letterSpacing: '1.5px', marginBottom: '8px' }}>
+          <span
+            style={{
+              display: 'block',
+              fontSize: '9px',
+              color: mutedText,
+              fontWeight: '700',
+              letterSpacing: '1.5px',
+              marginBottom: '8px',
+            }}
+          >
             CATEGORY
           </span>
           <div style={{ display: 'flex', gap: '6px' }}>
@@ -369,7 +507,7 @@ export default function AdminNotifications() {
                     border: `1px solid ${active ? '#FFFFFF' : '#141414'}`,
                     borderRadius: '4px',
                     cursor: 'pointer',
-                    transition: 'all 0.2s ease'
+                    transition: 'all 0.2s ease',
                   }}
                 >
                   {cat}
@@ -388,9 +526,27 @@ export default function AdminNotifications() {
         />
 
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-            <span style={{ fontSize: '9px', color: mutedText, fontWeight: '700', letterSpacing: '1.5px' }}>MESSAGE</span>
-            <span style={{ fontSize: '9px', color: mutedText }}>{message.length} chars</span>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '4px',
+            }}
+          >
+            <span
+              style={{
+                fontSize: '9px',
+                color: mutedText,
+                fontWeight: '700',
+                letterSpacing: '1.5px',
+              }}
+            >
+              MESSAGE
+            </span>
+            <span style={{ fontSize: '9px', color: mutedText }}>
+              {message.length} chars
+            </span>
           </div>
           <textarea
             rows={2}
@@ -410,33 +566,61 @@ export default function AdminNotifications() {
         />
 
         <div>
-          <span style={{ display: 'block', fontSize: '9px', color: mutedText, fontWeight: '700', letterSpacing: '1.5px', marginBottom: '8px' }}>
+          <span
+            style={{
+              display: 'block',
+              fontSize: '9px',
+              color: mutedText,
+              fontWeight: '700',
+              letterSpacing: '1.5px',
+              marginBottom: '8px',
+            }}
+          >
             PREVIEW
           </span>
-          <div style={{
-            background: '#050505',
-            border: '1px solid #141414',
-            borderRadius: '6px',
-            padding: '12px 14px',
-            display: 'flex',
-            gap: '10px',
-            alignItems: 'flex-start'
-          }}>
-            <div style={{
-              width: '5px',
-              height: '5px',
-              borderRadius: '50%',
-              background: type ? '#FFFFFF' : '#333333',
-              marginTop: '5px'
-            }} />
+          <div
+            style={{
+              background: '#050505',
+              border: '1px solid #141414',
+              borderRadius: '6px',
+              padding: '12px 14px',
+              display: 'flex',
+              gap: '10px',
+              alignItems: 'flex-start',
+            }}
+          >
+            <div
+              style={{
+                width: '5px',
+                height: '5px',
+                borderRadius: '50%',
+                background: type ? '#FFFFFF' : '#333333',
+                marginTop: '5px',
+              }}
+            />
             <div style={{ flex: 1 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '11px', fontWeight: '600', color: '#FFF' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <span
+                  style={{ fontSize: '11px', fontWeight: '600', color: '#FFF' }}
+                >
                   {title || 'Notification Title'}
                 </span>
                 <span style={{ fontSize: '9px', color: mutedText }}>Now</span>
               </div>
-              <p style={{ margin: '3px 0 0 0', fontSize: '11px', color: '#777', lineHeight: '1.4' }}>
+              <p
+                style={{
+                  margin: '3px 0 0 0',
+                  fontSize: '11px',
+                  color: '#777',
+                  lineHeight: '1.4',
+                }}
+              >
                 {message || 'Notification content will appear here...'}
               </p>
             </div>
@@ -455,12 +639,16 @@ export default function AdminNotifications() {
             fontSize: '10px',
             letterSpacing: '2px',
             border: `1px solid ${
-              btnState === 'success' ? '#FFFFFF' : btnState === 'error' ? '#666666' : '#222222'
+              btnState === 'success'
+                ? '#FFFFFF'
+                : btnState === 'error'
+                  ? '#666666'
+                  : '#222222'
             }`,
             borderRadius: '4px',
             cursor: btnState !== 'idle' ? 'default' : 'pointer',
             opacity: btnState === 'loading' ? 0.6 : 1,
-            transition: 'all 0.25s ease'
+            transition: 'all 0.25s ease',
           }}
         >
           {btnState === 'loading' && 'SENDING...'}
@@ -468,36 +656,79 @@ export default function AdminNotifications() {
           {btnState === 'error' && (btnErrorText || 'FAILED')}
           {btnState === 'idle' && `DISPATCH (${selectedUserIds.length})`}
         </button>
-
       </form>
 
       {isModalOpen && (
-        <div style={{
-          position: 'fixed',
-          top: 0, left: 0, right: 0, bottom: 0,
-          background: '#000000',
-          zIndex: 150,
-          display: 'flex',
-          flexDirection: 'column'
-        }}>
-          <div style={{ padding: '16px 20px', borderBottom: '1px solid #141414', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '10px', fontWeight: '700', letterSpacing: '1.5px' }}>RECIPIENTS</span>
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: '#000000',
+            zIndex: 150,
+            display: 'flex',
+            flexDirection: 'column',
+          }}
+        >
+          <div
+            style={{
+              padding: '16px 20px',
+              borderBottom: '1px solid #141414',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
+          >
+            <span
+              style={{
+                fontSize: '10px',
+                fontWeight: '700',
+                letterSpacing: '1.5px',
+              }}
+            >
+              RECIPIENTS
+            </span>
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              style={{ background: 'transparent', border: 'none', color: '#FFF', padding: '4px', cursor: 'pointer' }}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: '#FFF',
+                padding: '4px',
+                cursor: 'pointer',
+              }}
             >
               <CloseIcon style={{ width: 13, height: 13 }} />
             </button>
           </div>
 
-          <div style={{ padding: '14px 20px', borderBottom: '1px solid #111111', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div
+            style={{
+              padding: '14px 20px',
+              borderBottom: '1px solid #111111',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px',
+            }}
+          >
             <input
               type="text"
               placeholder="Search..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              style={{ width: '100%', background: '#080808', border: '1px solid #1A1A1A', borderRadius: '4px', padding: '8px 12px', color: '#FFF', fontSize: '12px', outline: 'none' }}
+              style={{
+                width: '100%',
+                background: '#080808',
+                border: '1px solid #1A1A1A',
+                borderRadius: '4px',
+                padding: '8px 12px',
+                color: '#FFF',
+                fontSize: '12px',
+                outline: 'none',
+              }}
             />
 
             <div style={{ display: 'flex', gap: '6px', overflowX: 'auto' }}>
@@ -509,9 +740,15 @@ export default function AdminNotifications() {
                     type="button"
                     onClick={() => setRoleFilter(role)}
                     style={{
-                      padding: '4px 10px', fontSize: '9px', fontWeight: '700', borderRadius: '12px',
-                      background: 'transparent', color: active ? '#FFF' : mutedText,
-                      border: `1px solid ${active ? '#FFF' : '#1A1A1A'}`, cursor: 'pointer', whiteSpace: 'nowrap'
+                      padding: '4px 10px',
+                      fontSize: '9px',
+                      fontWeight: '700',
+                      borderRadius: '12px',
+                      background: 'transparent',
+                      color: active ? '#FFF' : mutedText,
+                      border: `1px solid ${active ? '#FFF' : '#1A1A1A'}`,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
                     }}
                   >
                     {role}
@@ -520,8 +757,22 @@ export default function AdminNotifications() {
               })}
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '2px' }}>
-              <span style={{ fontSize: '9px', color: mutedText, letterSpacing: '1px', fontWeight: '600' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                paddingTop: '2px',
+              }}
+            >
+              <span
+                style={{
+                  fontSize: '9px',
+                  color: mutedText,
+                  letterSpacing: '1px',
+                  fontWeight: '600',
+                }}
+              >
                 {filteredUsers.length} FOUND
               </span>
               <button
@@ -535,15 +786,20 @@ export default function AdminNotifications() {
                   fontWeight: '700',
                   letterSpacing: '1.5px',
                   cursor: 'pointer',
-                  padding: '2px 0'
+                  padding: '2px 0',
                 }}
               >
-                {isAllFilteredSelected ? 'DESELECT ALL' : `SELECT ALL (${filteredUsers.length})`}
+                {isAllFilteredSelected
+                  ? 'DESELECT ALL'
+                  : `SELECT ALL (${filteredUsers.length})`}
               </button>
             </div>
           </div>
 
-          <div className="sheet-scroll" style={{ flex: 1, overflowY: 'auto', padding: '8px 20px' }}>
+          <div
+            className="sheet-scroll"
+            style={{ flex: 1, overflowY: 'auto', padding: '8px 20px' }}
+          >
             {filteredUsers.map((user) => {
               const isSelected = selectedUserIds.includes(user.id);
               return (
@@ -551,17 +807,50 @@ export default function AdminNotifications() {
                   key={user.id}
                   onClick={() => toggleSelectUser(user.id)}
                   style={{
-                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                    padding: '10px 0', borderBottom: '1px solid #0F0F0F', cursor: 'pointer'
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '10px 0',
+                    borderBottom: '1px solid #0F0F0F',
+                    cursor: 'pointer',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <div style={{ width: '14px', height: '14px', borderRadius: '2px', border: `1px solid ${isSelected ? '#FFF' : '#222'}`, background: isSelected ? '#FFF' : 'transparent', color: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: '14px',
+                        height: '14px',
+                        borderRadius: '2px',
+                        border: `1px solid ${isSelected ? '#FFF' : '#222'}`,
+                        background: isSelected ? '#FFF' : 'transparent',
+                        color: '#000',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
                       {isSelected && <CheckIcon style={{ width: 9, height: 9 }} />}
                     </div>
                     <div>
-                      <span style={{ fontSize: '12px', fontWeight: '500', color: isSelected ? '#FFF' : '#888', display: 'block' }}>{user.name || 'Unnamed User'}</span>
-                      <span style={{ fontSize: '10px', color: mutedText }}>{user.email || user.id}</span>
+                      <span
+                        style={{
+                          fontSize: '12px',
+                          fontWeight: '500',
+                          color: isSelected ? '#FFF' : '#888',
+                          display: 'block',
+                        }}
+                      >
+                        {user.name || 'Unnamed User'}
+                      </span>
+                      <span style={{ fontSize: '10px', color: mutedText }}>
+                        {user.email || user.id}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -569,13 +858,38 @@ export default function AdminNotifications() {
             })}
           </div>
 
-          <div style={{ padding: '14px 20px', borderTop: '1px solid #141414', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '11px', color: mutedText }}>{selectedUserIds.length} selected</span>
-            <button type="button" onClick={() => setIsModalOpen(false)} style={{ padding: '8px 20px', background: '#FFF', color: '#000', fontWeight: '700', fontSize: '10px', letterSpacing: '1px', border: 'none', borderRadius: '2px', cursor: 'pointer' }}>DONE</button>
+          <div
+            style={{
+              padding: '14px 20px',
+              borderTop: '1px solid #141414',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
+          >
+            <span style={{ fontSize: '11px', color: mutedText }}>
+              {selectedUserIds.length} selected
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              style={{
+                padding: '8px 20px',
+                background: '#FFF',
+                color: '#000',
+                fontWeight: '700',
+                fontSize: '10px',
+                letterSpacing: '1px',
+                border: 'none',
+                borderRadius: '2px',
+                cursor: 'pointer',
+              }}
+            >
+              DONE
+            </button>
           </div>
         </div>
       )}
-
     </div>
   );
 }
