@@ -15,6 +15,15 @@ export interface Message {
   read_by?: ReadByStatus[];
 }
 
+export interface PauseAuditEntry {
+  id: string;
+  action: 'PAUSED' | 'RESUMED';
+  actor_profile_id: string;
+  actor_name?: string;
+  actor_email?: string;
+  created_at: string;
+}
+
 export interface Thread {
   id: string;
   profileId?: string;
@@ -25,6 +34,10 @@ export interface Thread {
   designation?: string;
   avatarUrl?: string;
   messagingPaused?: boolean;
+  messagingPausedAt?: string | null;
+  messagingPausedBy?: string | null;
+  messagingResumedAt?: string | null;
+  messagingResumedBy?: string | null;
   createdAt?: string;
   inviteSentAt?: string;
   unreadCount: number;
