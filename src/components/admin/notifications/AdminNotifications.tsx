@@ -32,6 +32,7 @@ export default function AdminNotifications() {
   const [message, setMessage] = useState('');
   const [type, setType] = useState<CategoryType>(null);
   const [link, setLink] = useState('');
+  const [sendPush, setSendPush] = useState(true);
 
   const [btnState, setBtnState] = useState<
     'idle' | 'loading' | 'success' | 'error'
@@ -219,19 +220,26 @@ export default function AdminNotifications() {
 
       if (recipientError) throw recipientError;
 
-      try {
-        await supabase.functions.invoke('send-push', {
-          body: {
-            notification_id: notification.id,
-            title: title.trim(),
-            body: message.trim(),
-            url: safePushUrl,
-            type,
-            user_ids: selectedUserIds,
-          },
-        });
-      } catch (pushErr) {
-        console.error('Push dispatch error:', pushErr);
+      if (sendPush) {
+        const { error: pushError } = await supabase.functions.invoke(
+          'send-push',
+          {
+            body: {
+              notification_id: notification.id,
+              title: title.trim(),
+              body: message.trim(),
+              url: safePushUrl,
+              type,
+              user_ids: selectedUserIds,
+            },
+          }
+        );
+
+        if (pushError) {
+          console.error('Push dispatch error:', pushError);
+          triggerError('SAVED, PUSH FAILED');
+          return;
+        }
       }
 
       setBtnState('success');
@@ -239,6 +247,7 @@ export default function AdminNotifications() {
       setMessage('');
       setLink('');
       setType(null);
+      setSendPush(true);
       setSelectedUserIds([]);
 
       setTimeout(() => {
@@ -564,6 +573,56 @@ export default function AdminNotifications() {
           onChange={(e) => setLink(e.target.value)}
           style={underlineInputStyle}
         />
+
+        <div
+          onClick={() => setSendPush((prev) => !prev)}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            background: '#050505',
+            border: '1px solid #141414',
+            borderRadius: '6px',
+            padding: '12px 14px',
+            cursor: 'pointer',
+            userSelect: 'none',
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            <span
+              style={{
+                fontSize: '10px',
+                fontWeight: '700',
+                letterSpacing: '1.5px',
+                color: sendPush ? '#FFFFFF' : mutedText,
+              }}
+            >
+              SEND PUSH NOTIFICATION
+            </span>
+            <span style={{ fontSize: '10px', color: mutedText }}>
+              {sendPush
+                ? 'Delivers to active subscribed devices'
+                : 'In-app notification center only'}
+            </span>
+          </div>
+
+          <div
+            style={{
+              width: '16px',
+              height: '16px',
+              borderRadius: '3px',
+              border: `1px solid ${sendPush ? '#FFFFFF' : '#333333'}`,
+              background: sendPush ? '#FFFFFF' : 'transparent',
+              color: '#000000',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              transition: 'all 0.2s ease',
+            }}
+          >
+            {sendPush && <CheckIcon style={{ width: 10, height: 10 }} />}
+          </div>
+        </div>
 
         <div>
           <span
