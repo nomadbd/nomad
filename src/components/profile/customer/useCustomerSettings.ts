@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { supabase } from '@/supabaseClient';
 import { FeedbackState, SettingsFieldErrors } from '@/components/profile/profileTypes';
-import { deleteCustomerAccount } from '@components/profile/deleteAccountService';
+import { deleteCustomerAccount } from '@/components/profile/deleteAccountService';
 
 interface UseCustomerSettingsParams {
   profile: any;
