@@ -79,25 +79,19 @@ export const useAdminMessages = (
   }, []);
 
   const markThreadAsRead = async (thread: Thread) => {
+    if (thread.id === 'all_staff') return;
+
     setThreads((prevThreads) =>
       prevThreads.map((t) => (t.id === thread.id ? { ...t, unreadCount: 0 } : t))
     );
 
     try {
-      const query =
-        thread.id === 'all_staff'
-          ? supabase
-              .from('communications')
-              .update({ is_read: true })
-              .eq('channel_type', 'staff_group')
-              .eq('is_read', false)
-          : supabase
-              .from('communications')
-              .update({ is_read: true })
-              .eq('channel_id', thread.id)
-              .eq('is_read', false);
+      const { error } = await supabase
+        .from('communications')
+        .update({ is_read: true })
+        .eq('channel_id', thread.id)
+        .eq('is_read', false);
 
-      const { error } = await query;
       if (error) console.error('Failed to mark messages as read in DB:', error.message);
     } catch (err) {
       console.error('Failed to mark messages as read:', err);
@@ -107,7 +101,8 @@ export const useAdminMessages = (
   const handleSelectThread = async (thread: Thread | null) => {
     if (
       thread &&
-      (thread.id === currentAdminIdRef.current ||
+      (thread.id === 'all_staff' ||
+        thread.id === currentAdminIdRef.current ||
         thread.userEmail?.toLowerCase() === adminEmailRef.current.toLowerCase())
     ) {
       return;
@@ -345,61 +340,20 @@ export const useAdminMessages = (
         });
       }
 
-      const threadMap: { [key: string]: Thread } = {
-        all_staff: {
-          id: 'all_staff',
-          userName: 'Management Team',
-          displayName: 'Management Team',
-          userEmail: '',
-          userPhone: '',
-          role: 'GROUP',
-          designation: '',
-          avatarUrl: '',
-          messagingPaused: false,
-          messagingPausedReason: null,
-          createdAt: '',
-          inviteSentAt: '',
-          unreadCount: 0,
-          lastMessage: 'Core management workspace',
-          lastMessageTime: new Date().toISOString(),
-          messages: [],
-        },
-      };
+      const threadMap: { [key: string]: Thread } = {};
 
       if (commsRes.data) {
         commsRes.data.forEach((item: any) => {
+          const isGroupMsg = item.channel_type === 'staff_group' || item.channel_id === 'all_staff';
+          if (isGroupMsg) return;
+
           const itemSenderEmail = (item.sender_email || '').trim().toLowerCase();
           const isMyOwnMessage = itemSenderEmail === currentEmail;
-          const isGroupMsg = item.channel_type === 'staff_group' || item.channel_id === 'all_staff';
-
-          const senderProfile = itemSenderEmail ? profilesByEmail[itemSenderEmail] : null;
 
           const rawCreatedAt = item.created_at || new Date().toISOString();
           const formattedTime = item.created_at
             ? new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             : '';
-
-          if (isGroupMsg) {
-            threadMap['all_staff'].messages.push({
-              id: String(item.id || Math.random()),
-              sender: isMyOwnMessage ? 'ADMIN' : 'USER',
-              senderEmail: itemSenderEmail,
-              senderName:
-                senderProfile?.name || item.sender_name || (isMyOwnMessage ? 'You' : 'Staff Member'),
-              senderDesignation: senderProfile?.designation || item.sender_designation || '',
-              text: item.message || '',
-              timestamp: formattedTime,
-              read_by: Array.isArray(item.read_by) ? item.read_by : [],
-            });
-
-            if (item.is_read === false && !isMyOwnMessage) {
-              threadMap['all_staff'].unreadCount += 1;
-            }
-
-            threadMap['all_staff'].lastMessage = item.message || '';
-            threadMap['all_staff'].lastMessageTime = rawCreatedAt;
-            return;
-          }
 
           const channelId = (item.channel_id || '').trim().toLowerCase();
           const threadId = channelId || 'general';
@@ -565,6 +519,10 @@ export const useAdminMessages = (
         (payload) => {
           if (payload.eventType === 'INSERT') {
             const newMsg = payload.new;
+            if (newMsg.channel_type === 'staff_group' || newMsg.channel_id === 'all_staff') {
+              return;
+            }
+
             const senderEmail = (newMsg.sender_email || '').trim().toLowerCase();
             const myEmail = adminEmailRef.current.trim().toLowerCase();
             const openId = activeThreadIdRef.current;
@@ -581,7 +539,6 @@ export const useAdminMessages = (
               return prevThreads
                 .map((t) => {
                   const isTargetThread =
-                    (newMsg.channel_type === 'staff_group' && t.id === 'all_staff') ||
                     t.id.toLowerCase() === incomingChannelId ||
                     (t.userEmail && t.userEmail.toLowerCase() === senderEmail);
 
@@ -700,7 +657,7 @@ export const useAdminMessages = (
   }, [fetchCommunicationsAndUsers]);
 
   const filteredThreads = threads.filter((t) => {
-    if (t.id === 'all_staff') return true;
+    if (t.id === 'all_staff') return false;
 
     const threadRole = (t.role || '').toUpperCase();
     if (threadRole === 'CUSTOMER') return false;
@@ -744,7 +701,7 @@ export const useAdminMessages = (
     textareaRef?: React.RefObject<HTMLTextAreaElement>
   ) => {
     if (e) e.preventDefault();
-    if (!inputText.trim() || !activeThread) return;
+    if (!inputText.trim() || !activeThread || activeThread.id === 'all_staff') return;
 
     const messageText = inputText.trim();
     const nowMs = Date.now();
@@ -807,29 +764,16 @@ export const useAdminMessages = (
     }
 
     try {
-      const isGroup = activeThread.id === 'all_staff';
-
-      const payload = isGroup
-        ? {
-            sender_email: adminEmailRef.current || 'admin@nomadbd.com',
-            sender_role: 'admin',
-            recipient_email: null,
-            message: messageText,
-            channel_type: 'staff_group',
-            channel_id: 'all_staff',
-            is_read: false,
-            read_by: [],
-          }
-        : {
-            sender_email: adminEmailRef.current || 'admin@nomadbd.com',
-            sender_role: 'admin',
-            recipient_email: activeThread.userEmail || null,
-            message: messageText,
-            channel_type: (activeThread.role || '').toLowerCase(),
-            channel_id: activeThread.id,
-            is_read: false,
-            read_by: [],
-          };
+      const payload = {
+        sender_email: adminEmailRef.current || 'admin@nomadbd.com',
+        sender_role: 'admin',
+        recipient_email: activeThread.userEmail || null,
+        message: messageText,
+        channel_type: (activeThread.role || '').toLowerCase(),
+        channel_id: activeThread.id,
+        is_read: false,
+        read_by: [],
+      };
 
       const { data, error } = await supabase
         .from('communications')
