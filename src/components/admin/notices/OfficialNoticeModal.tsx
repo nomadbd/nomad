@@ -301,11 +301,6 @@ export const OfficialNoticeModal: React.FC<Props> = ({
                 </div>
               )}
             </div>
-            {acknowledged && (
-              <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#065F46' }}>
-                Acknowledged
-              </div>
-            )}
           </div>
         </div>
       </div>
