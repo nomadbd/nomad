@@ -1,6 +1,12 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { supabase } from '../../supabaseClient';
 import { BackIcon, NotificationIcon, CloseIcon, CheckIcon } from '../icons';
+import { OfficialNoticeModal } from '@/components/admin/notices/OfficialNoticeModal';
+import {
+  acknowledgeNotice,
+  fetchOfficialNotices,
+} from '@/components/admin/notices/noticeService';
+import type { OfficialNotice } from '@/components/admin/notices/types';
 
 interface NotificationItem {
   recipient_id: string;
@@ -20,6 +26,19 @@ interface NotificationsViewProps {
   targetAudience?: string[];
 }
 
+function extractMemoNo(text?: string | null): string | null {
+  if (!text) return null;
+  const match = text.match(/\bNOT-\d{4}-\d+\b/i);
+  return match ? match[0].toUpperCase() : null;
+}
+
+function isOfficialNoticeItem(item: NotificationItem): boolean {
+  return (
+    item.title?.startsWith('Official Notice:') ||
+    Boolean(extractMemoNo(item.message))
+  );
+}
+
 export default function NotificationsView({
   userId,
   onBack,
@@ -29,6 +48,8 @@ export default function NotificationsView({
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [activeNotice, setActiveNotice] = useState<OfficialNotice | null>(null);
+  const [loadingNoticeId, setLoadingNoticeId] = useState<string | null>(null);
 
   const activeAudiences = useMemo(() => {
     return targetAudience && targetAudience.length > 0
@@ -222,6 +243,35 @@ export default function NotificationsView({
     }
   };
 
+  const handleOpenOfficialNotice = async (e: React.MouseEvent, item: NotificationItem) => {
+    e.stopPropagation();
+    markAsRead(item.recipient_id, item.is_read);
+
+    const memoNo = extractMemoNo(item.message);
+    setLoadingNoticeId(item.recipient_id);
+    try {
+      const list = await fetchOfficialNotices({
+        query: memoNo || item.title.replace(/^Official Notice:\s*/i, ''),
+        status: 'PUBLISHED',
+      });
+      const matched =
+        (memoNo && list.find((n) => n.memo_no?.toUpperCase() === memoNo)) ||
+        list[0] ||
+        null;
+
+      if (matched) {
+        setActiveNotice(matched);
+      } else {
+        setExpandedId(item.recipient_id);
+      }
+    } catch (err) {
+      console.error('Failed to load official notice:', err);
+      setExpandedId(item.recipient_id);
+    } finally {
+      setLoadingNoticeId(null);
+    }
+  };
+
   const handleCardClick = (item: NotificationItem) => {
     markAsRead(item.recipient_id, item.is_read);
     setExpandedId((prev) => (prev === item.recipient_id ? null : item.recipient_id));
@@ -368,6 +418,8 @@ export default function NotificationsView({
             {filteredNotifications.map((item) => {
               const badge = getTypeBadge(item.type);
               const isExpanded = expandedId === item.recipient_id;
+              const isNotice = isOfficialNoticeItem(item);
+              const isLoadingNotice = loadingNoticeId === item.recipient_id;
 
               return (
                 <div
@@ -412,7 +464,7 @@ export default function NotificationsView({
                           letterSpacing: '0.6px'
                         }}
                       >
-                        {badge.label}
+                        {isNotice ? 'NOTICE' : badge.label}
                       </span>
                       <span style={{ fontSize: '11px', color: '#71717A' }}>
                         {getRelativeTime(item.created_at)}
@@ -461,13 +513,12 @@ export default function NotificationsView({
                     {item.message}
                   </p>
 
-                  {item.link && (
+                  {isNotice ? (
                     <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '14px' }}>
-                      <a
-                        href={item.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
+                      <button
+                        type="button"
+                        disabled={isLoadingNotice}
+                        onClick={(e) => handleOpenOfficialNotice(e, item)}
                         style={{
                           display: 'inline-flex',
                           alignItems: 'center',
@@ -478,13 +529,39 @@ export default function NotificationsView({
                           color: '#FFFFFF',
                           fontSize: '12px',
                           fontWeight: '500',
-                          textDecoration: 'none',
+                          cursor: isLoadingNotice ? 'default' : 'pointer',
                           transition: 'all 0.2s ease'
                         }}
                       >
-                        Explore
-                      </a>
+                        {isLoadingNotice ? 'Loading...' : 'View'}
+                      </button>
                     </div>
+                  ) : (
+                    item.link && (
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '14px' }}>
+                        <a
+                          href={item.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            padding: '6px 14px',
+                            borderRadius: '6px',
+                            backgroundColor: '#18181B',
+                            border: '1px solid #27272A',
+                            color: '#FFFFFF',
+                            fontSize: '12px',
+                            fontWeight: '500',
+                            textDecoration: 'none',
+                            transition: 'all 0.2s ease'
+                          }}
+                        >
+                          Explore
+                        </a>
+                      </div>
+                    )
                   )}
                 </div>
               );
@@ -492,6 +569,16 @@ export default function NotificationsView({
           </div>
         )}
       </div>
+
+      <OfficialNoticeModal
+        notice={activeNotice}
+        onClose={() => setActiveNotice(null)}
+        canAcknowledge={true}
+        onAcknowledge={async (noticeId) => {
+          await acknowledgeNotice(noticeId);
+          setActiveNotice(null);
+        }}
+      />
     </div>
   );
 }
