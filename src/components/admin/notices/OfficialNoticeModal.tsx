@@ -29,13 +29,23 @@ export const OfficialNoticeModal: React.FC<Props> = ({
 }) => {
   const [acknowledging, setAcknowledging] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
+  const [hideAckButton, setHideAckButton] = useState(false);
   const [ackError, setAckError] = useState<string | null>(null);
 
   useEffect(() => {
     setAcknowledging(false);
     setAcknowledged(false);
+    setHideAckButton(false);
     setAckError(null);
   }, [notice?.id]);
+
+  useEffect(() => {
+    if (!acknowledged) return;
+    const timer = window.setTimeout(() => {
+      setHideAckButton(true);
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [acknowledged]);
 
   useEffect(() => {
     if (!notice) return;
@@ -73,6 +83,21 @@ export const OfficialNoticeModal: React.FC<Props> = ({
         #${PRINT_AREA_ID} {
           display: none !important;
         }
+      }
+      @keyframes noticeAckDots {
+        0%, 20% { opacity: 0.25; }
+        50% { opacity: 1; }
+        100% { opacity: 0.25; }
+      }
+      .notice-ack-dot {
+        display: inline-block;
+        animation: noticeAckDots 1.1s infinite ease-in-out;
+      }
+      .notice-ack-dot:nth-child(2) {
+        animation-delay: 0.2s;
+      }
+      .notice-ack-dot:nth-child(3) {
+        animation-delay: 0.4s;
       }
     `;
     document.head.appendChild(styleEl);
@@ -171,6 +196,9 @@ export const OfficialNoticeModal: React.FC<Props> = ({
       setAcknowledging(false);
     }
   };
+
+  const showAckSlot =
+    canAcknowledge && Boolean(onAcknowledge) && notice.status === 'PUBLISHED';
 
   return (
     <div
@@ -271,6 +299,11 @@ export const OfficialNoticeModal: React.FC<Props> = ({
                 </div>
               )}
             </div>
+            {acknowledged && (
+              <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#065F46' }}>
+                Acknowledged
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -313,14 +346,50 @@ export const OfficialNoticeModal: React.FC<Props> = ({
             justifyContent: 'flex-end',
             alignItems: 'center',
             gap: '8px',
-            flexWrap: 'wrap',
           }}
         >
+          {showAckSlot && !hideAckButton && (
+            <button
+              type="button"
+              disabled={acknowledging || acknowledged}
+              onClick={handleAcknowledgeClick}
+              aria-label="Acknowledge"
+              style={{
+                width: '104px',
+                height: '34px',
+                borderRadius: '8px',
+                border: 'none',
+                background: '#111827',
+                color: '#ffffff',
+                fontSize: '12px',
+                fontWeight: 600,
+                cursor: acknowledging || acknowledged ? 'default' : 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: acknowledged ? 0 : acknowledging ? 0.85 : 1,
+                transform: acknowledged ? 'scale(0.96)' : 'scale(1)',
+                transition: 'opacity 0.3s ease, transform 0.3s ease',
+                pointerEvents: acknowledging || acknowledged ? 'none' : 'auto',
+              }}
+            >
+              {acknowledging ? (
+                <span aria-hidden="true" style={{ letterSpacing: '2px' }}>
+                  <span className="notice-ack-dot">.</span>
+                  <span className="notice-ack-dot">.</span>
+                  <span className="notice-ack-dot">.</span>
+                </span>
+              ) : (
+                'Acknowledge'
+              )}
+            </button>
+          )}
           <button
             type="button"
             onClick={handlePrintClean}
             style={{
-              padding: '8px 14px',
+              height: '34px',
+              padding: '0 14px',
               borderRadius: '8px',
               border: '1px solid #d1d5db',
               background: '#f9fafb',
@@ -328,40 +397,18 @@ export const OfficialNoticeModal: React.FC<Props> = ({
               fontSize: '12px',
               fontWeight: 600,
               cursor: 'pointer',
+              flexShrink: 0,
             }}
           >
             Print
           </button>
-          {canAcknowledge && onAcknowledge && notice.status === 'PUBLISHED' && (
-            <button
-              type="button"
-              disabled={acknowledging || acknowledged}
-              onClick={handleAcknowledgeClick}
-              style={{
-                padding: '8px 14px',
-                borderRadius: '8px',
-                border: 'none',
-                background: acknowledged ? '#065F46' : '#111827',
-                color: '#ffffff',
-                fontSize: '12px',
-                fontWeight: 600,
-                cursor: acknowledging || acknowledged ? 'default' : 'pointer',
-                opacity: acknowledging ? 0.7 : 1,
-              }}
-            >
-              {acknowledging
-                ? 'Saving...'
-                : acknowledged
-                ? 'Acknowledged'
-                : 'Acknowledge'}
-            </button>
-          )}
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
             style={{
-              padding: '8px 12px',
+              height: '34px',
+              padding: '0 12px',
               borderRadius: '8px',
               border: '1px solid #111827',
               background: '#111827',
@@ -372,6 +419,7 @@ export const OfficialNoticeModal: React.FC<Props> = ({
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
+              flexShrink: 0,
             }}
           >
             <CloseIcon style={{ width: 13, height: 13 }} />
