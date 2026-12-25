@@ -47,7 +47,6 @@ export const MessageList: React.FC<MessageListProps> = ({
   currentUserEmail,
 }) => {
   let lastRenderedDate: string | null = null;
-  const isGroupChat = activeThread?.id === 'all_staff';
   const [activeSeenTooltip, setActiveSeenTooltip] = useState<string | null>(null);
 
   useEffect(() => {
@@ -109,13 +108,6 @@ export const MessageList: React.FC<MessageListProps> = ({
             return msg.timestamp || '';
           })();
 
-          const senderName =
-            msg.senderName ||
-            msg.sender_name ||
-            (isMe ? 'You' : activeThread?.userName || 'Staff');
-          const senderDesignation =
-            msg.senderDesignation || msg.sender_designation || '';
-
           const rawReadBy: ReadByEntry[] = Array.isArray(msg.read_by)
             ? msg.read_by
             : Array.isArray(msg.readBy)
@@ -125,15 +117,11 @@ export const MessageList: React.FC<MessageListProps> = ({
           const readByList = rawReadBy.filter((item) => {
             const itemEmail = (item.user_email || '').trim().toLowerCase();
             if (!itemEmail) return false;
-            if (isGroupChat) {
-              return itemEmail !== senderEmail;
-            }
             return itemEmail !== currentEmail;
           });
 
-          const seenCount = readByList.length;
           const isSending = !msg.id || String(msg.id).startsWith('temp_');
-          const isSeenDirect = !isGroupChat && isMe && seenCount > 0;
+          const isSeenDirect = isMe && readByList.length > 0;
           const latestSeenAt = readByList.reduce<string | undefined>((latest, entry) => {
             if (!entry.seen_at) return latest;
             if (!latest) return entry.seen_at;
@@ -186,42 +174,6 @@ export const MessageList: React.FC<MessageListProps> = ({
                   position: 'relative',
                 }}
               >
-                {isGroupChat && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'baseline',
-                      gap: '6px',
-                      marginBottom: '3px',
-                      padding: '0 4px',
-                    }}
-                  >
-                    {senderName && (
-                      <span
-                        style={{
-                          fontSize: '11px',
-                          fontWeight: 700,
-                          color: '#ffffff',
-                          letterSpacing: '0.2px',
-                        }}
-                      >
-                        {senderName}
-                      </span>
-                    )}
-                    {senderDesignation && (
-                      <span
-                        style={{
-                          fontSize: '10px',
-                          fontWeight: 500,
-                          color: '#d4d4d8',
-                        }}
-                      >
-                        • {senderDesignation}
-                      </span>
-                    )}
-                  </div>
-                )}
-
                 <div
                   style={{
                     maxWidth: '85%',
@@ -266,7 +218,7 @@ export const MessageList: React.FC<MessageListProps> = ({
                     {displayTime}
                   </span>
 
-                  {isMe && !isGroupChat && (
+                  {isMe && (
                     <span
                       onClick={(e) => {
                         e.stopPropagation();
@@ -306,119 +258,44 @@ export const MessageList: React.FC<MessageListProps> = ({
                     </span>
                   )}
 
-                  {isGroupChat && (
-                    <div style={{ position: 'relative', display: 'inline-block' }}>
-                      <span
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setActiveSeenTooltip(
-                            activeSeenTooltip === tooltipKey ? null : tooltipKey
-                          );
-                        }}
-                        style={{
-                          fontSize: '10px',
-                          color: seenCount > 0 ? '#818cf8' : '#666666',
-                          cursor: 'pointer',
-                          fontWeight: 500,
-                        }}
-                      >
-                        • {seenCount > 0 ? `Seen by ${seenCount}` : 'Unseen'}
-                      </span>
-
-                      {activeSeenTooltip === tooltipKey && seenCount > 0 && (
+                  {activeSeenTooltip === tooltipKey && isSeenDirect && (
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      style={{
+                        position: 'absolute',
+                        bottom: '20px',
+                        right: 0,
+                        backgroundColor: '#18181b',
+                        border: '1px solid rgba(255, 255, 255, 0.2)',
+                        borderRadius: '8px',
+                        padding: '6px 10px',
+                        minWidth: '165px',
+                        zIndex: 10,
+                        boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
+                        fontSize: '10px',
+                        color: '#e4e4e7',
+                      }}
+                    >
+                      <div style={{ fontWeight: 700, marginBottom: '2px' }}>
+                        SEEN
+                      </div>
+                      {readByList.map((item, idx) => (
                         <div
-                          onClick={(e) => e.stopPropagation()}
+                          key={idx}
                           style={{
-                            position: 'absolute',
-                            bottom: '18px',
-                            right: isMe ? 0 : 'auto',
-                            left: isMe ? 'auto' : 0,
-                            backgroundColor: '#18181b',
-                            border: '1px solid rgba(255, 255, 255, 0.2)',
-                            borderRadius: '8px',
-                            padding: '8px 12px',
-                            minWidth: '180px',
-                            zIndex: 10,
-                            boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            gap: '8px',
                           }}
                         >
-                          <div
-                            style={{
-                              fontSize: '10px',
-                              fontWeight: 700,
-                              color: '#ffffff',
-                              marginBottom: '6px',
-                              borderBottom: '1px solid #333',
-                              paddingBottom: '4px',
-                            }}
-                          >
-                            SEEN BY
-                          </div>
-                          {readByList.map((item, idx) => (
-                            <div
-                              key={idx}
-                              style={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                gap: '8px',
-                                fontSize: '10px',
-                                color: '#ccc',
-                                marginBottom: '3px',
-                              }}
-                            >
-                              <span style={{ color: '#fff', fontWeight: 500 }}>
-                                {item.user_name || item.user_email}
-                              </span>
-                              <span style={{ color: '#888', fontSize: '9px' }}>
-                                {formatSeenTime(item.seen_at)}
-                              </span>
-                            </div>
-                          ))}
+                          <span>{item.user_name || item.user_email}</span>
+                          <span style={{ color: '#7dd3fc' }}>
+                            {formatSeenTime(item.seen_at)}
+                          </span>
                         </div>
-                      )}
+                      ))}
                     </div>
                   )}
-
-                  {!isGroupChat &&
-                    activeSeenTooltip === tooltipKey &&
-                    isSeenDirect && (
-                      <div
-                        onClick={(e) => e.stopPropagation()}
-                        style={{
-                          position: 'absolute',
-                          bottom: '20px',
-                          right: 0,
-                          backgroundColor: '#18181b',
-                          border: '1px solid rgba(255, 255, 255, 0.2)',
-                          borderRadius: '8px',
-                          padding: '6px 10px',
-                          minWidth: '165px',
-                          zIndex: 10,
-                          boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
-                          fontSize: '10px',
-                          color: '#e4e4e7',
-                        }}
-                      >
-                        <div style={{ fontWeight: 700, marginBottom: '2px' }}>
-                          SEEN
-                        </div>
-                        {readByList.map((item, idx) => (
-                          <div
-                            key={idx}
-                            style={{
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              gap: '8px',
-                            }}
-                          >
-                            <span>{item.user_name || item.user_email}</span>
-                            <span style={{ color: '#7dd3fc' }}>
-                              {formatSeenTime(item.seen_at)}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
                 </div>
               </div>
             </React.Fragment>
