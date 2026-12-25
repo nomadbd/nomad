@@ -1,5 +1,4 @@
 import React from 'react';
-import { GroupIcon } from '@/components/icons';
 import * as styles from './AdminMessages.styles';
 
 interface MessageSidebarProps {
@@ -23,6 +22,8 @@ export const MessageSidebar: React.FC<MessageSidebarProps> = ({
   formatThreadTime,
   activeThreadId,
 }) => {
+  const visibleThreads = filteredThreads.filter((t) => t.id !== 'all_staff');
+
   return (
     <div style={{ width: '100%', padding: '0 4px', boxSizing: 'border-box' }}>
 
@@ -74,27 +75,24 @@ export const MessageSidebar: React.FC<MessageSidebarProps> = ({
       )}
 
       {/* THREAD LIST */}
-      {filteredThreads.length === 0 ? (
+      {visibleThreads.length === 0 ? (
         <div style={{ ...styles.emptyTextStyle, color: '#aaaaaa' }}>NO CONVERSATIONS FOUND</div>
       ) : (
-        filteredThreads.map((thread) => {
-          const isGroup = thread.id === 'all_staff';
-          const displayName = isGroup
-            ? 'Management Team'
-            : thread.userName && thread.userName.trim()
-            ? thread.userName
-            : thread.userEmail;
+        visibleThreads.map((thread) => {
+          const displayName =
+            thread.userName && thread.userName.trim()
+              ? thread.userName
+              : thread.userEmail;
 
           const initialLetter = displayName ? displayName.charAt(0).toUpperCase() : 'U';
           const isRead = readThreadIds[thread.id];
           const displayUnread = isRead ? 0 : (thread.unreadCount ?? 0);
           const isSelected = activeThreadId === thread.id;
 
-          const badgeText = isGroup
-            ? 'CORE GROUP'
-            : thread.designation && thread.designation.trim() !== ''
-            ? thread.designation
-            : thread.role;
+          const badgeText =
+            thread.designation && thread.designation.trim() !== ''
+              ? thread.designation
+              : thread.role;
 
           return (
             <div
@@ -139,9 +137,7 @@ export const MessageSidebar: React.FC<MessageSidebarProps> = ({
                   overflow: 'hidden',
                 }}
               >
-                {isGroup ? (
-                  <GroupIcon size={18} color="#ffffff" />
-                ) : thread.avatarUrl && typeof thread.avatarUrl === 'string' && thread.avatarUrl.trim() !== '' ? (
+                {thread.avatarUrl && typeof thread.avatarUrl === 'string' && thread.avatarUrl.trim() !== '' ? (
                   <img
                     src={thread.avatarUrl}
                     alt={displayName}
@@ -236,7 +232,7 @@ export const MessageSidebar: React.FC<MessageSidebarProps> = ({
                     width: '100%',
                   }}
                 >
-                  {thread.lastMessage || (isGroup ? 'Core management workspace' : 'No messages yet')}
+                  {thread.lastMessage || 'No messages yet'}
                 </p>
               </div>
             </div>
