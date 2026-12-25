@@ -452,6 +452,16 @@ export const AdminDashboard: React.FC = () => {
                   });
                 }
               }}
+              onNavigateToTab={(tabName, userId) => {
+                handleTabChange(tabName);
+                if (tabName === 'partners' && userId) {
+                  setActiveChat({
+                    id: userId,
+                    userName: '',
+                    role: 'PARTNER',
+                  });
+                }
+              }}
             />
           )}
           {activeTab === 'notifications' && (
