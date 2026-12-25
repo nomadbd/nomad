@@ -66,6 +66,7 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
   const [showComposer, setShowComposer] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [actionError, setActionError] = useState('');
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -132,6 +133,7 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
     }
 
     setFormError('');
+    setActionError('');
     setSubmitting(true);
     try {
       const draft = await createDraftNotice({
@@ -147,7 +149,16 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
       let finalNotice = draft;
       if (publishNow) {
         finalNotice = await publishNotice(draft.id);
-        if (onNoticePublished) await onNoticePublished(finalNotice);
+        if (onNoticePublished) {
+          try {
+            await onNoticePublished(finalNotice);
+          } catch (notifyErr: any) {
+            setActionError(
+              notifyErr?.message ||
+                'Notice published, but notification dispatch failed.'
+            );
+          }
+        }
       }
 
       setTitle('');
@@ -158,25 +169,44 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
       setShowComposer(false);
       await loadAll();
       setSelectedNotice(finalNotice);
+    } catch (err: any) {
+      setFormError(err?.message || 'Failed to save or publish notice.');
     } finally {
       setSubmitting(false);
     }
   };
 
   const handlePublishExisting = async (id: string) => {
+    setActionError('');
     setSubmitting(true);
     try {
       const published = await publishNotice(id);
-      if (onNoticePublished) await onNoticePublished(published);
+      if (onNoticePublished) {
+        try {
+          await onNoticePublished(published);
+        } catch (notifyErr: any) {
+          setActionError(
+            notifyErr?.message ||
+              'Notice published, but notification dispatch failed.'
+          );
+        }
+      }
       await loadAll();
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to publish notice.');
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleRecallExisting = async (id: string) => {
-    await recallNotice(id);
-    await loadAll();
+    setActionError('');
+    try {
+      await recallNotice(id);
+      await loadAll();
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to recall notice.');
+    }
   };
 
   return (
@@ -272,6 +302,7 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
               type="button"
               onClick={() => {
                 setFormError('');
+                setActionError('');
                 setShowComposer((v) => !v);
               }}
               style={{
@@ -304,6 +335,43 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
           </div>
         )}
       </div>
+
+      {actionError && (
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '8px',
+            borderLeft: '2px solid #FFFFFF',
+            paddingLeft: '10px',
+            paddingTop: '4px',
+            paddingBottom: '4px',
+            fontSize: '11px',
+            color: '#FFFFFF',
+            lineHeight: 1.4,
+          }}
+        >
+          <span>{actionError}</span>
+          <button
+            type="button"
+            onClick={() => setActionError('')}
+            aria-label="Dismiss error"
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: softText,
+              padding: '2px',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <CloseIcon style={{ width: 11, height: 11 }} />
+          </button>
+        </div>
+      )}
 
       <div
         className="sheet-scroll"
