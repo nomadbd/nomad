@@ -157,3 +157,20 @@ export async function acknowledgeNotice(noticeId: string): Promise<void> {
     );
   if (error) throw error;
 }
+
+export async function fetchAcknowledgedNoticeIds(
+  userId: string
+): Promise<string[]> {
+  if (!userId) return [];
+
+  const { data, error } = await supabase
+    .from('notice_acknowledgements')
+    .select('notice_id')
+    .eq('recipient_profile_id', userId);
+
+  if (error) throw error;
+
+  return (data || [])
+    .map((row) => row.notice_id)
+    .filter((id): id is string => Boolean(id));
+}
