@@ -65,6 +65,7 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
   const [selectedNotice, setSelectedNotice] = useState<OfficialNotice | null>(null);
   const [showComposer, setShowComposer] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -72,8 +73,8 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
   const [title, setTitle] = useState('');
   const [subject, setSubject] = useState('');
   const [bodyMarkdown, setBodyMarkdown] = useState('');
-  const [priority, setPriority] = useState<NoticePriority>('NORMAL');
-  const [audienceRoles, setAudienceRoles] = useState<string[]>(['PARTNER']);
+  const [priority, setPriority] = useState<NoticePriority | null>(null);
+  const [audienceRoles, setAudienceRoles] = useState<string[]>([]);
   const [effectiveFrom, setEffectiveFrom] = useState(
     new Date().toISOString().slice(0, 10)
   );
@@ -110,13 +111,27 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
   };
 
   const toggleRole = (role: string) => {
+    setFormError('');
     setAudienceRoles((prev) =>
       prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role]
     );
   };
 
   const handleCreateAndPublish = async (publishNow: boolean) => {
-    if (!title.trim() || !subject.trim() || !bodyMarkdown.trim()) return;
+    if (!priority) {
+      setFormError('Select a priority before proceeding.');
+      return;
+    }
+    if (audienceRoles.length === 0) {
+      setFormError('Select at least one audience role.');
+      return;
+    }
+    if (!title.trim() || !subject.trim() || !bodyMarkdown.trim()) {
+      setFormError('Heading, subject, and body are required.');
+      return;
+    }
+
+    setFormError('');
     setSubmitting(true);
     try {
       const draft = await createDraftNotice({
@@ -125,7 +140,7 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
         subject,
         body_markdown: bodyMarkdown,
         priority,
-        audience_roles: audienceRoles.length > 0 ? audienceRoles : ['PARTNER'],
+        audience_roles: audienceRoles,
         effective_from: effectiveFrom,
       });
 
@@ -138,6 +153,8 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
       setTitle('');
       setSubject('');
       setBodyMarkdown('');
+      setPriority(null);
+      setAudienceRoles([]);
       setShowComposer(false);
       await loadAll();
       setSelectedNotice(finalNotice);
@@ -253,7 +270,10 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
           >
             <button
               type="button"
-              onClick={() => setShowComposer((v) => !v)}
+              onClick={() => {
+                setFormError('');
+                setShowComposer((v) => !v);
+              }}
               style={{
                 background: 'transparent',
                 border: 'none',
@@ -365,7 +385,10 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
                 <button
                   key={p}
                   type="button"
-                  onClick={() => setPriority(p)}
+                  onClick={() => {
+                    setFormError('');
+                    setPriority(p);
+                  }}
                   style={pillStyle(priority === p)}
                 >
                   {p}
@@ -400,6 +423,20 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
                 </button>
               ))}
             </div>
+            {audienceRoles.length > 0 && (
+              <div
+                style={{
+                  fontSize: '10px',
+                  lineHeight: 1.45,
+                  color: '#E5E7EB',
+                  borderLeft: '2px solid #FFFFFF',
+                  paddingLeft: '8px',
+                  marginTop: '2px',
+                }}
+              >
+                Warning: Notice will be visible to {audienceRoles.join(', ')}. Verify audience before publishing.
+              </div>
+            )}
           </div>
 
           <div
@@ -457,6 +494,18 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
             placeholder="Notice body..."
             style={{ ...underlineStyle, resize: 'none' }}
           />
+
+          {formError && (
+            <div
+              style={{
+                fontSize: '10.5px',
+                color: '#FFFFFF',
+                letterSpacing: '0.4px',
+              }}
+            >
+              {formError}
+            </div>
+          )}
 
           <div style={{ display: 'flex', gap: '8px', paddingTop: '2px' }}>
             <button
