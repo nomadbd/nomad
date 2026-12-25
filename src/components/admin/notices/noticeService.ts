@@ -2,7 +2,8 @@ import { supabase } from '@/supabaseClient';
 import { CreateNoticeInput, NoticeLetterhead, OfficialNotice } from './types';
 
 function buildMemoNumber(prefix: string): string {
-  const cleanPrefix = (prefix || 'NOT').replace(/[^A-Za-z0-9]/g, '').toUpperCase() || 'NOT';
+  const cleanPrefix =
+    (prefix || 'NOT').replace(/[^A-Za-z0-9]/g, '').toUpperCase() || 'NOT';
   const year = new Date().getFullYear();
   const suffix = `${Date.now().toString().slice(-4)}${Math.floor(10 + Math.random() * 89)}`;
   return `${cleanPrefix}-${year}-${suffix}`;
@@ -48,7 +49,25 @@ export async function fetchOfficialNotices(filters?: {
   );
 }
 
-export async function createDraftNotice(input: CreateNoticeInput): Promise<OfficialNotice> {
+export async function fetchOfficialNoticeByMemoNo(
+  memoNo: string
+): Promise<OfficialNotice | null> {
+  const cleanMemo = memoNo.trim().toUpperCase();
+  if (!cleanMemo) return null;
+
+  const { data, error } = await supabase
+    .from('official_notices')
+    .select('*, letterhead:notice_letterheads(*)')
+    .eq('memo_no', cleanMemo)
+    .maybeSingle();
+
+  if (error) throw error;
+  return (data as OfficialNotice) || null;
+}
+
+export async function createDraftNotice(
+  input: CreateNoticeInput
+): Promise<OfficialNotice> {
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -61,24 +80,31 @@ export async function createDraftNotice(input: CreateNoticeInput): Promise<Offic
     .single();
 
   const letterheads = await fetchLetterheads();
-  const selectedLh = letterheads.find((l) => l.id === input.letterhead_id) || letterheads[0];
+  const selectedLh =
+    letterheads.find((l) => l.id === input.letterhead_id) || letterheads[0];
   const memoNo = buildMemoNumber(selectedLh?.memo_prefix || 'NOT');
+
+  const payload: Record<string, unknown> = {
+    memo_no: memoNo,
+    letterhead_id: selectedLh?.id || null,
+    title: input.title.trim(),
+    subject: input.subject.trim(),
+    body_markdown: input.body_markdown.trim(),
+    status: 'DRAFT',
+    audience_roles: input.audience_roles,
+    effective_from: input.effective_from,
+    issued_by: user.id,
+    issuer_name: profile?.name || profile?.email || 'Authorized Officer',
+    issuer_designation: profile?.designation || null,
+  };
+
+  if (input.priority) {
+    payload.priority = input.priority;
+  }
 
   const { data, error } = await supabase
     .from('official_notices')
-    .insert({
-      memo_no: memoNo,
-      letterhead_id: selectedLh?.id || null,
-      title: input.title.trim(),
-      subject: input.subject.trim(),
-      body_markdown: input.body_markdown.trim(),
-      status: 'DRAFT',
-      audience_roles: input.audience_roles,
-      effective_from: input.effective_from,
-      issued_by: user.id,
-      issuer_name: profile?.name || profile?.email || 'Authorized Officer',
-      issuer_designation: profile?.designation || null,
-    })
+    .insert(payload)
     .select('*, letterhead:notice_letterheads(*)')
     .single();
 
@@ -91,7 +117,18 @@ export async function publishNotice(noticeId: string): Promise<OfficialNotice> {
     p_notice_id: noticeId,
   });
   if (error) throw error;
-  return data as OfficialNotice;
+
+  const published = data as OfficialNotice;
+  if (published?.letterhead) return published;
+
+  const { data: hydrated, error: fetchErr } = await supabase
+    .from('official_notices')
+    .select('*, letterhead:notice_letterheads(*)')
+    .eq('id', published?.id || noticeId)
+    .maybeSingle();
+
+  if (fetchErr) return published;
+  return (hydrated as OfficialNotice) || published;
 }
 
 export async function recallNotice(noticeId: string): Promise<void> {
