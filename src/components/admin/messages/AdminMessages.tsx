@@ -66,6 +66,11 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const prevMessageCountRef = useRef<number>(0);
   const prevThreadIdRef = useRef<string | null>(null);
+  const viewModeRef = useRef<ThreadViewMode>('chat');
+
+  useEffect(() => {
+    viewModeRef.current = viewMode;
+  }, [viewMode]);
 
   const searchParams =
     typeof window !== 'undefined'
@@ -128,33 +133,59 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
       if (error || !logs) return;
 
       const actorIds = Array.from(new Set(logs.map((l) => l.actor_profile_id).filter(Boolean)));
-      let actorMap: Record<string, { name?: string; email?: string }> = {};
+      let actorMap: Record<
+        string,
+        { name?: string; email?: string; avatar_url?: string | null; designation?: string | null }
+      > = {};
 
       if (actorIds.length > 0) {
         const { data: actors } = await supabase
           .from('profiles')
-          .select('id, name, email')
+          .select('id, name, email, avatar_url, designation')
           .in('id', actorIds);
 
         if (actors) {
-          actorMap = actors.reduce((acc, a) => {
-            acc[a.id] = { name: a.name, email: a.email };
-            return acc;
-          }, {} as Record<string, { name?: string; email?: string }>);
+          actorMap = actors.reduce(
+            (acc, a) => {
+              const cleanAvatar =
+                a.avatar_url && a.avatar_url !== 'NULL' && String(a.avatar_url).trim() !== ''
+                  ? String(a.avatar_url).trim()
+                  : null;
+              const cleanDesignation =
+                a.designation && String(a.designation).trim() !== ''
+                  ? String(a.designation).trim()
+                  : null;
+              acc[a.id] = {
+                name: a.name,
+                email: a.email,
+                avatar_url: cleanAvatar,
+                designation: cleanDesignation,
+              };
+              return acc;
+            },
+            {} as Record<
+              string,
+              { name?: string; email?: string; avatar_url?: string | null; designation?: string | null }
+            >
+          );
         }
       }
 
       setAuditLogs(
-        logs.map((l) => ({
-          id: l.id,
-          action: l.action,
-          actor_profile_id: l.actor_profile_id,
-          actor_name:
-            actorMap[l.actor_profile_id]?.name || actorMap[l.actor_profile_id]?.email || 'Admin',
-          actor_email: actorMap[l.actor_profile_id]?.email,
-          reason: l.reason,
-          created_at: l.created_at,
-        }))
+        logs.map((l) => {
+          const actor = actorMap[l.actor_profile_id];
+          return {
+            id: l.id,
+            action: l.action,
+            actor_profile_id: l.actor_profile_id,
+            actor_name: actor?.name || actor?.email || 'Admin',
+            actor_email: actor?.email,
+            actor_avatar_url: actor?.avatar_url ?? null,
+            actor_designation: actor?.designation ?? null,
+            reason: l.reason,
+            created_at: l.created_at,
+          };
+        })
       );
     } finally {
       setLoadingAudit(false);
@@ -300,6 +331,12 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
   }, [activeThreadId]);
 
   const handleBackAction = useCallback(() => {
+    if (viewModeRef.current !== 'chat') {
+      setViewMode('chat');
+      setReasonInput('');
+      return;
+    }
+
     clearUserIdParam();
 
     if (isOpenedExternally.current) {
@@ -322,6 +359,12 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
 
     const handlePopState = (e: PopStateEvent) => {
       e.stopImmediatePropagation();
+      if (viewModeRef.current !== 'chat') {
+        setViewMode('chat');
+        setReasonInput('');
+        window.history.pushState({ chatOpenState: true, threadId: activeThreadId }, '');
+        return;
+      }
       handleBackAction();
     };
 
@@ -485,16 +528,6 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
                 <span style={{ fontSize: '12px', fontWeight: 600, color: '#e4e4e7' }}>
                   Messaging Control
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setViewMode('chat');
-                    setReasonInput('');
-                  }}
-                  style={styles.focusBackBtnStyle}
-                >
-                  Back to Chat
-                </button>
               </div>
 
               <div style={styles.controlCardStyle}>
@@ -584,13 +617,6 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
                 <span style={{ fontSize: '12px', fontWeight: 600, color: '#e4e4e7' }}>
                   Pause / Resume History
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('chat')}
-                  style={styles.focusBackBtnStyle}
-                >
-                  Back to Chat
-                </button>
               </div>
 
               {loadingAudit ? (
@@ -604,6 +630,7 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
               ) : (
                 auditLogs.map((log) => {
                   const isPausedLog = log.action === 'PAUSED';
+                  const actorInitial = (log.actor_name || 'A').charAt(0).toUpperCase();
                   return (
                     <div
                       key={log.id}
@@ -621,7 +648,7 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
                         border: `1px solid ${isPausedLog ? styles.theme.dangerBorder : styles.theme.successBorder}`,
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: '6px',
+                        gap: '8px',
                       }}
                     >
                       <div
@@ -629,19 +656,76 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
                           display: 'flex',
                           justifyContent: 'space-between',
                           alignItems: 'center',
-                          gap: '8px',
+                          gap: '10px',
                         }}
                       >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                          <div
+                            style={{
+                              width: '28px',
+                              height: '28px',
+                              borderRadius: '50%',
+                              overflow: 'hidden',
+                              backgroundColor: 'rgba(255, 255, 255, 0.12)',
+                              border: '1px solid rgba(255, 255, 255, 0.2)',
+                              color: '#ffffff',
+                              fontSize: '11px',
+                              fontWeight: 700,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                            }}
+                          >
+                            {log.actor_avatar_url ? (
+                              <img
+                                src={log.actor_avatar_url}
+                                alt={log.actor_name || 'Actor'}
+                                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                              />
+                            ) : (
+                              actorInitial
+                            )}
+                          </div>
+
+                          <div style={{ minWidth: 0 }}>
+                            <div
+                              style={{
+                                fontSize: '11px',
+                                fontWeight: 700,
+                                color: isPausedLog
+                                  ? styles.theme.dangerText
+                                  : styles.theme.successText,
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}
+                            >
+                              {log.action} by {log.actor_name}
+                            </div>
+                            {log.actor_designation && (
+                              <div
+                                style={{
+                                  fontSize: '10px',
+                                  color: '#d4d4d8',
+                                  whiteSpace: 'nowrap',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                }}
+                              >
+                                {log.actor_designation}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
                         <span
                           style={{
-                            fontSize: '11px',
-                            fontWeight: 700,
-                            color: isPausedLog ? styles.theme.dangerText : styles.theme.successText,
+                            fontSize: '10px',
+                            color: styles.theme.textSecondary,
+                            flexShrink: 0,
                           }}
                         >
-                          {log.action} by {log.actor_name}
-                        </span>
-                        <span style={{ fontSize: '10px', color: styles.theme.textSecondary }}>
                           {new Date(log.created_at).toLocaleString()}
                         </span>
                       </div>
