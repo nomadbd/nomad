@@ -37,12 +37,13 @@ const pillStyle = (active: boolean): React.CSSProperties => ({
   transition: 'all 0.2s ease',
 });
 
-const fieldStyle: React.CSSProperties = {
+const underlineStyle: React.CSSProperties = {
   width: '100%',
-  background: '#0A0A0D',
-  border: '1px solid #222228',
-  borderRadius: '8px',
-  padding: '10px 12px',
+  background: 'transparent',
+  border: 'none',
+  borderBottom: '1px solid #2A2A30',
+  borderRadius: 0,
+  padding: '10px 0',
   color: '#FFFFFF',
   fontSize: '12.5px',
   fontFamily: 'inherit',
@@ -146,21 +147,21 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%' }}>
+      <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search memo, subject, issuer..."
-          style={{ ...fieldStyle, flex: 1, padding: '9px 12px', fontSize: '12px' }}
+          style={{ ...underlineStyle, flex: 1, padding: '8px 0', fontSize: '12px' }}
         />
         {isAdmin && (
           <button
             type="button"
             onClick={() => setShowComposer((v) => !v)}
             style={{
-              padding: '9px 12px',
-              borderRadius: '8px',
+              padding: '7px 12px',
+              borderRadius: '6px',
               border: '1px solid #3A3A44',
               background: showComposer ? '#FFFFFF' : '#111116',
               color: showComposer ? '#000000' : '#FFFFFF',
@@ -201,13 +202,11 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
       {showComposer && isAdmin && (
         <div
           style={{
-            background: '#0A0A0D',
-            border: '1px solid #222228',
-            borderRadius: '10px',
-            padding: '14px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '12px',
+            gap: '14px',
+            paddingTop: '4px',
+            borderTop: '1px solid #1C1C22',
           }}
         >
           {letterheads.length > 0 && (
@@ -302,6 +301,8 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: '10px',
+              borderBottom: '1px solid #2A2A30',
+              paddingBottom: '8px',
             }}
           >
             <span
@@ -319,10 +320,12 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
               value={effectiveFrom}
               onChange={(e) => setEffectiveFrom(e.target.value)}
               style={{
-                ...fieldStyle,
-                width: 'auto',
-                padding: '6px 10px',
-                fontSize: '11px',
+                background: 'transparent',
+                border: 'none',
+                color: '#FFFFFF',
+                fontSize: '11.5px',
+                fontFamily: 'inherit',
+                outline: 'none',
                 colorScheme: 'dark',
               }}
             />
@@ -332,30 +335,30 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Heading / title..."
-            style={fieldStyle}
+            style={underlineStyle}
           />
           <input
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
             placeholder="Official subject..."
-            style={fieldStyle}
+            style={underlineStyle}
           />
           <textarea
             rows={4}
             value={bodyMarkdown}
             onChange={(e) => setBodyMarkdown(e.target.value)}
             placeholder="Notice body..."
-            style={{ ...fieldStyle, resize: 'none' }}
+            style={{ ...underlineStyle, resize: 'none' }}
           />
 
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div style={{ display: 'flex', gap: '8px', paddingTop: '2px' }}>
             <button
               type="button"
               disabled={submitting}
               onClick={() => handleCreateAndPublish(false)}
               style={{
                 flex: 1,
-                padding: '10px',
+                padding: '11px',
                 borderRadius: '6px',
                 border: '1px solid #2D2D36',
                 background: 'transparent',
@@ -374,7 +377,7 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
               onClick={() => handleCreateAndPublish(true)}
               style={{
                 flex: 1.4,
-                padding: '10px',
+                padding: '11px',
                 borderRadius: '6px',
                 border: '1px solid #FFFFFF',
                 background: '#FFFFFF',
@@ -400,15 +403,13 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
           No official notices found.
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
           {notices.map((n) => (
             <div
               key={n.id}
               style={{
-                background: '#0A0A0D',
-                border: '1px solid #222228',
-                borderRadius: '8px',
-                padding: '11px 13px',
+                borderBottom: '1px solid #18181E',
+                padding: '12px 0',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '8px',
