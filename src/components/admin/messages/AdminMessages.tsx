@@ -624,7 +624,7 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
                       key={log.id}
                       style={{
                         alignSelf: isPausedLog ? 'flex-start' : 'flex-end',
-                        maxWidth: '90%',
+                        maxWidth: '94%',
                         width: '100%',
                         padding: '12px 14px',
                         borderRadius: isPausedLog
@@ -637,106 +637,105 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '8px',
+                        boxSizing: 'border-box',
                       }}
                     >
                       <div
                         style={{
                           display: 'flex',
+                          alignItems: 'center',
                           justifyContent: 'space-between',
-                          alignItems: 'flex-start',
                           gap: '8px',
+                          flexWrap: 'wrap',
                         }}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                          <div
-                            style={{
-                              width: '32px',
-                              height: '32px',
-                              borderRadius: '50%',
-                              overflow: 'hidden',
-                              backgroundColor: 'rgba(255, 255, 255, 0.12)',
-                              border: '1px solid rgba(255, 255, 255, 0.2)',
-                              color: '#ffffff',
-                              fontSize: '12px',
-                              fontWeight: 700,
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              flexShrink: 0,
-                            }}
-                          >
-                            {log.actor_avatar_url ? (
-                              <img
-                                src={log.actor_avatar_url}
-                                alt={log.actor_name || 'Actor'}
-                                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                              />
-                            ) : (
-                              actorInitial
-                            )}
-                          </div>
-
-                          <div style={{ minWidth: 0 }}>
-                            <div
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '6px',
-                                flexWrap: 'wrap',
-                              }}
-                            >
-                              <span
-                                style={{
-                                  fontSize: '10px',
-                                  fontWeight: 700,
-                                  padding: '1px 6px',
-                                  borderRadius: '999px',
-                                  backgroundColor: isPausedLog
-                                    ? 'rgba(248, 113, 113, 0.18)'
-                                    : 'rgba(74, 222, 128, 0.18)',
-                                  color: isPausedLog
-                                    ? styles.theme.dangerText
-                                    : styles.theme.successText,
-                                  flexShrink: 0,
-                                }}
-                              >
-                                {log.action}
-                              </span>
-                              <span
-                                style={{
-                                  fontSize: '12px',
-                                  fontWeight: 700,
-                                  color: '#ffffff',
-                                }}
-                              >
-                                {log.actor_name}
-                              </span>
-                            </div>
-
-                            {log.actor_designation && (
-                              <div
-                                style={{
-                                  fontSize: '10.5px',
-                                  color: '#d4d4d8',
-                                  marginTop: '2px',
-                                }}
-                              >
-                                {log.actor_designation}
-                              </div>
-                            )}
-                          </div>
-                        </div>
+                        <span
+                          style={{
+                            fontSize: '10px',
+                            fontWeight: 700,
+                            padding: '2px 8px',
+                            borderRadius: '999px',
+                            backgroundColor: isPausedLog
+                              ? 'rgba(248, 113, 113, 0.18)'
+                              : 'rgba(74, 222, 128, 0.18)',
+                            color: isPausedLog
+                              ? styles.theme.dangerText
+                              : styles.theme.successText,
+                            flexShrink: 0,
+                          }}
+                        >
+                          {log.action}
+                        </span>
 
                         <span
                           style={{
                             fontSize: '10px',
                             color: styles.theme.textSecondary,
                             flexShrink: 0,
-                            textAlign: 'right',
                           }}
                         >
                           {new Date(log.created_at).toLocaleString()}
                         </span>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                        <div
+                          style={{
+                            width: '34px',
+                            height: '34px',
+                            borderRadius: '50%',
+                            overflow: 'hidden',
+                            backgroundColor: 'rgba(255, 255, 255, 0.12)',
+                            border: '1px solid rgba(255, 255, 255, 0.2)',
+                            color: '#ffffff',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {log.actor_avatar_url ? (
+                            <img
+                              src={log.actor_avatar_url}
+                              alt={log.actor_name || 'Actor'}
+                              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                            />
+                          ) : (
+                            actorInitial
+                          )}
+                        </div>
+
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div
+                            style={{
+                              fontSize: '13px',
+                              fontWeight: 700,
+                              color: '#ffffff',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {log.actor_name}
+                          </div>
+
+                          {log.actor_designation && (
+                            <div
+                              style={{
+                                fontSize: '11px',
+                                color: '#d4d4d8',
+                                marginTop: '1px',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}
+                            >
+                              {log.actor_designation}
+                            </div>
+                          )}
+                        </div>
                       </div>
 
                       <div
