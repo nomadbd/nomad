@@ -76,7 +76,6 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
   const isOpenedExternally = useRef<boolean>(Boolean(targetUserIdFromUrl || propActiveThreadId));
 
   const targetProfileId = activeThread?.profileId || activeThread?.id;
-  const isGroupChat = activeThread?.id === 'all_staff';
   const paused = Boolean(activeThread?.messagingPaused);
 
   useEffect(() => {
@@ -90,7 +89,7 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
       return;
     }
 
-    if (!isGroupChat && targetProfileId && currentCount > prevMessageCountRef.current) {
+    if (targetProfileId && currentCount > prevMessageCountRef.current) {
       const latestMsg = messages[currentCount - 1];
       if (latestMsg && latestMsg.sender === 'ADMIN') {
         const preview = latestMsg.text || '';
@@ -113,10 +112,10 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
     }
 
     prevMessageCountRef.current = currentCount;
-  }, [activeThread?.id, activeThread?.messages, isGroupChat, targetProfileId]);
+  }, [activeThread?.id, activeThread?.messages, targetProfileId]);
 
   const loadAuditLogs = useCallback(async () => {
-    if (!targetProfileId || isGroupChat) return;
+    if (!targetProfileId) return;
     setLoadingAudit(true);
     try {
       const { data: logs, error } = await supabase
@@ -160,7 +159,7 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
     } finally {
       setLoadingAudit(false);
     }
-  }, [targetProfileId, isGroupChat]);
+  }, [targetProfileId]);
 
   useEffect(() => {
     setViewMode('chat');
@@ -182,7 +181,7 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
   };
 
   const handleConfirmPauseChange = async () => {
-    if (!activeThread?.id || isGroupChat || togglingPause) return;
+    if (!activeThread?.id || togglingPause) return;
     setTogglingPause(true);
     try {
       await setThreadMessagingPaused(activeThread.id, !paused, reasonInput);
@@ -395,14 +394,17 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
       : ''
     : activeThread?.userEmail || activeThread?.userPhone || '';
 
-  const enhancedThreads = filteredThreads.map((t) => ({
-    ...t,
-    userName: getResolvedName(t),
-  }));
+  const enhancedThreads = filteredThreads
+    .filter((t) => t.id !== 'all_staff')
+    .map((t) => ({
+      ...t,
+      userName: getResolvedName(t),
+    }));
 
   const sourceUsers = allUsers && allUsers.length > 0 ? allUsers : enhancedThreads;
 
   const newChatUsers = sourceUsers.filter((t) => {
+    if (t.id === 'all_staff') return false;
     const userRole = (t.role || '').toUpperCase();
     if (userRole === 'CUSTOMER') return false;
 
@@ -477,7 +479,7 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
             onToggleControlPanel={handleToggleControlPanel}
           />
 
-          {viewMode === 'settings' && !isGroupChat ? (
+          {viewMode === 'settings' ? (
             <div style={styles.focusPaneStyle}>
               <div style={styles.focusTopBarStyle}>
                 <span style={{ fontSize: '12px', fontWeight: 600, color: '#e4e4e7' }}>
