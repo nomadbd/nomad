@@ -7,6 +7,7 @@ interface Props {
   onClose: () => void;
   onAcknowledge?: (noticeId: string) => Promise<void>;
   canAcknowledge?: boolean;
+  initialAcknowledged?: boolean;
 }
 
 const PRINT_AREA_ID = 'official-notice-print-area';
@@ -26,26 +27,27 @@ export const OfficialNoticeModal: React.FC<Props> = ({
   onClose,
   onAcknowledge,
   canAcknowledge = false,
+  initialAcknowledged = false,
 }) => {
   const [acknowledging, setAcknowledging] = useState(false);
-  const [acknowledged, setAcknowledged] = useState(false);
-  const [hideAckButton, setHideAckButton] = useState(false);
+  const [acknowledged, setAcknowledged] = useState(initialAcknowledged);
+  const [hideAckButton, setHideAckButton] = useState(initialAcknowledged);
   const [ackError, setAckError] = useState<string | null>(null);
 
   useEffect(() => {
     setAcknowledging(false);
-    setAcknowledged(false);
-    setHideAckButton(false);
+    setAcknowledged(initialAcknowledged);
+    setHideAckButton(initialAcknowledged);
     setAckError(null);
-  }, [notice?.id]);
+  }, [notice?.id, initialAcknowledged]);
 
   useEffect(() => {
-    if (!acknowledged) return;
+    if (!acknowledged || hideAckButton) return;
     const timer = window.setTimeout(() => {
       setHideAckButton(true);
     }, 320);
     return () => window.clearTimeout(timer);
-  }, [acknowledged]);
+  }, [acknowledged, hideAckButton]);
 
   useEffect(() => {
     if (!notice) return;
@@ -371,6 +373,7 @@ export const OfficialNoticeModal: React.FC<Props> = ({
                 transform: acknowledged ? 'scale(0.96)' : 'scale(1)',
                 transition: 'opacity 0.3s ease, transform 0.3s ease',
                 pointerEvents: acknowledging || acknowledged ? 'none' : 'auto',
+                flexShrink: 0,
               }}
             >
               {acknowledging ? (
