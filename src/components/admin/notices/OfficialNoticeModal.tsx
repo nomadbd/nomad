@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { CloseIcon } from '@/components/icons';
 import { OfficialNotice } from './types';
 
 interface Props {
@@ -10,6 +11,7 @@ interface Props {
 
 const PRINT_AREA_ID = 'official-notice-print-area';
 const PRINT_STYLE_ID = 'official-notice-print-style';
+const HEADER_OFFSET = 70;
 
 function escapeHtml(value: string): string {
   return value
@@ -144,33 +146,6 @@ export const OfficialNoticeModal: React.FC<Props> = ({
     });
   };
 
-  const handleDownloadFile = () => {
-    const htmlDoc = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <title>${escapeHtml(notice.memo_no)}</title>
-  <style>
-    @page { margin: 16mm; }
-    body { margin: 0; padding: 24px; background: #ffffff; color: #111827; font-family: 'Inter', 'Noto Sans Bengali', sans-serif; }
-  </style>
-</head>
-<body>
-  ${buildNoticeMarkup()}
-</body>
-</html>`;
-
-    const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${notice.memo_no || 'official-notice'}.html`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-
   return (
     <div
       style={{
@@ -190,7 +165,7 @@ export const OfficialNoticeModal: React.FC<Props> = ({
         style={{
           flex: 1,
           overflowY: 'auto',
-          padding: '28px 20px 100px',
+          padding: `${HEADER_OFFSET + 16}px 20px 100px`,
           boxSizing: 'border-box',
         }}
       >
@@ -283,6 +258,7 @@ export const OfficialNoticeModal: React.FC<Props> = ({
           padding: '12px 20px',
           display: 'flex',
           justifyContent: 'flex-end',
+          alignItems: 'center',
           gap: '8px',
           flexWrap: 'wrap',
         }}
@@ -301,23 +277,7 @@ export const OfficialNoticeModal: React.FC<Props> = ({
             cursor: 'pointer',
           }}
         >
-          Print / Save PDF
-        </button>
-        <button
-          type="button"
-          onClick={handleDownloadFile}
-          style={{
-            padding: '8px 14px',
-            borderRadius: '8px',
-            border: '1px solid #d1d5db',
-            background: '#ffffff',
-            color: '#111827',
-            fontSize: '12px',
-            fontWeight: 600,
-            cursor: 'pointer',
-          }}
-        >
-          Download
+          Print
         </button>
         {canAcknowledge && onAcknowledge && notice.status === 'PUBLISHED' && (
           <button
@@ -340,8 +300,9 @@ export const OfficialNoticeModal: React.FC<Props> = ({
         <button
           type="button"
           onClick={onClose}
+          aria-label="Close"
           style={{
-            padding: '8px 14px',
+            padding: '8px 12px',
             borderRadius: '8px',
             border: '1px solid #111827',
             background: '#111827',
@@ -349,9 +310,13 @@ export const OfficialNoticeModal: React.FC<Props> = ({
             fontSize: '12px',
             fontWeight: 600,
             cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
           }}
         >
-          Close
+          <CloseIcon style={{ width: 13, height: 13 }} />
+          <span>Close</span>
         </button>
       </div>
     </div>
