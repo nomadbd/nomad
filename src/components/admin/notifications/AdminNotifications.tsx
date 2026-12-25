@@ -79,26 +79,43 @@ export default function AdminNotifications() {
   };
 
   const handleOfficialNoticePublished = async (notice: OfficialNotice) => {
-    const recipientIds = allUsers
-      .filter((u) =>
-        notice.audience_roles.some(
-          (r) => r.toUpperCase() === (u.role || '').toUpperCase()
-        )
-      )
+    const roles = Array.isArray(notice.audience_roles)
+      ? notice.audience_roles.map((r) => String(r).toUpperCase())
+      : [];
+
+    if (roles.length === 0) {
+      throw new Error('NO AUDIENCE ROLES RETURNED FROM PUBLISH');
+    }
+
+    const { data: matchedProfiles, error: profileErr } = await supabase
+      .from('profiles')
+      .select('id, role');
+
+    if (profileErr) {
+      throw new Error(profileErr.message || 'FAILED TO LOAD RECIPIENTS');
+    }
+
+    const recipientIds = (matchedProfiles || [])
+      .filter((u) => roles.includes((u.role || '').toUpperCase()))
       .map((u) => u.id);
 
-    if (recipientIds.length === 0) return;
+    if (recipientIds.length === 0) {
+      throw new Error(`NO USERS FOUND FOR ROLES: ${roles.join(', ')}`);
+    }
 
-    await dispatchNotificationRecord({
+    const { pushFailed } = await dispatchNotificationRecord({
       title: `Official Notice: ${notice.title}`,
       message: `${notice.memo_no} — ${notice.subject}`,
       type: 'ALERT',
       link: '/notifications',
       recipientUserIds: recipientIds,
-      targetAudience:
-        notice.audience_roles.length === 1 ? notice.audience_roles[0] : 'SPECIFIC',
+      targetAudience: roles.length === 1 ? roles[0] : 'SPECIFIC',
       sendPush: true,
     });
+
+    if (pushFailed) {
+      throw new Error('NOTICE SAVED, BUT PUSH DELIVERY FAILED');
+    }
   };
 
   const handleSend = async (e: React.FormEvent) => {
