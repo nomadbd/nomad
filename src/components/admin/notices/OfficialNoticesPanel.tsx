@@ -22,6 +22,8 @@ const ROLE_PILLS = ['PARTNER', 'STAFF', 'MANAGER', 'ADMIN'] as const;
 
 const mutedText = '#9A9AA2';
 const softText = '#C4C4CC';
+const alertColor = '#EF4444';
+const alertSoft = '#FCA5A5';
 
 const pillStyle = (active: boolean): React.CSSProperties => ({
   padding: '5px 11px',
@@ -343,12 +345,12 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
             justifyContent: 'space-between',
             alignItems: 'center',
             gap: '8px',
-            borderLeft: '2px solid #FFFFFF',
+            borderLeft: `2px solid ${alertColor}`,
             paddingLeft: '10px',
             paddingTop: '4px',
             paddingBottom: '4px',
             fontSize: '11px',
-            color: '#FFFFFF',
+            color: alertSoft,
             lineHeight: 1.4,
           }}
         >
@@ -360,7 +362,7 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
             style={{
               background: 'transparent',
               border: 'none',
-              color: softText,
+              color: alertSoft,
               padding: '2px',
               cursor: 'pointer',
               display: 'inline-flex',
@@ -496,8 +498,8 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
                 style={{
                   fontSize: '10px',
                   lineHeight: 1.45,
-                  color: '#E5E7EB',
-                  borderLeft: '2px solid #FFFFFF',
+                  color: alertSoft,
+                  borderLeft: `2px solid ${alertColor}`,
                   paddingLeft: '8px',
                   marginTop: '2px',
                 }}
@@ -567,7 +569,9 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
             <div
               style={{
                 fontSize: '10.5px',
-                color: '#FFFFFF',
+                color: alertSoft,
+                borderLeft: `2px solid ${alertColor}`,
+                paddingLeft: '8px',
                 letterSpacing: '0.4px',
               }}
             >
