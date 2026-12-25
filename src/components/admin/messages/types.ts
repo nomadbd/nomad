@@ -21,6 +21,8 @@ export interface PauseAuditEntry {
   actor_profile_id: string;
   actor_name?: string;
   actor_email?: string;
+  actor_avatar_url?: string | null;
+  actor_designation?: string | null;
   reason?: string | null;
   created_at: string;
 }
