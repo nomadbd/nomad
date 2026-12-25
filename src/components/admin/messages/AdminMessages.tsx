@@ -524,12 +524,6 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
 
           {viewMode === 'settings' ? (
             <div style={styles.focusPaneStyle}>
-              <div style={styles.focusTopBarStyle}>
-                <span style={{ fontSize: '12px', fontWeight: 600, color: '#e4e4e7' }}>
-                  Messaging Control
-                </span>
-              </div>
-
               <div style={styles.controlCardStyle}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div>
@@ -613,12 +607,6 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
             </div>
           ) : viewMode === 'history' ? (
             <div style={styles.focusPaneStyle}>
-              <div style={styles.focusTopBarStyle}>
-                <span style={{ fontSize: '12px', fontWeight: 600, color: '#e4e4e7' }}>
-                  Pause / Resume History
-                </span>
-              </div>
-
               {loadingAudit ? (
                 <div style={{ fontSize: '12px', color: '#71717a', padding: '16px 0' }}>
                   Loading history...
@@ -636,7 +624,7 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
                       key={log.id}
                       style={{
                         alignSelf: isPausedLog ? 'flex-start' : 'flex-end',
-                        maxWidth: '88%',
+                        maxWidth: '90%',
                         width: '100%',
                         padding: '12px 14px',
                         borderRadius: isPausedLog
@@ -655,21 +643,21 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
                         style={{
                           display: 'flex',
                           justifyContent: 'space-between',
-                          alignItems: 'center',
-                          gap: '10px',
+                          alignItems: 'flex-start',
+                          gap: '8px',
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
                           <div
                             style={{
-                              width: '28px',
-                              height: '28px',
+                              width: '32px',
+                              height: '32px',
                               borderRadius: '50%',
                               overflow: 'hidden',
                               backgroundColor: 'rgba(255, 255, 255, 0.12)',
                               border: '1px solid rgba(255, 255, 255, 0.2)',
                               color: '#ffffff',
-                              fontSize: '11px',
+                              fontSize: '12px',
                               fontWeight: 700,
                               display: 'flex',
                               alignItems: 'center',
@@ -691,26 +679,46 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
                           <div style={{ minWidth: 0 }}>
                             <div
                               style={{
-                                fontSize: '11px',
-                                fontWeight: 700,
-                                color: isPausedLog
-                                  ? styles.theme.dangerText
-                                  : styles.theme.successText,
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                flexWrap: 'wrap',
                               }}
                             >
-                              {log.action} by {log.actor_name}
+                              <span
+                                style={{
+                                  fontSize: '10px',
+                                  fontWeight: 700,
+                                  padding: '1px 6px',
+                                  borderRadius: '999px',
+                                  backgroundColor: isPausedLog
+                                    ? 'rgba(248, 113, 113, 0.18)'
+                                    : 'rgba(74, 222, 128, 0.18)',
+                                  color: isPausedLog
+                                    ? styles.theme.dangerText
+                                    : styles.theme.successText,
+                                  flexShrink: 0,
+                                }}
+                              >
+                                {log.action}
+                              </span>
+                              <span
+                                style={{
+                                  fontSize: '12px',
+                                  fontWeight: 700,
+                                  color: '#ffffff',
+                                }}
+                              >
+                                {log.actor_name}
+                              </span>
                             </div>
+
                             {log.actor_designation && (
                               <div
                                 style={{
-                                  fontSize: '10px',
+                                  fontSize: '10.5px',
                                   color: '#d4d4d8',
-                                  whiteSpace: 'nowrap',
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis',
+                                  marginTop: '2px',
                                 }}
                               >
                                 {log.actor_designation}
@@ -724,6 +732,7 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
                             fontSize: '10px',
                             color: styles.theme.textSecondary,
                             flexShrink: 0,
+                            textAlign: 'right',
                           }}
                         >
                           {new Date(log.created_at).toLocaleString()}
