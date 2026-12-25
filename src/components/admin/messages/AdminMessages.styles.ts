@@ -367,25 +367,6 @@ export const focusPaneStyle: React.CSSProperties = {
   WebkitOverflowScrolling: 'touch',
 };
 
-export const focusTopBarStyle: React.CSSProperties = {
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  paddingBottom: '12px',
-  borderBottom: `1px solid ${theme.borderSubtle}`,
-};
-
-export const focusBackBtnStyle: React.CSSProperties = {
-  padding: '6px 12px',
-  borderRadius: '999px',
-  fontSize: '11px',
-  fontWeight: 600,
-  backgroundColor: theme.bgElevated,
-  color: theme.textPrimary,
-  border: `1px solid ${theme.borderDefault}`,
-  cursor: 'pointer',
-};
-
 export const controlCardStyle: React.CSSProperties = {
   backgroundColor: theme.bgSurface,
   border: `1px solid ${theme.borderDefault}`,
