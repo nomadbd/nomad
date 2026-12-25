@@ -109,7 +109,7 @@ export default function AdminNotifications() {
       type: 'ALERT',
       link: '/notifications',
       recipientUserIds: recipientIds,
-      targetAudience: roles.length === 1 ? roles[0] : 'SPECIFIC',
+      targetAudience: 'SPECIFIC',
       sendPush: true,
     });
 
