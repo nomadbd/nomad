@@ -4,6 +4,8 @@ import { BackIcon, NotificationIcon, CloseIcon, CheckIcon } from '../icons';
 import { OfficialNoticeModal } from '@/components/admin/notices/OfficialNoticeModal';
 import {
   acknowledgeNotice,
+  fetchAcknowledgedNoticeIds,
+  fetchOfficialNoticeByMemoNo,
   fetchOfficialNotices,
 } from '@/components/admin/notices/noticeService';
 import type { OfficialNotice } from '@/components/admin/notices/types';
@@ -50,6 +52,9 @@ export default function NotificationsView({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [activeNotice, setActiveNotice] = useState<OfficialNotice | null>(null);
   const [loadingNoticeId, setLoadingNoticeId] = useState<string | null>(null);
+  const [acknowledgedIds, setAcknowledgedIds] = useState<Set<string>>(
+    () => new Set()
+  );
 
   const activeAudiences = useMemo(() => {
     return targetAudience && targetAudience.length > 0
@@ -97,14 +102,24 @@ export default function NotificationsView({
       try {
         if (!userId) {
           setNotifications([]);
+          setAcknowledgedIds(new Set());
           return;
         }
 
-        const { data: recipients, error: recipError } = await supabase
-          .from('notification_recipients')
-          .select('id, notification_id, is_read')
-          .eq('user_id', userId);
+        const [recipientsRes, ackIdsRes] = await Promise.all([
+          supabase
+            .from('notification_recipients')
+            .select('id, notification_id, is_read')
+            .eq('user_id', userId),
+          fetchAcknowledgedNoticeIds(userId).catch((err) => {
+            console.error('Fetch acknowledgements error:', err);
+            return [] as string[];
+          }),
+        ]);
 
+        setAcknowledgedIds(new Set(ackIdsRes));
+
+        const { data: recipients, error: recipError } = recipientsRes;
         if (recipError) {
           console.error('Fetch recipient error:', recipError.message);
           setNotifications([]);
@@ -168,6 +183,7 @@ export default function NotificationsView({
   useEffect(() => {
     if (!userId) {
       setNotifications([]);
+      setAcknowledgedIds(new Set());
       setLoading(false);
       return;
     }
@@ -250,14 +266,17 @@ export default function NotificationsView({
     const memoNo = extractMemoNo(item.message);
     setLoadingNoticeId(item.recipient_id);
     try {
-      const list = await fetchOfficialNotices({
-        query: memoNo || item.title.replace(/^Official Notice:\s*/i, ''),
-        status: 'PUBLISHED',
-      });
-      const matched =
-        (memoNo && list.find((n) => n.memo_no?.toUpperCase() === memoNo)) ||
-        list[0] ||
-        null;
+      let matched: OfficialNotice | null = null;
+      if (memoNo) {
+        matched = await fetchOfficialNoticeByMemoNo(memoNo);
+      }
+      if (!matched) {
+        const list = await fetchOfficialNotices({
+          query: item.title.replace(/^Official Notice:\s*/i, ''),
+          status: 'PUBLISHED',
+        });
+        matched = list[0] || null;
+      }
 
       if (matched) {
         setActiveNotice(matched);
@@ -574,9 +593,16 @@ export default function NotificationsView({
         notice={activeNotice}
         onClose={() => setActiveNotice(null)}
         canAcknowledge={true}
+        initialAcknowledged={
+          activeNotice ? acknowledgedIds.has(activeNotice.id) : false
+        }
         onAcknowledge={async (noticeId) => {
           await acknowledgeNotice(noticeId);
-          setActiveNotice(null);
+          setAcknowledgedIds((prev) => {
+            const next = new Set(prev);
+            next.add(noticeId);
+            return next;
+          });
         }}
       />
     </div>
