@@ -56,5 +56,5 @@ export interface AdminMessagesProps {
   isSearchOpen?: boolean;
   activeThreadId?: string | null;
   onSelectThread?: (id: string | null, thread?: Thread | null) => void;
-  onNavigateToTab?: (tabName: 'customers' | 'ambassadors' | 'staff', userId?: string) => void;
+  onNavigateToTab?: (tabName: 'customers' | 'partners' | 'staff', userId?: string) => void;
 }
