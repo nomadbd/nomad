@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { CloseIcon, PlusIcon } from '@/components/icons';
 import { NoticeLetterhead, NoticePriority, OfficialNotice } from './types';
 import {
   acknowledgeNotice,
@@ -59,10 +60,13 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
   const [letterheads, setLetterheads] = useState<NoticeLetterhead[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [selectedNotice, setSelectedNotice] = useState<OfficialNotice | null>(null);
   const [showComposer, setShowComposer] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const [letterheadId, setLetterheadId] = useState('');
   const [title, setTitle] = useState('');
@@ -92,6 +96,18 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  const openSearch = () => {
+    setIsSearching(true);
+    requestAnimationFrame(() => {
+      searchInputRef.current?.focus();
+    });
+  };
+
+  const closeSearch = () => {
+    setSearch('');
+    setIsSearching(false);
+  };
 
   const toggleRole = (role: string) => {
     setAudienceRoles((prev) =>
@@ -148,33 +164,124 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%' }}>
-      <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search memo, subject, issuer..."
-          style={{ ...underlineStyle, flex: 1, padding: '8px 0', fontSize: '12px' }}
-        />
-        {isAdmin && (
-          <button
-            type="button"
-            onClick={() => setShowComposer((v) => !v)}
+      <div
+        style={{
+          display: 'flex',
+          gap: isSearching ? '0px' : '12px',
+          alignItems: 'center',
+          transition: 'gap 0.25s ease',
+        }}
+      >
+        <div
+          onClick={() => {
+            if (!isSearching) openSearch();
+          }}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            background: '#0A0A0D',
+            border: `1px solid ${isSearching ? '#3A3A44' : '#222228'}`,
+            borderRadius: '999px',
+            padding: '7px 12px',
+            cursor: isSearching ? 'text' : 'pointer',
+            transition: 'border-color 0.2s ease, background 0.2s ease',
+          }}
+        >
+          <input
+            ref={searchInputRef}
+            value={search}
+            onFocus={() => setIsSearching(true)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              if (!isSearching) setIsSearching(true);
+            }}
+            placeholder="Search memo, subject, issuer..."
             style={{
-              padding: '7px 12px',
-              borderRadius: '6px',
-              border: '1px solid #3A3A44',
-              background: showComposer ? '#FFFFFF' : '#111116',
-              color: showComposer ? '#000000' : '#FFFFFF',
-              fontSize: '9.5px',
-              fontWeight: '700',
-              letterSpacing: '1.2px',
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
+              flex: 1,
+              minWidth: 0,
+              background: 'transparent',
+              border: 'none',
+              padding: 0,
+              color: '#FFFFFF',
+              fontSize: '12px',
+              fontFamily: 'inherit',
+              outline: 'none',
+            }}
+          />
+          {isSearching && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                closeSearch();
+              }}
+              aria-label="Close search"
+              style={{
+                background: 'transparent',
+                border: 'none',
+                padding: '2px',
+                color: softText,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                flexShrink: 0,
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.color = '#FFF')}
+              onMouseLeave={(e) => (e.currentTarget.style.color = softText)}
+            >
+              <CloseIcon style={{ width: 12, height: 12 }} />
+            </button>
+          )}
+        </div>
+
+        {isAdmin && (
+          <div
+            style={{
+              maxWidth: isSearching ? '0px' : '96px',
+              opacity: isSearching ? 0 : 1,
+              overflow: 'hidden',
+              pointerEvents: isSearching ? 'none' : 'auto',
+              transform: isSearching ? 'translateX(8px)' : 'translateX(0)',
+              transition:
+                'max-width 0.25s ease, opacity 0.2s ease, transform 0.25s ease',
               flexShrink: 0,
             }}
           >
-            {showComposer ? 'CLOSE' : '+ NEW'}
-          </button>
+            <button
+              type="button"
+              onClick={() => setShowComposer((v) => !v)}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                padding: '2px 0',
+                color: showComposer ? '#FFFFFF' : softText,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                fontSize: '10px',
+                fontWeight: '600',
+                letterSpacing: '1px',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                transition: 'color 0.2s',
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.color = '#FFF')}
+              onMouseLeave={(e) =>
+                (e.currentTarget.style.color = showComposer ? '#FFF' : softText)
+              }
+            >
+              {showComposer ? (
+                <CloseIcon style={{ width: 12, height: 12 }} />
+              ) : (
+                <PlusIcon style={{ width: 12, height: 12 }} />
+              )}
+              <span>{showComposer ? 'CLOSE' : 'NEW'}</span>
+            </button>
+          </div>
         )}
       </div>
 
