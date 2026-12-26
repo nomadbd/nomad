@@ -4,36 +4,22 @@ import { supabase } from '@/supabaseClient';
 import { logAuditActivity } from '@/utils/auditLogger';
 import ImageCropModal from '@/components/ui/ImageCropModal';
 import { uploadToCloudinary } from '@/cloudinary';
+import {
+  BASE_FONT,
+  CLEAN_INPUT_STYLE,
+  getStaffInitials,
+  type AdminProfileSummary,
+  type FeedbackTarget,
+  type InlineFeedback,
+  type PendingStaffAction,
+  type StaffBottomSheetProps,
+  type StaffMember,
+} from './staffBottomSheet.types';
+import { StaffSecurityConfirmModal } from './StaffSecurityConfirmModal';
+import { StaffAvatarView } from './StaffAvatarView';
+import { StaffAuditLogsView } from './StaffAuditLogsView';
 
-export interface StaffMember {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-  is_owner?: boolean;
-  designation?: string | null;
-  status: string;
-  created_at: string;
-  hired_at?: string | null;
-  role_assigned_at?: string | null;
-  updated_at?: string | null;
-  avatar_url?: string | null;
-}
-
-interface StaffBottomSheetProps {
-  staff: StaffMember;
-  onClose: () => void;
-  onUpdateSuccess: () => void;
-}
-
-interface InlineFeedback {
-  text: string;
-  type: 'success' | 'error';
-  target: 'main' | 'avatar' | 'confirm';
-}
-
-const BASE_FONT =
-  'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+export type { StaffMember };
 
 export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
   staff,
@@ -58,16 +44,11 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
 
   const [showConfirmModal, setShowConfirmModal] = useState<boolean>(false);
   const [confirmText, setConfirmText] = useState<string>('');
-  const [pendingAction, setPendingAction] = useState<
-    'UPDATE_DETAILS' | 'TOGGLE_STATUS' | 'DELETE_AVATAR' | 'TOGGLE_OWNER' | null
-  >(null);
+  const [pendingAction, setPendingAction] = useState<PendingStaffAction>(null);
 
   const [logs, setLogs] = useState<any[]>([]);
   const [adminProfiles, setAdminProfiles] = useState<
-    Record<
-      string,
-      { name: string; designation?: string; email?: string; role?: string }
-    >
+    Record<string, AdminProfileSummary>
   >({});
   const [loadingLogs, setLoadingLogs] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<InlineFeedback | null>(null);
@@ -128,7 +109,8 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
   })();
 
   const canEditIdentity =
-    (isPrimaryOwner || (isSuperAdminActor && !targetIsOwner && !isTargetSuperAdmin)) &&
+    (isPrimaryOwner ||
+      (isSuperAdminActor && !targetIsOwner && !isTargetSuperAdmin)) &&
     canManageTarget;
   const canEditDesignation = canManageTarget;
   const canEditRole = !isSelf && canManageTarget;
@@ -185,24 +167,15 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
   const showInlineFeedback = (
     text: string,
     type: 'success' | 'error',
-    target: 'main' | 'avatar' | 'confirm'
+    target: FeedbackTarget
   ) => {
     setFeedback({ text, type, target });
   };
 
-  const clearFeedbackFor = (target: 'main' | 'avatar' | 'confirm') => {
+  const clearFeedbackFor = (target: FeedbackTarget) => {
     if (feedback?.target === target) {
       setFeedback(null);
     }
-  };
-
-  const getInitials = (name: string) => {
-    if (!name) return 'ST';
-    const parts = name.trim().split(' ').filter(Boolean);
-    if (parts.length >= 2) {
-      return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-    }
-    return parts[0].slice(0, 2).toUpperCase();
   };
 
   const triggerSelectImage = () => {
@@ -330,10 +303,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
           .in('id', adminIds);
 
         if (profilesData) {
-          const profileMap: Record<
-            string,
-            { name: string; designation?: string; email?: string; role?: string }
-          > = {};
+          const profileMap: Record<string, AdminProfileSummary> = {};
           profilesData.forEach((p) => {
             profileMap[p.id] = {
               name: p.name || 'Admin User',
@@ -684,47 +654,10 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
       }
     } catch (err: any) {
       console.error('Error executing action:', err.message);
-      showInlineFeedback(
-        err.message || 'Action failed.',
-        'error',
-        'confirm'
-      );
+      showInlineFeedback(err.message || 'Action failed.', 'error', 'confirm');
     } finally {
       setIsSaving(false);
     }
-  };
-
-  const cleanInputStyle: React.CSSProperties = {
-    width: '100%',
-    backgroundColor: 'transparent',
-    border: 'none',
-    borderBottom: '1px solid #262626',
-    borderRadius: '0',
-    padding: '10px 0',
-    color: '#ffffff',
-    fontSize: '14px',
-    fontWeight: 500,
-    fontFamily: BASE_FONT,
-    outline: 'none',
-    boxSizing: 'border-box',
-    overflowWrap: 'anywhere',
-  };
-
-  const renderInlineMessage = (target: 'main' | 'avatar' | 'confirm') => {
-    if (!feedback || feedback.target !== target) return null;
-    return (
-      <div
-        style={{
-          fontSize: '12px',
-          fontWeight: 500,
-          lineHeight: 1.45,
-          color: feedback.type === 'success' ? '#22c55e' : '#ef4444',
-          overflowWrap: 'anywhere',
-        }}
-      >
-        {feedback.text}
-      </div>
-    );
   };
 
   return (
@@ -749,157 +682,25 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
         onApply={handleCropApply}
       />
 
-      {showConfirmModal && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.9)',
-            backdropFilter: 'blur(8px)',
-            zIndex: 200,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px',
-            fontFamily: BASE_FONT,
-          }}
-        >
-          <div
-            style={{
-              backgroundColor: '#09090b',
-              border:
-                pendingAction === 'TOGGLE_OWNER'
-                  ? '1px solid #b45309'
-                  : '1px solid #27272a',
-              borderRadius: '16px',
-              padding: '24px',
-              width: '100%',
-              maxWidth: '380px',
-              boxSizing: 'border-box',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '14px',
-            }}
-          >
-            <div>
-              <div
-                style={{
-                  fontSize: '14px',
-                  fontWeight: 700,
-                  color:
-                    pendingAction === 'TOGGLE_OWNER' ? '#f59e0b' : '#ffffff',
-                }}
-              >
-                {pendingAction === 'TOGGLE_OWNER'
-                  ? 'Critical Security Gate'
-                  : 'Security Confirmation'}
-              </div>
-              <div
-                style={{
-                  fontSize: '12px',
-                  color: '#a1a1aa',
-                  marginTop: '6px',
-                  lineHeight: 1.5,
-                  overflowWrap: 'anywhere',
-                }}
-              >
-                Type{' '}
-                <span
-                  style={{
-                    color:
-                      pendingAction === 'TOGGLE_OWNER' ? '#f59e0b' : '#ef4444',
-                    fontWeight: 700,
-                  }}
-                >
-                  {requiredConfirmPhrase}
-                </span>{' '}
-                to apply changes for{' '}
-                <strong style={{ color: '#ffffff' }}>{staff.name}</strong>.
-              </div>
-            </div>
-
-            <input
-              type="text"
-              value={confirmText}
-              onChange={(e) => {
-                setConfirmText(e.target.value);
-                clearFeedbackFor('confirm');
-              }}
-              placeholder={requiredConfirmPhrase}
-              style={{
-                width: '100%',
-                backgroundColor: '#121215',
-                border:
-                  pendingAction === 'TOGGLE_OWNER'
-                    ? '1px solid #b45309'
-                    : '1px solid #3f3f46',
-                borderRadius: '8px',
-                padding: '10px 12px',
-                color:
-                  pendingAction === 'TOGGLE_OWNER' ? '#f59e0b' : '#ef4444',
-                fontSize: '13px',
-                fontWeight: 600,
-                fontFamily: BASE_FONT,
-                outline: 'none',
-                boxSizing: 'border-box',
-              }}
-            />
-
-            {renderInlineMessage('confirm')}
-
-            <div style={{ display: 'flex', gap: '10px', marginTop: '2px' }}>
-              <button
-                type="button"
-                onClick={executeAction}
-                disabled={
-                  isSaving ||
-                  confirmText.toUpperCase().trim() !== requiredConfirmPhrase
-                }
-                style={{
-                  flex: 1,
-                  backgroundColor:
-                    confirmText.toUpperCase().trim() === requiredConfirmPhrase
-                      ? pendingAction === 'TOGGLE_OWNER'
-                        ? '#d97706'
-                        : '#ef4444'
-                      : '#27272a',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '8px',
-                  padding: '11px',
-                  fontWeight: 600,
-                  fontSize: '12px',
-                  fontFamily: BASE_FONT,
-                  cursor: isSaving ? 'not-allowed' : 'pointer',
-                }}
-              >
-                {isSaving ? 'Processing...' : 'Execute'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowConfirmModal(false);
-                  setPendingAction(null);
-                  clearFeedbackFor('confirm');
-                }}
-                style={{
-                  flex: 1,
-                  backgroundColor: 'transparent',
-                  color: '#a1a1aa',
-                  border: '1px solid #27272a',
-                  borderRadius: '8px',
-                  padding: '11px',
-                  fontSize: '12px',
-                  fontFamily: BASE_FONT,
-                  cursor: 'pointer',
-                }}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <StaffSecurityConfirmModal
+        isOpen={showConfirmModal}
+        staffName={staff.name}
+        pendingAction={pendingAction}
+        requiredConfirmPhrase={requiredConfirmPhrase}
+        confirmText={confirmText}
+        isSaving={isSaving}
+        feedback={feedback}
+        onConfirmTextChange={(value) => {
+          setConfirmText(value);
+          clearFeedbackFor('confirm');
+        }}
+        onExecute={executeAction}
+        onCancel={() => {
+          setShowConfirmModal(false);
+          setPendingAction(null);
+          clearFeedbackFor('confirm');
+        }}
+      />
 
       <div
         onClick={onClose}
@@ -925,9 +726,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
             borderTop: '1px solid #1f1f23',
             borderRadius: '20px 20px 0 0',
             padding:
-              currentView === 'activity_logs'
-                ? '0'
-                : '22px 20px 44px 20px',
+              currentView === 'activity_logs' ? '0' : '22px 20px 44px 20px',
             display: 'flex',
             flexDirection: 'column',
             gap: '22px',
@@ -938,440 +737,31 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
           }}
         >
           {currentView === 'avatar_manage' ? (
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: '18px',
-                padding: '6px 0',
-                width: '100%',
+            <StaffAvatarView
+              staff={staff}
+              canManageAvatar={canManageAvatar}
+              avatarReason={avatarReason}
+              uploadingAvatar={uploadingAvatar}
+              feedback={feedback}
+              onReasonChange={(value) => {
+                setAvatarReason(value);
+                clearFeedbackFor('avatar');
               }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  width: '100%',
-                  alignItems: 'center',
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: '13px',
-                    fontWeight: 600,
-                    color: '#a1a1aa',
-                  }}
-                >
-                  Photo
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    clearFeedbackFor('avatar');
-                    setCurrentView('main');
-                  }}
-                  aria-label="Close photo view"
-                  style={{
-                    backgroundColor: 'transparent',
-                    border: 'none',
-                    color: '#ffffff',
-                    width: '32px',
-                    height: '32px',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                  }}
-                >
-                  <CloseIcon width={15} height={15} stroke="#ffffff" />
-                </button>
-              </div>
-
-              <div
-                style={{
-                  width: '124px',
-                  height: '124px',
-                  borderRadius: '50%',
-                  overflow: 'hidden',
-                  backgroundColor: '#141414',
-                  flexShrink: 0,
-                }}
-              >
-                {staff.avatar_url ? (
-                  <img
-                    src={staff.avatar_url}
-                    alt={staff.name}
-                    style={{
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'cover',
-                      display: 'block',
-                    }}
-                  />
-                ) : (
-                  <div
-                    style={{
-                      width: '100%',
-                      height: '100%',
-                      color: '#ffffff',
-                      fontSize: '34px',
-                      fontWeight: 700,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    {getInitials(staff.name)}
-                  </div>
-                )}
-              </div>
-
-              {canManageAvatar && (
-                <div
-                  style={{
-                    width: '100%',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '12px',
-                  }}
-                >
-                  <input
-                    type="text"
-                    value={avatarReason}
-                    onChange={(e) => {
-                      setAvatarReason(e.target.value);
-                      clearFeedbackFor('avatar');
-                    }}
-                    placeholder="Reason"
-                    style={{
-                      ...cleanInputStyle,
-                      color: '#e5e5e5',
-                    }}
-                  />
-
-                  {renderInlineMessage('avatar')}
-
-                  <div
-                    style={{
-                      display: 'flex',
-                      gap: '14px',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      marginTop: '4px',
-                    }}
-                  >
-                    <button
-                      type="button"
-                      disabled={uploadingAvatar}
-                      onClick={triggerSelectImage}
-                      style={{
-                        backgroundColor: '#ffffff',
-                        color: '#000000',
-                        border: 'none',
-                        borderRadius: '999px',
-                        padding: '8px 20px',
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        fontFamily: BASE_FONT,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {uploadingAvatar ? 'Uploading...' : 'Edit Photo'}
-                    </button>
-
-                    {staff.avatar_url && (
-                      <button
-                        type="button"
-                        onClick={triggerDeleteAvatar}
-                        style={{
-                          backgroundColor: 'transparent',
-                          color: '#ef4444',
-                          border: 'none',
-                          padding: '8px 6px',
-                          fontSize: '12px',
-                          fontWeight: 600,
-                          fontFamily: BASE_FONT,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        Remove Photo
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
+              onSelectImage={triggerSelectImage}
+              onDeleteAvatar={triggerDeleteAvatar}
+              onBack={() => {
+                clearFeedbackFor('avatar');
+                setCurrentView('main');
+              }}
+            />
           ) : currentView === 'activity_logs' && canViewAuditLogs ? (
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                height: '100%',
-                padding: '22px 20px 36px 20px',
-                boxSizing: 'border-box',
-                gap: '18px',
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                }}
-              >
-                <div
-                  style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
-                >
-                  <HistoryIcon
-                    style={{ width: '16px', height: '16px', color: '#38bdf8' }}
-                  />
-                  <span
-                    style={{
-                      fontSize: '14px',
-                      fontWeight: 700,
-                      color: '#ffffff',
-                    }}
-                  >
-                    Activity & Audit Logs
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setCurrentView('main')}
-                  aria-label="Close audit logs"
-                  style={{
-                    backgroundColor: 'transparent',
-                    border: 'none',
-                    color: '#ffffff',
-                    width: '32px',
-                    height: '32px',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                  }}
-                >
-                  <CloseIcon width={15} height={15} stroke="#ffffff" />
-                </button>
-              </div>
-
-              {loadingLogs ? (
-                <div
-                  style={{
-                    fontSize: '12px',
-                    color: '#71717a',
-                    padding: '24px 0',
-                  }}
-                >
-                  Loading audit logs...
-                </div>
-              ) : logs.length === 0 ? (
-                <div
-                  style={{
-                    fontSize: '12px',
-                    color: '#71717a',
-                    padding: '24px 0',
-                  }}
-                >
-                  No audit history found.
-                </div>
-              ) : (
-                <div
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '14px',
-                    overflowY: 'auto',
-                    maxHeight: '58dvh',
-                  }}
-                >
-                  {logs.map((log) => {
-                    const fetchedAdmin = adminProfiles[log.performed_by];
-                    const adminName =
-                      fetchedAdmin?.name ||
-                      log.metadata?.admin_name ||
-                      'Admin User';
-                    const adminEmail =
-                      fetchedAdmin?.email || log.metadata?.admin_email || '';
-                    const rawAdminRole =
-                      fetchedAdmin?.role || log.metadata?.admin_role || 'ADMIN';
-                    const adminRole =
-                      !isPrimaryOwner && rawAdminRole === 'SUPER_ADMIN'
-                        ? 'ADMIN'
-                        : rawAdminRole;
-                    const adminDesignation =
-                      fetchedAdmin?.designation ||
-                      log.metadata?.admin_designation ||
-                      '';
-
-                    let changeItems: Array<{
-                      label: string;
-                      oldVal: string;
-                      newVal: string;
-                    }> = [];
-
-                    if (log.changes && typeof log.changes === 'object') {
-                      Object.entries(log.changes).forEach(
-                        ([key, val]: [string, any]) => {
-                          if (
-                            !isPrimaryOwner &&
-                            key.toLowerCase() === 'owner'
-                          ) {
-                            return;
-                          }
-                          changeItems.push({
-                            label: key,
-                            oldVal: String(val.old ?? 'None'),
-                            newVal: String(val.new ?? 'None'),
-                          });
-                        }
-                      );
-                    } else if (log.field_name) {
-                      changeItems.push({
-                        label:
-                          log.field_name.charAt(0).toUpperCase() +
-                          log.field_name.slice(1),
-                        oldVal: String(log.old_value ?? 'None'),
-                        newVal: String(log.new_value ?? 'None'),
-                      });
-                    }
-
-                    return (
-                      <div
-                        key={log.id}
-                        style={{
-                          backgroundColor: '#0c0c0f',
-                          border: '1px solid #1c1c21',
-                          borderRadius: '12px',
-                          padding: '14px',
-                          fontSize: '12px',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '10px',
-                        }}
-                      >
-                        <div
-                          style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            gap: '8px',
-                          }}
-                        >
-                          <span
-                            style={{
-                              color: '#38bdf8',
-                              fontSize: '11px',
-                              fontWeight: 600,
-                            }}
-                          >
-                            {log.action_type || 'UPDATE'}
-                          </span>
-                          <span style={{ color: '#71717a', fontSize: '11px' }}>
-                            {new Date(log.created_at).toLocaleString()}
-                          </span>
-                        </div>
-
-                        <div
-                          style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '5px',
-                          }}
-                        >
-                          {changeItems.map((item, idx) => (
-                            <div
-                              key={idx}
-                              style={{
-                                color: '#e4e4e7',
-                                fontSize: '12px',
-                                lineHeight: 1.45,
-                                overflowWrap: 'anywhere',
-                              }}
-                            >
-                              <span style={{ color: '#a1a1aa' }}>
-                                {item.label}:{' '}
-                              </span>
-                              <span style={{ color: '#ef4444' }}>
-                                {item.oldVal.startsWith('http')
-                                  ? '[Previous Image]'
-                                  : item.oldVal}
-                              </span>
-                              <span
-                                style={{ color: '#71717a', margin: '0 6px' }}
-                              >
-                                →
-                              </span>
-                              <span style={{ color: '#22c55e' }}>
-                                {item.newVal.startsWith('http')
-                                  ? '[Image Updated]'
-                                  : item.newVal}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-
-                        {log.reason && (
-                          <div
-                            style={{
-                              color: '#d4d4d8',
-                              fontSize: '12px',
-                              lineHeight: 1.45,
-                              overflowWrap: 'anywhere',
-                              paddingTop: '4px',
-                              borderTop: '1px solid #18181b',
-                            }}
-                          >
-                            <span style={{ color: '#71717a' }}>Reason: </span>
-                            {log.reason}
-                          </div>
-                        )}
-
-                        <div
-                          style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '2px',
-                            color: '#a1a1aa',
-                            fontSize: '11px',
-                            overflowWrap: 'anywhere',
-                            paddingTop: '6px',
-                            borderTop: '1px solid #18181b',
-                          }}
-                        >
-                          <div>
-                            <span style={{ color: '#71717a' }}>By: </span>
-                            <strong
-                              style={{ color: '#ffffff', fontWeight: 600 }}
-                            >
-                              {adminName}
-                            </strong>
-                            {(adminDesignation || adminRole) && (
-                              <span style={{ color: '#a1a1aa' }}>
-                                {' '}
-                                (
-                                {adminDesignation
-                                  ? `${adminDesignation} • ${adminRole}`
-                                  : adminRole}
-                                )
-                              </span>
-                            )}
-                          </div>
-                          {adminEmail && (
-                            <div style={{ color: '#71717a', fontSize: '11px' }}>
-                              {adminEmail}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+            <StaffAuditLogsView
+              logs={logs}
+              adminProfiles={adminProfiles}
+              loadingLogs={loadingLogs}
+              isPrimaryOwner={isPrimaryOwner}
+              onBack={() => setCurrentView('main')}
+            />
           ) : (
             <>
               <div
@@ -1394,9 +784,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                     cursor: canManageAvatar ? 'pointer' : 'default',
                     flexShrink: 0,
                   }}
-                  title={
-                    canManageAvatar ? 'View or manage photo' : undefined
-                  }
+                  title={canManageAvatar ? 'View or manage photo' : undefined}
                 >
                   {staff.avatar_url ? (
                     <img
@@ -1425,7 +813,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                         justifyContent: 'center',
                       }}
                     >
-                      {getInitials(staff.name)}
+                      {getStaffInitials(staff.name)}
                     </div>
                   )}
                 </div>
@@ -1510,7 +898,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                   readOnly={!canEditIdentity}
                   placeholder={staff.name || 'Name'}
                   style={{
-                    ...cleanInputStyle,
+                    ...CLEAN_INPUT_STYLE,
                     color: canEditIdentity ? '#ffffff' : '#a1a1aa',
                   }}
                 />
@@ -1525,7 +913,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                   readOnly={!canEditIdentity}
                   placeholder={staff.email || 'Email'}
                   style={{
-                    ...cleanInputStyle,
+                    ...CLEAN_INPUT_STYLE,
                     color: canEditIdentity ? '#ffffff' : '#a1a1aa',
                   }}
                 />
@@ -1540,7 +928,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                   readOnly={!canEditDesignation}
                   placeholder={staff.designation || 'Designation'}
                   style={{
-                    ...cleanInputStyle,
+                    ...CLEAN_INPUT_STYLE,
                     color: canEditDesignation ? '#ffffff' : '#a1a1aa',
                   }}
                 />
@@ -1555,7 +943,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                   readOnly={!canEditRole}
                   placeholder={displayRolePlaceholder}
                   style={{
-                    ...cleanInputStyle,
+                    ...CLEAN_INPUT_STYLE,
                     color: canEditRole ? '#ffffff' : '#a1a1aa',
                   }}
                 />
@@ -1570,13 +958,26 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                     }}
                     placeholder="Reason"
                     style={{
-                      ...cleanInputStyle,
+                      ...CLEAN_INPUT_STYLE,
                       color: '#e5e5e5',
                     }}
                   />
                 )}
 
-                {renderInlineMessage('main')}
+                {feedback && feedback.target === 'main' && (
+                  <div
+                    style={{
+                      fontSize: '12px',
+                      fontWeight: 500,
+                      lineHeight: 1.45,
+                      color:
+                        feedback.type === 'success' ? '#22c55e' : '#ef4444',
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
+                    {feedback.text}
+                  </div>
+                )}
               </div>
 
               <div
