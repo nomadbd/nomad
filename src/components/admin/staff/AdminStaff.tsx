@@ -16,7 +16,6 @@ interface AdminStaffProps {
 export default function AdminStaff({
   searchQuery = '',
   isFilterOpen = false,
-  dateFormat = 'DD/MM/YYYY',
   isAddOpen = false,
   onCloseAdd,
   onNavigateToTab,
@@ -24,6 +23,9 @@ export default function AdminStaff({
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
+
+  const [currentUserRole, setCurrentUserRole] = useState<string | null>(null);
+  const [currentUserIsOwner, setCurrentUserIsOwner] = useState<boolean>(false);
 
   const [bottomSheetStaff, setBottomSheetStaff] = useState<StaffMember | null>(null);
 
@@ -40,13 +42,34 @@ export default function AdminStaff({
   const [checkingEmail, setCheckingEmail] = useState(false);
   const [adminConfirmInput, setAdminConfirmInput] = useState('');
 
+  const fetchCurrentUser = async () => {
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (user) {
+        const { data: userProfile } = await supabase
+          .from('profiles')
+          .select('role, is_owner')
+          .eq('id', user.id)
+          .single();
+        if (userProfile) {
+          setCurrentUserRole((userProfile.role || '').toUpperCase());
+          setCurrentUserIsOwner(Boolean(userProfile.is_owner));
+        }
+      }
+    } catch (err) {
+      console.error('Error fetching current user:', err);
+    }
+  };
+
   const fetchStaff = async () => {
     setLoading(true);
     try {
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
-        .in('role', ['ADMIN', 'MANAGER', 'STAFF'])
+        .in('role', ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'STAFF'])
         .order('created_at', { ascending: false });
 
       if (error) throw error;
@@ -59,6 +82,7 @@ export default function AdminStaff({
   };
 
   useEffect(() => {
+    fetchCurrentUser();
     fetchStaff();
   }, []);
 
@@ -104,7 +128,7 @@ export default function AdminStaff({
         }
 
         setEmailCheckInfo({ found: false });
-      } catch (err) {
+      } catch {
         setEmailCheckInfo(null);
       } finally {
         setCheckingEmail(false);
@@ -123,11 +147,39 @@ export default function AdminStaff({
     }
   };
 
+  const isPrimaryOwner =
+    currentUserRole === 'SUPER_ADMIN' && currentUserIsOwner;
+  const isSuperAdmin = currentUserRole === 'SUPER_ADMIN';
+
+  const assignableRoles = isSuperAdmin
+    ? [
+        { roleKey: 'STAFF', label: 'STAFF' },
+        { roleKey: 'MANAGER', label: 'MANAGER' },
+        { roleKey: 'ADMIN', label: 'ADMIN' },
+        ...(isPrimaryOwner
+          ? [{ roleKey: 'SUPER_ADMIN', label: 'SUPER ADMIN' }]
+          : []),
+      ]
+    : [
+        { roleKey: 'STAFF', label: 'STAFF' },
+        { roleKey: 'MANAGER', label: 'MANAGER' },
+      ];
+
+  const requiresRoleConfirmation =
+    newRole === 'ADMIN' || newRole === 'SUPER_ADMIN';
+
   const handleAddStaff = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newEmail || !newName) return;
 
     if (newRole === 'ADMIN' && adminConfirmInput.trim() !== 'ADMIN') {
+      return;
+    }
+
+    if (
+      newRole === 'SUPER_ADMIN' &&
+      adminConfirmInput.trim() !== 'SUPER_ADMIN'
+    ) {
       return;
     }
 
@@ -192,13 +244,16 @@ export default function AdminStaff({
     }
   };
 
-  // --- আপডেট করা চ্যাট ওপেন করার লজিক (ফুল পেজ রিলোড বন্ধ করার জন্য) ---
   const handleOpenChat = (staff: StaffMember, e: React.MouseEvent) => {
     e.stopPropagation();
     const recipientId = staff.id;
 
     if (onNavigateToTab) {
-      onNavigateToTab('messages', { userId: recipientId, recipientId: recipientId, email: staff.email || '' });
+      onNavigateToTab('messages', {
+        userId: recipientId,
+        recipientId: recipientId,
+        email: staff.email || '',
+      });
     } else {
       const currentUrl = new URL(window.location.href);
       currentUrl.searchParams.set('tab', 'messages');
@@ -229,19 +284,45 @@ export default function AdminStaff({
     { label: 'STAFF', value: 'STAFF' },
     { label: 'MANAGER', value: 'MANAGER' },
     { label: 'ADMIN', value: 'ADMIN' },
+    { label: 'SUPER ADMIN', value: 'SUPER_ADMIN' },
   ];
 
   const isSubmitDisabled =
-    actionLoading || (newRole === 'ADMIN' && adminConfirmInput.trim() !== 'ADMIN');
+    actionLoading ||
+    (newRole === 'ADMIN' && adminConfirmInput.trim() !== 'ADMIN') ||
+    (newRole === 'SUPER_ADMIN' && adminConfirmInput.trim() !== 'SUPER_ADMIN');
 
   return (
     <div style={{ color: '#fff', width: '100%', boxSizing: 'border-box' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: '14px',
+        }}
+      >
         <div>
-          <h2 style={{ fontSize: '14px', fontWeight: '800', letterSpacing: '1.2px', margin: 0, textTransform: 'uppercase', color: '#ffffff' }}>
+          <h2
+            style={{
+              fontSize: '14px',
+              fontWeight: '800',
+              letterSpacing: '1.2px',
+              margin: 0,
+              textTransform: 'uppercase',
+              color: '#ffffff',
+            }}
+          >
             STAFF MANAGEMENT
           </h2>
-          <span style={{ fontSize: '10px', color: '#71717a', fontFamily: 'monospace', letterSpacing: '0.8px' }}>
+          <span
+            style={{
+              fontSize: '10px',
+              color: '#71717a',
+              fontFamily: 'monospace',
+              letterSpacing: '0.8px',
+            }}
+          >
             TOTAL MEMBERS: {filteredStaff.length}
           </span>
         </div>
@@ -270,7 +351,9 @@ export default function AdminStaff({
                   style={{
                     backgroundColor: isActive ? '#ffffff' : '#09090b',
                     color: isActive ? '#000000' : '#a1a1aa',
-                    border: isActive ? '1px solid #ffffff' : '1px solid #27272a',
+                    border: isActive
+                      ? '1px solid #ffffff'
+                      : '1px solid #27272a',
                     borderRadius: '20px',
                     padding: '6px 14px',
                     fontSize: '10px',
@@ -291,18 +374,40 @@ export default function AdminStaff({
       </div>
 
       {loading ? (
-        <div style={{ fontSize: '11px', color: '#71717a', padding: '24px 0', textAlign: 'center', fontFamily: 'monospace' }}>
+        <div
+          style={{
+            fontSize: '11px',
+            color: '#71717a',
+            padding: '24px 0',
+            textAlign: 'center',
+            fontFamily: 'monospace',
+          }}
+        >
           LOADING STAFF DATA...
         </div>
       ) : filteredStaff.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '24px', color: '#71717a', fontSize: '11px', fontFamily: 'monospace', backgroundColor: '#09090b', border: '1px solid #1f1f23', borderRadius: '8px' }}>
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '24px',
+            color: '#71717a',
+            fontSize: '11px',
+            fontFamily: 'monospace',
+            backgroundColor: '#09090b',
+            border: '1px solid #1f1f23',
+            borderRadius: '8px',
+          }}
+        >
           NO STAFF MEMBERS FOUND.
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {filteredStaff.map((staff) => {
-            const isInactive = staff.status === 'INACTIVE' || staff.status === 'BLOCKED';
-            const hasDesignation = Boolean(staff.designation && staff.designation.trim());
+            const isInactive =
+              staff.status === 'INACTIVE' || staff.status === 'BLOCKED';
+            const hasDesignation = Boolean(
+              staff.designation && staff.designation.trim()
+            );
 
             return (
               <div
@@ -317,19 +422,32 @@ export default function AdminStaff({
                   gap: '12px',
                   boxSizing: 'border-box',
                   opacity: isInactive ? 0.6 : 1,
-                  transition: 'border-color 0.2s ease, background-color 0.2s ease',
+                  transition:
+                    'border-color 0.2s ease, background-color 0.2s ease',
                 }}
               >
                 <div
                   onClick={() => setBottomSheetStaff(staff)}
-                  style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', cursor: 'pointer' }}
+                  style={{
+                    display: 'flex',
+                    gap: '12px',
+                    alignItems: 'flex-start',
+                    cursor: 'pointer',
+                  }}
                   title="Click to view full profile & manage staff"
                 >
                   {staff.avatar_url ? (
                     <img
                       src={staff.avatar_url}
                       alt={staff.name}
-                      style={{ width: '42px', height: '42px', borderRadius: '50%', objectFit: 'cover', border: '1px solid #27272a', flexShrink: 0 }}
+                      style={{
+                        width: '42px',
+                        height: '42px',
+                        borderRadius: '50%',
+                        objectFit: 'cover',
+                        border: '1px solid #27272a',
+                        flexShrink: 0,
+                      }}
                     />
                   ) : (
                     <div
@@ -349,11 +467,21 @@ export default function AdminStaff({
                         fontFamily: 'monospace',
                       }}
                     >
-                      {staff.name ? staff.name.slice(0, 2).toUpperCase() : 'ST'}
+                      {staff.name
+                        ? staff.name.slice(0, 2).toUpperCase()
+                        : 'ST'}
                     </div>
                   )}
 
-                  <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  <div
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '2px',
+                    }}
+                  >
                     <div
                       style={{
                         fontSize: '15px',
@@ -376,7 +504,9 @@ export default function AdminStaff({
                         fontFamily: 'system-ui, -apple-system, sans-serif',
                       }}
                     >
-                      {hasDesignation ? staff.designation : 'No Designation Set'}
+                      {hasDesignation
+                        ? staff.designation
+                        : 'No Designation Set'}
                     </div>
 
                     <div
@@ -393,13 +523,26 @@ export default function AdminStaff({
                       {staff.email}
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', marginTop: '3px' }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        marginTop: '3px',
+                      }}
+                    >
                       <span
                         style={{
                           display: 'inline-block',
                           backgroundColor: '#121215',
-                          color: '#a1a1aa',
-                          border: '1px solid #27272a',
+                          color:
+                            staff.role === 'SUPER_ADMIN'
+                              ? '#38bdf8'
+                              : '#a1a1aa',
+                          border:
+                            staff.role === 'SUPER_ADMIN'
+                              ? '1px solid #0284c7'
+                              : '1px solid #27272a',
                           borderRadius: '4px',
                           padding: '1px 6px',
                           fontSize: '8px',
@@ -408,13 +551,21 @@ export default function AdminStaff({
                           letterSpacing: '0.5px',
                         }}
                       >
-                        {staff.role}
+                        {staff.role.replace(/_/g, ' ')}
                       </span>
                     </div>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '16px', marginTop: '2px' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'flex-end',
+                    alignItems: 'center',
+                    gap: '16px',
+                    marginTop: '2px',
+                  }}
+                >
                   <button
                     type="button"
                     onClick={(e) => handleOpenChat(staff, e)}
@@ -452,32 +603,89 @@ export default function AdminStaff({
                   </button>
                 </div>
 
-                <div style={{ height: '1px', backgroundColor: '#18181b', width: '100%' }} />
+                <div
+                  style={{
+                    height: '1px',
+                    backgroundColor: '#18181b',
+                    width: '100%',
+                  }}
+                />
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '4px' }}>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(3, 1fr)',
+                    gap: '4px',
+                  }}
+                >
                   <div style={{ textAlign: 'left' }}>
-                    <div style={{ fontSize: '8px', color: '#52525b', fontFamily: 'monospace', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                    <div
+                      style={{
+                        fontSize: '8px',
+                        color: '#52525b',
+                        fontFamily: 'monospace',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.5px',
+                      }}
+                    >
                       JOINED
                     </div>
-                    <div style={{ fontSize: '10px', color: '#a1a1aa', fontFamily: 'monospace', marginTop: '2px' }}>
+                    <div
+                      style={{
+                        fontSize: '10px',
+                        color: '#a1a1aa',
+                        fontFamily: 'monospace',
+                        marginTop: '2px',
+                      }}
+                    >
                       {formatDate(staff.created_at)}
                     </div>
                   </div>
 
                   <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: '8px', color: '#52525b', fontFamily: 'monospace', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                    <div
+                      style={{
+                        fontSize: '8px',
+                        color: '#52525b',
+                        fontFamily: 'monospace',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.5px',
+                      }}
+                    >
                       HIRED AT
                     </div>
-                    <div style={{ fontSize: '10px', color: '#a1a1aa', fontFamily: 'monospace', marginTop: '2px' }}>
+                    <div
+                      style={{
+                        fontSize: '10px',
+                        color: '#a1a1aa',
+                        fontFamily: 'monospace',
+                        marginTop: '2px',
+                      }}
+                    >
                       {formatDate(staff.hired_at)}
                     </div>
                   </div>
 
                   <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: '8px', color: '#52525b', fontFamily: 'monospace', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                    <div
+                      style={{
+                        fontSize: '8px',
+                        color: '#52525b',
+                        fontFamily: 'monospace',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.5px',
+                      }}
+                    >
                       UPDATED AT
                     </div>
-                    <div style={{ fontSize: '10px', color: '#a1a1aa', fontFamily: 'monospace', marginTop: '2px' }}>
+                    <div
+                      style={{
+                        fontSize: '10px',
+                        color: '#a1a1aa',
+                        fontFamily: 'monospace',
+                        marginTop: '2px',
+                      }}
+                    >
                       {formatDate(staff.updated_at)}
                     </div>
                   </div>
@@ -500,20 +708,94 @@ export default function AdminStaff({
       )}
 
       {isAddOpen && (
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0, 0, 0, 0.85)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px' }}>
-          <div style={{ backgroundColor: '#09090b', border: '1px solid #27272a', borderRadius: '16px', padding: '20px', width: '100%', maxWidth: '360px', boxSizing: 'border-box' }}>
-            <h3 style={{ margin: '0 0 16px 0', fontSize: '12px', fontWeight: '800', letterSpacing: '1px', color: '#fff', textTransform: 'uppercase', fontFamily: 'monospace' }}>
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.85)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1000,
+            padding: '16px',
+          }}
+        >
+          <div
+            style={{
+              backgroundColor: '#09090b',
+              border: '1px solid #27272a',
+              borderRadius: '16px',
+              padding: '20px',
+              width: '100%',
+              maxWidth: '360px',
+              boxSizing: 'border-box',
+            }}
+          >
+            <h3
+              style={{
+                margin: '0 0 16px 0',
+                fontSize: '12px',
+                fontWeight: '800',
+                letterSpacing: '1px',
+                color: '#fff',
+                textTransform: 'uppercase',
+                fontFamily: 'monospace',
+              }}
+            >
               APPOINT MEMBER
             </h3>
 
-            <form onSubmit={handleAddStaff} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <form
+              onSubmit={handleAddStaff}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px',
+              }}
+            >
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                  <label style={{ fontSize: '9px', color: '#71717a', fontFamily: 'monospace', textTransform: 'uppercase' }}>EMAIL</label>
-                  {checkingEmail && <span style={{ fontSize: '8px', color: '#a1a1aa', fontFamily: 'monospace' }}>CHECKING...</span>}
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: '4px',
+                  }}
+                >
+                  <label
+                    style={{
+                      fontSize: '9px',
+                      color: '#71717a',
+                      fontFamily: 'monospace',
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    EMAIL
+                  </label>
+                  {checkingEmail && (
+                    <span
+                      style={{
+                        fontSize: '8px',
+                        color: '#a1a1aa',
+                        fontFamily: 'monospace',
+                      }}
+                    >
+                      CHECKING...
+                    </span>
+                  )}
                   {!checkingEmail && emailCheckInfo && (
-                    <span style={{ fontSize: '8px', fontWeight: '700', fontFamily: 'monospace', color: emailCheckInfo.found ? '#f59e0b' : '#10b981' }}>
-                      {emailCheckInfo.found ? `${emailCheckInfo.role} (OVERRIDE)` : 'NEW ACCOUNT'}
+                    <span
+                      style={{
+                        fontSize: '8px',
+                        fontWeight: '700',
+                        fontFamily: 'monospace',
+                        color: emailCheckInfo.found ? '#f59e0b' : '#10b981',
+                      }}
+                    >
+                      {emailCheckInfo.found
+                        ? `${emailCheckInfo.role} (OVERRIDE)`
+                        : 'NEW ACCOUNT'}
                     </span>
                   )}
                 </div>
@@ -523,55 +805,135 @@ export default function AdminStaff({
                   value={newEmail}
                   onChange={(e) => setNewEmail(e.target.value)}
                   required
-                  style={{ width: '100%', backgroundColor: '#121215', border: '1px solid #27272a', borderRadius: '8px', color: '#fff', padding: '10px 12px', fontSize: '12px', fontFamily: 'monospace', outline: 'none', boxSizing: 'border-box' }}
+                  style={{
+                    width: '100%',
+                    backgroundColor: '#121215',
+                    border: '1px solid #27272a',
+                    borderRadius: '8px',
+                    color: '#fff',
+                    padding: '10px 12px',
+                    fontSize: '12px',
+                    fontFamily: 'monospace',
+                    outline: 'none',
+                    boxSizing: 'border-box',
+                  }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '9px', color: '#71717a', fontFamily: 'monospace', marginBottom: '4px', textTransform: 'uppercase' }}>FULL NAME</label>
+                <label
+                  style={{
+                    display: 'block',
+                    fontSize: '9px',
+                    color: '#71717a',
+                    fontFamily: 'monospace',
+                    marginBottom: '4px',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  FULL NAME
+                </label>
                 <input
                   type="text"
                   placeholder="e.g. Md Toha Ali"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   required
-                  style={{ width: '100%', backgroundColor: '#121215', border: '1px solid #27272a', borderRadius: '8px', color: '#fff', padding: '10px 12px', fontSize: '12px', fontFamily: 'monospace', outline: 'none', boxSizing: 'border-box' }}
+                  style={{
+                    width: '100%',
+                    backgroundColor: '#121215',
+                    border: '1px solid #27272a',
+                    borderRadius: '8px',
+                    color: '#fff',
+                    padding: '10px 12px',
+                    fontSize: '12px',
+                    fontFamily: 'monospace',
+                    outline: 'none',
+                    boxSizing: 'border-box',
+                  }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '9px', color: '#71717a', fontFamily: 'monospace', marginBottom: '4px', textTransform: 'uppercase' }}>DESIGNATION</label>
+                <label
+                  style={{
+                    display: 'block',
+                    fontSize: '9px',
+                    color: '#71717a',
+                    fontFamily: 'monospace',
+                    marginBottom: '4px',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  DESIGNATION
+                </label>
                 <input
                   type="text"
                   placeholder="e.g. Operations Lead"
                   value={newDesignation}
                   onChange={(e) => setNewDesignation(e.target.value)}
-                  style={{ width: '100%', backgroundColor: '#121215', border: '1px solid #27272a', borderRadius: '8px', color: '#fff', padding: '10px 12px', fontSize: '12px', fontFamily: 'monospace', outline: 'none', boxSizing: 'border-box' }}
+                  style={{
+                    width: '100%',
+                    backgroundColor: '#121215',
+                    border: '1px solid #27272a',
+                    borderRadius: '8px',
+                    color: '#fff',
+                    padding: '10px 12px',
+                    fontSize: '12px',
+                    fontFamily: 'monospace',
+                    outline: 'none',
+                    boxSizing: 'border-box',
+                  }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '9px', color: '#71717a', fontFamily: 'monospace', marginBottom: '6px', textTransform: 'uppercase' }}>ROLE</label>
-                <div style={{ display: 'flex', gap: '6px' }}>
-                  {[
-                    { roleKey: 'STAFF', label: 'STAFF' },
-                    { roleKey: 'MANAGER', label: 'MANAGER' },
-                    { roleKey: 'ADMIN', label: 'ADMIN' },
-                  ].map((item) => {
+                <label
+                  style={{
+                    display: 'block',
+                    fontSize: '9px',
+                    color: '#71717a',
+                    fontFamily: 'monospace',
+                    marginBottom: '6px',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  ROLE
+                </label>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  {assignableRoles.map((item) => {
                     const isSelected = newRole === item.roleKey;
+                    const isHighRole =
+                      item.roleKey === 'ADMIN' ||
+                      item.roleKey === 'SUPER_ADMIN';
                     return (
                       <button
                         key={item.roleKey}
                         type="button"
                         onClick={() => {
                           setNewRole(item.roleKey);
-                          if (item.roleKey !== 'ADMIN') setAdminConfirmInput('');
+                          if (
+                            item.roleKey !== 'ADMIN' &&
+                            item.roleKey !== 'SUPER_ADMIN'
+                          ) {
+                            setAdminConfirmInput('');
+                          }
                         }}
                         style={{
-                          flex: 1,
-                          backgroundColor: isSelected ? 'rgba(255, 255, 255, 0.08)' : '#121215',
-                          color: isSelected ? (item.roleKey === 'ADMIN' ? '#f87171' : '#ffffff') : '#71717a',
-                          border: isSelected ? (item.roleKey === 'ADMIN' ? '1px solid #ef4444' : '1px solid #ffffff') : '1px solid #27272a',
+                          flex: '1 1 45%',
+                          backgroundColor: isSelected
+                            ? 'rgba(255, 255, 255, 0.08)'
+                            : '#121215',
+                          color: isSelected
+                            ? isHighRole
+                              ? '#f87171'
+                              : '#ffffff'
+                            : '#71717a',
+                          border: isSelected
+                            ? isHighRole
+                              ? '1px solid #ef4444'
+                              : '1px solid #ffffff'
+                            : '1px solid #27272a',
                           borderRadius: '50px',
                           padding: '8px 0',
                           fontSize: '10px',
@@ -589,14 +951,24 @@ export default function AdminStaff({
                 </div>
               </div>
 
-              {newRole === 'ADMIN' && (
+              {requiresRoleConfirmation && (
                 <div>
-                  <label style={{ display: 'block', fontSize: '9px', color: '#ef4444', fontFamily: 'monospace', marginBottom: '4px', textTransform: 'uppercase', fontWeight: 'bold' }}>
-                    TYPE "ADMIN" TO CONFIRM
+                  <label
+                    style={{
+                      display: 'block',
+                      fontSize: '9px',
+                      color: '#ef4444',
+                      fontFamily: 'monospace',
+                      marginBottom: '4px',
+                      textTransform: 'uppercase',
+                      fontWeight: 'bold',
+                    }}
+                  >
+                    TYPE "{newRole}" TO CONFIRM
                   </label>
                   <input
                     type="text"
-                    placeholder="ADMIN"
+                    placeholder={newRole}
                     value={adminConfirmInput}
                     onChange={(e) => setAdminConfirmInput(e.target.value)}
                     style={{
@@ -622,7 +994,9 @@ export default function AdminStaff({
                   disabled={isSubmitDisabled}
                   style={{
                     flex: 1,
-                    backgroundColor: isSubmitDisabled ? 'rgba(255, 255, 255, 0.1)' : '#ffffff',
+                    backgroundColor: isSubmitDisabled
+                      ? 'rgba(255, 255, 255, 0.1)'
+                      : '#ffffff',
                     color: isSubmitDisabled ? '#71717a' : '#000000',
                     border: 'none',
                     borderRadius: '8px',
