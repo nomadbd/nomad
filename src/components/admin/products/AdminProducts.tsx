@@ -23,16 +23,17 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
     setRemovedMediaUrls, editName, setEditName, editPrice, setEditPrice,
     editStock, setEditStock, editCategory, setEditCategory, editDescription, setEditDescription,
     editFit, setEditFit, editGsm, setEditGsm, editMadeIn, setEditMadeIn, editMaterial, setEditMaterial,
-    editCare, setEditCare, editSleeve, setEditSleeve, editPattern, setEditPattern, editOccasion,
-    setEditOccasion, editSizes, setEditSizes, editColors, setEditColors, editDetails, setEditDetails,
-    editExistingMedia, editMediaFiles, editMediaPreviews, handleEditMediaChange, removeExistingMedia,
+    editCare, setEditCare, editSizes, setEditSizes, editColors, setEditColors, editDetails, setEditDetails,
+    editSizeChart, setEditSizeChart,
+    editExistingMedia, editMediaPreviews, handleEditMediaChange, removeExistingMedia,
     removeSelectedEditMedia, handleEditDescriptionChange, handleUpdateProduct, handleStockUpdate,
     handleUnhideProduct, handleOpenEdit, handleAddProduct, handleMediaChange, removeSelectedMedia,
     handleDescriptionChange, newName, setNewName, newPrice, setNewPrice, newStock, setNewStock,
     newCategory, setNewCategory, newDescription, setNewDescription, newFit, setNewFit, newGsm,
     setNewGsm, newMadeIn, setNewMadeIn, newMaterial, setNewMaterial, newCare, setNewCare,
-    newSleeve, setNewSleeve, newPattern, setNewPattern, newOccasion, setNewOccasion, newSizes,
-    setNewSizes, newColors, setNewColors, newDetails, setNewDetails, mediaPreviews, uploadingMedia,
+    newSizes, setNewSizes, newColors, setNewColors, newDetails, setNewDetails,
+    newSizeChart, setNewSizeChart,
+    mediaPreviews, uploadingMedia,
     stockFilter, setStockFilter, dateSort, setDateSort, priceSort, setPriceSort, startDate, setStartDate,
     endDate, setEndDate, minPrice, setMinPrice, maxPrice, setMaxPrice, notification, deleteConfirmConfig,
     setDeleteConfirmConfig, isConfirmedChecked, setIsConfirmedChecked, handleConfirmDeleteAction
@@ -97,16 +98,12 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
           setNewMaterial={setNewMaterial}
           newCare={newCare}
           setNewCare={setNewCare}
-          newSleeve={newSleeve}
-          setNewSleeve={setNewSleeve}
-          newPattern={newPattern}
-          setNewPattern={setNewPattern}
-          newOccasion={newOccasion}
-          setNewOccasion={setNewOccasion}
           newMadeIn={newMadeIn}
           setNewMadeIn={setNewMadeIn}
           newDetails={newDetails}
           setNewDetails={setNewDetails}
+          newSizeChart={newSizeChart}
+          setNewSizeChart={setNewSizeChart}
           mediaPreviews={mediaPreviews}
           handleMediaChange={handleMediaChange}
           removeSelectedMedia={removeSelectedMedia}
@@ -160,16 +157,12 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
           setEditMaterial={setEditMaterial}
           editCare={editCare}
           setEditCare={setEditCare}
-          editSleeve={editSleeve}
-          setEditSleeve={setEditSleeve}
-          editPattern={editPattern}
-          setEditPattern={setEditPattern}
-          editOccasion={editOccasion}
-          setEditOccasion={setEditOccasion}
           editMadeIn={editMadeIn}
           setEditMadeIn={setEditMadeIn}
           editDetails={editDetails}
           setEditDetails={setEditDetails}
+          editSizeChart={editSizeChart}
+          setEditSizeChart={setEditSizeChart}
           editExistingMedia={editExistingMedia}
           editMediaPreviews={editMediaPreviews}
           handleEditMediaChange={handleEditMediaChange}
@@ -282,7 +275,7 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
       {!loading && (
         <div style={{ marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {filteredProducts.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '50px 0', color: '#555', fontSize: '11px', fontFamily: 'monospace' }}>NO PRODUCTS FOUND</div>
+            <div style={{ textAlign: 'center', padding: '50px 0', color: '#b8b8b8', fontSize: '11px', fontFamily: 'monospace' }}>NO PRODUCTS FOUND</div>
           ) : (
             filteredProducts.map((product) => (
               <ProductShowroomCard
@@ -319,7 +312,7 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
           border-bottom-color: #555 !important;
         }
         .minimal-input::placeholder {
-          color: #555;
+          color: #b8b8b8;
         }
         .filter-expand-wrapper {
           display: grid;
