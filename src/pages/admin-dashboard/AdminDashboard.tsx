@@ -56,6 +56,7 @@ export const AdminDashboard: React.FC = () => {
   const [isAddOpen, setIsAddOpen] = useState<boolean>(false);
   const [isLogisticsSettingsOpen, setIsLogisticsSettingsOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [isNotificationSearchVisible, setIsNotificationSearchVisible] = useState<boolean>(false);
 
   const [activeChat, setActiveChat] = useState<{
     id: string;
@@ -177,6 +178,7 @@ export const AdminDashboard: React.FC = () => {
     setIsAddOpen(false);
     setIsLogisticsSettingsOpen(false);
     setSearchQuery('');
+    setIsNotificationSearchVisible(false);
     setActiveChat(null);
 
     if (tab === 'orders') {
@@ -349,6 +351,7 @@ export const AdminDashboard: React.FC = () => {
             setSearchQuery('');
           }}
           activeTab={activeTab}
+          showSearch={activeTab !== 'notifications' || isNotificationSearchVisible}
           isAddOpen={isAddOpen}
           onToggleAdd={() => setIsAddOpen(!isAddOpen)}
           onToggleSearch={() => setIsSearchOpen(!isSearchOpen)}
@@ -465,7 +468,16 @@ export const AdminDashboard: React.FC = () => {
             />
           )}
           {activeTab === 'notifications' && (
-            <AdminNotifications key="notifications" />
+            <AdminNotifications
+              key="notifications"
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              onSearchVisibilityChange={setIsNotificationSearchVisible}
+              onCloseSearch={() => {
+                setIsSearchOpen(false);
+                setSearchQuery('');
+              }}
+            />
           )}
           {activeTab === 'customers' && (
             <AdminCustomers
