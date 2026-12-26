@@ -14,10 +14,10 @@ interface BrandQrCodeProps {
 
 export const BrandQrCode: React.FC<BrandQrCodeProps> = ({
   value,
-  size = 84,
-  quietZone = 2,
-  color = '#ffffff',
-  backgroundColor = '#080808',
+  size = 112,
+  quietZone = 4,
+  color = '#000000',
+  backgroundColor = '#ffffff',
   label = 'QR Code',
   fileName = 'authenticity-qr.svg',
   showDownload = false,
@@ -51,7 +51,8 @@ export const BrandQrCode: React.FC<BrandQrCodeProps> = ({
         ariaLabel={label}
         style={{
           borderRadius: '4px',
-          border: '1px solid #222',
+          border: '1px solid #e5e5e5',
+          backgroundColor,
         }}
       />
 
