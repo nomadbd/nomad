@@ -1,17 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/supabaseClient';
 import { StaffBottomSheet, StaffMember } from './StaffBottomSheet';
-import { MessageIcon, EmailIcon } from '@/components/icons';
-
-interface AdminStaffProps {
-  searchQuery?: string;
-  isFilterOpen?: boolean;
-  isSearchOpen?: boolean;
-  dateFormat?: string;
-  isAddOpen?: boolean;
-  onCloseAdd?: () => void;
-  onNavigateToTab?: (tab: string, params?: Record<string, string>) => void;
-}
+import { StaffFilterBar } from './StaffFilterBar';
+import { StaffCard } from './StaffCard';
+import { AppointMemberModal } from './AppointMemberModal';
+import type { AdminStaffProps, EmailCheckInfo } from './staff.types';
 
 export default function AdminStaff({
   searchQuery = '',
@@ -28,7 +21,9 @@ export default function AdminStaff({
   const [currentUserRole, setCurrentUserRole] = useState<string | null>(null);
   const [currentUserIsOwner, setCurrentUserIsOwner] = useState<boolean>(false);
 
-  const [bottomSheetStaff, setBottomSheetStaff] = useState<StaffMember | null>(null);
+  const [bottomSheetStaff, setBottomSheetStaff] = useState<StaffMember | null>(
+    null
+  );
 
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
@@ -36,10 +31,9 @@ export default function AdminStaff({
   const [newDesignation, setNewDesignation] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
 
-  const [emailCheckInfo, setEmailCheckInfo] = useState<{
-    found: boolean;
-    role?: string;
-  } | null>(null);
+  const [emailCheckInfo, setEmailCheckInfo] = useState<EmailCheckInfo | null>(
+    null
+  );
   const [checkingEmail, setCheckingEmail] = useState(false);
   const [adminConfirmInput, setAdminConfirmInput] = useState('');
 
@@ -144,15 +138,6 @@ export default function AdminStaff({
 
     return () => clearTimeout(timer);
   }, [newEmail, isPrimaryOwner]);
-
-  const formatDate = (dateStr?: string | null) => {
-    if (!dateStr) return 'N/A';
-    try {
-      return new Date(dateStr).toLocaleDateString();
-    } catch {
-      return 'N/A';
-    }
-  };
 
   const assignableRoles = isPrimaryOwner
     ? [
@@ -315,6 +300,19 @@ export default function AdminStaff({
     (newRole === 'ADMIN' && adminConfirmInput.trim() !== 'ADMIN') ||
     (newRole === 'SUPER_ADMIN' && adminConfirmInput.trim() !== 'SUPER_ADMIN');
 
+  const handleRoleSelect = (roleKey: string) => {
+    setNewRole(roleKey);
+    if (roleKey !== 'ADMIN' && roleKey !== 'SUPER_ADMIN') {
+      setAdminConfirmInput('');
+    }
+  };
+
+  const handleCancelAppoint = () => {
+    if (onCloseAdd) onCloseAdd();
+    setEmailCheckInfo(null);
+    setAdminConfirmInput('');
+  };
+
   return (
     <div style={{ color: '#fff', width: '100%', boxSizing: 'border-box' }}>
       <div
@@ -351,50 +349,12 @@ export default function AdminStaff({
         </div>
       </div>
 
-      <div className={`filter-expand-wrapper ${isFilterOpen ? 'open' : ''}`}>
-        <div className="filter-expand-content">
-          <div
-            className="animate-fade-in no-scrollbar"
-            style={{
-              display: 'flex',
-              gap: '8px',
-              overflowX: 'auto',
-              paddingBottom: '2px',
-              alignItems: 'center',
-            }}
-          >
-            {rolesList.map((item) => {
-              const isActive = roleFilter === item.value;
-              return (
-                <button
-                  key={item.value}
-                  type="button"
-                  onClick={() => setRoleFilter(item.value)}
-                  className="apple-button-press"
-                  style={{
-                    backgroundColor: isActive ? '#ffffff' : '#09090b',
-                    color: isActive ? '#000000' : '#a1a1aa',
-                    border: isActive
-                      ? '1px solid #ffffff'
-                      : '1px solid #27272a',
-                    borderRadius: '20px',
-                    padding: '6px 14px',
-                    fontSize: '10px',
-                    fontWeight: '700',
-                    fontFamily: 'monospace',
-                    letterSpacing: '0.5px',
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap',
-                    transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-                  }}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
+      <StaffFilterBar
+        isFilterOpen={isFilterOpen}
+        rolesList={rolesList}
+        roleFilter={roleFilter}
+        onSelectRole={setRoleFilter}
+      />
 
       {loading ? (
         <div
@@ -425,342 +385,17 @@ export default function AdminStaff({
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {filteredStaff.map((staff) => {
-            const isSelfCard =
-              currentUserId !== null && staff.id === currentUserId;
-            const isInactive =
-              staff.status === 'INACTIVE' || staff.status === 'BLOCKED';
-            const hasDesignation = Boolean(
-              staff.designation && staff.designation.trim()
-            );
-            const displayRole = staff.role.replace(/_/g, ' ');
-
-            return (
-              <div
-                key={staff.id}
-                style={{
-                  backgroundColor: '#09090b',
-                  border: isSelfCard
-                    ? '1px solid #27272a'
-                    : '1px solid #1f1f23',
-                  borderRadius: '12px',
-                  padding: '14px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '12px',
-                  boxSizing: 'border-box',
-                  opacity: isInactive ? 0.6 : 1,
-                  transition:
-                    'border-color 0.2s ease, background-color 0.2s ease',
-                }}
-              >
-                <div
-                  onClick={() => setBottomSheetStaff(staff)}
-                  style={{
-                    display: 'flex',
-                    gap: '12px',
-                    alignItems: 'flex-start',
-                    cursor: 'pointer',
-                  }}
-                  title="Click to view full profile & manage staff"
-                >
-                  {staff.avatar_url ? (
-                    <img
-                      src={staff.avatar_url}
-                      alt={staff.name}
-                      style={{
-                        width: '42px',
-                        height: '42px',
-                        borderRadius: '50%',
-                        objectFit: 'cover',
-                        border: '1px solid #27272a',
-                        flexShrink: 0,
-                      }}
-                    />
-                  ) : (
-                    <div
-                      style={{
-                        width: '42px',
-                        height: '42px',
-                        borderRadius: '50%',
-                        backgroundColor: '#18181b',
-                        border: '1px solid #27272a',
-                        color: '#fff',
-                        fontSize: '13px',
-                        fontWeight: 'bold',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                        fontFamily: 'monospace',
-                      }}
-                    >
-                      {staff.name
-                        ? staff.name.slice(0, 2).toUpperCase()
-                        : 'ST'}
-                    </div>
-                  )}
-
-                  <div
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '2px',
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontSize: '15px',
-                        fontWeight: '800',
-                        color: '#ffffff',
-                        lineHeight: '1.2',
-                        wordBreak: 'break-word',
-                        fontFamily: 'system-ui, -apple-system, sans-serif',
-                        letterSpacing: '0.2px',
-                      }}
-                    >
-                      {staff.name || 'UNNAMED STAFF'}
-                    </div>
-
-                    <div
-                      style={{
-                        fontSize: '11px',
-                        fontWeight: '600',
-                        color: hasDesignation ? '#d4d4d8' : '#52525b',
-                        fontFamily: 'system-ui, -apple-system, sans-serif',
-                      }}
-                    >
-                      {hasDesignation
-                        ? staff.designation
-                        : 'No Designation Set'}
-                    </div>
-
-                    <div
-                      style={{
-                        fontSize: '11px',
-                        color: '#a1a1aa',
-                        fontFamily: 'monospace',
-                        wordBreak: 'break-all',
-                        overflowWrap: 'anywhere',
-                        lineHeight: '1.3',
-                        marginTop: '1px',
-                      }}
-                    >
-                      {staff.email}
-                    </div>
-
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        marginTop: '3px',
-                      }}
-                    >
-                      <span
-                        style={{
-                          display: 'inline-block',
-                          backgroundColor: '#121215',
-                          color:
-                            isPrimaryOwner && staff.role === 'SUPER_ADMIN'
-                              ? '#38bdf8'
-                              : '#a1a1aa',
-                          border:
-                            isPrimaryOwner && staff.role === 'SUPER_ADMIN'
-                              ? '1px solid #0284c7'
-                              : '1px solid #27272a',
-                          borderRadius: '4px',
-                          padding: '1px 6px',
-                          fontSize: '8px',
-                          fontWeight: '700',
-                          fontFamily: 'monospace',
-                          letterSpacing: '0.5px',
-                        }}
-                      >
-                        {displayRole}
-                      </span>
-
-                      {isSelfCard && (
-                        <span
-                          style={{
-                            display: 'inline-block',
-                            backgroundColor: '#0c1924',
-                            color: '#38bdf8',
-                            border: '1px solid #0369a1',
-                            borderRadius: '4px',
-                            padding: '1px 6px',
-                            fontSize: '8px',
-                            fontWeight: '700',
-                            fontFamily: 'monospace',
-                            letterSpacing: '0.5px',
-                          }}
-                        >
-                          YOU
-                        </span>
-                      )}
-
-                      {isPrimaryOwner && staff.is_owner && (
-                        <span
-                          style={{
-                            display: 'inline-block',
-                            backgroundColor: '#1c1917',
-                            color: '#f59e0b',
-                            border: '1px solid #b45309',
-                            borderRadius: '4px',
-                            padding: '1px 6px',
-                            fontSize: '8px',
-                            fontWeight: '700',
-                            fontFamily: 'monospace',
-                            letterSpacing: '0.5px',
-                          }}
-                        >
-                          OWNER
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {!isSelfCard && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'flex-end',
-                      alignItems: 'center',
-                      gap: '16px',
-                      marginTop: '2px',
-                    }}
-                  >
-                    <button
-                      type="button"
-                      onClick={(e) => handleOpenChat(staff, e)}
-                      title="Direct Message"
-                      style={{
-                        backgroundColor: 'transparent',
-                        border: 'none',
-                        padding: '4px',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        filter: 'brightness(0) invert(1)',
-                      }}
-                    >
-                      <MessageIcon style={{ width: '16px', height: '16px' }} />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={(e) => handleSendMail(staff, e)}
-                      title="Send Email"
-                      style={{
-                        backgroundColor: 'transparent',
-                        border: 'none',
-                        padding: '4px',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        filter: 'brightness(0) invert(1)',
-                      }}
-                    >
-                      <EmailIcon style={{ width: '16px', height: '16px' }} />
-                    </button>
-                  </div>
-                )}
-
-                <div
-                  style={{
-                    height: '1px',
-                    backgroundColor: '#18181b',
-                    width: '100%',
-                  }}
-                />
-
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(3, 1fr)',
-                    gap: '4px',
-                  }}
-                >
-                  <div style={{ textAlign: 'left' }}>
-                    <div
-                      style={{
-                        fontSize: '8px',
-                        color: '#52525b',
-                        fontFamily: 'monospace',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.5px',
-                      }}
-                    >
-                      JOINED
-                    </div>
-                    <div
-                      style={{
-                        fontSize: '10px',
-                        color: '#a1a1aa',
-                        fontFamily: 'monospace',
-                        marginTop: '2px',
-                      }}
-                    >
-                      {formatDate(staff.created_at)}
-                    </div>
-                  </div>
-
-                  <div style={{ textAlign: 'center' }}>
-                    <div
-                      style={{
-                        fontSize: '8px',
-                        color: '#52525b',
-                        fontFamily: 'monospace',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.5px',
-                      }}
-                    >
-                      HIRED AT
-                    </div>
-                    <div
-                      style={{
-                        fontSize: '10px',
-                        color: '#a1a1aa',
-                        fontFamily: 'monospace',
-                        marginTop: '2px',
-                      }}
-                    >
-                      {formatDate(staff.hired_at)}
-                    </div>
-                  </div>
-
-                  <div style={{ textAlign: 'right' }}>
-                    <div
-                      style={{
-                        fontSize: '8px',
-                        color: '#52525b',
-                        fontFamily: 'monospace',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.5px',
-                      }}
-                    >
-                      UPDATED AT
-                    </div>
-                    <div
-                      style={{
-                        fontSize: '10px',
-                        color: '#a1a1aa',
-                        fontFamily: 'monospace',
-                        marginTop: '2px',
-                      }}
-                    >
-                      {formatDate(staff.updated_at)}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+          {filteredStaff.map((staff) => (
+            <StaffCard
+              key={staff.id}
+              staff={staff}
+              isSelfCard={currentUserId !== null && staff.id === currentUserId}
+              isPrimaryOwner={isPrimaryOwner}
+              onSelect={setBottomSheetStaff}
+              onOpenChat={handleOpenChat}
+              onSendMail={handleSendMail}
+            />
+          ))}
         </div>
       )}
 
@@ -775,336 +410,27 @@ export default function AdminStaff({
         />
       )}
 
-      {isAddOpen && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.85)',
-            backdropFilter: 'blur(6px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1000,
-            padding: '16px',
-          }}
-        >
-          <div
-            style={{
-              backgroundColor: '#09090b',
-              border: '1px solid #27272a',
-              borderRadius: '16px',
-              padding: '20px',
-              width: '100%',
-              maxWidth: '360px',
-              boxSizing: 'border-box',
-            }}
-          >
-            <h3
-              style={{
-                margin: '0 0 16px 0',
-                fontSize: '12px',
-                fontWeight: '800',
-                letterSpacing: '1px',
-                color: '#fff',
-                textTransform: 'uppercase',
-                fontFamily: 'monospace',
-              }}
-            >
-              APPOINT MEMBER
-            </h3>
-
-            <form
-              onSubmit={handleAddStaff}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '12px',
-              }}
-            >
-              <div>
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginBottom: '4px',
-                  }}
-                >
-                  <label
-                    style={{
-                      fontSize: '9px',
-                      color: '#71717a',
-                      fontFamily: 'monospace',
-                      textTransform: 'uppercase',
-                    }}
-                  >
-                    EMAIL
-                  </label>
-                  {checkingEmail && (
-                    <span
-                      style={{
-                        fontSize: '8px',
-                        color: '#a1a1aa',
-                        fontFamily: 'monospace',
-                      }}
-                    >
-                      CHECKING...
-                    </span>
-                  )}
-                  {!checkingEmail && emailCheckInfo && (
-                    <span
-                      style={{
-                        fontSize: '8px',
-                        fontWeight: '700',
-                        fontFamily: 'monospace',
-                        color: emailCheckInfo.found ? '#f59e0b' : '#10b981',
-                      }}
-                    >
-                      {emailCheckInfo.found
-                        ? `${emailCheckInfo.role} (OVERRIDE)`
-                        : 'NEW ACCOUNT'}
-                    </span>
-                  )}
-                </div>
-                <input
-                  type="email"
-                  placeholder="name@company.com"
-                  value={newEmail}
-                  onChange={(e) => setNewEmail(e.target.value)}
-                  required
-                  style={{
-                    width: '100%',
-                    backgroundColor: '#121215',
-                    border: '1px solid #27272a',
-                    borderRadius: '8px',
-                    color: '#fff',
-                    padding: '10px 12px',
-                    fontSize: '12px',
-                    fontFamily: 'monospace',
-                    outline: 'none',
-                    boxSizing: 'border-box',
-                  }}
-                />
-              </div>
-
-              <div>
-                <label
-                  style={{
-                    display: 'block',
-                    fontSize: '9px',
-                    color: '#71717a',
-                    fontFamily: 'monospace',
-                    marginBottom: '4px',
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  FULL NAME
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Md Toha Ali"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  required
-                  style={{
-                    width: '100%',
-                    backgroundColor: '#121215',
-                    border: '1px solid #27272a',
-                    borderRadius: '8px',
-                    color: '#fff',
-                    padding: '10px 12px',
-                    fontSize: '12px',
-                    fontFamily: 'monospace',
-                    outline: 'none',
-                    boxSizing: 'border-box',
-                  }}
-                />
-              </div>
-
-              <div>
-                <label
-                  style={{
-                    display: 'block',
-                    fontSize: '9px',
-                    color: '#71717a',
-                    fontFamily: 'monospace',
-                    marginBottom: '4px',
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  DESIGNATION
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Operations Lead"
-                  value={newDesignation}
-                  onChange={(e) => setNewDesignation(e.target.value)}
-                  style={{
-                    width: '100%',
-                    backgroundColor: '#121215',
-                    border: '1px solid #27272a',
-                    borderRadius: '8px',
-                    color: '#fff',
-                    padding: '10px 12px',
-                    fontSize: '12px',
-                    fontFamily: 'monospace',
-                    outline: 'none',
-                    boxSizing: 'border-box',
-                  }}
-                />
-              </div>
-
-              <div>
-                <label
-                  style={{
-                    display: 'block',
-                    fontSize: '9px',
-                    color: '#71717a',
-                    fontFamily: 'monospace',
-                    marginBottom: '6px',
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  ROLE
-                </label>
-                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                  {assignableRoles.map((item) => {
-                    const isSelected = newRole === item.roleKey;
-                    const isHighRole =
-                      item.roleKey === 'ADMIN' ||
-                      item.roleKey === 'SUPER_ADMIN';
-                    return (
-                      <button
-                        key={item.roleKey}
-                        type="button"
-                        onClick={() => {
-                          setNewRole(item.roleKey);
-                          if (
-                            item.roleKey !== 'ADMIN' &&
-                            item.roleKey !== 'SUPER_ADMIN'
-                          ) {
-                            setAdminConfirmInput('');
-                          }
-                        }}
-                        style={{
-                          flex: '1 1 45%',
-                          backgroundColor: isSelected
-                            ? 'rgba(255, 255, 255, 0.08)'
-                            : '#121215',
-                          color: isSelected
-                            ? isHighRole
-                              ? '#f87171'
-                              : '#ffffff'
-                            : '#71717a',
-                          border: isSelected
-                            ? isHighRole
-                              ? '1px solid #ef4444'
-                              : '1px solid #ffffff'
-                            : '1px solid #27272a',
-                          borderRadius: '50px',
-                          padding: '8px 0',
-                          fontSize: '10px',
-                          fontWeight: '700',
-                          fontFamily: 'monospace',
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease',
-                          textAlign: 'center',
-                        }}
-                      >
-                        {item.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {requiresRoleConfirmation && (
-                <div>
-                  <label
-                    style={{
-                      display: 'block',
-                      fontSize: '9px',
-                      color: '#ef4444',
-                      fontFamily: 'monospace',
-                      marginBottom: '4px',
-                      textTransform: 'uppercase',
-                      fontWeight: 'bold',
-                    }}
-                  >
-                    TYPE "{newRole}" TO CONFIRM
-                  </label>
-                  <input
-                    type="text"
-                    placeholder={newRole}
-                    value={adminConfirmInput}
-                    onChange={(e) => setAdminConfirmInput(e.target.value)}
-                    style={{
-                      width: '100%',
-                      backgroundColor: 'rgba(239, 68, 68, 0.05)',
-                      border: '1px solid #ef4444',
-                      borderRadius: '8px',
-                      color: '#ffffff',
-                      padding: '10px 12px',
-                      fontSize: '11px',
-                      fontFamily: 'monospace',
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                      letterSpacing: '1px',
-                    }}
-                  />
-                </div>
-              )}
-
-              <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }}>
-                <button
-                  type="submit"
-                  disabled={isSubmitDisabled}
-                  style={{
-                    flex: 1,
-                    backgroundColor: isSubmitDisabled
-                      ? 'rgba(255, 255, 255, 0.1)'
-                      : '#ffffff',
-                    color: isSubmitDisabled ? '#71717a' : '#000000',
-                    border: 'none',
-                    borderRadius: '8px',
-                    padding: '12px',
-                    fontWeight: 'bold',
-                    fontSize: '11px',
-                    fontFamily: 'monospace',
-                    cursor: isSubmitDisabled ? 'not-allowed' : 'pointer',
-                    letterSpacing: '0.5px',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  {actionLoading ? 'APPOINTING...' : 'CONFIRM'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (onCloseAdd) onCloseAdd();
-                    setEmailCheckInfo(null);
-                    setAdminConfirmInput('');
-                  }}
-                  style={{
-                    flex: 1,
-                    backgroundColor: 'transparent',
-                    color: '#a1a1aa',
-                    border: '1px solid #27272a',
-                    borderRadius: '8px',
-                    padding: '12px',
-                    fontSize: '11px',
-                    fontFamily: 'monospace',
-                    cursor: 'pointer',
-                  }}
-                >
-                  CANCEL
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <AppointMemberModal
+        isOpen={isAddOpen}
+        newEmail={newEmail}
+        newName={newName}
+        newDesignation={newDesignation}
+        newRole={newRole}
+        checkingEmail={checkingEmail}
+        emailCheckInfo={emailCheckInfo}
+        assignableRoles={assignableRoles}
+        requiresRoleConfirmation={requiresRoleConfirmation}
+        adminConfirmInput={adminConfirmInput}
+        isSubmitDisabled={isSubmitDisabled}
+        actionLoading={actionLoading}
+        onEmailChange={setNewEmail}
+        onNameChange={setNewName}
+        onDesignationChange={setNewDesignation}
+        onRoleSelect={handleRoleSelect}
+        onConfirmInputChange={setAdminConfirmInput}
+        onSubmit={handleAddStaff}
+        onCancel={handleCancelAppoint}
+      />
     </div>
   );
 }
