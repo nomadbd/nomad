@@ -30,14 +30,14 @@ interface SentNotification {
 
 interface NotificationLogsProps {
   onBack: () => void;
+  searchQuery?: string;
 }
 
 type CategoryType = 'INFO' | 'PROMO' | 'SYSTEM' | 'ALERT' | null;
 
-export default function NotificationLogs({ onBack }: NotificationLogsProps) {
+export default function NotificationLogs({ onBack, searchQuery = '' }: NotificationLogsProps) {
   const [logs, setLogs] = useState<SentNotification[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
@@ -76,7 +76,6 @@ export default function NotificationLogs({ onBack }: NotificationLogsProps) {
   const fetchLogs = async () => {
     setLoading(true);
     try {
-      // ১. notifications ডাটা ফেচ
       const { data: notifsData, error: notifsError } = await supabase
         .from('notifications')
         .select('*')
@@ -93,7 +92,6 @@ export default function NotificationLogs({ onBack }: NotificationLogsProps) {
 
       const notificationIds = notifsData.map((n) => n.id);
 
-      // ২. notification_recipients ফেচ
       const { data: recipientsData, error: recipError } = await supabase
         .from('notification_recipients')
         .select('id, notification_id, user_id, is_read')
@@ -101,7 +99,6 @@ export default function NotificationLogs({ onBack }: NotificationLogsProps) {
 
       if (recipError) console.error('Error fetching recipients:', recipError.message);
 
-      // ৩. সেন্ডার ও প্রাপকদের প্রোফাইল ডাটা একযোগে ফেচ
       const createdByIds = notifsData.map((item) => item.created_by).filter(Boolean);
       const recipientUserIds = (recipientsData || []).map((r) => r.user_id).filter(Boolean);
       const allUserIds = Array.from(new Set([...createdByIds, ...recipientUserIds]));
@@ -122,7 +119,6 @@ export default function NotificationLogs({ onBack }: NotificationLogsProps) {
         }
       }
 
-      // ৪. প্রাপকদের নোটিফিকেশন আইডি অনুযায়ী গ্রুপ করা ও নাম যুক্ত করা
       const recipientsGrouped: Record<string, Recipient[]> = {};
       (recipientsData || []).forEach((r) => {
         if (!recipientsGrouped[r.notification_id]) {
@@ -138,7 +134,6 @@ export default function NotificationLogs({ onBack }: NotificationLogsProps) {
         });
       });
 
-      // ৫. ফাইনাল লগ ফরম্যাটিং
       const formattedLogs = notifsData.map((item) => ({
         ...item,
         sender: item.created_by ? profilesMap[item.created_by] || null : null,
@@ -297,7 +292,6 @@ export default function NotificationLogs({ onBack }: NotificationLogsProps) {
         </div>
       )}
 
-      {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', borderBottom: '1px solid #1A1A1A', paddingBottom: '12px' }}>
         <button
           type="button"
@@ -309,28 +303,6 @@ export default function NotificationLogs({ onBack }: NotificationLogsProps) {
         <span style={{ fontSize: '10px', color: mutedText, fontWeight: '700', letterSpacing: '1px' }}>LOGS & ANALYTICS</span>
       </div>
 
-      {/* Search Bar */}
-      <div style={{ position: 'relative', marginBottom: '16px' }}>
-        <input
-          type="text"
-          placeholder="Search logs by title, message, sender or recipient..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          style={{
-            width: '100%',
-            background: '#111111',
-            border: '1px solid #222222',
-            borderRadius: '6px',
-            padding: '10px 12px',
-            color: '#FFF',
-            fontSize: '12px',
-            outline: 'none',
-            boxSizing: 'border-box'
-          }}
-        />
-      </div>
-
-      {/* Category Filter Chips */}
       <div style={{ display: 'flex', gap: '6px', marginBottom: '20px', overflowX: 'auto', paddingBottom: '4px' }}>
         {['ALL', 'INFO', 'PROMO', 'ALERT', 'SYSTEM'].map((cat) => {
           const active = selectedCategory === cat;
@@ -357,7 +329,6 @@ export default function NotificationLogs({ onBack }: NotificationLogsProps) {
         })}
       </div>
 
-      {/* Logs List */}
       {loading ? (
         <div style={{ textAlign: 'center', color: mutedText, fontSize: '12px', padding: '40px 0' }}>Loading logs...</div>
       ) : filteredLogs.length === 0 ? (
@@ -383,7 +354,6 @@ export default function NotificationLogs({ onBack }: NotificationLogsProps) {
                   gap: '10px'
                 }}
               >
-                {/* Header Meta */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <span style={{ fontSize: '9px', fontWeight: '800', color: getCategoryColor(item.type), letterSpacing: '0.5px' }}>
@@ -407,7 +377,6 @@ export default function NotificationLogs({ onBack }: NotificationLogsProps) {
                   </span>
                 </div>
 
-                {/* Content */}
                 <div>
                   <div style={{ fontSize: '13px', fontWeight: '700', color: '#FFF', marginBottom: '4px' }}>{item.title}</div>
                   <div style={{ fontSize: '11px', color: mutedText, lineHeight: '1.5', whiteSpace: 'pre-wrap' }}>{item.message}</div>
@@ -423,7 +392,6 @@ export default function NotificationLogs({ onBack }: NotificationLogsProps) {
                   )}
                 </div>
 
-                {/* Footer Section */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '8px', borderTop: '1px solid #141414' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                     <span style={{ fontSize: '9px', color: '#AAA', fontWeight: '600' }}>
@@ -454,7 +422,6 @@ export default function NotificationLogs({ onBack }: NotificationLogsProps) {
                   </div>
                 </div>
 
-                {/* Expandable Recipient Details List */}
                 {isExpanded && item.notification_recipients && (
                   <div style={{
                     marginTop: '8px',
@@ -475,7 +442,7 @@ export default function NotificationLogs({ onBack }: NotificationLogsProps) {
                         style={{
                           display: 'flex',
                           alignItems: 'center',
-                          justify: 'space-between',
+                          justifyContent: 'space-between',
                           background: '#050505',
                           padding: '6px 10px',
                           borderRadius: '4px',
@@ -523,4 +490,3 @@ export default function NotificationLogs({ onBack }: NotificationLogsProps) {
     </div>
   );
 }
-
