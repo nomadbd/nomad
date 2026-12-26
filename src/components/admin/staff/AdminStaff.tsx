@@ -86,6 +86,9 @@ export default function AdminStaff({
     fetchStaff();
   }, []);
 
+  const isPrimaryOwner =
+    currentUserRole === 'SUPER_ADMIN' && currentUserIsOwner;
+
   useEffect(() => {
     if (!newEmail.trim() || !newEmail.includes('@')) {
       setEmailCheckInfo(null);
@@ -104,9 +107,11 @@ export default function AdminStaff({
           .maybeSingle();
 
         if (profileData) {
+          const rawRole = (profileData.role || 'CUSTOMER').toUpperCase();
           setEmailCheckInfo({
             found: true,
-            role: (profileData.role || 'CUSTOMER').toUpperCase(),
+            role:
+              rawRole === 'SUPER_ADMIN' && !isPrimaryOwner ? 'ADMIN' : rawRole,
           });
           setCheckingEmail(false);
           return;
@@ -136,7 +141,7 @@ export default function AdminStaff({
     }, 350);
 
     return () => clearTimeout(timer);
-  }, [newEmail]);
+  }, [newEmail, isPrimaryOwner]);
 
   const formatDate = (dateStr?: string | null) => {
     if (!dateStr) return 'N/A';
@@ -147,22 +152,17 @@ export default function AdminStaff({
     }
   };
 
-  const isPrimaryOwner =
-    currentUserRole === 'SUPER_ADMIN' && currentUserIsOwner;
-  const isSuperAdmin = currentUserRole === 'SUPER_ADMIN';
-
-  const assignableRoles = isSuperAdmin
+  const assignableRoles = isPrimaryOwner
     ? [
         { roleKey: 'STAFF', label: 'STAFF' },
         { roleKey: 'MANAGER', label: 'MANAGER' },
         { roleKey: 'ADMIN', label: 'ADMIN' },
-        ...(isPrimaryOwner
-          ? [{ roleKey: 'SUPER_ADMIN', label: 'SUPER ADMIN' }]
-          : []),
+        { roleKey: 'SUPER_ADMIN', label: 'SUPER ADMIN' },
       ]
     : [
         { roleKey: 'STAFF', label: 'STAFF' },
         { roleKey: 'MANAGER', label: 'MANAGER' },
+        { roleKey: 'ADMIN', label: 'ADMIN' },
       ];
 
   const requiresRoleConfirmation =
@@ -172,12 +172,15 @@ export default function AdminStaff({
     e.preventDefault();
     if (!newEmail || !newName) return;
 
-    if (newRole === 'ADMIN' && adminConfirmInput.trim() !== 'ADMIN') {
+    const targetRole =
+      newRole === 'SUPER_ADMIN' && !isPrimaryOwner ? 'ADMIN' : newRole;
+
+    if (targetRole === 'ADMIN' && adminConfirmInput.trim() !== 'ADMIN') {
       return;
     }
 
     if (
-      newRole === 'SUPER_ADMIN' &&
+      targetRole === 'SUPER_ADMIN' &&
       adminConfirmInput.trim() !== 'SUPER_ADMIN'
     ) {
       return;
@@ -202,7 +205,7 @@ export default function AdminStaff({
           .from('profiles')
           .update({
             name: finalName,
-            role: newRole,
+            role: targetRole,
             designation: newDesignation.trim() ? newDesignation.trim() : null,
             status: 'ACTIVE',
             hired_at: now,
@@ -217,7 +220,7 @@ export default function AdminStaff({
           {
             name: finalName,
             email: cleanEmail,
-            role: newRole,
+            role: targetRole,
             designation: newDesignation.trim() ? newDesignation.trim() : null,
             status: 'ACTIVE',
             hired_at: now,
@@ -275,17 +278,26 @@ export default function AdminStaff({
       staff.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       staff.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       staff.designation?.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesRole = roleFilter === 'ALL' || staff.role === roleFilter;
+    const effectiveRole =
+      !isPrimaryOwner && staff.role === 'SUPER_ADMIN' ? 'ADMIN' : staff.role;
+    const matchesRole = roleFilter === 'ALL' || effectiveRole === roleFilter;
     return matchesSearch && matchesRole;
   });
 
-  const rolesList = [
-    { label: 'ALL ROLES', value: 'ALL' },
-    { label: 'STAFF', value: 'STAFF' },
-    { label: 'MANAGER', value: 'MANAGER' },
-    { label: 'ADMIN', value: 'ADMIN' },
-    { label: 'SUPER ADMIN', value: 'SUPER_ADMIN' },
-  ];
+  const rolesList = isPrimaryOwner
+    ? [
+        { label: 'ALL ROLES', value: 'ALL' },
+        { label: 'STAFF', value: 'STAFF' },
+        { label: 'MANAGER', value: 'MANAGER' },
+        { label: 'ADMIN', value: 'ADMIN' },
+        { label: 'SUPER ADMIN', value: 'SUPER_ADMIN' },
+      ]
+    : [
+        { label: 'ALL ROLES', value: 'ALL' },
+        { label: 'STAFF', value: 'STAFF' },
+        { label: 'MANAGER', value: 'MANAGER' },
+        { label: 'ADMIN', value: 'ADMIN' },
+      ];
 
   const isSubmitDisabled =
     actionLoading ||
@@ -408,6 +420,10 @@ export default function AdminStaff({
             const hasDesignation = Boolean(
               staff.designation && staff.designation.trim()
             );
+            const displayRole =
+              !isPrimaryOwner && staff.role === 'SUPER_ADMIN'
+                ? 'ADMIN'
+                : staff.role.replace(/_/g, ' ');
 
             return (
               <div
@@ -536,11 +552,11 @@ export default function AdminStaff({
                           display: 'inline-block',
                           backgroundColor: '#121215',
                           color:
-                            staff.role === 'SUPER_ADMIN'
+                            isPrimaryOwner && staff.role === 'SUPER_ADMIN'
                               ? '#38bdf8'
                               : '#a1a1aa',
                           border:
-                            staff.role === 'SUPER_ADMIN'
+                            isPrimaryOwner && staff.role === 'SUPER_ADMIN'
                               ? '1px solid #0284c7'
                               : '1px solid #27272a',
                           borderRadius: '4px',
@@ -551,8 +567,27 @@ export default function AdminStaff({
                           letterSpacing: '0.5px',
                         }}
                       >
-                        {staff.role.replace(/_/g, ' ')}
+                        {displayRole}
                       </span>
+
+                      {isPrimaryOwner && staff.is_owner && (
+                        <span
+                          style={{
+                            display: 'inline-block',
+                            backgroundColor: '#1c1917',
+                            color: '#f59e0b',
+                            border: '1px solid #b45309',
+                            borderRadius: '4px',
+                            padding: '1px 6px',
+                            fontSize: '8px',
+                            fontWeight: '700',
+                            fontFamily: 'monospace',
+                            letterSpacing: '0.5px',
+                          }}
+                        >
+                          OWNER
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
