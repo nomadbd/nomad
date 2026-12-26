@@ -22,12 +22,16 @@ interface AdminNotificationsProps {
   searchQuery?: string;
   onSearchChange?: (query: string) => void;
   onSearchVisibilityChange?: (visible: boolean) => void;
+  onRecipientModalChange?: (open: boolean) => void;
+  onComposerOpenChange?: (open: boolean) => void;
   onCloseSearch?: () => void;
 }
 
 export default function AdminNotifications({
   searchQuery = '',
   onSearchVisibilityChange,
+  onRecipientModalChange,
+  onComposerOpenChange,
   onCloseSearch,
 }: AdminNotificationsProps) {
   const [view, setView] = useState<'create' | 'logs' | 'notices'>('create');
@@ -60,6 +64,16 @@ export default function AdminNotifications({
       onCloseSearch?.();
     }
   }, [view, isModalOpen, onSearchVisibilityChange, onCloseSearch]);
+
+  useEffect(() => {
+    onRecipientModalChange?.(isModalOpen);
+  }, [isModalOpen, onRecipientModalChange]);
+
+  useEffect(() => {
+    if (view !== 'notices') {
+      onComposerOpenChange?.(false);
+    }
+  }, [view, onComposerOpenChange]);
 
   useEffect(() => {
     fetchUsers();
@@ -321,6 +335,7 @@ export default function AdminNotifications({
         <OfficialNoticesPanel
           isAdmin={true}
           searchQuery={searchQuery}
+          onComposerOpenChange={onComposerOpenChange}
           onNoticePublished={handleOfficialNoticePublished}
         />
       ) : (
