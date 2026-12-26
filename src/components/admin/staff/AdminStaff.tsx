@@ -24,6 +24,7 @@ export default function AdminStaff({
   const [loading, setLoading] = useState<boolean>(true);
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
 
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [currentUserRole, setCurrentUserRole] = useState<string | null>(null);
   const [currentUserIsOwner, setCurrentUserIsOwner] = useState<boolean>(false);
 
@@ -51,6 +52,7 @@ export default function AdminStaff({
         data: { user },
       } = await supabase.auth.getUser();
       if (user) {
+        setCurrentUserId(user.id);
         const { data: userProfile } = await supabase
           .from('profiles')
           .select('role, is_owner')
@@ -273,17 +275,25 @@ export default function AdminStaff({
     }
   };
 
-  const filteredStaff = staffList.filter((staff) => {
-    if (!isPrimaryOwner && staff.role === 'SUPER_ADMIN') {
-      return false;
-    }
-    const matchesSearch =
-      staff.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      staff.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      staff.designation?.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesRole = roleFilter === 'ALL' || staff.role === roleFilter;
-    return matchesSearch && matchesRole;
-  });
+  const filteredStaff = staffList
+    .filter((staff) => {
+      if (!isPrimaryOwner && staff.role === 'SUPER_ADMIN') {
+        return false;
+      }
+      const matchesSearch =
+        staff.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        staff.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        staff.designation?.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesRole = roleFilter === 'ALL' || staff.role === roleFilter;
+      return matchesSearch && matchesRole;
+    })
+    .sort((a, b) => {
+      const aIsSelf = currentUserId !== null && a.id === currentUserId;
+      const bIsSelf = currentUserId !== null && b.id === currentUserId;
+      if (aIsSelf && !bIsSelf) return -1;
+      if (!aIsSelf && bIsSelf) return 1;
+      return 0;
+    });
 
   const rolesList = isPrimaryOwner
     ? [
@@ -416,6 +426,8 @@ export default function AdminStaff({
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {filteredStaff.map((staff) => {
+            const isSelfCard =
+              currentUserId !== null && staff.id === currentUserId;
             const isInactive =
               staff.status === 'INACTIVE' || staff.status === 'BLOCKED';
             const hasDesignation = Boolean(
@@ -428,7 +440,9 @@ export default function AdminStaff({
                 key={staff.id}
                 style={{
                   backgroundColor: '#09090b',
-                  border: '1px solid #1f1f23',
+                  border: isSelfCard
+                    ? '1px solid #27272a'
+                    : '1px solid #1f1f23',
                   borderRadius: '12px',
                   padding: '14px',
                   display: 'flex',
@@ -568,6 +582,25 @@ export default function AdminStaff({
                         {displayRole}
                       </span>
 
+                      {isSelfCard && (
+                        <span
+                          style={{
+                            display: 'inline-block',
+                            backgroundColor: '#0c1924',
+                            color: '#38bdf8',
+                            border: '1px solid #0369a1',
+                            borderRadius: '4px',
+                            padding: '1px 6px',
+                            fontSize: '8px',
+                            fontWeight: '700',
+                            fontFamily: 'monospace',
+                            letterSpacing: '0.5px',
+                          }}
+                        >
+                          YOU
+                        </span>
+                      )}
+
                       {isPrimaryOwner && staff.is_owner && (
                         <span
                           style={{
@@ -590,51 +623,53 @@ export default function AdminStaff({
                   </div>
                 </div>
 
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'flex-end',
-                    alignItems: 'center',
-                    gap: '16px',
-                    marginTop: '2px',
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={(e) => handleOpenChat(staff, e)}
-                    title="Direct Message"
+                {!isSelfCard && (
+                  <div
                     style={{
-                      backgroundColor: 'transparent',
-                      border: 'none',
-                      padding: '4px',
-                      cursor: 'pointer',
                       display: 'flex',
+                      justifyContent: 'flex-end',
                       alignItems: 'center',
-                      justifyContent: 'center',
-                      filter: 'brightness(0) invert(1)',
+                      gap: '16px',
+                      marginTop: '2px',
                     }}
                   >
-                    <MessageIcon style={{ width: '16px', height: '16px' }} />
-                  </button>
+                    <button
+                      type="button"
+                      onClick={(e) => handleOpenChat(staff, e)}
+                      title="Direct Message"
+                      style={{
+                        backgroundColor: 'transparent',
+                        border: 'none',
+                        padding: '4px',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        filter: 'brightness(0) invert(1)',
+                      }}
+                    >
+                      <MessageIcon style={{ width: '16px', height: '16px' }} />
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={(e) => handleSendMail(staff, e)}
-                    title="Send Email"
-                    style={{
-                      backgroundColor: 'transparent',
-                      border: 'none',
-                      padding: '4px',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      filter: 'brightness(0) invert(1)',
-                    }}
-                  >
-                    <EmailIcon style={{ width: '16px', height: '16px' }} />
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      onClick={(e) => handleSendMail(staff, e)}
+                      title="Send Email"
+                      style={{
+                        backgroundColor: 'transparent',
+                        border: 'none',
+                        padding: '4px',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        filter: 'brightness(0) invert(1)',
+                      }}
+                    >
+                      <EmailIcon style={{ width: '16px', height: '16px' }} />
+                    </button>
+                  </div>
+                )}
 
                 <div
                   style={{
