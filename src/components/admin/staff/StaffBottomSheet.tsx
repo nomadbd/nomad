@@ -107,11 +107,16 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
   const isAdminActor = currentUserRole === 'ADMIN';
   const targetIsOwner = Boolean(staff.is_owner);
   const targetRole = (staff.role || '').toUpperCase();
+  const isTargetSuperAdmin = targetRole === 'SUPER_ADMIN';
+
+  const canViewSuperAdminRecord = isPrimaryOwner || isSelf;
+  const canViewAuditLogs = canViewSuperAdminRecord || !isTargetSuperAdmin;
 
   const canManageTarget = (() => {
     if (!currentAdminId) return false;
     if (isSelf) return true;
     if (isPrimaryOwner) return true;
+    if (isTargetSuperAdmin) return false;
     if (isSuperAdminActor) return !targetIsOwner;
     if (isAdminActor) {
       return (
@@ -123,7 +128,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
   })();
 
   const canEditIdentity =
-    (isPrimaryOwner || (isSuperAdminActor && !targetIsOwner)) &&
+    (isPrimaryOwner || (isSuperAdminActor && !targetIsOwner && !isTargetSuperAdmin)) &&
     canManageTarget;
   const canEditDesignation = canManageTarget;
   const canEditRole = !isSelf && canManageTarget;
@@ -136,7 +141,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
     : ['STAFF', 'MANAGER', 'ADMIN'];
 
   const displayRolePlaceholder =
-    !isPrimaryOwner && targetRole === 'SUPER_ADMIN'
+    !canViewSuperAdminRecord && isTargetSuperAdmin
       ? 'ADMIN'
       : staff.role || 'Role';
 
@@ -296,6 +301,10 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
   };
 
   const fetchAuditLogs = async () => {
+    if (!canViewAuditLogs) {
+      setLogs([]);
+      return;
+    }
     setLoadingLogs(true);
     try {
       const { data, error } = await supabase
@@ -1094,7 +1103,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                 </div>
               )}
             </div>
-          ) : currentView === 'activity_logs' ? (
+          ) : currentView === 'activity_logs' && canViewAuditLogs ? (
             <div
               style={{
                 display: 'flex',
@@ -1377,11 +1386,17 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
               >
                 <div
                   onClick={() => {
+                    if (!canManageAvatar) return;
                     clearFeedbackFor('avatar');
                     setCurrentView('avatar_manage');
                   }}
-                  style={{ cursor: 'pointer', flexShrink: 0 }}
-                  title="View or manage photo"
+                  style={{
+                    cursor: canManageAvatar ? 'pointer' : 'default',
+                    flexShrink: 0,
+                  }}
+                  title={
+                    canManageAvatar ? 'View or manage photo' : undefined
+                  }
                 >
                   {staff.avatar_url ? (
                     <img
@@ -1573,44 +1588,46 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                   paddingTop: '2px',
                 }}
               >
-                <button
-                  type="button"
-                  onClick={() => {
-                    clearFeedbackFor('main');
-                    setCurrentView('activity_logs');
-                    fetchAuditLogs();
-                  }}
-                  style={{
-                    backgroundColor: 'transparent',
-                    border: 'none',
-                    padding: 0,
-                    color: '#e5e5e5',
-                    fontSize: '13px',
-                    fontWeight: 600,
-                    fontFamily: BASE_FONT,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                  }}
-                >
-                  <HistoryIcon
-                    style={{ width: '15px', height: '15px', color: '#38bdf8' }}
-                  />
-                  <span>Activity & Audit Logs</span>
-                  {isSelf && (
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        color: '#38bdf8',
-                        fontWeight: 500,
-                      }}
-                    >
-                      (You)
-                    </span>
-                  )}
-                </button>
+                {canViewAuditLogs && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearFeedbackFor('main');
+                      setCurrentView('activity_logs');
+                      fetchAuditLogs();
+                    }}
+                    style={{
+                      backgroundColor: 'transparent',
+                      border: 'none',
+                      padding: 0,
+                      color: '#e5e5e5',
+                      fontSize: '13px',
+                      fontWeight: 600,
+                      fontFamily: BASE_FONT,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <HistoryIcon
+                      style={{ width: '15px', height: '15px', color: '#38bdf8' }}
+                    />
+                    <span>Activity & Audit Logs</span>
+                    {isSelf && (
+                      <span
+                        style={{
+                          fontSize: '11px',
+                          color: '#38bdf8',
+                          fontWeight: 500,
+                        }}
+                      >
+                        (You)
+                      </span>
+                    )}
+                  </button>
+                )}
 
                 {canToggleStatus && (
                   <button
