@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/supabaseClient';
 
 interface ProfileMini {
@@ -22,6 +22,8 @@ interface AuditLogItem {
 interface AdminActivityLogProps {
   searchQuery?: string;
   selectedEntity?: string;
+  isFilterOpen?: boolean;
+  onBack?: () => void;
 }
 
 function LogAvatar({
@@ -89,11 +91,17 @@ function LogAvatar({
 export default function AdminActivityLog({
   searchQuery = '',
   selectedEntity = 'ALL',
+  isFilterOpen = false,
 }: AdminActivityLogProps) {
   const [logs, setLogs] = useState<AuditLogItem[]>([]);
   const [creatorMap, setCreatorMap] = useState<Record<string, ProfileMini>>({});
   const [loading, setLoading] = useState<boolean>(true);
   const [debugError, setDebugError] = useState<string | null>(null);
+  const [activeEntity, setActiveEntity] = useState<string>(selectedEntity);
+
+  useEffect(() => {
+    setActiveEntity(selectedEntity);
+  }, [selectedEntity]);
 
   useEffect(() => {
     fetchDeletionLogs();
@@ -206,21 +214,46 @@ export default function AdminActivityLog({
     };
   };
 
-  const filteredLogs = logs.filter((log) => {
-    const q = searchQuery.toLowerCase().trim();
-    const actionMatch = (log.action_type || '').toLowerCase().includes(q);
-    const entityMatch = (log.entity_type || '').toLowerCase().includes(q);
-    const deleter = getDeleterProfile(log);
-    const userName = (deleter?.name || '').toLowerCase();
-    const userMatch = userName.includes(q);
+  const entityPills = useMemo(() => {
+    const unique = Array.from(
+      new Set(
+        logs
+          .map((log) => (log.entity_type || '').trim().toUpperCase())
+          .filter(Boolean)
+      )
+    );
+    return ['ALL', ...unique];
+  }, [logs]);
 
-    const matchesSearch = !q || actionMatch || entityMatch || userMatch;
+  const normalizedQuery = searchQuery.toLowerCase().trim();
+
+  const filteredLogs = logs.filter((log) => {
+    const deleter = getDeleterProfile(log);
+    const oldData = log.changes?.old || log.changes || {};
+
+    const matchesSearch =
+      !normalizedQuery ||
+      (log.action_type || '').toLowerCase().includes(normalizedQuery) ||
+      (log.entity_type || '').toLowerCase().includes(normalizedQuery) ||
+      (deleter?.name || '').toLowerCase().includes(normalizedQuery) ||
+      (deleter?.designation || '').toLowerCase().includes(normalizedQuery) ||
+      String(oldData?.name || '').toLowerCase().includes(normalizedQuery) ||
+      String(oldData?.token || '').toLowerCase().includes(normalizedQuery) ||
+      String(oldData?.path || '').toLowerCase().includes(normalizedQuery) ||
+      String(oldData?.reference || '').toLowerCase().includes(normalizedQuery) ||
+      String(oldData?.content || '').toLowerCase().includes(normalizedQuery) ||
+      String(oldData?.category || '').toLowerCase().includes(normalizedQuery);
+
     const matchesEntity =
-      selectedEntity === 'ALL' ||
-      (log.entity_type || '').toUpperCase() === selectedEntity.toUpperCase();
+      activeEntity === 'ALL' ||
+      (log.entity_type || '').trim().toUpperCase() === activeEntity.toUpperCase();
 
     return matchesSearch && matchesEntity;
   });
+
+  const emptyLines = normalizedQuery || activeEntity !== 'ALL'
+    ? ['NO', 'LOGS', 'FOUND']
+    : ['NO', 'ACTIVITY', 'YET'];
 
   return (
     <div
@@ -235,6 +268,50 @@ export default function AdminActivityLog({
         overflowX: 'hidden',
       }}
     >
+      {isFilterOpen && (
+        <div
+          style={{
+            display: 'flex',
+            gap: '8px',
+            marginBottom: '16px',
+            overflowX: 'auto',
+            whiteSpace: 'nowrap',
+            paddingBottom: '4px',
+            scrollbarWidth: 'none',
+            WebkitOverflowScrolling: 'touch',
+          }}
+        >
+          {entityPills.map((entity) => {
+            const isActive = activeEntity === entity;
+            return (
+              <button
+                key={entity}
+                type="button"
+                onClick={() => setActiveEntity(entity)}
+                style={{
+                  backgroundColor: isActive ? 'rgba(255, 255, 255, 0.12)' : '#0c0c0e',
+                  color: isActive ? '#f8fafc' : '#94a3b8',
+                  border: `1px solid ${
+                    isActive ? 'rgba(255, 255, 255, 0.24)' : 'rgba(255, 255, 255, 0.08)'
+                  }`,
+                  borderRadius: '999px',
+                  padding: '6px 14px',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  letterSpacing: '0.5px',
+                  flexShrink: 0,
+                  transition: 'background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease',
+                  outline: 'none',
+                }}
+              >
+                {entity === 'ALL' ? 'ALL ITEMS' : entity.replace(/_/g, ' ')}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {debugError && (
         <div
           style={{
@@ -261,8 +338,22 @@ export default function AdminActivityLog({
             LOADING DELETION LOGS...
           </div>
         ) : filteredLogs.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '40px 0', color: '#64748b', fontSize: '12px', letterSpacing: '0.5px' }}>
-            NO DELETION RECORDS FOUND.
+          <div
+            style={{
+              padding: '72px 8px',
+              textAlign: 'left',
+              textTransform: 'uppercase',
+              fontWeight: 900,
+              fontSize: 'clamp(40px, 12vw, 64px)',
+              lineHeight: 0.94,
+              letterSpacing: '-0.03em',
+              color: '#2b2b2e',
+              userSelect: 'none',
+            }}
+          >
+            {emptyLines.map((line) => (
+              <div key={line}>{line}</div>
+            ))}
           </div>
         ) : (
           filteredLogs.map((log) => {
