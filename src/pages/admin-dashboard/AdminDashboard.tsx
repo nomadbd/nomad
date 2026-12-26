@@ -57,6 +57,8 @@ export const AdminDashboard: React.FC = () => {
   const [isLogisticsSettingsOpen, setIsLogisticsSettingsOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isNotificationSearchVisible, setIsNotificationSearchVisible] = useState<boolean>(false);
+  const [isRecipientModalOpen, setIsRecipientModalOpen] = useState<boolean>(false);
+  const [isNoticeComposerOpen, setIsNoticeComposerOpen] = useState<boolean>(false);
 
   const [activeChat, setActiveChat] = useState<{
     id: string;
@@ -179,6 +181,8 @@ export const AdminDashboard: React.FC = () => {
     setIsLogisticsSettingsOpen(false);
     setSearchQuery('');
     setIsNotificationSearchVisible(false);
+    setIsRecipientModalOpen(false);
+    setIsNoticeComposerOpen(false);
     setActiveChat(null);
 
     if (tab === 'orders') {
@@ -336,10 +340,13 @@ export const AdminDashboard: React.FC = () => {
   }
 
   const isChatOpen = activeTab === 'messages' && !!activeChat;
+  const isHeaderHidden =
+    isChatOpen ||
+    (activeTab === 'notifications' && (isRecipientModalOpen || isNoticeComposerOpen));
 
   return (
     <div className={styles.dashboardShell}>
-      {!isChatOpen && (
+      {!isHeaderHidden && (
         <AdminHeader
           styles={styles}
           isHeaderVisible={true}
@@ -473,6 +480,8 @@ export const AdminDashboard: React.FC = () => {
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
               onSearchVisibilityChange={setIsNotificationSearchVisible}
+              onRecipientModalChange={setIsRecipientModalOpen}
+              onComposerOpenChange={setIsNoticeComposerOpen}
               onCloseSearch={() => {
                 setIsSearchOpen(false);
                 setSearchQuery('');
