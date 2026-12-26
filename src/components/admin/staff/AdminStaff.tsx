@@ -3,10 +3,11 @@ import { StaffBottomSheet, StaffMember } from './StaffBottomSheet';
 import { StaffFilterBar } from './StaffFilterBar';
 import { StaffCard } from './StaffCard';
 import { AppointMemberModal } from './AppointMemberModal';
+import { StaffErrorBoundary } from './StaffErrorBoundary';
 import type { AdminStaffProps } from './staff.types';
 import { useStaffDirectory } from './useStaffDirectory';
 
-export default function AdminStaff({
+function AdminStaffContent({
   searchQuery = '',
   isFilterOpen = false,
   isAddOpen = false,
@@ -157,14 +158,19 @@ export default function AdminStaff({
       )}
 
       {bottomSheetStaff && (
-        <StaffBottomSheet
-          staff={bottomSheetStaff}
-          onClose={() => setBottomSheetStaff(null)}
-          onUpdateSuccess={() => {
-            fetchStaff();
-            setBottomSheetStaff(null);
-          }}
-        />
+        <StaffErrorBoundary
+          title="STAFF SHEET ERROR"
+          onReset={() => setBottomSheetStaff(null)}
+        >
+          <StaffBottomSheet
+            staff={bottomSheetStaff}
+            onClose={() => setBottomSheetStaff(null)}
+            onUpdateSuccess={() => {
+              fetchStaff();
+              setBottomSheetStaff(null);
+            }}
+          />
+        </StaffErrorBoundary>
       )}
 
       <AppointMemberModal
@@ -189,5 +195,13 @@ export default function AdminStaff({
         onCancel={handleCancelAppoint}
       />
     </div>
+  );
+}
+
+export default function AdminStaff(props: AdminStaffProps) {
+  return (
+    <StaffErrorBoundary title="STAFF MANAGEMENT ERROR">
+      <AdminStaffContent {...props} />
+    </StaffErrorBoundary>
   );
 }
