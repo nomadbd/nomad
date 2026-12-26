@@ -59,7 +59,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
   const [showConfirmModal, setShowConfirmModal] = useState<boolean>(false);
   const [confirmText, setConfirmText] = useState<string>('');
   const [pendingAction, setPendingAction] = useState<
-    'UPDATE_DETAILS' | 'TOGGLE_STATUS' | 'DELETE_AVATAR' | null
+    'UPDATE_DETAILS' | 'TOGGLE_STATUS' | 'DELETE_AVATAR' | 'TOGGLE_OWNER' | null
   >(null);
 
   const [logs, setLogs] = useState<any[]>([]);
@@ -128,13 +128,24 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
   const canEditDesignation = canManageTarget;
   const canEditRole = !isSelf && canManageTarget;
   const canToggleStatus = !isSelf && canManageTarget;
+  const canToggleOwner = !isSelf && isPrimaryOwner;
   const canManageAvatar = canManageTarget && (isSuperAdminActor || isAdminActor);
 
   const allowedRoles = isPrimaryOwner
     ? ['STAFF', 'MANAGER', 'ADMIN', 'SUPER_ADMIN']
-    : isSuperAdminActor
-    ? ['STAFF', 'MANAGER', 'ADMIN', 'SUPER_ADMIN']
-    : ['STAFF', 'MANAGER'];
+    : ['STAFF', 'MANAGER', 'ADMIN'];
+
+  const displayRolePlaceholder =
+    !isPrimaryOwner && targetRole === 'SUPER_ADMIN'
+      ? 'ADMIN'
+      : staff.role || 'Role';
+
+  const ownerConfirmPhrase = targetIsOwner
+    ? 'REVOKE OWNER ACCESS'
+    : 'GRANT OWNER ACCESS';
+
+  const requiredConfirmPhrase =
+    pendingAction === 'TOGGLE_OWNER' ? ownerConfirmPhrase : 'CONFIRM';
 
   const finalName =
     nameInput.trim() !== '' ? nameInput.trim() : staff.name || '';
@@ -319,7 +330,10 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
               name: p.name || 'Admin User',
               designation: p.designation || '',
               email: p.email || '',
-              role: p.role || '',
+              role:
+                !isPrimaryOwner && p.role === 'SUPER_ADMIN'
+                  ? 'ADMIN'
+                  : p.role || '',
             };
           });
           setAdminProfiles(profileMap);
@@ -366,11 +380,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
     }
 
     if (isRoleChanged && !canEditRole) {
-      showInlineFeedback(
-        'You cannot modify this role.',
-        'error',
-        'main'
-      );
+      showInlineFeedback('You cannot modify this role.', 'error', 'main');
       return;
     }
 
@@ -414,10 +424,26 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
     setShowConfirmModal(true);
   };
 
-  const executeAction = async () => {
-    if (confirmText.toUpperCase().trim() !== 'CONFIRM') {
+  const triggerToggleOwner = () => {
+    if (!canToggleOwner) return;
+    if (!reason.trim()) {
       showInlineFeedback(
-        'Please type "CONFIRM" correctly to proceed.',
+        'Please provide a reason before modifying owner privileges.',
+        'error',
+        'main'
+      );
+      return;
+    }
+    clearFeedbackFor('main');
+    setPendingAction('TOGGLE_OWNER');
+    setConfirmText('');
+    setShowConfirmModal(true);
+  };
+
+  const executeAction = async () => {
+    if (confirmText.toUpperCase().trim() !== requiredConfirmPhrase) {
+      showInlineFeedback(
+        `Please type "${requiredConfirmPhrase}" correctly to proceed.`,
         'error',
         'confirm'
       );
@@ -429,7 +455,8 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
 
     try {
       if (pendingAction === 'UPDATE_DETAILS') {
-        const isNameChanged = canEditIdentity && (staff.name || '') !== finalName;
+        const isNameChanged =
+          canEditIdentity && (staff.name || '') !== finalName;
         const isEmailChanged =
           canEditIdentity && (staff.email || '').toLowerCase() !== finalEmail;
         const isDesignationChanged =
@@ -437,12 +464,13 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
         const isRoleChanged = canEditRole && staff.role !== finalRole;
 
         if (isEmailChanged) {
-          const { data: existingEmailProfile, error: checkError } = await supabase
-            .from('profiles')
-            .select('id')
-            .eq('email', finalEmail)
-            .neq('id', staff.id)
-            .maybeSingle();
+          const { data: existingEmailProfile, error: checkError } =
+            await supabase
+              .from('profiles')
+              .select('id')
+              .eq('email', finalEmail)
+              .neq('id', staff.id)
+              .maybeSingle();
 
           if (checkError) throw checkError;
 
@@ -557,6 +585,57 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
           `Staff access ${
             nextStatus === 'ACTIVE' ? 'activated' : 'revoked'
           } successfully.`,
+          'success',
+          'main'
+        );
+        if (onUpdateSuccess) onUpdateSuccess();
+      } else if (pendingAction === 'TOGGLE_OWNER') {
+        const nextOwnerState = !targetIsOwner;
+        const updatePayload: any = {
+          is_owner: nextOwnerState,
+          updated_at: now,
+        };
+        if (nextOwnerState && staff.role !== 'SUPER_ADMIN') {
+          updatePayload.role = 'SUPER_ADMIN';
+          updatePayload.role_assigned_at = now;
+        }
+
+        const { error } = await supabase
+          .from('profiles')
+          .update(updatePayload)
+          .eq('id', staff.id);
+
+        if (error) throw error;
+
+        const changes: Record<string, { old: string; new: string }> = {
+          Owner: {
+            old: String(targetIsOwner),
+            new: String(nextOwnerState),
+          },
+        };
+        if (nextOwnerState && staff.role !== 'SUPER_ADMIN') {
+          changes.Role = {
+            old: staff.role || 'None',
+            new: 'SUPER_ADMIN',
+          };
+        }
+
+        await logAuditActivity({
+          entityType: 'profile',
+          entityId: staff.id,
+          actionType: 'OWNER_CHANGE',
+          reason: reason.trim(),
+          changes,
+        });
+
+        setShowConfirmModal(false);
+        setPendingAction(null);
+        setReason('');
+        setConfirmText('');
+        showInlineFeedback(
+          nextOwnerState
+            ? 'Owner privileges granted successfully.'
+            : 'Owner privileges revoked successfully.',
           'success',
           'main'
         );
@@ -679,7 +758,10 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
           <div
             style={{
               backgroundColor: '#09090b',
-              border: '1px solid #27272a',
+              border:
+                pendingAction === 'TOGGLE_OWNER'
+                  ? '1px solid #b45309'
+                  : '1px solid #27272a',
               borderRadius: '16px',
               padding: '24px',
               width: '100%',
@@ -695,10 +777,13 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                 style={{
                   fontSize: '14px',
                   fontWeight: 700,
-                  color: '#ffffff',
+                  color:
+                    pendingAction === 'TOGGLE_OWNER' ? '#f59e0b' : '#ffffff',
                 }}
               >
-                Security Confirmation
+                {pendingAction === 'TOGGLE_OWNER'
+                  ? 'Critical Security Gate'
+                  : 'Security Confirmation'}
               </div>
               <div
                 style={{
@@ -710,8 +795,14 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                 }}
               >
                 Type{' '}
-                <span style={{ color: '#ef4444', fontWeight: 700 }}>
-                  CONFIRM
+                <span
+                  style={{
+                    color:
+                      pendingAction === 'TOGGLE_OWNER' ? '#f59e0b' : '#ef4444',
+                    fontWeight: 700,
+                  }}
+                >
+                  {requiredConfirmPhrase}
                 </span>{' '}
                 to apply changes for{' '}
                 <strong style={{ color: '#ffffff' }}>{staff.name}</strong>.
@@ -725,14 +816,18 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                 setConfirmText(e.target.value);
                 clearFeedbackFor('confirm');
               }}
-              placeholder="CONFIRM"
+              placeholder={requiredConfirmPhrase}
               style={{
                 width: '100%',
                 backgroundColor: '#121215',
-                border: '1px solid #3f3f46',
+                border:
+                  pendingAction === 'TOGGLE_OWNER'
+                    ? '1px solid #b45309'
+                    : '1px solid #3f3f46',
                 borderRadius: '8px',
                 padding: '10px 12px',
-                color: '#ef4444',
+                color:
+                  pendingAction === 'TOGGLE_OWNER' ? '#f59e0b' : '#ef4444',
                 fontSize: '13px',
                 fontWeight: 600,
                 fontFamily: BASE_FONT,
@@ -748,13 +843,16 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                 type="button"
                 onClick={executeAction}
                 disabled={
-                  isSaving || confirmText.toUpperCase().trim() !== 'CONFIRM'
+                  isSaving ||
+                  confirmText.toUpperCase().trim() !== requiredConfirmPhrase
                 }
                 style={{
                   flex: 1,
                   backgroundColor:
-                    confirmText.toUpperCase().trim() === 'CONFIRM'
-                      ? '#ef4444'
+                    confirmText.toUpperCase().trim() === requiredConfirmPhrase
+                      ? pendingAction === 'TOGGLE_OWNER'
+                        ? '#d97706'
+                        : '#ef4444'
                       : '#27272a',
                   color: '#ffffff',
                   border: 'none',
@@ -1089,8 +1187,12 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                       'Admin User';
                     const adminEmail =
                       fetchedAdmin?.email || log.metadata?.admin_email || '';
-                    const adminRole =
+                    const rawAdminRole =
                       fetchedAdmin?.role || log.metadata?.admin_role || 'ADMIN';
+                    const adminRole =
+                      !isPrimaryOwner && rawAdminRole === 'SUPER_ADMIN'
+                        ? 'ADMIN'
+                        : rawAdminRole;
                     const adminDesignation =
                       fetchedAdmin?.designation ||
                       log.metadata?.admin_designation ||
@@ -1105,6 +1207,12 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                     if (log.changes && typeof log.changes === 'object') {
                       Object.entries(log.changes).forEach(
                         ([key, val]: [string, any]) => {
+                          if (
+                            !isPrimaryOwner &&
+                            key.toLowerCase() === 'owner'
+                          ) {
+                            return;
+                          }
                           changeItems.push({
                             label: key,
                             oldVal: String(val.old ?? 'None'),
@@ -1430,7 +1538,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                     clearFeedbackFor('main');
                   }}
                   readOnly={!canEditRole}
-                  placeholder={staff.role || 'Role'}
+                  placeholder={displayRolePlaceholder}
                   style={{
                     ...cleanInputStyle,
                     color: canEditRole ? '#ffffff' : '#a1a1aa',
@@ -1522,6 +1630,29 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                     }}
                   >
                     {isActive ? 'Revoke Staff Access' : 'Activate Staff Access'}
+                  </button>
+                )}
+
+                {canToggleOwner && (
+                  <button
+                    type="button"
+                    onClick={triggerToggleOwner}
+                    disabled={isSaving}
+                    style={{
+                      backgroundColor: 'transparent',
+                      border: 'none',
+                      padding: 0,
+                      color: '#f59e0b',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      fontFamily: BASE_FONT,
+                      cursor: isSaving ? 'not-allowed' : 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    {targetIsOwner
+                      ? 'Revoke Owner Privileges'
+                      : 'Grant Owner Privileges'}
                   </button>
                 )}
               </div>
