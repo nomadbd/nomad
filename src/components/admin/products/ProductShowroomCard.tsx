@@ -22,6 +22,8 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
   const [isExpanded, setIsExpanded] = useState(false);
   const [isStockEditing, setIsStockEditing] = useState(false);
   const [zoomOpen, setZoomOpen] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [qrError, setQrError] = useState(false);
 
   const mediaList =
     product.product_media && product.product_media.length > 0
@@ -78,6 +80,25 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
   const chart = (product.size_chart || null) as SizeChartData | null;
   const chartColumns = Array.isArray(chart?.columns) ? chart.columns : [];
   const chartRows = Array.isArray(chart?.rows) ? chart.rows : [];
+
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const verifyUrl = product.sku
+    ? `${origin}/?p=${encodeURIComponent(String(product.id))}&sku=${encodeURIComponent(product.sku)}`
+    : '';
+  const qrSrc = verifyUrl
+    ? `https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=6&bgcolor=080808&color=ffffff&data=${encodeURIComponent(verifyUrl)}`
+    : '';
+
+  const handleCopyVerifyLink = async () => {
+    if (!verifyUrl) return;
+    try {
+      await navigator.clipboard.writeText(verifyUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      setCopiedLink(false);
+    }
+  };
 
   return (
     <div
@@ -249,13 +270,66 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
           }}
         >
           {product.sku && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-              <span style={{ fontSize: '10px', color: '#b8b8b8', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                SKU
-              </span>
-              <span style={{ color: '#ffffff', fontSize: '12px', fontFamily: 'monospace' }}>
-                {product.sku}
-              </span>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+                backgroundColor: '#040404',
+                border: '1px solid #1a1a1a',
+                borderRadius: '6px',
+                padding: '10px 12px',
+              }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+                <span style={{ fontSize: '10px', color: '#b8b8b8', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  SKU & Authenticity QR
+                </span>
+                <span style={{ color: '#ffffff', fontSize: '12px', fontFamily: 'monospace', fontWeight: 600 }}>
+                  {product.sku}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyVerifyLink}
+                  style={{
+                    alignSelf: 'flex-start',
+                    marginTop: '2px',
+                    background: 'transparent',
+                    border: '1px solid #262626',
+                    borderRadius: '4px',
+                    color: '#b8b8b8',
+                    fontSize: '10px',
+                    fontFamily: 'monospace',
+                    padding: '3px 8px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {copiedLink ? 'COPIED' : 'COPY LINK'}
+                </button>
+              </div>
+
+              {!qrError && qrSrc ? (
+                <img
+                  src={qrSrc}
+                  alt={`QR for ${product.sku}`}
+                  width={76}
+                  height={76}
+                  onError={() => setQrError(true)}
+                  style={{
+                    width: '76px',
+                    height: '76px',
+                    borderRadius: '4px',
+                    border: '1px solid #222',
+                    flexShrink: 0,
+                    backgroundColor: '#080808',
+                  }}
+                />
+              ) : (
+                <span style={{ fontSize: '10px', color: '#b8b8b8', fontFamily: 'monospace' }}>
+                  QR UNAVAILABLE
+                </span>
+              )}
             </div>
           )}
 
