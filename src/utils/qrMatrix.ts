@@ -1,4 +1,5 @@
 export interface QrMatrixResult {
+  version: number;
   size: number;
   modules: boolean[][];
 }
@@ -54,27 +55,37 @@ function rsComputeEc(data: number[], ecLen: number): number[] {
 
 const VERSION_M_SPECS: Record<
   number,
-  { totalCw: number; ecPerBlock: number; g1Blocks: number; g1DataCw: number; g2Blocks: number; g2DataCw: number; maxBytes: number }
+  { ecPerBlock: number; g1Blocks: number; g1DataCw: number; g2Blocks: number; g2DataCw: number; maxBytes: number }
 > = {
-  1: { totalCw: 26, ecPerBlock: 10, g1Blocks: 1, g1DataCw: 16, g2Blocks: 0, g2DataCw: 0, maxBytes: 14 },
-  2: { totalCw: 44, ecPerBlock: 16, g1Blocks: 1, g1DataCw: 28, g2Blocks: 0, g2DataCw: 0, maxBytes: 26 },
-  3: { totalCw: 70, ecPerBlock: 26, g1Blocks: 1, g1DataCw: 44, g2Blocks: 0, g2DataCw: 0, maxBytes: 42 },
-  4: { totalCw: 100, ecPerBlock: 18, g1Blocks: 2, g1DataCw: 32, g2Blocks: 0, g2DataCw: 0, maxBytes: 62 },
-  5: { totalCw: 134, ecPerBlock: 24, g1Blocks: 2, g1DataCw: 43, g2Blocks: 0, g2DataCw: 0, maxBytes: 84 },
-  6: { totalCw: 172, ecPerBlock: 16, g1Blocks: 4, g1DataCw: 27, g2Blocks: 0, g2DataCw: 0, maxBytes: 106 },
+  1: { ecPerBlock: 10, g1Blocks: 1, g1DataCw: 16, g2Blocks: 0, g2DataCw: 0, maxBytes: 14 },
+  2: { ecPerBlock: 16, g1Blocks: 1, g1DataCw: 28, g2Blocks: 0, g2DataCw: 0, maxBytes: 26 },
+  3: { ecPerBlock: 26, g1Blocks: 1, g1DataCw: 44, g2Blocks: 0, g2DataCw: 0, maxBytes: 42 },
+  4: { ecPerBlock: 18, g1Blocks: 2, g1DataCw: 32, g2Blocks: 0, g2DataCw: 0, maxBytes: 62 },
+  5: { ecPerBlock: 24, g1Blocks: 2, g1DataCw: 43, g2Blocks: 0, g2DataCw: 0, maxBytes: 84 },
+  6: { ecPerBlock: 16, g1Blocks: 4, g1DataCw: 27, g2Blocks: 0, g2DataCw: 0, maxBytes: 106 },
+  7: { ecPerBlock: 18, g1Blocks: 4, g1DataCw: 34, g2Blocks: 1, g2DataCw: 35, maxBytes: 122 },
+  8: { ecPerBlock: 22, g1Blocks: 2, g1DataCw: 23, g2Blocks: 4, g2DataCw: 24, maxBytes: 152 },
+  9: { ecPerBlock: 22, g1Blocks: 3, g1DataCw: 30, g2Blocks: 2, g2DataCw: 31, maxBytes: 180 },
+  10: { ecPerBlock: 26, g1Blocks: 4, g1DataCw: 32, g2Blocks: 2, g2DataCw: 33, maxBytes: 213 },
+};
+
+const VERSION_INFO_BITS: Record<number, number> = {
+  7: 0x07c94,
+  8: 0x085bc,
+  9: 0x09a99,
+  10: 0x0a4d3,
 };
 
 function selectVersion(byteLength: number): number {
-  for (let v = 1; v <= 6; v++) {
+  for (let v = 1; v <= 10; v++) {
     if (byteLength <= VERSION_M_SPECS[v].maxBytes) return v;
   }
-  return 6;
+  throw new Error('QR payload exceeds supported Version 1-10 capacity');
 }
 
 function buildCodewords(bytes: Uint8Array, version: number): number[] {
   const spec = VERSION_M_SPECS[version];
   const dataCapacity = spec.g1Blocks * spec.g1DataCw + spec.g2Blocks * spec.g2DataCw;
-  const usableBytes = bytes.slice(0, spec.maxBytes);
 
   const bits: number[] = [];
   const pushBits = (val: number, len: number) => {
@@ -84,8 +95,9 @@ function buildCodewords(bytes: Uint8Array, version: number): number[] {
   };
 
   pushBits(0b0100, 4);
-  pushBits(usableBytes.length, 8);
-  for (const b of usableBytes) pushBits(b, 8);
+  const countBits = version <= 9 ? 8 : 16;
+  pushBits(bytes.length, countBits);
+  for (const b of bytes) pushBits(b, 8);
 
   const capacityBits = dataCapacity * 8;
   const terminatorLen = Math.min(4, Math.max(0, capacityBits - bits.length));
@@ -143,7 +155,9 @@ function buildCodewords(bytes: Uint8Array, version: number): number[] {
 function getAlignmentCenters(version: number): number[] {
   if (version === 1) return [];
   const last = version * 4 + 17 - 7;
-  return [6, last];
+  if (version <= 6) return [6, last];
+  const mid = Math.round((6 + last) / 2);
+  return [6, mid, last];
 }
 
 function createBaseMatrix(version: number): { matrix: (boolean | null)[][]; size: number } {
@@ -198,6 +212,15 @@ function createBaseMatrix(version: number): { matrix: (boolean | null)[][]; size
     if (matrix[size - 1 - i][8] === null) matrix[size - 1 - i][8] = false;
   }
 
+  if (version >= 7) {
+    for (let i = 0; i < 6; i++) {
+      for (let j = 0; j < 3; j++) {
+        matrix[i][size - 11 + j] = false;
+        matrix[size - 11 + j][i] = false;
+      }
+    }
+  }
+
   matrix[size - 8][8] = true;
 
   return { matrix, size };
@@ -209,6 +232,11 @@ function isFunctionModule(version: number, r: number, c: number): boolean {
   if (r < 9 && c >= size - 8) return true;
   if (r >= size - 8 && c < 9) return true;
   if (r === 6 || c === 6) return true;
+
+  if (version >= 7) {
+    if (r < 6 && c >= size - 11 && c < size - 8) return true;
+    if (c < 6 && r >= size - 11 && r < size - 8) return true;
+  }
 
   const centers = getAlignmentCenters(version);
   for (const cr of centers) {
@@ -243,6 +271,19 @@ function placeFormatBits(matrix: (boolean | null)[][], size: number, mask: numbe
 
   for (let i = 0; i < 8; i++) matrix[size - 1 - i][8] = getBit(i);
   for (let i = 8; i < 15; i++) matrix[8][size - 15 + i] = getBit(i);
+}
+
+function placeVersionBits(matrix: (boolean | null)[][], size: number, version: number) {
+  const bits = VERSION_INFO_BITS[version];
+  if (!bits) return;
+
+  for (let i = 0; i < 18; i++) {
+    const bit = ((bits >>> i) & 1) === 1;
+    const r = Math.floor(i / 3);
+    const c = size - 11 + (i % 3);
+    matrix[r][c] = bit;
+    matrix[c][r] = bit;
+  }
 }
 
 function applyMask(version: number, base: (boolean | null)[][], codewords: number[], mask: number): boolean[][] {
@@ -283,35 +324,59 @@ function applyMask(version: number, base: (boolean | null)[][], codewords: numbe
   }
 
   placeFormatBits(grid, size, mask);
+  placeVersionBits(grid, size, version);
 
   return grid.map((row, r) =>
     row.map((cell, c) => (isFunctionModule(version, r, c) ? Boolean(cell) : Boolean(cell)))
   );
 }
 
+function hasFinderLikePattern(line: boolean[], idx: number): boolean {
+  const p1 = [true, false, true, true, true, false, true, false, false, false, false];
+  const p2 = [false, false, false, false, true, false, true, true, true, false, true];
+  if (idx + 11 > line.length) return false;
+  let m1 = true;
+  let m2 = true;
+  for (let i = 0; i < 11; i++) {
+    if (line[idx + i] !== p1[i]) m1 = false;
+    if (line[idx + i] !== p2[i]) m2 = false;
+  }
+  return m1 || m2;
+}
+
 function penaltyScore(grid: boolean[][]): number {
   const size = grid.length;
   let score = 0;
+  let darkCount = 0;
 
   for (let r = 0; r < size; r++) {
     let run = 1;
-    for (let c = 1; c < size; c++) {
-      if (grid[r][c] === grid[r][c - 1]) run++;
-      else {
-        if (run >= 5) score += 3 + (run - 5);
-        run = 1;
+    for (let c = 0; c < size; c++) {
+      if (grid[r][c]) darkCount++;
+      if (c > 0) {
+        if (grid[r][c] === grid[r][c - 1]) run++;
+        else {
+          if (run >= 5) score += 3 + (run - 5);
+          run = 1;
+        }
       }
+      if (c <= size - 11 && hasFinderLikePattern(grid[r], c)) score += 40;
     }
     if (run >= 5) score += 3 + (run - 5);
   }
+
   for (let c = 0; c < size; c++) {
+    const colLine = grid.map((row) => row[c]);
     let run = 1;
-    for (let r = 1; r < size; r++) {
-      if (grid[r][c] === grid[r - 1][c]) run++;
-      else {
-        if (run >= 5) score += 3 + (run - 5);
-        run = 1;
+    for (let r = 0; r < size; r++) {
+      if (r > 0) {
+        if (colLine[r] === colLine[r - 1]) run++;
+        else {
+          if (run >= 5) score += 3 + (run - 5);
+          run = 1;
+        }
       }
+      if (r <= size - 11 && hasFinderLikePattern(colLine, r)) score += 40;
     }
     if (run >= 5) score += 3 + (run - 5);
   }
@@ -324,6 +389,13 @@ function penaltyScore(grid: boolean[][]): number {
       }
     }
   }
+
+  const total = size * size;
+  const pct = (darkCount * 100) / total;
+  const prev5 = Math.floor(pct / 5) * 5;
+  const next5 = prev5 + 5;
+  const dev = Math.min(Math.abs(prev5 - 50), Math.abs(next5 - 50));
+  score += (dev / 5) * 10;
 
   return score;
 }
@@ -347,5 +419,5 @@ export function generateQrMatrix(text: string): QrMatrixResult {
     }
   }
 
-  return { size, modules: bestGrid };
+  return { version, size, modules: bestGrid };
 }
