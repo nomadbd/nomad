@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Product } from './products.types';
+import { SizeChartData } from '@/components/products/productTypes';
 import { ProductMediaViewer } from './ProductMediaViewer';
 import { ProductActionToolbar } from './ProductActionToolbar';
 import { ProductZoomModal } from './ProductZoomModal';
@@ -74,6 +75,10 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
     Object.entries(specsMap).filter(([key, value]) => key !== madeInKey && hasValidValue(value))
   );
 
+  const chart = (product.size_chart || null) as SizeChartData | null;
+  const chartColumns = Array.isArray(chart?.columns) ? chart.columns : [];
+  const chartRows = Array.isArray(chart?.rows) ? chart.rows : [];
+
   return (
     <div
       className="admin-product-row smooth-transition"
@@ -91,8 +96,11 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
         opacity: isHidden ? 0.6 : 1,
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'flex-end', width: '100%' }}>
-        <span style={{ fontSize: '10px', color: '#999', fontFamily: 'sans-serif' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+        <span style={{ fontSize: '10px', color: '#b8b8b8', fontFamily: 'monospace' }}>
+          {product.sku ? `SKU: ${product.sku}` : ''}
+        </span>
+        <span style={{ fontSize: '10px', color: '#b8b8b8', fontFamily: 'sans-serif' }}>
           {formatDate(product.created_at)}
         </span>
       </div>
@@ -172,7 +180,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
           style={{
             background: 'transparent',
             border: 'none',
-            color: '#aaa',
+            color: '#b8b8b8',
             width: '28px',
             height: '28px',
             display: 'flex',
@@ -207,7 +215,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                 borderRadius: '4px',
                 fontFamily: 'monospace',
                 backgroundColor: product.stock_quantity > 0 ? 'rgba(255, 255, 255, 0.08)' : 'rgba(239, 68, 68, 0.15)',
-                color: product.stock_quantity > 0 ? '#aaa' : '#ef4444',
+                color: product.stock_quantity > 0 ? '#b8b8b8' : '#ef4444',
                 border: `1px solid ${product.stock_quantity > 0 ? '#222' : 'rgba(239, 68, 68, 0.3)'}`,
               }}
             >
@@ -240,8 +248,19 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
             gap: '12px',
           }}
         >
+          {product.sku && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+              <span style={{ fontSize: '10px', color: '#b8b8b8', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                SKU
+              </span>
+              <span style={{ color: '#ffffff', fontSize: '12px', fontFamily: 'monospace' }}>
+                {product.sku}
+              </span>
+            </div>
+          )}
+
           <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-            <span style={{ fontSize: '10px', color: '#999', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+            <span style={{ fontSize: '10px', color: '#b8b8b8', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
               Full Name
             </span>
             <span style={{ color: '#ffffff', fontSize: '13px', lineHeight: '1.4' }}>
@@ -251,7 +270,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
 
           {product.description && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-              <span style={{ fontSize: '10px', color: '#999', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              <span style={{ fontSize: '10px', color: '#b8b8b8', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                 Description
               </span>
               <p style={{ margin: 0, lineHeight: '1.5', color: '#eeeeee', fontSize: '13px' }}>
@@ -262,7 +281,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
 
           {((standardSpecs && Object.keys(standardSpecs).length > 0) || madeInValue || bottomDetailsValue) && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <span style={{ fontSize: '10px', color: '#999', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              <span style={{ fontSize: '10px', color: '#b8b8b8', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                 Specifications
               </span>
 
@@ -298,7 +317,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                             gridColumn: isLongText ? 'span 2' : 'auto',
                           }}
                         >
-                          <span style={{ color: '#999', fontSize: '10px', textTransform: 'uppercase' }}>
+                          <span style={{ color: '#b8b8b8', fontSize: '10px', textTransform: 'uppercase' }}>
                             {key.replace(/_/g, ' ')}
                           </span>
                           <span style={{ color: '#ffffff', fontSize: '13px', fontWeight: '500', wordBreak: 'break-word' }}>
@@ -320,7 +339,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                       paddingTop: Object.keys(standardSpecs).length > 0 ? '8px' : '0',
                     }}
                   >
-                    <span style={{ color: '#999', fontSize: '10px', textTransform: 'uppercase' }}>
+                    <span style={{ color: '#b8b8b8', fontSize: '10px', textTransform: 'uppercase' }}>
                       {madeInKey ? madeInKey.replace(/_/g, ' ') : 'MADE IN'}
                     </span>
                     <span style={{ color: '#ffffff', fontSize: '13px', fontWeight: '500' }}>
@@ -339,13 +358,57 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                       paddingTop: (Object.keys(standardSpecs).length > 0 || madeInValue) ? '8px' : '0',
                     }}
                   >
-                    <span style={{ color: '#999', fontSize: '10px', textTransform: 'uppercase' }}>DETAILS</span>
+                    <span style={{ color: '#b8b8b8', fontSize: '10px', textTransform: 'uppercase' }}>DETAILS</span>
                     <span style={{ color: '#ffffff', fontSize: '13px', lineHeight: '1.5', wordBreak: 'break-word' }}>
                       {Array.isArray(bottomDetailsValue) ? bottomDetailsValue.join(', ') : String(bottomDetailsValue)}
                     </span>
                   </div>
                 )}
               </div>
+            </div>
+          )}
+
+          {chartRows.length > 0 && chartColumns.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <span style={{ fontSize: '10px', color: '#b8b8b8', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                Size Chart{chart?.unit ? ` (${chart.unit})` : ''}
+              </span>
+              <table
+                style={{
+                  width: '100%',
+                  borderCollapse: 'collapse',
+                  fontSize: '11px',
+                  color: '#fff',
+                  backgroundColor: '#040404',
+                  border: '1px solid #1a1a1a',
+                }}
+              >
+                <thead>
+                  <tr>
+                    <th style={{ textAlign: 'left', padding: '5px 8px', borderBottom: '1px solid #222' }}>Size</th>
+                    {chartColumns.map((col) => (
+                      <th key={col} style={{ textAlign: 'left', padding: '5px 8px', borderBottom: '1px solid #222', textTransform: 'uppercase' }}>
+                        {col}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {chartRows.map((r) => (
+                    <tr key={r.size}>
+                      <td style={{ padding: '5px 8px', borderBottom: '1px solid #161616' }}>{r.size}</td>
+                      {chartColumns.map((col) => (
+                        <td key={col} style={{ padding: '5px 8px', borderBottom: '1px solid #161616' }}>
+                          {r.measurements?.[col] ?? '-'}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {chart?.model_info && (
+                <span style={{ fontSize: '11px', color: '#b8b8b8' }}>{chart.model_info}</span>
+              )}
             </div>
           )}
         </div>
