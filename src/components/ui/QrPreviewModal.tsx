@@ -7,6 +7,9 @@ interface QrPreviewModalProps {
   value: string;
   title: string;
   sku: string;
+  brandName?: string;
+  price?: string | number;
+  category?: string;
   fileName?: string;
   onClose: () => void;
 }
@@ -23,11 +26,22 @@ function escapeHtml(input: string): string {
     .replace(/"/g, '&quot;');
 }
 
+function getCurrentDateString(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
   open,
   value,
   title,
   sku,
+  brandName = 'NOMAD',
+  price,
+  category,
   fileName = 'authenticity-qr.svg',
   onClose,
 }) => {
@@ -59,7 +73,7 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
           display: block !important;
           position: static !important;
           width: 100% !important;
-          padding: 20mm !important;
+          padding: 18mm 16mm !important;
           box-sizing: border-box !important;
           background: #ffffff !important;
           color: #111827 !important;
@@ -81,43 +95,43 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
 
   if (!open || !value) return null;
 
-  const getSvgMarkup = (): string | null => {
-    const svgEl = modalBoxRef.current?.querySelector('svg');
-    if (!svgEl) return null;
-    const serializer = new XMLSerializer();
-    return serializer.serializeToString(svgEl);
-  };
-
-  const handleDownloadSvg = () => {
-    const source = getSvgMarkup();
-    if (!source) return;
-    const blob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const printDate = getCurrentDateString();
 
   const handlePrint = () => {
-    const svgMarkup = getSvgMarkup();
-    if (!svgMarkup) return;
+    const svgEl = modalBoxRef.current?.querySelector('svg');
+    if (!svgEl) return;
 
+    const svgMarkup = new XMLSerializer().serializeToString(svgEl);
     const previousTitle = document.title;
     document.getElementById(PRINT_AREA_ID)?.remove();
+
+    const metaLines = [
+      title ? `<div style="font-size:13px;font-weight:600;color:#111827;">${escapeHtml(title)}</div>` : '',
+      category ? `<div style="font-size:11px;color:#4b5563;text-transform:uppercase;letter-spacing:0.6px;">${escapeHtml(category)}</div>` : '',
+      price !== undefined && price !== null && price !== ''
+        ? `<div style="font-size:12px;font-weight:600;color:#111827;">৳${escapeHtml(String(price))}</div>`
+        : '',
+    ]
+      .filter(Boolean)
+      .join('');
 
     const printArea = document.createElement('div');
     printArea.id = PRINT_AREA_ID;
     printArea.innerHTML = `
-      <div style="font-family:'Inter','Noto Sans Bengali',sans-serif;color:#111827;background:#ffffff;max-width:640px;margin:0 auto;text-align:center;">
-        <div style="font-size:18px;font-weight:800;letter-spacing:0.4px;">AUTHENTICITY QR</div>
-        <div style="font-size:13px;font-weight:600;margin-top:6px;">${escapeHtml(title)}</div>
-        <div style="font-size:12px;font-family:monospace;color:#374151;margin-top:4px;">${escapeHtml(sku)}</div>
-        <div style="margin:24px auto;display:inline-flex;padding:12px;border:1px solid #e5e7eb;background:#ffffff;">
-          ${svgMarkup}
+      <div style="font-family:'Inter','Noto Sans Bengali',sans-serif;color:#111827;background:#ffffff;max-width:680px;margin:0 auto;">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:1.5px solid #111827;padding-bottom:10px;">
+          <div style="font-size:16px;font-weight:800;letter-spacing:2px;text-transform:uppercase;">${escapeHtml(brandName)}</div>
+          <div style="font-size:11px;font-family:monospace;color:#374151;">${escapeHtml(printDate)}</div>
         </div>
-        <div style="font-size:11px;color:#4b5563;word-break:break-all;">${escapeHtml(value)}</div>
+        <div style="margin-top:14px;display:flex;flex-direction:column;gap:4px;">
+          <div style="font-size:11px;font-family:monospace;letter-spacing:1.4px;color:#111827;font-weight:700;">${escapeHtml(sku)}</div>
+          ${metaLines}
+        </div>
+        <div style="margin-top:28px;display:flex;justify-content:center;">
+          <div style="padding:12px;border:1px solid #e5e7eb;background:#ffffff;">
+            ${svgMarkup}
+          </div>
+        </div>
       </div>
     `;
     document.body.appendChild(printArea);
@@ -142,9 +156,12 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
     <div
       style={{
         position: 'fixed',
-        inset: 0,
+        top: `${HEADER_OFFSET}px`,
+        left: 0,
+        right: 0,
+        bottom: 0,
         width: '100vw',
-        height: '100dvh',
+        height: `calc(100dvh - ${HEADER_OFFSET}px)`,
         zIndex: 10050,
         backgroundColor: '#ffffff',
         color: '#111827',
@@ -157,70 +174,114 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
         ref={modalBoxRef}
         style={{
           flex: 1,
+          minHeight: 0,
           overflowY: 'auto',
-          padding: `${HEADER_OFFSET + 16}px 20px 100px`,
+          padding: '20px',
           boxSizing: 'border-box',
           display: 'flex',
+          flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
+          gap: '24px',
         }}
       >
         <div
           style={{
             width: '100%',
-            maxWidth: '420px',
-            margin: '0 auto',
+            maxWidth: '440px',
             display: 'flex',
             flexDirection: 'column',
-            alignItems: 'center',
-            gap: '14px',
-            textAlign: 'center',
+            gap: '10px',
           }}
         >
-          <div style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '0.6px', color: '#374151' }}>
-            AUTHENTICITY QR
-          </div>
-          <div style={{ fontSize: '16px', fontWeight: 800, color: '#111827' }}>{title}</div>
-          <div style={{ fontSize: '12px', fontFamily: 'monospace', color: '#4b5563' }}>{sku}</div>
-
           <div
             style={{
-              padding: '12px',
-              borderRadius: '10px',
-              border: '1px solid #e5e7eb',
-              backgroundColor: '#ffffff',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'baseline',
+              borderBottom: '1px solid #e5e7eb',
+              paddingBottom: '10px',
             }}
           >
-            <BrandQrCode
-              value={value}
-              size={240}
-              quietZone={4}
-              color="#000000"
-              backgroundColor="#ffffff"
-              label={`QR for ${sku}`}
-              fileName={fileName}
-              showDownload={false}
-            />
+            <span
+              style={{
+                fontSize: '15px',
+                fontWeight: 800,
+                letterSpacing: '2px',
+                textTransform: 'uppercase',
+                color: '#111827',
+              }}
+            >
+              {brandName}
+            </span>
+            <span
+              style={{
+                fontSize: '11px',
+                fontFamily: 'monospace',
+                color: '#4b5563',
+              }}
+            >
+              {printDate}
+            </span>
           </div>
 
-          <div
-            style={{
-              fontSize: '11px',
-              fontFamily: 'monospace',
-              color: '#6b7280',
-              wordBreak: 'break-all',
-              maxWidth: '100%',
-            }}
-          >
-            {value}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <span
+              style={{
+                fontSize: '12px',
+                fontFamily: 'monospace',
+                fontWeight: 700,
+                letterSpacing: '1.4px',
+                color: '#111827',
+              }}
+            >
+              {sku}
+            </span>
+            <span style={{ fontSize: '13px', fontWeight: 600, color: '#1f2937' }}>
+              {title}
+            </span>
+            <div
+              style={{
+                display: 'flex',
+                gap: '12px',
+                fontSize: '11px',
+                color: '#6b7280',
+                textTransform: 'uppercase',
+                letterSpacing: '0.6px',
+              }}
+            >
+              {category && <span>{category}</span>}
+              {price !== undefined && price !== null && price !== '' && (
+                <span>৳{price}</span>
+              )}
+            </div>
           </div>
+        </div>
+
+        <div
+          style={{
+            padding: '12px',
+            borderRadius: '10px',
+            border: '1px solid #e5e7eb',
+            backgroundColor: '#ffffff',
+          }}
+        >
+          <BrandQrCode
+            value={value}
+            size={240}
+            quietZone={4}
+            color="#000000"
+            backgroundColor="#ffffff"
+            label={`QR for ${sku}`}
+            fileName={fileName}
+            showDownload={false}
+          />
         </div>
       </div>
 
       <div
         style={{
-          position: 'sticky',
-          bottom: 0,
+          flexShrink: 0,
           borderTop: '1px solid #e5e7eb',
           backgroundColor: '#ffffff',
           padding: '12px 20px',
@@ -230,24 +291,6 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
           gap: '8px',
         }}
       >
-        <button
-          type="button"
-          onClick={handleDownloadSvg}
-          style={{
-            height: '34px',
-            padding: '0 12px',
-            borderRadius: '8px',
-            border: '1px solid #d1d5db',
-            background: '#ffffff',
-            color: '#111827',
-            fontSize: '12px',
-            fontWeight: 600,
-            cursor: 'pointer',
-            flexShrink: 0,
-          }}
-        >
-          SVG
-        </button>
         <button
           type="button"
           onClick={handlePrint}
