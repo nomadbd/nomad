@@ -5,7 +5,6 @@ import PayoutManager from './PayoutManager';
 import { PartnerCard, PartnerProfile } from './PartnerCard';
 import { PartnerBottomSheet } from './PartnerBottomSheet';
 import { PartnerTabs, PartnerSubTab } from './PartnerTabs';
-import { PartnerFilterBar } from './PartnerFilterBar';
 import { PartnerSalesSheet } from './PartnerSalesSheet';
 import { CreatorProfileInfo, InviteLinkRecord } from './partnerInviteHelpers';
 import { InviteLinksSection } from './InviteLinksSection';
@@ -40,8 +39,6 @@ export function PartnerList({
   const [bottomSheetInitialView, setBottomSheetInitialView] = useState<'main' | 'products'>('main');
   const [selectedPartnerForSales, setSelectedPartnerForSales] = useState<PartnerProfile | null>(null);
   const [selectedPartnerForPayouts, setSelectedPartnerForPayouts] = useState<PartnerProfile | null>(null);
-
-  const [sortOrder, setSortOrder] = useState<'NEWEST' | 'OLDEST'>('NEWEST');
 
   const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
 
@@ -408,44 +405,32 @@ export function PartnerList({
     setActiveSubTab('PAYOUTS');
   };
 
-  const filteredPartners = partners
-    .filter((partner) => {
-      if (searchQuery && searchQuery.trim() !== '') {
-        const query = searchQuery.trim().toLowerCase();
-        const matchesName = partner.name?.toLowerCase().includes(query);
-        const matchesEmail = partner.email?.toLowerCase().includes(query);
-        const matchesSlug = partner.assigned_slug?.toLowerCase().includes(query);
-        const matchesStatus = partner.status?.toLowerCase().includes(query);
-        if (!matchesName && !matchesEmail && !matchesSlug && !matchesStatus) return false;
-      }
-      return true;
-    })
-    .sort((a, b) => {
-      const dateA = new Date(a.created_at || 0).getTime();
-      const dateB = new Date(b.created_at || 0).getTime();
-      return sortOrder === 'OLDEST' ? dateA - dateB : dateB - dateA;
-    });
+  const filteredPartners = partners.filter((partner) => {
+    if (searchQuery && searchQuery.trim() !== '') {
+      const query = searchQuery.trim().toLowerCase();
+      const matchesName = partner.name?.toLowerCase().includes(query);
+      const matchesEmail = partner.email?.toLowerCase().includes(query);
+      const matchesSlug = partner.assigned_slug?.toLowerCase().includes(query);
+      const matchesStatus = partner.status?.toLowerCase().includes(query);
+      if (!matchesName && !matchesEmail && !matchesSlug && !matchesStatus) return false;
+    }
+    return true;
+  });
 
-  const filteredInviteLinks = inviteLinks
-    .filter((invite) => {
-      if (searchQuery && searchQuery.trim() !== '') {
-        const query = searchQuery.trim().toLowerCase();
-        return (
-          invite.token?.toLowerCase().includes(query) ||
-          invite.assigned_slug?.toLowerCase().includes(query) ||
-          invite.status?.toLowerCase().includes(query) ||
-          invite.creator?.name?.toLowerCase().includes(query) ||
-          invite.creator?.designation?.toLowerCase().includes(query) ||
-          invite.creator?.role?.toLowerCase().includes(query)
-        );
-      }
-      return true;
-    })
-    .sort((a, b) => {
-      const dateA = new Date(a.created_at || 0).getTime();
-      const dateB = new Date(b.created_at || 0).getTime();
-      return sortOrder === 'OLDEST' ? dateA - dateB : dateB - dateA;
-    });
+  const filteredInviteLinks = inviteLinks.filter((invite) => {
+    if (searchQuery && searchQuery.trim() !== '') {
+      const query = searchQuery.trim().toLowerCase();
+      return (
+        invite.token?.toLowerCase().includes(query) ||
+        invite.assigned_slug?.toLowerCase().includes(query) ||
+        invite.status?.toLowerCase().includes(query) ||
+        invite.creator?.name?.toLowerCase().includes(query) ||
+        invite.creator?.designation?.toLowerCase().includes(query) ||
+        invite.creator?.role?.toLowerCase().includes(query)
+      );
+    }
+    return true;
+  });
 
   return (
     <PartnerErrorBoundary
@@ -475,95 +460,87 @@ export function PartnerList({
         )}
 
         {activeSubTab === 'INVITES' && (
-          <>
-            <PartnerFilterBar sortOrder={sortOrder} setSortOrder={setSortOrder} />
-
-            <InviteLinksSection
-              invites={filteredInviteLinks}
-              loading={loading}
-              errorMessage={errorMessage}
-              actionLoading={actionLoading}
-              sharedToken={sharedToken}
-              onShareInvite={handleShareInviteUrl}
-              onToggleBlock={handleToggleInviteBlock}
-              onRequestDelete={setPendingDeleteInvite}
-            />
-          </>
+          <InviteLinksSection
+            invites={filteredInviteLinks}
+            loading={loading}
+            errorMessage={errorMessage}
+            actionLoading={actionLoading}
+            sharedToken={sharedToken}
+            onShareInvite={handleShareInviteUrl}
+            onToggleBlock={handleToggleInviteBlock}
+            onRequestDelete={setPendingDeleteInvite}
+          />
         )}
 
         {activeSubTab === 'PARTNERS' && (
-          <>
-            <PartnerFilterBar sortOrder={sortOrder} setSortOrder={setSortOrder} />
-
-            {loading ? null : errorMessage ? (
-              <div
-                style={{
-                  backgroundColor: '#110505',
-                  border: '1px solid #441111',
-                  color: '#ff6b6b',
-                  padding: '12px',
-                  borderRadius: '6px',
-                  fontSize: '11px',
-                  fontFamily: 'monospace',
-                }}
-              >
-                ERROR: {errorMessage}
-              </div>
-            ) : filteredPartners.length === 0 ? (
-              <div
-                style={{
-                  textAlign: 'center',
-                  padding: '40px',
-                  color: '#d4d4d8',
-                  fontSize: '11px',
-                  fontFamily: 'monospace',
-                  backgroundColor: '#09090b',
-                  border: '1px solid #27272a',
-                  borderRadius: '8px',
-                }}
-              >
-                NO PARTNERS FOUND MATCHING CRITERIA.
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {filteredPartners.map((partner) => (
-                  <div key={partner.id} style={{ position: 'relative' }}>
-                    {partner.status === 'PENDING_REVIEW' && (
-                      <div
-                        style={{
-                          marginBottom: '6px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          padding: '3px 8px',
-                          borderRadius: '9999px',
-                          fontSize: '9px',
-                          fontWeight: 700,
-                          letterSpacing: '0.8px',
-                          color: '#fbbf24',
-                          backgroundColor: 'rgba(251, 191, 36, 0.12)',
-                          border: '1px solid rgba(251, 191, 36, 0.35)',
-                        }}
-                      >
-                        ACCESS REVOKED · PENDING DELETION REVIEW
-                      </div>
-                    )}
-                    <PartnerCard
-                      partner={partner}
-                      baseUrl={baseUrl}
-                      actionLoading={actionLoading}
-                      copiedSlug={copiedSlug}
-                      onSelect={handleOpenPartnerSheet}
-                      onOpenProducts={handleOpenPartnerProducts}
-                      onOpenSalesBreakdown={(selected) => setSelectedPartnerForSales(selected)}
-                      onOpenPayouts={handleOpenPayouts}
-                      onCopyLink={handleCopyLink}
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
-          </>
+          loading ? null : errorMessage ? (
+            <div
+              style={{
+                backgroundColor: '#110505',
+                border: '1px solid #441111',
+                color: '#ff6b6b',
+                padding: '12px',
+                borderRadius: '6px',
+                fontSize: '11px',
+                fontFamily: 'monospace',
+              }}
+            >
+              ERROR: {errorMessage}
+            </div>
+          ) : filteredPartners.length === 0 ? (
+            <div
+              style={{
+                textAlign: 'center',
+                padding: '40px',
+                color: '#d4d4d8',
+                fontSize: '11px',
+                fontFamily: 'monospace',
+                backgroundColor: '#09090b',
+                border: '1px solid #27272a',
+                borderRadius: '8px',
+              }}
+            >
+              NO PARTNERS FOUND MATCHING CRITERIA.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {filteredPartners.map((partner) => (
+                <div key={partner.id} style={{ position: 'relative' }}>
+                  {partner.status === 'PENDING_REVIEW' && (
+                    <div
+                      style={{
+                        marginBottom: '6px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '3px 8px',
+                        borderRadius: '9999px',
+                        fontSize: '9px',
+                        fontWeight: 700,
+                        letterSpacing: '0.8px',
+                        color: '#fbbf24',
+                        backgroundColor: 'rgba(251, 191, 36, 0.12)',
+                        border: '1px solid rgba(251, 191, 36, 0.35)',
+                      }}
+                    >
+                      ACCESS REVOKED · PENDING DELETION REVIEW
+                    </div>
+                  )}
+                  <PartnerCard
+                    partner={partner}
+                    baseUrl={baseUrl}
+                    actionLoading={actionLoading}
+                    copiedSlug={copiedSlug}
+                    onSelect={handleOpenPartnerSheet}
+                    onOpenProducts={handleOpenPartnerProducts}
+                    onOpenSalesBreakdown={(selected) => setSelectedPartnerForSales(selected)}
+                    onOpenPayouts={handleOpenPayouts}
+                    onCopyLink={handleCopyLink}
+                  />
+                </div>
+              ))}
+            </div>
+          )
         )}
 
         {pendingDeleteInvite && (
