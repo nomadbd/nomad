@@ -139,7 +139,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
                   </button>
                 )}
 
-                {activeTab !== 'banners' && (
+                {activeTab !== 'banners' && activeTab !== 'notifications' && (
                   <button
                     type="button"
                     className={`${styles.nomadActionBtn} ${isFilterOpen ? styles.nomadActionBtnActive : ''}`}
