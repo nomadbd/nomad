@@ -177,6 +177,7 @@ export const AdminDashboard: React.FC = () => {
     setActiveTab(tab);
     setMenuOpen(false);
     setIsSearchOpen(false);
+    setIsFilterOpen(false);
     setIsAddOpen(false);
     setIsLogisticsSettingsOpen(false);
     setSearchQuery('');
@@ -215,6 +216,7 @@ export const AdminDashboard: React.FC = () => {
     const handlePopState = () => {
       const nextTab = getTabFromURL();
       setActiveTab(nextTab);
+      setIsFilterOpen(false);
       if (nextTab === 'orders') {
         markPendingOrdersAsSeen();
       }
@@ -534,6 +536,8 @@ export const AdminDashboard: React.FC = () => {
           {activeTab === 'history' && (
             <AdminActivityLog
               key="history"
+              searchQuery={searchQuery}
+              isFilterOpen={isFilterOpen}
               onBack={() => handleTabChange('overview')}
             />
           )}
