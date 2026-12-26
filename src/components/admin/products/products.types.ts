@@ -1,7 +1,9 @@
 import React from 'react';
+import { SizeChartData } from '@/components/products/productTypes';
 
 export interface Product {
   id: string | number;
+  sku?: string | null;
   name: string;
   description: string;
   price: number;
@@ -10,6 +12,7 @@ export interface Product {
   status: 'active' | 'sold_out' | 'archived' | 'hidden' | string;
   sizes: string[];
   colors: string[];
+  size_chart?: SizeChartData | Record<string, unknown> | null;
   created_at: string;
   product_media: { media_url: string; media_type: string; sort_order?: number }[];
   details?: Record<string, string> | null;
