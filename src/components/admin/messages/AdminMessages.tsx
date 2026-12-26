@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
+ import React, { useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
 import {
   AdminMessagesProps,
   useAdminMessages,
@@ -53,7 +53,6 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
   } = useAdminMessages(searchQuery, propActiveThreadId, onSelectThread);
 
   const [viewportHeight, setViewportHeight] = useState<number | null>(null);
-  const [newChatSearch, setNewChatSearch] = useState<string>('');
   const [readThreadIds, setReadThreadIds] = useState<Record<string, boolean>>({});
   const [togglingPause, setTogglingPause] = useState<boolean>(false);
 
@@ -451,8 +450,8 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
     const userRole = (t.role || '').toUpperCase();
     if (userRole === 'CUSTOMER') return false;
 
-    if (!newChatSearch.trim()) return true;
-    const q = newChatSearch.toLowerCase().trim();
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase().trim();
     return (
       t.userName?.toLowerCase().includes(q) ||
       t.userEmail?.toLowerCase().includes(q) ||
@@ -792,8 +791,6 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
       <NewChatModal
         isAddOpen={isAddOpen}
         onCloseAdd={onCloseAdd}
-        newChatSearch={newChatSearch}
-        setNewChatSearch={setNewChatSearch}
         newChatUsers={newChatUsers}
         handleThreadClick={handleThreadClick}
       />
