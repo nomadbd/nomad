@@ -476,9 +476,7 @@ export function PartnerList({
 
         {activeSubTab === 'INVITES' && (
           <>
-            {isFilterOpen && (
-              <PartnerFilterBar sortOrder={sortOrder} setSortOrder={setSortOrder} />
-            )}
+            <PartnerFilterBar sortOrder={sortOrder} setSortOrder={setSortOrder} />
 
             <InviteLinksSection
               invites={filteredInviteLinks}
@@ -495,9 +493,7 @@ export function PartnerList({
 
         {activeSubTab === 'PARTNERS' && (
           <>
-            {isFilterOpen && (
-              <PartnerFilterBar sortOrder={sortOrder} setSortOrder={setSortOrder} />
-            )}
+            <PartnerFilterBar sortOrder={sortOrder} setSortOrder={setSortOrder} />
 
             {loading ? null : errorMessage ? (
               <div
