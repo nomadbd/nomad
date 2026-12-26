@@ -4,6 +4,7 @@ import { SizeChartData } from '@/components/products/productTypes';
 import { ProductMediaViewer } from './ProductMediaViewer';
 import { ProductActionToolbar } from './ProductActionToolbar';
 import { ProductZoomModal } from './ProductZoomModal';
+import { BrandQrCode } from '@/components/ui/BrandQrCode';
 import { ChevronDownIcon } from '../../icons';
 
 interface ProductShowroomCardProps {
@@ -23,7 +24,6 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
   const [isStockEditing, setIsStockEditing] = useState(false);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
-  const [qrError, setQrError] = useState(false);
 
   const mediaList =
     product.product_media && product.product_media.length > 0
@@ -84,9 +84,6 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const verifyUrl = product.sku
     ? `${origin}/?p=${encodeURIComponent(String(product.id))}&sku=${encodeURIComponent(product.sku)}`
-    : '';
-  const qrSrc = verifyUrl
-    ? `https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=6&bgcolor=080808&color=ffffff&data=${encodeURIComponent(verifyUrl)}`
     : '';
 
   const handleCopyVerifyLink = async () => {
@@ -309,27 +306,13 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                 </button>
               </div>
 
-              {!qrError && qrSrc ? (
-                <img
-                  src={qrSrc}
-                  alt={`QR for ${product.sku}`}
-                  width={76}
-                  height={76}
-                  onError={() => setQrError(true)}
-                  style={{
-                    width: '76px',
-                    height: '76px',
-                    borderRadius: '4px',
-                    border: '1px solid #222',
-                    flexShrink: 0,
-                    backgroundColor: '#080808',
-                  }}
-                />
-              ) : (
-                <span style={{ fontSize: '10px', color: '#b8b8b8', fontFamily: 'monospace' }}>
-                  QR UNAVAILABLE
-                </span>
-              )}
+              <BrandQrCode
+                value={verifyUrl}
+                size={84}
+                label={`QR for ${product.sku}`}
+                fileName={`${product.sku.toLowerCase()}-qr.svg`}
+                showDownload
+              />
             </div>
           )}
 
