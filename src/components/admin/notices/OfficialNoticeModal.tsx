@@ -144,8 +144,8 @@ export const OfficialNoticeModal: React.FC<Props> = ({
           </div>
         </div>
         <div style="margin-top:20px;">
-          <div style="font-size:15px;font-weight:700;margin-bottom:8px;">Subject: ${escapeHtml(notice.subject)}</div>
-          <div style="white-space:pre-wrap;font-size:13.5px;line-height:1.7;color:#1f2937;margin-top:10px;">${escapeHtml(notice.body_markdown)}</div>
+          <div style="font-size:15px;font-weight:700;margin-bottom:8px;overflow-wrap:anywhere;">Subject: ${escapeHtml(notice.subject)}</div>
+          <div style="white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font-size:13.5px;line-height:1.7;color:#1f2937;margin-top:10px;">${escapeHtml(notice.body_markdown)}</div>
         </div>
         <div style="margin-top:36px;padding-top:14px;border-top:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;">
           <div>
@@ -230,6 +230,7 @@ export const OfficialNoticeModal: React.FC<Props> = ({
             width: '100%',
             maxWidth: '820px',
             margin: '0 auto',
+            minWidth: 0,
           }}
         >
           <div
@@ -242,7 +243,7 @@ export const OfficialNoticeModal: React.FC<Props> = ({
               gap: '12px',
             }}
           >
-            <div>
+            <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '0.4px' }}>
                 {lh?.org_name || 'OFFICIAL NOTICE'}
               </div>
@@ -257,20 +258,29 @@ export const OfficialNoticeModal: React.FC<Props> = ({
                 </div>
               )}
             </div>
-            <div style={{ textAlign: 'right', fontSize: '11px', color: '#374151' }}>
+            <div style={{ textAlign: 'right', fontSize: '11px', color: '#374151', flexShrink: 0 }}>
               <div><strong>Memo:</strong> {notice.memo_no}</div>
               <div><strong>Date:</strong> {formattedDate}</div>
               <div><strong>Status:</strong> {notice.status}</div>
             </div>
           </div>
 
-          <div style={{ marginTop: '20px' }}>
-            <div style={{ fontSize: '15px', fontWeight: 700, marginBottom: '6px' }}>
+          <div style={{ marginTop: '20px', minWidth: 0 }}>
+            <div
+              style={{
+                fontSize: '15px',
+                fontWeight: 700,
+                marginBottom: '6px',
+                overflowWrap: 'anywhere',
+              }}
+            >
               Subject: {notice.subject}
             </div>
             <div
               style={{
                 whiteSpace: 'pre-wrap',
+                overflowWrap: 'anywhere',
+                wordBreak: 'break-word',
                 fontSize: '13.5px',
                 lineHeight: 1.7,
                 color: '#1f2937',
