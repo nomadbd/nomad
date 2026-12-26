@@ -1,4 +1,4 @@
-import React from 'react';
+Import React from 'react';
 
 export type PartnerSubTab = 'PARTNERS' | 'PAYOUTS' | 'INVITES';
 
