@@ -70,7 +70,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
     }
   };
 
-  const canShowSearch = activeTab !== 'overview' && activeTab !== 'banners' && showSearch;
+  const canShowSearch = activeTab !== 'overview' && activeTab !== 'banners' && activeTab !== 'footer' && showSearch;
 
   const headerContent = (
     <header className={styles.nomadHeader}>
@@ -139,7 +139,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
                   </button>
                 )}
 
-                {activeTab !== 'banners' && activeTab !== 'notifications' && activeTab !== 'partners' && activeTab !== 'customers' && (
+                {activeTab !== 'banners' && activeTab !== 'notifications' && activeTab !== 'partners' && activeTab !== 'customers' && activeTab !== 'footer' && (
                   <button
                     type="button"
                     className={`${styles.nomadActionBtn} ${isFilterOpen ? styles.nomadActionBtnActive : ''}`}
