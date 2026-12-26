@@ -42,6 +42,9 @@ export default function AdminStaff({
   const [checkingEmail, setCheckingEmail] = useState(false);
   const [adminConfirmInput, setAdminConfirmInput] = useState('');
 
+  const isPrimaryOwner =
+    currentUserRole === 'SUPER_ADMIN' && currentUserIsOwner;
+
   const fetchCurrentUser = async () => {
     try {
       const {
@@ -85,9 +88,6 @@ export default function AdminStaff({
     fetchCurrentUser();
     fetchStaff();
   }, []);
-
-  const isPrimaryOwner =
-    currentUserRole === 'SUPER_ADMIN' && currentUserIsOwner;
 
   useEffect(() => {
     if (!newEmail.trim() || !newEmail.includes('@')) {
@@ -274,13 +274,14 @@ export default function AdminStaff({
   };
 
   const filteredStaff = staffList.filter((staff) => {
+    if (!isPrimaryOwner && staff.role === 'SUPER_ADMIN') {
+      return false;
+    }
     const matchesSearch =
       staff.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       staff.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       staff.designation?.toLowerCase().includes(searchQuery.toLowerCase());
-    const effectiveRole =
-      !isPrimaryOwner && staff.role === 'SUPER_ADMIN' ? 'ADMIN' : staff.role;
-    const matchesRole = roleFilter === 'ALL' || effectiveRole === roleFilter;
+    const matchesRole = roleFilter === 'ALL' || staff.role === roleFilter;
     return matchesSearch && matchesRole;
   });
 
@@ -420,10 +421,7 @@ export default function AdminStaff({
             const hasDesignation = Boolean(
               staff.designation && staff.designation.trim()
             );
-            const displayRole =
-              !isPrimaryOwner && staff.role === 'SUPER_ADMIN'
-                ? 'ADMIN'
-                : staff.role.replace(/_/g, ' ');
+            const displayRole = staff.role.replace(/_/g, ' ');
 
             return (
               <div
