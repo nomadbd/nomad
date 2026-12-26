@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { CloseIcon } from '@/components/icons';
 import { BrandQrCode } from '@/components/ui/BrandQrCode';
 
@@ -15,6 +16,7 @@ interface QrPreviewModalProps {
 }
 
 const HEADER_OFFSET = 70;
+const BAR_HEIGHT = 60;
 const PRINT_AREA_ID = 'qr-authenticity-print-area';
 const PRINT_STYLE_ID = 'qr-authenticity-print-style';
 
@@ -45,10 +47,15 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
   fileName = 'authenticity-qr.svg',
   onClose,
 }) => {
-  const modalBoxRef = useRef<HTMLDivElement | null>(null);
+  const qrAreaRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
+
+    const prevOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
 
     const styleEl = document.createElement('style');
     styleEl.id = PRINT_STYLE_ID;
@@ -88,17 +95,19 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
     document.head.appendChild(styleEl);
 
     return () => {
+      document.documentElement.style.overflow = prevOverflow;
+      document.body.style.overflow = prevBodyOverflow;
       styleEl.remove();
       document.getElementById(PRINT_AREA_ID)?.remove();
     };
   }, [open]);
 
-  if (!open || !value) return null;
+  if (!open || !value || typeof document === 'undefined') return null;
 
   const printDate = getCurrentDateString();
 
   const handlePrint = () => {
-    const svgEl = modalBoxRef.current?.querySelector('svg');
+    const svgEl = qrAreaRef.current?.querySelector('svg');
     if (!svgEl) return;
 
     const svgMarkup = new XMLSerializer().serializeToString(svgEl);
@@ -106,6 +115,7 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
     document.getElementById(PRINT_AREA_ID)?.remove();
 
     const metaLines = [
+      sku ? `<div style="font-size:12px;font-family:monospace;font-weight:700;letter-spacing:1.6px;color:#0f172a;">${escapeHtml(sku)}</div>` : '',
       title ? `<div style="font-size:13px;font-weight:600;color:#334155;">${escapeHtml(title)}</div>` : '',
       category ? `<div style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:0.8px;">${escapeHtml(category)}</div>` : '',
       price !== undefined && price !== null && price !== ''
@@ -120,17 +130,14 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
     printArea.innerHTML = `
       <div style="font-family:'Inter','Noto Sans Bengali',sans-serif;color:#0f172a;background:#ffffff;max-width:680px;margin:0 auto;">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:16px;border-bottom:1.5px solid #0f172a;padding-bottom:12px;">
-          <div style="font-size:20px;font-weight:900;letter-spacing:2.6px;text-transform:uppercase;color:#0f172a;">${escapeHtml(brandName)}</div>
+          <div style="font-size:22px;font-weight:900;letter-spacing:2.8px;text-transform:uppercase;color:#0f172a;">${escapeHtml(brandName)}</div>
           <div style="font-size:11px;font-family:monospace;color:#475569;white-space:nowrap;flex-shrink:0;">${escapeHtml(printDate)}</div>
         </div>
         <div style="margin-top:14px;display:flex;flex-direction:column;gap:4px;">
-          <div style="font-size:12px;font-family:monospace;letter-spacing:1.6px;color:#0f172a;font-weight:700;">${escapeHtml(sku)}</div>
           ${metaLines}
         </div>
         <div style="margin-top:28px;display:flex;justify-content:center;">
-          <div style="padding:14px;border:1px solid #e2e8f0;background:#ffffff;">
-            ${svgMarkup}
-          </div>
+          ${svgMarkup}
         </div>
       </div>
     `;
@@ -152,7 +159,7 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
     });
   };
 
-  return (
+  return createPortal(
     <>
       <div
         style={{
@@ -160,29 +167,25 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
           top: `${HEADER_OFFSET}px`,
           left: 0,
           right: 0,
-          bottom: '60px',
-          width: '100%',
-          maxWidth: '100%',
+          bottom: `${BAR_HEIGHT}px`,
           zIndex: 10050,
           backgroundColor: '#ffffff',
           color: '#0f172a',
           overflowY: 'auto',
           overflowX: 'hidden',
           WebkitOverflowScrolling: 'touch',
-          padding: '20px 16px 28px',
+          padding: '22px 20px 28px',
           boxSizing: 'border-box',
         }}
       >
         <div
-          ref={modalBoxRef}
           style={{
             width: '100%',
-            maxWidth: '420px',
+            maxWidth: '460px',
             margin: '0 auto',
             display: 'flex',
             flexDirection: 'column',
-            alignItems: 'stretch',
-            gap: '22px',
+            gap: '26px',
             boxSizing: 'border-box',
           }}
         >
@@ -190,9 +193,8 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
             style={{
               display: 'flex',
               flexDirection: 'column',
-              gap: '10px',
+              gap: '8px',
               width: '100%',
-              boxSizing: 'border-box',
             }}
           >
             <div
@@ -201,20 +203,18 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
                 justifyContent: 'space-between',
                 alignItems: 'baseline',
                 gap: '12px',
-                borderBottom: '1px solid #e2e8f0',
+                borderBottom: '1.5px solid #0f172a',
                 paddingBottom: '10px',
-                width: '100%',
-                boxSizing: 'border-box',
               }}
             >
               <span
                 style={{
-                  fontSize: '20px',
+                  fontSize: '22px',
                   fontWeight: 900,
-                  letterSpacing: '2.6px',
+                  letterSpacing: '2.8px',
                   textTransform: 'uppercase',
                   color: '#0f172a',
-                  lineHeight: 1.1,
+                  lineHeight: 1.05,
                   minWidth: 0,
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
@@ -236,7 +236,7 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
               </span>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 }}>
               <span
                 style={{
                   fontSize: '12px',
@@ -280,20 +280,18 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
           </div>
 
           <div
+            ref={qrAreaRef}
             style={{
-              alignSelf: 'center',
-              width: 'fit-content',
-              maxWidth: '100%',
-              padding: '12px',
-              borderRadius: '10px',
-              border: '1px solid #e2e8f0',
-              backgroundColor: '#ffffff',
-              boxSizing: 'border-box',
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center',
+              width: '100%',
+              paddingTop: '4px',
             }}
           >
             <BrandQrCode
               value={value}
-              size={220}
+              size={256}
               quietZone={4}
               color="#000000"
               backgroundColor="#ffffff"
@@ -311,13 +309,11 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
           left: 0,
           right: 0,
           bottom: 0,
-          height: '60px',
-          width: '100%',
-          maxWidth: '100%',
+          height: `${BAR_HEIGHT}px`,
           zIndex: 10060,
           borderTop: '1px solid #e2e8f0',
           backgroundColor: '#ffffff',
-          padding: '0 16px',
+          padding: '0 20px',
           display: 'flex',
           justifyContent: 'flex-end',
           alignItems: 'center',
@@ -367,6 +363,7 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
           <span>Close</span>
         </button>
       </div>
-    </>
+    </>,
+    document.body
   );
 };
