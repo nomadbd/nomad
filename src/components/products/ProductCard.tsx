@@ -22,6 +22,10 @@ const ProductCard = ({
     product.details
   );
 
+  const chart = product.size_chart as { rows?: unknown[] } | null | undefined;
+  const hasSizeChart = Array.isArray(chart?.rows) && chart.rows.length > 0;
+  const hasContent = hasAnyDetailContent || hasSizeChart || Boolean(product.sku);
+
   return (
     <div
       id={`product-${product.id}`}
@@ -71,7 +75,7 @@ const ProductCard = ({
           }}
         >
           {product.description}
-          {hasAnyDetailContent && !isDetailsExpanded && (
+          {hasContent && !isDetailsExpanded && (
             <span
               onClick={() => setIsDetailsExpanded(true)}
               style={{
@@ -88,11 +92,13 @@ const ProductCard = ({
           )}
         </p>
 
-        {hasAnyDetailContent && (
+        {hasContent && (
           <ProductDetailsSection
             isExpanded={isDetailsExpanded}
             rows={rows}
             extraDetails={extraDetails}
+            sku={product.sku}
+            sizeChart={product.size_chart}
             onToggleExpand={setIsDetailsExpanded}
           />
         )}
@@ -108,5 +114,3 @@ const ProductCard = ({
 };
 
 export default ProductCard;
-
-
