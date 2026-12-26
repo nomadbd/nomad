@@ -5,7 +5,7 @@ import { ProductMediaViewer } from './ProductMediaViewer';
 import { ProductActionToolbar } from './ProductActionToolbar';
 import { ProductZoomModal } from './ProductZoomModal';
 import { BrandQrCode } from '@/components/ui/BrandQrCode';
-import { ChevronDownIcon, CopyIcon } from '@/components/icons';
+import { ChevronDownIcon, ShareIcon } from '@/components/icons';
 
 interface ProductShowroomCardProps {
   product: Product;
@@ -86,8 +86,20 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
     ? `${origin}/?p=${encodeURIComponent(String(product.id))}&sku=${encodeURIComponent(product.sku)}`
     : '';
 
-  const handleCopyVerifyLink = async () => {
+  const handleShareVerifyLink = async () => {
     if (!verifyUrl) return;
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({
+          title: product.name,
+          text: `${product.name} (${product.sku})`,
+          url: verifyUrl,
+        });
+        return;
+      } catch {
+        return;
+      }
+    }
     try {
       await navigator.clipboard.writeText(verifyUrl);
       setCopiedLink(true);
@@ -285,7 +297,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                 </span>
                 <button
                   type="button"
-                  onClick={handleCopyVerifyLink}
+                  onClick={handleShareVerifyLink}
                   style={{
                     alignSelf: 'flex-start',
                     display: 'inline-flex',
@@ -301,8 +313,8 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                     cursor: 'pointer',
                   }}
                 >
-                  <CopyIcon size={12} color="currentColor" />
-                  <span>{copiedLink ? 'COPIED' : 'COPY LINK'}</span>
+                  <ShareIcon size={12} color="currentColor" />
+                  <span>{copiedLink ? 'COPIED' : 'SHARE'}</span>
                 </button>
               </div>
 
