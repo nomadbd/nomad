@@ -13,6 +13,8 @@ interface Recipient {
 interface SenderInfo {
   name?: string;
   email?: string;
+  avatar_url?: string | null;
+  designation?: string | null;
 }
 
 interface SentNotification {
@@ -108,12 +110,17 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
       if (allUserIds.length > 0) {
         const { data: profilesData } = await supabase
           .from('profiles')
-          .select('id, name, email')
+          .select('id, name, email, avatar_url, designation')
           .in('id', allUserIds);
 
         if (profilesData) {
           profilesMap = profilesData.reduce((acc, profile) => {
-            acc[profile.id] = { name: profile.name, email: profile.email };
+            acc[profile.id] = {
+              name: profile.name,
+              email: profile.email,
+              avatar_url: profile.avatar_url,
+              designation: profile.designation
+            };
             return acc;
           }, {} as Record<string, SenderInfo>);
         }
@@ -198,16 +205,16 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
     const upper = (aud || '').toUpperCase();
     switch (upper) {
       case 'ALL':
-        return 'GLOBAL (ALL USERS)';
+        return 'GLOBAL';
       case 'AMBASSADOR':
         return 'AMBASSADORS';
       case 'GENERAL':
       case 'CUSTOMER':
         return 'CUSTOMERS';
       case 'INTERNAL':
-        return 'INTERNAL STAFF & ADMINS';
+        return 'INTERNAL';
       default:
-        return `SPECIFIC (${recipientCount} RECIPIENT${recipientCount === 1 ? '' : 'S'})`;
+        return `${recipientCount} RECIPIENT${recipientCount === 1 ? '' : 'S'}`;
     }
   };
 
@@ -217,7 +224,7 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
 
     if (total === 0) {
       return {
-        text: 'NO RECIPIENTS',
+        text: 'EMPTY',
         bg: 'rgba(255, 255, 255, 0.05)',
         color: mutedText,
         border: '#222222'
@@ -226,7 +233,7 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
 
     if (seen === 0) {
       return {
-        text: `UNSEEN (0/${total})`,
+        text: `0/${total}`,
         bg: 'rgba(239, 68, 68, 0.1)',
         color: '#EF4444',
         border: 'rgba(239, 68, 68, 0.3)'
@@ -235,7 +242,7 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
 
     if (seen === total) {
       return {
-        text: `ALL SEEN (${seen}/${total})`,
+        text: `${seen}/${total} SEEN`,
         bg: 'rgba(34, 197, 94, 0.15)',
         color: '#4ADE80',
         border: 'rgba(34, 197, 94, 0.3)'
@@ -243,11 +250,20 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
     }
 
     return {
-      text: `SEEN (${seen}/${total})`,
+      text: `${seen}/${total} SEEN`,
       bg: 'rgba(234, 179, 8, 0.15)',
       color: '#EAB308',
       border: 'rgba(234, 179, 8, 0.3)'
     };
+  };
+
+  const getSenderInitials = (sender?: SenderInfo | null) => {
+    const label = (sender?.name || sender?.email || 'SA').trim();
+    const parts = label.split(/\s+/);
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    }
+    return label.slice(0, 2).toUpperCase();
   };
 
   const filteredLogs = useMemo(() => {
@@ -255,7 +271,12 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
       const query = searchQuery.toLowerCase();
       const titleMatch = (log.title || '').toLowerCase().includes(query);
       const msgMatch = (log.message || '').toLowerCase().includes(query);
-      const senderMatch = (log.sender?.name || log.sender?.email || '').toLowerCase().includes(query);
+      const senderMatch = (
+        log.sender?.name ||
+        log.sender?.email ||
+        log.sender?.designation ||
+        ''
+      ).toLowerCase().includes(query);
       const recipientMatch = log.notification_recipients?.some(
         (r) => (r.name || '').toLowerCase().includes(query) || (r.email || '').toLowerCase().includes(query)
       );
@@ -300,7 +321,6 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
         >
           {BackIcon ? <BackIcon style={{ width: 16, height: 16 }} /> : '◄'} BACK TO DISPATCHER
         </button>
-        <span style={{ fontSize: '10px', color: mutedText, fontWeight: '700', letterSpacing: '1px' }}>LOGS & ANALYTICS</span>
       </div>
 
       <div style={{ display: 'flex', gap: '6px', marginBottom: '20px', overflowX: 'auto', paddingBottom: '4px' }}>
@@ -339,6 +359,8 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
             const badge = getSeenStatusBadge(item.notification_recipients);
             const totalRecipients = item.notification_recipients?.length || 0;
             const senderName = item.sender?.name || item.sender?.email || 'System Admin';
+            const senderDesignation = item.sender?.designation?.trim() || '';
+            const senderAvatar = item.sender?.avatar_url?.trim() || '';
             const isExpanded = expandedId === item.id;
 
             return (
@@ -354,12 +376,12 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
                   gap: '10px'
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '9px', fontWeight: '800', color: getCategoryColor(item.type), letterSpacing: '0.5px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                    <span style={{ fontSize: '9px', fontWeight: '800', color: getCategoryColor(item.type), letterSpacing: '0.5px', flexShrink: 0 }}>
                       {item.type}
                     </span>
-                    <span style={{ fontSize: '9px', color: mutedText }}>
+                    <span style={{ fontSize: '9px', color: mutedText, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       • {getRelativeTime(item.created_at)} ({getExactDateTime(item.created_at)})
                     </span>
                   </div>
@@ -371,7 +393,8 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
                     borderRadius: '4px',
                     background: badge.bg,
                     color: badge.color,
-                    border: `1px solid ${badge.border}`
+                    border: `1px solid ${badge.border}`,
+                    flexShrink: 0
                   }}>
                     {badge.text}
                   </span>
@@ -392,24 +415,67 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
                   )}
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '8px', borderTop: '1px solid #141414' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                    <span style={{ fontSize: '9px', color: '#AAA', fontWeight: '600' }}>
-                      SENT BY: <span style={{ color: '#FFF' }}>{senderName}</span>
-                    </span>
-                    <span style={{ fontSize: '9px', color: '#666666' }}>
-                      TARGET: {getTargetAudienceLabel(item.target_audience, totalRecipients)}
-                    </span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', paddingTop: '10px', borderTop: '1px solid #141414' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                    {senderAvatar ? (
+                      <img
+                        src={senderAvatar}
+                        alt={senderName}
+                        style={{
+                          width: '24px',
+                          height: '24px',
+                          borderRadius: '999px',
+                          objectFit: 'cover',
+                          border: '1px solid #26262F',
+                          flexShrink: 0
+                        }}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          width: '24px',
+                          height: '24px',
+                          borderRadius: '999px',
+                          background: '#17171D',
+                          border: '1px solid #26262F',
+                          color: '#C4C4CC',
+                          fontSize: '9px',
+                          fontWeight: '700',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0
+                        }}
+                      >
+                        {getSenderInitials(item.sender)}
+                      </div>
+                    )}
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1px', minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                        <span style={{ fontSize: '10.5px', fontWeight: '600', color: '#FFF', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {senderName}
+                        </span>
+                        {senderDesignation && (
+                          <span style={{ fontSize: '9px', color: mutedText, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            · {senderDesignation}
+                          </span>
+                        )}
+                      </div>
+                      <span style={{ fontSize: '9px', color: '#666666', letterSpacing: '0.4px' }}>
+                        {getTargetAudienceLabel(item.target_audience, totalRecipients)}
+                      </span>
+                    </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
                     {totalRecipients > 0 && (
                       <button
                         type="button"
                         onClick={() => setExpandedId(isExpanded ? null : item.id)}
                         style={{ background: 'none', border: 'none', color: '#FFF', fontSize: '10px', fontWeight: '700', cursor: 'pointer', padding: 0 }}
                       >
-                        {isExpanded ? 'HIDE RECIPIENTS' : 'VIEW RECIPIENTS'}
+                        {isExpanded ? 'HIDE' : 'RECIPIENTS'}
                       </button>
                     )}
                     <button
@@ -424,7 +490,7 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
 
                 {isExpanded && item.notification_recipients && (
                   <div style={{
-                    marginTop: '8px',
+                    marginTop: '6px',
                     paddingTop: '10px',
                     borderTop: '1px dashed #222222',
                     display: 'flex',
@@ -434,7 +500,7 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
                     overflowY: 'auto'
                   }}>
                     <span style={{ fontSize: '9px', color: mutedText, fontWeight: '700', letterSpacing: '1px', marginBottom: '2px' }}>
-                      RECIPIENT STATUS LIST ({item.notification_recipients.length})
+                      RECIPIENTS ({item.notification_recipients.length})
                     </span>
                     {item.notification_recipients.map((rec) => (
                       <div
