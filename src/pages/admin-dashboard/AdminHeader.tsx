@@ -1,7 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { PlusIcon, SearchIcon, FilterIcon, MenuIcon, CloseIcon, SettingsIcon } from '../../components/icons';
-import type { TabType } from '../AdminDashboard';
+import type { TabType } from './AdminDashboard';
 
 interface AdminHeaderProps {
   styles: { [key: string]: string };
