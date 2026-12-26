@@ -2,6 +2,14 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/supabaseClient';
 import { uploadToCloudinary, deleteFromCloudinary } from '@/cloudinary';
 import { Product } from './products.types';
+import { SizeChartData } from '@/components/products/productTypes';
+
+const DEFAULT_SIZE_CHART: SizeChartData = {
+  unit: 'in',
+  columns: ['chest', 'length', 'shoulder'],
+  rows: [],
+  model_info: ''
+};
 
 export function useAdminProducts(searchQuery: string = '', onCloseAdd?: () => void, externalShowAddModal?: boolean, setShowAddModalExternal?: (val: boolean) => void) {
   const [products, setProducts] = useState<Product[]>([]);
@@ -23,12 +31,10 @@ export function useAdminProducts(searchQuery: string = '', onCloseAdd?: () => vo
   const [editMadeIn, setEditMadeIn] = useState<string>('');
   const [editMaterial, setEditMaterial] = useState<string>('');
   const [editCare, setEditCare] = useState<string>('');
-  const [editSleeve, setEditSleeve] = useState<string>('');
-  const [editPattern, setEditPattern] = useState<string>('');
-  const [editOccasion, setEditOccasion] = useState<string>('');
   const [editSizes, setEditSizes] = useState<string>('');
   const [editColors, setEditColors] = useState<string>('');
   const [editDetails, setEditDetails] = useState<string>('');
+  const [editSizeChart, setEditSizeChart] = useState<SizeChartData>(DEFAULT_SIZE_CHART);
   const [editExistingMedia, setEditExistingMedia] = useState<{ id?: string | number; media_url: string; media_type: string }[]>([]);
   const [editMediaFiles, setEditMediaFiles] = useState<File[]>([]);
   const [editMediaPreviews, setEditMediaPreviews] = useState<{ url: string; type: 'image' | 'video' }[]>([]);
@@ -52,12 +58,10 @@ export function useAdminProducts(searchQuery: string = '', onCloseAdd?: () => vo
   const [newMadeIn, setNewMadeIn] = useState<string>('');
   const [newMaterial, setNewMaterial] = useState<string>('');
   const [newCare, setNewCare] = useState<string>('');
-  const [newSleeve, setNewSleeve] = useState<string>('');
-  const [newPattern, setNewPattern] = useState<string>('');
-  const [newOccasion, setNewOccasion] = useState<string>('');
   const [newSizes, setNewSizes] = useState<string>('');
   const [newColors, setNewColors] = useState<string>('');
   const [newDetails, setNewDetails] = useState<string>('');
+  const [newSizeChart, setNewSizeChart] = useState<SizeChartData>(DEFAULT_SIZE_CHART);
 
   const [mediaFiles, setMediaFiles] = useState<File[]>([]);
   const [mediaPreviews, setMediaPreviews] = useState<{ url: string; type: 'image' | 'video' }[]>([]);
@@ -96,9 +100,11 @@ export function useAdminProducts(searchQuery: string = '', onCloseAdd?: () => vo
           const sortedMedia = p.product_media?.sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
           return {
             id: p.id,
+            sku: p.sku || null,
             name: p.name,
             description: p.description || '',
             details: p.details || {},
+            size_chart: p.size_chart || null,
             sizes: p.sizes || [],
             colors: p.colors || [],
             price: p.price,
@@ -163,12 +169,10 @@ export function useAdminProducts(searchQuery: string = '', onCloseAdd?: () => vo
     setNewMadeIn('');
     setNewMaterial('');
     setNewCare('');
-    setNewSleeve('');
-    setNewPattern('');
-    setNewOccasion('');
     setNewSizes('');
     setNewColors('');
     setNewDetails('');
+    setNewSizeChart(DEFAULT_SIZE_CHART);
     setMediaFiles([]);
     setMediaPreviews([]);
   };
@@ -179,6 +183,17 @@ export function useAdminProducts(searchQuery: string = '', onCloseAdd?: () => vo
     if (words.length <= 200 || val.length < newDescription.length) {
       setNewDescription(val);
     }
+  };
+
+  const normalizeSizeChartForSave = (chart: SizeChartData): SizeChartData | null => {
+    const validRows = (chart.rows || []).filter(r => r.size.trim() !== '');
+    if (validRows.length === 0 && !chart.model_info?.trim()) return null;
+    return {
+      unit: chart.unit || 'in',
+      columns: chart.columns || ['chest', 'length', 'shoulder'],
+      rows: validRows,
+      model_info: chart.model_info?.trim() || ''
+    };
   };
 
   const handleAddProduct = async (e: React.FormEvent, setShowAddPage: (val: boolean) => void) => {
@@ -196,14 +211,12 @@ export function useAdminProducts(searchQuery: string = '', onCloseAdd?: () => vo
       if (newGsm) detailsJson['GSM'] = newGsm;
       if (newMaterial) detailsJson['MATERIAL'] = newMaterial;
       if (newCare) detailsJson['CARE'] = newCare;
-      if (newSleeve) detailsJson['SLEEVE'] = newSleeve;
-      if (newPattern) detailsJson['PATTERN'] = newPattern;
-      if (newOccasion) detailsJson['OCCASION'] = newOccasion;
       if (newMadeIn) detailsJson['MADE IN'] = newMadeIn;
       if (newDetails) detailsJson['DETAILS'] = newDetails;
 
       const sizesArray = newSizes.split(',').map(s => s.trim()).filter(Boolean);
       const colorsArray = newColors.split(',').map(c => c.trim().toUpperCase()).filter(Boolean);
+      const sizeChartPayload = normalizeSizeChartForSave(newSizeChart);
 
       const { data: newProd, error: prodError } = await supabase
         .from('products')
@@ -214,6 +227,7 @@ export function useAdminProducts(searchQuery: string = '', onCloseAdd?: () => vo
           category: newCategory || 'GENERAL',
           description: newDescription,
           details: detailsJson,
+          size_chart: sizeChartPayload,
           sizes: sizesArray,
           colors: colorsArray
         }])
@@ -276,10 +290,15 @@ export function useAdminProducts(searchQuery: string = '', onCloseAdd?: () => vo
     setEditMadeIn(getDetail('MADE IN'));
     setEditMaterial(getDetail('MATERIAL'));
     setEditCare(getDetail('CARE'));
-    setEditSleeve(getDetail('SLEEVE'));
-    setEditPattern(getDetail('PATTERN'));
-    setEditOccasion(getDetail('OCCASION'));
     setEditDetails(getDetail('DETAILS'));
+
+    const existingChart = product.size_chart as SizeChartData | null | undefined;
+    setEditSizeChart({
+      unit: existingChart?.unit || 'in',
+      columns: existingChart?.columns?.length ? existingChart.columns : ['chest', 'length', 'shoulder'],
+      rows: Array.isArray(existingChart?.rows) ? existingChart.rows : [],
+      model_info: existingChart?.model_info || ''
+    });
 
     setEditSizes(product.sizes ? product.sizes.join(', ') : '');
     setEditColors(product.colors ? product.colors.join(', ') : '');
@@ -342,14 +361,12 @@ export function useAdminProducts(searchQuery: string = '', onCloseAdd?: () => vo
       if (editGsm) detailsJson['GSM'] = editGsm;
       if (editMaterial) detailsJson['MATERIAL'] = editMaterial;
       if (editCare) detailsJson['CARE'] = editCare;
-      if (editSleeve) detailsJson['SLEEVE'] = editSleeve;
-      if (editPattern) detailsJson['PATTERN'] = editPattern;
-      if (editOccasion) detailsJson['OCCASION'] = editOccasion;
       if (editMadeIn) detailsJson['MADE IN'] = editMadeIn;
       if (editDetails) detailsJson['DETAILS'] = editDetails;
 
       const sizesArray = editSizes.split(',').map(s => s.trim()).filter(Boolean);
       const colorsArray = editColors.split(',').map(c => c.trim().toUpperCase()).filter(Boolean);
+      const sizeChartPayload = normalizeSizeChartForSave(editSizeChart);
 
       const { error: updateError } = await supabase
         .from('products')
@@ -360,6 +377,7 @@ export function useAdminProducts(searchQuery: string = '', onCloseAdd?: () => vo
           category: editCategory || 'GENERAL',
           description: editDescription,
           details: detailsJson,
+          size_chart: sizeChartPayload,
           sizes: sizesArray,
           colors: colorsArray
         })
@@ -506,6 +524,7 @@ export function useAdminProducts(searchQuery: string = '', onCloseAdd?: () => vo
     if (activeSearch.trim()) {
       const q = activeSearch.toLowerCase().trim();
       const idStr = String(p.id).toLowerCase();
+      const skuStr = (p.sku || '').toLowerCase();
       const nameStr = (p.name || '').toLowerCase();
       const descStr = (p.description || '').toLowerCase();
       const catStr = (p.category || '').toLowerCase();
@@ -528,6 +547,7 @@ export function useAdminProducts(searchQuery: string = '', onCloseAdd?: () => vo
 
       const matchesSearch =
         idStr.includes(q) ||
+        skuStr.includes(q) ||
         nameStr.includes(q) ||
         descStr.includes(q) ||
         catStr.includes(q) ||
@@ -596,16 +616,17 @@ export function useAdminProducts(searchQuery: string = '', onCloseAdd?: () => vo
     removedMediaUrls, setRemovedMediaUrls, editName, setEditName, editPrice, setEditPrice,
     editStock, setEditStock, editCategory, setEditCategory, editDescription, setEditDescription,
     editFit, setEditFit, editGsm, setEditGsm, editMadeIn, setEditMadeIn, editMaterial, setEditMaterial,
-    editCare, setEditCare, editSleeve, setEditSleeve, editPattern, setEditPattern, editOccasion,
-    setEditOccasion, editSizes, setEditSizes, editColors, setEditColors, editDetails, setEditDetails,
+    editCare, setEditCare, editSizes, setEditSizes, editColors, setEditColors, editDetails, setEditDetails,
+    editSizeChart, setEditSizeChart,
     editExistingMedia, editMediaFiles, editMediaPreviews, handleEditMediaChange, removeExistingMedia,
     removeSelectedEditMedia, handleEditDescriptionChange, handleUpdateProduct, handleStockUpdate,
     handleUnhideProduct, handleOpenEdit, handleAddProduct, handleMediaChange, removeSelectedMedia,
     handleDescriptionChange, newName, setNewName, newPrice, setNewPrice, newStock, setNewStock,
     newCategory, setNewCategory, newDescription, setNewDescription, newFit, setNewFit, newGsm,
     setNewGsm, newMadeIn, setNewMadeIn, newMaterial, setNewMaterial, newCare, setNewCare,
-    newSleeve, setNewSleeve, newPattern, setNewPattern, newOccasion, setNewOccasion, newSizes,
-    setNewSizes, newColors, setNewColors, newDetails, setNewDetails, mediaPreviews, uploadingMedia,
+    newSizes, setNewSizes, newColors, setNewColors, newDetails, setNewDetails,
+    newSizeChart, setNewSizeChart,
+    mediaPreviews, uploadingMedia,
     stockFilter, setStockFilter, dateSort, setDateSort, priceSort, setPriceSort, startDate, setStartDate,
     endDate, setEndDate, minPrice, setMinPrice, maxPrice, setMaxPrice, notification, deleteConfirmConfig,
     setDeleteConfirmConfig, isConfirmedChecked, setIsConfirmedChecked, handleConfirmDeleteAction
