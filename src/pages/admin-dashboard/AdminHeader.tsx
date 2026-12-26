@@ -23,6 +23,7 @@ interface AdminHeaderProps {
   subPage?: string | null;
   unreadMessagesCount?: number;
   pendingOrdersCount?: number;
+  showSearch?: boolean;
 }
 
 export const AdminHeader: React.FC<AdminHeaderProps> = ({
@@ -44,6 +45,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
   subPage,
   unreadMessagesCount = 0,
   pendingOrdersCount = 0,
+  showSearch = true,
 }) => {
   const hasMenuIndicator =
     !menuOpen && (Math.max(0, Number(unreadMessagesCount) || 0) + Math.max(0, Number(pendingOrdersCount) || 0)) > 0;
@@ -68,9 +70,11 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
     }
   };
 
+  const canShowSearch = activeTab !== 'overview' && activeTab !== 'banners' && showSearch;
+
   const headerContent = (
     <header className={styles.nomadHeader}>
-      {isSearchOpen ? (
+      {isSearchOpen && canShowSearch ? (
         <div className={styles.searchRow}>
           <div className={styles.searchBox}>
             <div className={styles.searchIconWrap}>
@@ -124,7 +128,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
                   </button>
                 )}
 
-                {activeTab !== 'overview' && activeTab !== 'banners' && (
+                {canShowSearch && (
                   <button
                     type="button"
                     className={`${styles.nomadActionBtn} ${isSearchOpen ? styles.nomadActionBtnActive : ''}`}
