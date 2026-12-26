@@ -37,6 +37,8 @@ interface NotificationLogsProps {
 
 type CategoryType = 'INFO' | 'PROMO' | 'SYSTEM' | 'ALERT' | null;
 
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
 export default function NotificationLogs({ onBack, searchQuery = '' }: NotificationLogsProps) {
   const [logs, setLogs] = useState<SentNotification[]>([]);
   const [loading, setLoading] = useState(true);
@@ -168,7 +170,7 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
     }
   };
 
-  const getExactDateTime = (dateString: string) => {
+  const formatExactDateTime = (dateString: string) => {
     const date = new Date(dateString);
     return date.toLocaleString('en-US', {
       month: 'short',
@@ -179,16 +181,28 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
     });
   };
 
-  const getRelativeTime = (dateString: string) => {
+  const formatTimestampLine = (dateString: string) => {
     const date = new Date(dateString);
-    const now = new Date();
-    const seconds = Math.floor((now.getTime() - date.getTime()) / 1000);
+    const diffMs = Date.now() - date.getTime();
+    const exact = formatExactDateTime(dateString);
 
-    if (seconds < 60) return 'Just now';
-    if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-    if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-    if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
-    return date.toLocaleDateString();
+    if (diffMs < 0 || diffMs > SEVEN_DAYS_MS) {
+      return exact;
+    }
+
+    const seconds = Math.floor(diffMs / 1000);
+    if (seconds < 60) return `Just now · ${exact}`;
+    if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago · ${exact}`;
+    if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago · ${exact}`;
+    return `${Math.floor(seconds / 86400)}d ago · ${exact}`;
+  };
+
+  const formatCompactCount = (count: number) => {
+    if (count < 1000) return String(count);
+    return new Intl.NumberFormat('en-US', {
+      notation: 'compact',
+      maximumFractionDigits: 1
+    }).format(count);
   };
 
   const getCategoryColor = (cat: CategoryType) => {
@@ -203,18 +217,19 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
 
   const getTargetAudienceLabel = (aud: string, recipientCount: number) => {
     const upper = (aud || '').toUpperCase();
+    const formattedCount = new Intl.NumberFormat('en-US').format(recipientCount);
     switch (upper) {
       case 'ALL':
-        return 'GLOBAL';
+        return `GLOBAL (${formattedCount})`;
       case 'AMBASSADOR':
-        return 'AMBASSADORS';
+        return `AMBASSADORS (${formattedCount})`;
       case 'GENERAL':
       case 'CUSTOMER':
-        return 'CUSTOMERS';
+        return `CUSTOMERS (${formattedCount})`;
       case 'INTERNAL':
-        return 'INTERNAL';
+        return `INTERNAL (${formattedCount})`;
       default:
-        return `${recipientCount} RECIPIENT${recipientCount === 1 ? '' : 'S'}`;
+        return `${formattedCount} RECIPIENT${recipientCount === 1 ? '' : 'S'}`;
     }
   };
 
@@ -225,15 +240,21 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
     if (total === 0) {
       return {
         text: 'EMPTY',
+        title: '0 recipients',
         bg: 'rgba(255, 255, 255, 0.05)',
         color: mutedText,
         border: '#222222'
       };
     }
 
+    const compactSeen = formatCompactCount(seen);
+    const compactTotal = formatCompactCount(total);
+    const exactTitle = `${new Intl.NumberFormat('en-US').format(seen)} of ${new Intl.NumberFormat('en-US').format(total)} seen`;
+
     if (seen === 0) {
       return {
-        text: `0/${total}`,
+        text: `0/${compactTotal}`,
+        title: exactTitle,
         bg: 'rgba(239, 68, 68, 0.1)',
         color: '#EF4444',
         border: 'rgba(239, 68, 68, 0.3)'
@@ -242,7 +263,8 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
 
     if (seen === total) {
       return {
-        text: `${seen}/${total} SEEN`,
+        text: `${compactTotal} SEEN`,
+        title: exactTitle,
         bg: 'rgba(34, 197, 94, 0.15)',
         color: '#4ADE80',
         border: 'rgba(34, 197, 94, 0.3)'
@@ -250,7 +272,8 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
     }
 
     return {
-      text: `${seen}/${total} SEEN`,
+      text: `${compactSeen}/${compactTotal} SEEN`,
+      title: exactTitle,
       bg: 'rgba(234, 179, 8, 0.15)',
       color: '#EAB308',
       border: 'rgba(234, 179, 8, 0.3)'
@@ -377,25 +400,30 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
                     <span style={{ fontSize: '9px', fontWeight: '800', color: getCategoryColor(item.type), letterSpacing: '0.5px', flexShrink: 0 }}>
                       {item.type}
                     </span>
+                    <span style={{ fontSize: '9px', color: mutedText, flexShrink: 0 }}>·</span>
                     <span style={{ fontSize: '9px', color: mutedText, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      • {getRelativeTime(item.created_at)} ({getExactDateTime(item.created_at)})
+                      {formatTimestampLine(item.created_at)}
                     </span>
                   </div>
 
-                  <span style={{
-                    fontSize: '9px',
-                    fontWeight: '800',
-                    padding: '3px 8px',
-                    borderRadius: '4px',
-                    background: badge.bg,
-                    color: badge.color,
-                    border: `1px solid ${badge.border}`,
-                    flexShrink: 0
-                  }}>
+                  <span
+                    title={badge.title}
+                    style={{
+                      fontSize: '9px',
+                      fontWeight: '800',
+                      padding: '3px 8px',
+                      borderRadius: '4px',
+                      background: badge.bg,
+                      color: badge.color,
+                      border: `1px solid ${badge.border}`,
+                      flexShrink: 0,
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
                     {badge.text}
                   </span>
                 </div>
@@ -452,17 +480,15 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
                     )}
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1px', minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
-                        <span style={{ fontSize: '10.5px', fontWeight: '600', color: '#FFF', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {senderName}
+                      <span style={{ fontSize: '10.5px', fontWeight: '600', color: '#FFF', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {senderName}
+                      </span>
+                      {senderDesignation && (
+                        <span style={{ fontSize: '9px', color: mutedText, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {senderDesignation}
                         </span>
-                        {senderDesignation && (
-                          <span style={{ fontSize: '9px', color: mutedText, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            · {senderDesignation}
-                          </span>
-                        )}
-                      </div>
-                      <span style={{ fontSize: '9px', color: '#666666', letterSpacing: '0.4px' }}>
+                      )}
+                      <span style={{ fontSize: '9px', color: '#666666', letterSpacing: '0.4px', whiteSpace: 'nowrap' }}>
                         {getTargetAudienceLabel(item.target_audience, totalRecipients)}
                       </span>
                     </div>
@@ -473,7 +499,7 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
                       <button
                         type="button"
                         onClick={() => setExpandedId(isExpanded ? null : item.id)}
-                        style={{ background: 'none', border: 'none', color: '#FFF', fontSize: '10px', fontWeight: '700', cursor: 'pointer', padding: 0 }}
+                        style={{ background: 'none', border: 'none', color: '#FFF', fontSize: '10px', fontWeight: '700', cursor: 'pointer', padding: 0, whiteSpace: 'nowrap' }}
                       >
                         {isExpanded ? 'HIDE' : 'RECIPIENTS'}
                       </button>
@@ -481,7 +507,7 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
                     <button
                       type="button"
                       onClick={() => handleDelete(item.id)}
-                      style={{ background: 'none', border: 'none', color: '#EF4444', fontSize: '10px', fontWeight: '700', cursor: 'pointer', padding: 0 }}
+                      style={{ background: 'none', border: 'none', color: '#EF4444', fontSize: '10px', fontWeight: '700', cursor: 'pointer', padding: 0, whiteSpace: 'nowrap' }}
                     >
                       DELETE
                     </button>
@@ -500,7 +526,7 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
                     overflowY: 'auto'
                   }}>
                     <span style={{ fontSize: '9px', color: mutedText, fontWeight: '700', letterSpacing: '1px', marginBottom: '2px' }}>
-                      RECIPIENTS ({item.notification_recipients.length})
+                      RECIPIENTS ({new Intl.NumberFormat('en-US').format(item.notification_recipients.length)})
                     </span>
                     {item.notification_recipients.map((rec) => (
                       <div
@@ -530,7 +556,8 @@ export default function NotificationLogs({ onBack, searchQuery = '' }: Notificat
                           gap: '4px',
                           fontSize: '9px',
                           fontWeight: '700',
-                          color: rec.is_read ? '#4ADE80' : '#EF4444'
+                          color: rec.is_read ? '#4ADE80' : '#EF4444',
+                          flexShrink: 0
                         }}>
                           {rec.is_read ? (
                             <>
