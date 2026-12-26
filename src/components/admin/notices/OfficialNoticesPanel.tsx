@@ -14,6 +14,7 @@ import { OfficialNoticeModal } from './OfficialNoticeModal';
 interface Props {
   isAdmin?: boolean;
   searchQuery?: string;
+  onComposerOpenChange?: (open: boolean) => void;
   onNoticePublished?: (notice: OfficialNotice) => Promise<void> | void;
 }
 
@@ -58,11 +59,13 @@ const underlineStyle: React.CSSProperties = {
 export const OfficialNoticesPanel: React.FC<Props> = ({
   isAdmin = true,
   searchQuery = '',
+  onComposerOpenChange,
   onNoticePublished,
 }) => {
   const [notices, setNotices] = useState<OfficialNotice[]>([]);
   const [letterheads, setLetterheads] = useState<NoticeLetterhead[]>([]);
   const [loading, setLoading] = useState(true);
+  const [debouncedQuery, setDebouncedQuery] = useState(searchQuery);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [selectedNotice, setSelectedNotice] = useState<OfficialNotice | null>(null);
   const [showComposer, setShowComposer] = useState(false);
@@ -80,12 +83,26 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
     new Date().toISOString().slice(0, 10)
   );
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(searchQuery);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    onComposerOpenChange?.(showComposer);
+    return () => {
+      onComposerOpenChange?.(false);
+    };
+  }, [showComposer, onComposerOpenChange]);
+
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
       const [lhs, list] = await Promise.all([
         fetchLetterheads(),
-        fetchOfficialNotices({ query: searchQuery, status: statusFilter }),
+        fetchOfficialNotices({ query: debouncedQuery, status: statusFilter }),
       ]);
       setLetterheads(lhs);
       if (lhs.length > 0 && !letterheadId) setLetterheadId(lhs[0].id);
@@ -93,7 +110,7 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
     } finally {
       setLoading(false);
     }
-  }, [searchQuery, statusFilter, letterheadId]);
+  }, [debouncedQuery, statusFilter, letterheadId]);
 
   useEffect(() => {
     loadAll();
@@ -197,123 +214,71 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
     }
   };
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%' }}>
-      {actionError && (
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: '8px',
-            borderLeft: `2px solid ${alertColor}`,
-            paddingLeft: '10px',
-            paddingTop: '4px',
-            paddingBottom: '4px',
-            fontSize: '11px',
-            color: alertSoft,
-            lineHeight: 1.4,
-          }}
-        >
-          <span>{actionError}</span>
-          <button
-            type="button"
-            onClick={() => setActionError('')}
-            aria-label="Dismiss error"
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: alertSoft,
-              padding: '2px',
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <CloseIcon style={{ width: 11, height: 11 }} />
-          </button>
-        </div>
-      )}
-
+  if (showComposer && isAdmin) {
+    return (
       <div
         style={{
+          position: 'fixed',
+          inset: 0,
+          backgroundColor: '#050507',
+          zIndex: 150,
           display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '12px',
+          flexDirection: 'column',
         }}
       >
         <div
-          className="sheet-scroll"
           style={{
+            padding: '16px 20px',
+            borderBottom: '1px solid #222228',
             display: 'flex',
-            gap: '6px',
-            overflowX: 'auto',
-            paddingBottom: '2px',
-            flex: 1,
-            minWidth: 0,
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexShrink: 0,
           }}
         >
-          {STATUS_PILLS.map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setStatusFilter(st)}
-              style={pillStyle(statusFilter === st)}
-            >
-              {st}
-            </button>
-          ))}
-        </div>
-
-        {isAdmin && (
+          <span
+            style={{
+              fontSize: '10.5px',
+              fontWeight: '700',
+              letterSpacing: '1.5px',
+              color: '#FFFFFF',
+            }}
+          >
+            NEW OFFICIAL NOTICE
+          </span>
           <button
             type="button"
             onClick={() => {
               setFormError('');
-              setActionError('');
-              setShowComposer((v) => !v);
+              setShowComposer(false);
             }}
             style={{
               background: 'transparent',
               border: 'none',
-              padding: '2px 0',
-              color: showComposer ? '#FFFFFF' : softText,
+              color: '#FFF',
+              padding: '4px',
+              cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '6px',
-              fontSize: '10px',
-              fontWeight: '600',
-              letterSpacing: '1px',
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-              flexShrink: 0,
-              transition: 'color 0.2s',
             }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = '#FFF')}
-            onMouseLeave={(e) =>
-              (e.currentTarget.style.color = showComposer ? '#FFF' : softText)
-            }
           >
-            {showComposer ? (
-              <CloseIcon style={{ width: 12, height: 12 }} />
-            ) : (
-              <PlusIcon style={{ width: 12, height: 12 }} />
-            )}
-            <span>{showComposer ? 'CLOSE' : 'NEW'}</span>
+            <CloseIcon style={{ width: 14, height: 14 }} />
           </button>
-        )}
-      </div>
+        </div>
 
-      {showComposer && isAdmin && (
         <div
+          className="sheet-scroll"
           style={{
+            flex: 1,
+            overflowY: 'auto',
+            padding: '18px 20px 32px 20px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '14px',
-            paddingTop: '4px',
-            borderTop: '1px solid #1C1C22',
+            gap: '16px',
+            maxWidth: '540px',
+            width: '100%',
+            margin: '0 auto',
+            boxSizing: 'border-box',
           }}
         >
           {letterheads.length > 0 && (
@@ -468,7 +433,7 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
             style={underlineStyle}
           />
           <textarea
-            rows={4}
+            rows={6}
             value={bodyMarkdown}
             onChange={(e) => setBodyMarkdown(e.target.value)}
             placeholder="Notice body..."
@@ -488,49 +453,166 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
               {formError}
             </div>
           )}
+        </div>
 
-          <div style={{ display: 'flex', gap: '8px', paddingTop: '2px' }}>
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => handleCreateAndPublish(false)}
-              style={{
-                flex: 1,
-                padding: '11px',
-                borderRadius: '6px',
-                border: '1px solid #2D2D36',
-                background: 'transparent',
-                color: softText,
-                fontSize: '9.5px',
-                fontWeight: '700',
-                letterSpacing: '1.5px',
-                cursor: 'pointer',
-              }}
-            >
-              DRAFT
-            </button>
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => handleCreateAndPublish(true)}
-              style={{
-                flex: 1.4,
-                padding: '11px',
-                borderRadius: '6px',
-                border: '1px solid #FFFFFF',
-                background: '#FFFFFF',
-                color: '#000000',
-                fontSize: '9.5px',
-                fontWeight: '700',
-                letterSpacing: '1.5px',
-                cursor: 'pointer',
-              }}
-            >
-              {submitting ? 'PUBLISHING...' : 'PUBLISH & NOTIFY'}
-            </button>
-          </div>
+        <div
+          style={{
+            padding: '14px 20px',
+            borderTop: '1px solid #222228',
+            display: 'flex',
+            gap: '8px',
+            maxWidth: '540px',
+            width: '100%',
+            margin: '0 auto',
+            boxSizing: 'border-box',
+            flexShrink: 0,
+          }}
+        >
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => handleCreateAndPublish(false)}
+            style={{
+              flex: 1,
+              padding: '12px',
+              borderRadius: '6px',
+              border: '1px solid #2D2D36',
+              background: 'transparent',
+              color: softText,
+              fontSize: '9.5px',
+              fontWeight: '700',
+              letterSpacing: '1.5px',
+              cursor: 'pointer',
+            }}
+          >
+            DRAFT
+          </button>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => handleCreateAndPublish(true)}
+            style={{
+              flex: 1.4,
+              padding: '12px',
+              borderRadius: '6px',
+              border: '1px solid #FFFFFF',
+              background: '#FFFFFF',
+              color: '#000000',
+              fontSize: '9.5px',
+              fontWeight: '700',
+              letterSpacing: '1.5px',
+              cursor: 'pointer',
+            }}
+          >
+            {submitting ? 'PUBLISHING...' : 'PUBLISH & NOTIFY'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%' }}>
+      {actionError && (
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '8px',
+            borderLeft: `2px solid ${alertColor}`,
+            paddingLeft: '10px',
+            paddingTop: '4px',
+            paddingBottom: '4px',
+            fontSize: '11px',
+            color: alertSoft,
+            lineHeight: 1.4,
+          }}
+        >
+          <span>{actionError}</span>
+          <button
+            type="button"
+            onClick={() => setActionError('')}
+            aria-label="Dismiss error"
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: alertSoft,
+              padding: '2px',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <CloseIcon style={{ width: 11, height: 11 }} />
+          </button>
         </div>
       )}
+
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '12px',
+        }}
+      >
+        <div
+          className="sheet-scroll"
+          style={{
+            display: 'flex',
+            gap: '6px',
+            overflowX: 'auto',
+            paddingBottom: '2px',
+            flex: 1,
+            minWidth: 0,
+          }}
+        >
+          {STATUS_PILLS.map((st) => (
+            <button
+              key={st}
+              type="button"
+              onClick={() => setStatusFilter(st)}
+              style={pillStyle(statusFilter === st)}
+            >
+              {st}
+            </button>
+          ))}
+        </div>
+
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => {
+              setFormError('');
+              setActionError('');
+              setShowComposer(true);
+            }}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              padding: '2px 0',
+              color: softText,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '10px',
+              fontWeight: '600',
+              letterSpacing: '1px',
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
+              transition: 'color 0.2s',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = '#FFF')}
+            onMouseLeave={(e) => (e.currentTarget.style.color = softText)}
+          >
+            <PlusIcon style={{ width: 12, height: 12 }} />
+            <span>NEW</span>
+          </button>
+        )}
+      </div>
 
       {loading ? (
         <div style={{ fontSize: '11px', color: mutedText, padding: '8px 0' }}>
