@@ -5,7 +5,7 @@ import { ProductMediaViewer } from './ProductMediaViewer';
 import { ProductActionToolbar } from './ProductActionToolbar';
 import { ProductZoomModal } from './ProductZoomModal';
 import { BrandQrCode } from '@/components/ui/BrandQrCode';
-import { ChevronDownIcon } from '../../icons';
+import { ChevronDownIcon, CopyIcon } from '@/components/icons';
 
 interface ProductShowroomCardProps {
   product: Product;
@@ -256,14 +256,14 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
           className="animate-fade-in"
           style={{
             borderTop: '1px solid #1f1f1f',
-            paddingTop: '12px',
-            marginTop: '6px',
+            paddingTop: '10px',
+            marginTop: '4px',
             fontSize: '13px',
             color: '#eee',
             fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
             display: 'flex',
             flexDirection: 'column',
-            gap: '12px',
+            gap: '10px',
           }}
         >
           {product.sku && (
@@ -272,46 +272,46 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                gap: '12px',
+                gap: '10px',
                 backgroundColor: '#040404',
                 border: '1px solid #1a1a1a',
                 borderRadius: '6px',
-                padding: '10px 12px',
+                padding: '8px 10px',
               }}
             >
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0 }}>
                 <span style={{ fontSize: '10px', color: '#b8b8b8', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  SKU & Authenticity QR
-                </span>
-                <span style={{ color: '#ffffff', fontSize: '12px', fontFamily: 'monospace', fontWeight: 600 }}>
-                  {product.sku}
+                  Authenticity QR
                 </span>
                 <button
                   type="button"
                   onClick={handleCopyVerifyLink}
                   style={{
                     alignSelf: 'flex-start',
-                    marginTop: '2px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
                     background: 'transparent',
                     border: '1px solid #262626',
                     borderRadius: '4px',
                     color: '#b8b8b8',
                     fontSize: '10px',
                     fontFamily: 'monospace',
-                    padding: '3px 8px',
+                    padding: '4px 8px',
                     cursor: 'pointer',
                   }}
                 >
-                  {copiedLink ? 'COPIED' : 'COPY LINK'}
+                  <CopyIcon size={12} color="currentColor" />
+                  <span>{copiedLink ? 'COPIED' : 'COPY LINK'}</span>
                 </button>
               </div>
 
               <BrandQrCode
                 value={verifyUrl}
-                size={84}
+                size={68}
                 label={`QR for ${product.sku}`}
                 fileName={`${product.sku.toLowerCase()}-qr.svg`}
-                showDownload
+                showDownload={false}
               />
             </div>
           )}
