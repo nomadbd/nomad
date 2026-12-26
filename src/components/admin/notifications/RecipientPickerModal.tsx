@@ -16,7 +16,6 @@ interface Props {
   onToggleUser: (id: string) => void;
   onSetSelectedUserIds: React.Dispatch<React.SetStateAction<string[]>>;
   searchQuery: string;
-  onSearchChange: (value: string) => void;
   roleFilter: string;
   onRoleFilterChange: (value: string) => void;
 }
@@ -32,7 +31,6 @@ export default function RecipientPickerModal({
   onToggleUser,
   onSetSelectedUserIds,
   searchQuery,
-  onSearchChange,
   roleFilter,
   onRoleFilterChange,
 }: Props) {
@@ -132,23 +130,6 @@ export default function RecipientPickerModal({
           gap: '12px',
         }}
       >
-        <input
-          type="text"
-          placeholder="Search..."
-          value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-          style={{
-            width: '100%',
-            background: '#0E0E12',
-            border: '1px solid #2A2A32',
-            borderRadius: '6px',
-            padding: '8px 12px',
-            color: '#FFF',
-            fontSize: '12px',
-            outline: 'none',
-          }}
-        />
-
         <div style={{ display: 'flex', gap: '6px', overflowX: 'auto' }}>
           {['ALL', 'CUSTOMER', 'PARTNER', 'INTERNAL'].map((role) => {
             const active = roleFilter === role;
