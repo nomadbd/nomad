@@ -83,6 +83,23 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
   const chartColumns = Array.isArray(chart?.columns) ? chart.columns : [];
   const chartRows = Array.isArray(chart?.rows) ? chart.rows : [];
 
+  const productRecord = product as Record<string, any>;
+  const categoryValue =
+    typeof productRecord.category === 'string'
+      ? productRecord.category
+      : typeof productRecord.category_name === 'string'
+      ? productRecord.category_name
+      : typeof productRecord.categories?.name === 'string'
+      ? productRecord.categories.name
+      : undefined;
+
+  const brandNameValue =
+    typeof productRecord.brand_name === 'string' && productRecord.brand_name.trim()
+      ? productRecord.brand_name
+      : typeof productRecord.brand === 'string' && productRecord.brand.trim()
+      ? productRecord.brand
+      : 'NOMAD';
+
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const verifyUrl = product.sku
     ? `${origin}/v/${encodeURIComponent(product.sku)}`
@@ -515,6 +532,9 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
         value={verifyUrl}
         title={product.name}
         sku={product.sku || ''}
+        brandName={brandNameValue}
+        price={product.price}
+        category={categoryValue}
         fileName={`${(product.sku || 'product').toLowerCase()}-qr.svg`}
         onClose={() => setQrModalOpen(false)}
       />
