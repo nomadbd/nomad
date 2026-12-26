@@ -62,7 +62,7 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
           margin: 0 !important;
           padding: 0 !important;
           background: #ffffff !important;
-          color: #111827 !important;
+          color: #0f172a !important;
           overflow: visible !important;
           height: auto !important;
         }
@@ -76,7 +76,7 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
           padding: 18mm 16mm !important;
           box-sizing: border-box !important;
           background: #ffffff !important;
-          color: #111827 !important;
+          color: #0f172a !important;
         }
       }
       @media screen {
@@ -106,10 +106,10 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
     document.getElementById(PRINT_AREA_ID)?.remove();
 
     const metaLines = [
-      title ? `<div style="font-size:13px;font-weight:600;color:#111827;">${escapeHtml(title)}</div>` : '',
-      category ? `<div style="font-size:11px;color:#4b5563;text-transform:uppercase;letter-spacing:0.6px;">${escapeHtml(category)}</div>` : '',
+      title ? `<div style="font-size:13px;font-weight:600;color:#334155;">${escapeHtml(title)}</div>` : '',
+      category ? `<div style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:0.8px;">${escapeHtml(category)}</div>` : '',
       price !== undefined && price !== null && price !== ''
-        ? `<div style="font-size:12px;font-weight:600;color:#111827;">৳${escapeHtml(String(price))}</div>`
+        ? `<div style="font-size:12px;font-weight:700;color:#0f172a;">৳${escapeHtml(String(price))}</div>`
         : '',
     ]
       .filter(Boolean)
@@ -118,17 +118,17 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
     const printArea = document.createElement('div');
     printArea.id = PRINT_AREA_ID;
     printArea.innerHTML = `
-      <div style="font-family:'Inter','Noto Sans Bengali',sans-serif;color:#111827;background:#ffffff;max-width:680px;margin:0 auto;">
-        <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:1.5px solid #111827;padding-bottom:10px;">
-          <div style="font-size:16px;font-weight:800;letter-spacing:2px;text-transform:uppercase;">${escapeHtml(brandName)}</div>
-          <div style="font-size:11px;font-family:monospace;color:#374151;">${escapeHtml(printDate)}</div>
+      <div style="font-family:'Inter','Noto Sans Bengali',sans-serif;color:#0f172a;background:#ffffff;max-width:680px;margin:0 auto;">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:16px;border-bottom:1.5px solid #0f172a;padding-bottom:12px;">
+          <div style="font-size:20px;font-weight:900;letter-spacing:2.6px;text-transform:uppercase;color:#0f172a;">${escapeHtml(brandName)}</div>
+          <div style="font-size:11px;font-family:monospace;color:#475569;white-space:nowrap;flex-shrink:0;">${escapeHtml(printDate)}</div>
         </div>
         <div style="margin-top:14px;display:flex;flex-direction:column;gap:4px;">
-          <div style="font-size:11px;font-family:monospace;letter-spacing:1.4px;color:#111827;font-weight:700;">${escapeHtml(sku)}</div>
+          <div style="font-size:12px;font-family:monospace;letter-spacing:1.6px;color:#0f172a;font-weight:700;">${escapeHtml(sku)}</div>
           ${metaLines}
         </div>
         <div style="margin-top:28px;display:flex;justify-content:center;">
-          <div style="padding:12px;border:1px solid #e5e7eb;background:#ffffff;">
+          <div style="padding:14px;border:1px solid #e2e8f0;background:#ffffff;">
             ${svgMarkup}
           </div>
         </div>
@@ -153,154 +153,188 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
   };
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        top: `${HEADER_OFFSET}px`,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        width: '100vw',
-        height: `calc(100dvh - ${HEADER_OFFSET}px)`,
-        zIndex: 10050,
-        backgroundColor: '#ffffff',
-        color: '#111827',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-      }}
-    >
+    <>
       <div
-        ref={modalBoxRef}
         style={{
-          flex: 1,
-          minHeight: 0,
+          position: 'fixed',
+          top: `${HEADER_OFFSET}px`,
+          left: 0,
+          right: 0,
+          bottom: '60px',
+          width: '100%',
+          maxWidth: '100%',
+          zIndex: 10050,
+          backgroundColor: '#ffffff',
+          color: '#0f172a',
           overflowY: 'auto',
-          padding: '20px',
+          overflowX: 'hidden',
+          WebkitOverflowScrolling: 'touch',
+          padding: '20px 16px 28px',
           boxSizing: 'border-box',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '24px',
         }}
       >
         <div
+          ref={modalBoxRef}
           style={{
             width: '100%',
-            maxWidth: '440px',
+            maxWidth: '420px',
+            margin: '0 auto',
             display: 'flex',
             flexDirection: 'column',
-            gap: '10px',
+            alignItems: 'stretch',
+            gap: '22px',
+            boxSizing: 'border-box',
           }}
         >
           <div
             style={{
               display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'baseline',
-              borderBottom: '1px solid #e5e7eb',
-              paddingBottom: '10px',
+              flexDirection: 'column',
+              gap: '10px',
+              width: '100%',
+              boxSizing: 'border-box',
             }}
           >
-            <span
-              style={{
-                fontSize: '15px',
-                fontWeight: 800,
-                letterSpacing: '2px',
-                textTransform: 'uppercase',
-                color: '#111827',
-              }}
-            >
-              {brandName}
-            </span>
-            <span
-              style={{
-                fontSize: '11px',
-                fontFamily: 'monospace',
-                color: '#4b5563',
-              }}
-            >
-              {printDate}
-            </span>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <span
-              style={{
-                fontSize: '12px',
-                fontFamily: 'monospace',
-                fontWeight: 700,
-                letterSpacing: '1.4px',
-                color: '#111827',
-              }}
-            >
-              {sku}
-            </span>
-            <span style={{ fontSize: '13px', fontWeight: 600, color: '#1f2937' }}>
-              {title}
-            </span>
             <div
               style={{
                 display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'baseline',
                 gap: '12px',
-                fontSize: '11px',
-                color: '#6b7280',
-                textTransform: 'uppercase',
-                letterSpacing: '0.6px',
+                borderBottom: '1px solid #e2e8f0',
+                paddingBottom: '10px',
+                width: '100%',
+                boxSizing: 'border-box',
               }}
             >
-              {category && <span>{category}</span>}
-              {price !== undefined && price !== null && price !== '' && (
-                <span>৳{price}</span>
-              )}
+              <span
+                style={{
+                  fontSize: '20px',
+                  fontWeight: 900,
+                  letterSpacing: '2.6px',
+                  textTransform: 'uppercase',
+                  color: '#0f172a',
+                  lineHeight: 1.1,
+                  minWidth: 0,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {brandName}
+              </span>
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontFamily: 'monospace',
+                  color: '#475569',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                }}
+              >
+                {printDate}
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+              <span
+                style={{
+                  fontSize: '12px',
+                  fontFamily: 'monospace',
+                  fontWeight: 700,
+                  letterSpacing: '1.6px',
+                  color: '#0f172a',
+                  overflowWrap: 'anywhere',
+                }}
+              >
+                {sku}
+              </span>
+              <span
+                style={{
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  color: '#334155',
+                  overflowWrap: 'anywhere',
+                }}
+              >
+                {title}
+              </span>
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: '12px',
+                  fontSize: '11px',
+                  color: '#64748b',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.8px',
+                  marginTop: '2px',
+                }}
+              >
+                {category && <span>{category}</span>}
+                {price !== undefined && price !== null && price !== '' && (
+                  <span style={{ color: '#0f172a', fontWeight: 700 }}>৳{price}</span>
+                )}
+              </div>
             </div>
           </div>
-        </div>
 
-        <div
-          style={{
-            padding: '12px',
-            borderRadius: '10px',
-            border: '1px solid #e5e7eb',
-            backgroundColor: '#ffffff',
-          }}
-        >
-          <BrandQrCode
-            value={value}
-            size={240}
-            quietZone={4}
-            color="#000000"
-            backgroundColor="#ffffff"
-            label={`QR for ${sku}`}
-            fileName={fileName}
-            showDownload={false}
-          />
+          <div
+            style={{
+              alignSelf: 'center',
+              width: 'fit-content',
+              maxWidth: '100%',
+              padding: '12px',
+              borderRadius: '10px',
+              border: '1px solid #e2e8f0',
+              backgroundColor: '#ffffff',
+              boxSizing: 'border-box',
+            }}
+          >
+            <BrandQrCode
+              value={value}
+              size={220}
+              quietZone={4}
+              color="#000000"
+              backgroundColor="#ffffff"
+              label={`QR for ${sku}`}
+              fileName={fileName}
+              showDownload={false}
+            />
+          </div>
         </div>
       </div>
 
       <div
         style={{
-          flexShrink: 0,
-          borderTop: '1px solid #e5e7eb',
+          position: 'fixed',
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: '60px',
+          width: '100%',
+          maxWidth: '100%',
+          zIndex: 10060,
+          borderTop: '1px solid #e2e8f0',
           backgroundColor: '#ffffff',
-          padding: '12px 20px',
+          padding: '0 16px',
           display: 'flex',
           justifyContent: 'flex-end',
           alignItems: 'center',
           gap: '8px',
+          boxSizing: 'border-box',
         }}
       >
         <button
           type="button"
           onClick={handlePrint}
           style={{
-            height: '34px',
-            padding: '0 14px',
+            height: '36px',
+            padding: '0 16px',
             borderRadius: '8px',
-            border: '1px solid #d1d5db',
-            background: '#f9fafb',
-            color: '#111827',
+            border: '1px solid #cbd5e1',
+            background: '#f8fafc',
+            color: '#0f172a',
             fontSize: '12px',
             fontWeight: 600,
             cursor: 'pointer',
@@ -314,11 +348,11 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
           onClick={onClose}
           aria-label="Close"
           style={{
-            height: '34px',
-            padding: '0 12px',
+            height: '36px',
+            padding: '0 14px',
             borderRadius: '8px',
-            border: '1px solid #111827',
-            background: '#111827',
+            border: '1px solid #0f172a',
+            background: '#0f172a',
             color: '#ffffff',
             fontSize: '12px',
             fontWeight: 600,
@@ -333,6 +367,6 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
           <span>Close</span>
         </button>
       </div>
-    </div>
+    </>
   );
 };
