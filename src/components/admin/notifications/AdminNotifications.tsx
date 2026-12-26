@@ -18,7 +18,18 @@ import {
 import { OfficialNoticesPanel } from '@/components/admin/notices/OfficialNoticesPanel';
 import type { OfficialNotice } from '@/components/admin/notices/types';
 
-export default function AdminNotifications() {
+interface AdminNotificationsProps {
+  searchQuery?: string;
+  onSearchChange?: (query: string) => void;
+  onSearchVisibilityChange?: (visible: boolean) => void;
+  onCloseSearch?: () => void;
+}
+
+export default function AdminNotifications({
+  searchQuery = '',
+  onSearchVisibilityChange,
+  onCloseSearch,
+}: AdminNotificationsProps) {
   const [view, setView] = useState<'create' | 'logs' | 'notices'>('create');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -26,7 +37,6 @@ export default function AdminNotifications() {
   const [, setLoadingUsers] = useState(false);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
 
-  const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
 
   const [title, setTitle] = useState('');
@@ -42,6 +52,14 @@ export default function AdminNotifications() {
 
   const mutedText = '#9A9AA2';
   const softText = '#C4C4CC';
+
+  useEffect(() => {
+    const visible = view === 'logs' || view === 'notices' || isModalOpen;
+    onSearchVisibilityChange?.(visible);
+    if (!visible) {
+      onCloseSearch?.();
+    }
+  }, [view, isModalOpen, onSearchVisibilityChange, onCloseSearch]);
 
   useEffect(() => {
     fetchUsers();
@@ -193,7 +211,15 @@ export default function AdminNotifications() {
   };
 
   if (view === 'logs') {
-    return <NotificationLogs onBack={() => setView('create')} />;
+    return (
+      <NotificationLogs
+        searchQuery={searchQuery}
+        onBack={() => {
+          onCloseSearch?.();
+          setView('create');
+        }}
+      />
+    );
   }
 
   return (
@@ -224,7 +250,10 @@ export default function AdminNotifications() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
           <button
             type="button"
-            onClick={() => setView('create')}
+            onClick={() => {
+              onCloseSearch?.();
+              setView('create');
+            }}
             style={{
               background: 'transparent',
               border: 'none',
@@ -241,7 +270,10 @@ export default function AdminNotifications() {
 
           <button
             type="button"
-            onClick={() => setView('notices')}
+            onClick={() => {
+              onCloseSearch?.();
+              setView('notices');
+            }}
             style={{
               background: 'transparent',
               border: 'none',
@@ -259,7 +291,10 @@ export default function AdminNotifications() {
 
         <button
           type="button"
-          onClick={() => setView('logs')}
+          onClick={() => {
+            onCloseSearch?.();
+            setView('logs');
+          }}
           style={{
             background: 'transparent',
             border: 'none',
@@ -285,6 +320,7 @@ export default function AdminNotifications() {
       {view === 'notices' ? (
         <OfficialNoticesPanel
           isAdmin={true}
+          searchQuery={searchQuery}
           onNoticePublished={handleOfficialNoticePublished}
         />
       ) : (
@@ -359,7 +395,10 @@ export default function AdminNotifications() {
                   )}
                   <button
                     type="button"
-                    onClick={() => setIsModalOpen(true)}
+                    onClick={() => {
+                      onCloseSearch?.();
+                      setIsModalOpen(true);
+                    }}
                     style={{
                       width: '24px',
                       height: '24px',
@@ -676,13 +715,15 @@ export default function AdminNotifications() {
 
       <RecipientPickerModal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={() => {
+          onCloseSearch?.();
+          setIsModalOpen(false);
+        }}
         allUsers={allUsers}
         selectedUserIds={selectedUserIds}
         onToggleUser={toggleSelectUser}
         onSetSelectedUserIds={setSelectedUserIds}
         searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
         roleFilter={roleFilter}
         onRoleFilterChange={setRoleFilter}
       />
