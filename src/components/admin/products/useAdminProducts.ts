@@ -11,7 +11,15 @@ const DEFAULT_SIZE_CHART: SizeChartData = {
   model_info: ''
 };
 
-export function useAdminProducts(searchQuery: string = '', onCloseAdd?: () => void, externalShowAddModal?: boolean, setShowAddModalExternal?: (val: boolean) => void) {
+const normalizeSearchKey = (value: string) =>
+  value.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+export function useAdminProducts(
+  searchQuery: string = '',
+  onCloseAdd?: () => void,
+  externalShowAddModal?: boolean,
+  setShowAddModalExternal?: (val: boolean) => void
+) {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -508,7 +516,9 @@ export function useAdminProducts(searchQuery: string = '', onCloseAdd?: () => vo
     }
   };
 
-  const activeSearch = searchQuery;
+  const activeSearch = searchQuery.trim().toLowerCase();
+  const searchTokens = activeSearch ? activeSearch.split(/\s+/).filter(Boolean) : [];
+  const searchScoreMap = new Map<string | number, number>();
 
   let filteredProducts = products.filter(p => {
     const isHiddenProduct = p.status === 'archived' || p.status === 'hidden';
@@ -521,11 +531,13 @@ export function useAdminProducts(searchQuery: string = '', onCloseAdd?: () => vo
       if (stockFilter === 'sold_out' && p.stock_quantity > 0) return false;
     }
 
-    if (activeSearch.trim()) {
-      const q = activeSearch.toLowerCase().trim();
+    if (searchTokens.length > 0) {
       const idStr = String(p.id).toLowerCase();
-      const skuStr = (p.sku || '').toLowerCase();
+      const skuRaw = (p.sku || '').toLowerCase();
+      const skuCompact = normalizeSearchKey(skuRaw);
+      const queryCompact = normalizeSearchKey(activeSearch);
       const nameStr = (p.name || '').toLowerCase();
+      const nameCompact = normalizeSearchKey(nameStr);
       const descStr = (p.description || '').toLowerCase();
       const catStr = (p.category || '').toLowerCase();
       const priceStr = String(p.price);
@@ -534,6 +546,7 @@ export function useAdminProducts(searchQuery: string = '', onCloseAdd?: () => vo
       const detailsStr = p.details
         ? Object.entries(p.details).map(([k, v]) => `${k} ${v}`).join(' ').toLowerCase()
         : '';
+
       let dateStr = '';
       if (p.created_at) {
         const d = new Date(p.created_at);
@@ -545,19 +558,34 @@ export function useAdminProducts(searchQuery: string = '', onCloseAdd?: () => vo
         }
       }
 
-      const matchesSearch =
-        idStr.includes(q) ||
-        skuStr.includes(q) ||
-        nameStr.includes(q) ||
-        descStr.includes(q) ||
-        catStr.includes(q) ||
-        priceStr.includes(q) ||
-        colorsStr.includes(q) ||
-        sizesStr.includes(q) ||
-        detailsStr.includes(q) ||
-        dateStr.includes(q);
+      const combinedText = `${idStr} ${skuRaw} ${nameStr} ${descStr} ${catStr} ${priceStr} ${colorsStr} ${sizesStr} ${detailsStr} ${dateStr}`;
+      const combinedCompact = `${skuCompact} ${nameCompact} ${normalizeSearchKey(catStr)}`;
 
-      if (!matchesSearch) return false;
+      const matchesAllTokens = searchTokens.every(token => {
+        const tokenCompact = normalizeSearchKey(token);
+        return (
+          combinedText.includes(token) ||
+          (tokenCompact.length > 0 && combinedCompact.includes(tokenCompact))
+        );
+      });
+
+      if (!matchesAllTokens) return false;
+
+      let score = 0;
+      if (skuRaw && skuRaw === activeSearch) score += 1000;
+      else if (skuCompact && queryCompact && skuCompact === queryCompact) score += 900;
+      else if (skuRaw.startsWith(activeSearch) || (queryCompact && skuCompact.startsWith(queryCompact))) score += 700;
+      else if (skuRaw.includes(activeSearch) || (queryCompact && skuCompact.includes(queryCompact))) score += 500;
+
+      if (nameStr.startsWith(activeSearch)) score += 300;
+      else if (nameStr.includes(activeSearch)) score += 180;
+
+      if (catStr.includes(activeSearch)) score += 100;
+      if (detailsStr.includes(activeSearch) || colorsStr.includes(activeSearch) || sizesStr.includes(activeSearch)) score += 60;
+      if (descStr.includes(activeSearch)) score += 30;
+      if (idStr.includes(activeSearch) || priceStr.includes(activeSearch) || dateStr.includes(activeSearch)) score += 15;
+
+      searchScoreMap.set(p.id, score);
     }
 
     const hasMin = minPrice !== '' && !isNaN(parseFloat(minPrice));
@@ -603,6 +631,11 @@ export function useAdminProducts(searchQuery: string = '', onCloseAdd?: () => vo
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     } else if (dateSort === 'oldest') {
       return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+    }
+
+    if (searchTokens.length > 0) {
+      const scoreDiff = (searchScoreMap.get(b.id) || 0) - (searchScoreMap.get(a.id) || 0);
+      if (scoreDiff !== 0) return scoreDiff;
     }
 
     return 0;
