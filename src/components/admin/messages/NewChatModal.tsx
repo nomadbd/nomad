@@ -5,8 +5,6 @@ import * as styles from './AdminMessages.styles';
 interface NewChatModalProps {
   isAddOpen: boolean;
   onCloseAdd?: () => void;
-  newChatSearch: string;
-  setNewChatSearch: (val: string) => void;
   newChatUsers: any[];
   handleThreadClick: (user: any) => void;
 }
@@ -14,8 +12,6 @@ interface NewChatModalProps {
 export const NewChatModal: React.FC<NewChatModalProps> = ({
   isAddOpen,
   onCloseAdd,
-  newChatSearch,
-  setNewChatSearch,
   newChatUsers,
   handleThreadClick,
 }) => {
@@ -78,41 +74,9 @@ export const NewChatModal: React.FC<NewChatModalProps> = ({
 
       <div
         style={{
-          padding: '16px 20px 12px 20px',
-          backgroundColor: '#0a0a0a',
-          flexShrink: 0,
-        }}
-      >
-        <div style={{ position: 'relative', width: '100%' }}>
-          <input
-            type="text"
-            placeholder="SEARCH USER, EMAIL OR PHONE..."
-            value={newChatSearch}
-            onChange={(e) => setNewChatSearch(e.target.value)}
-            style={{
-              width: '100%',
-              backgroundColor: 'rgba(255, 255, 255, 0.06)',
-              border: '1px solid rgba(255, 255, 255, 0.15)',
-              color: '#ffffff',
-              padding: '12px 20px',
-              borderRadius: '50px',
-              fontSize: '12px',
-              fontFamily: 'monospace',
-              outline: 'none',
-              boxSizing: 'border-box',
-              letterSpacing: '0.5px',
-              boxShadow: 'inset 0 2px 4px rgba(0, 0, 0, 0.2)',
-              transition: 'all 0.2s ease',
-            }}
-          />
-        </div>
-      </div>
-
-      <div
-        style={{
           flex: 1,
           overflowY: 'auto',
-          padding: '8px 20px 20px 20px',
+          padding: '12px 20px 20px 20px',
           display: 'flex',
           flexDirection: 'column',
           gap: '10px',
