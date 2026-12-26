@@ -1,6 +1,3 @@
-// Self-contained QR Code (Version 1-6, Error Correction Level M) matrix & SVG generator.
-// Zero third-party APIs or external dependencies.
-
 export interface QrMatrixResult {
   size: number;
   modules: boolean[][];
@@ -55,7 +52,6 @@ function rsComputeEc(data: number[], ecLen: number): number[] {
   return ec;
 }
 
-// Level M capacities (total codewords, ec codewords per block, blocks group1, blocks group2)
 const VERSION_M_SPECS: Record<
   number,
   { totalCw: number; ecPerBlock: number; g1Blocks: number; g1DataCw: number; g2Blocks: number; g2DataCw: number; maxBytes: number }
@@ -87,13 +83,10 @@ function buildCodewords(bytes: Uint8Array, version: number): number[] {
     }
   };
 
-  // Byte mode indicator (0100)
   pushBits(0b0100, 4);
-  // Character count indicator (8 bits for versions 1-9)
   pushBits(usableBytes.length, 8);
   for (const b of usableBytes) pushBits(b, 8);
 
-  // Terminator (up to 4 bits)
   const capacityBits = dataCapacity * 8;
   const terminatorLen = Math.min(4, Math.max(0, capacityBits - bits.length));
   pushBits(0, terminatorLen);
@@ -114,7 +107,6 @@ function buildCodewords(bytes: Uint8Array, version: number): number[] {
     padIdx++;
   }
 
-  // Split into blocks & compute EC
   const dataBlocks: number[][] = [];
   const ecBlocks: number[][] = [];
   let offset = 0;
@@ -178,14 +170,12 @@ function createBaseMatrix(version: number): { matrix: (boolean | null)[][]; size
   placeFinder(0, size - 7);
   placeFinder(size - 7, 0);
 
-  // Timing patterns
   for (let i = 8; i < size - 8; i++) {
     const val = i % 2 === 0;
     if (matrix[6][i] === null) matrix[6][i] = val;
     if (matrix[i][6] === null) matrix[i][6] = val;
   }
 
-  // Alignment patterns
   const centers = getAlignmentCenters(version);
   for (const r of centers) {
     for (const c of centers) {
@@ -199,7 +189,6 @@ function createBaseMatrix(version: number): { matrix: (boolean | null)[][]; size
     }
   }
 
-  // Reserve format info areas
   for (let i = 0; i < 9; i++) {
     if (i < size && matrix[8][i] === null) matrix[8][i] = false;
     if (i < size && matrix[i][8] === null) matrix[i][8] = false;
@@ -209,7 +198,6 @@ function createBaseMatrix(version: number): { matrix: (boolean | null)[][]; size
     if (matrix[size - 1 - i][8] === null) matrix[size - 1 - i][8] = false;
   }
 
-  // Dark module
   matrix[size - 8][8] = true;
 
   return { matrix, size };
@@ -305,7 +293,6 @@ function penaltyScore(grid: boolean[][]): number {
   const size = grid.length;
   let score = 0;
 
-  // Rule 1: adjacent modules in row/col
   for (let r = 0; r < size; r++) {
     let run = 1;
     for (let c = 1; c < size; c++) {
@@ -329,7 +316,6 @@ function penaltyScore(grid: boolean[][]): number {
     if (run >= 5) score += 3 + (run - 5);
   }
 
-  // Rule 2: 2x2 blocks
   for (let r = 0; r < size - 1; r++) {
     for (let c = 0; c < size - 1; c++) {
       const v = grid[r][c];
@@ -362,28 +348,4 @@ export function generateQrMatrix(text: string): QrMatrixResult {
   }
 
   return { size, modules: bestGrid };
-}
-
-export function qrMatrixToSvgString(
-  text: string,
-  options?: { size?: number; quietZone?: number; fg?: string; bg?: string }
-): string {
-  const sizePx = options?.size ?? 160;
-  const quiet = options?.quietZone ?? 2;
-  const fg = options?.fg ?? '#ffffff';
-  const bg = options?.bg ?? '#080808';
-
-  const { size, modules } = generateQrMatrix(text);
-  const total = size + quiet * 2;
-
-  const rects: string[] = [];
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      if (modules[r][c]) {
-        rects.push(`<rect x="${c + quiet}" y="${r + quiet}" width="1" height="1" fill="${fg}"/>`);
-      }
-    }
-  }
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${sizePx}" height="${sizePx}" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges"><rect width="${total}" height="${total}" fill="${bg}"/>${rects.join('')}</svg>`;
 }
