@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { CloseIcon, PlusIcon } from '@/components/icons';
 import { NoticeLetterhead, NoticePriority, OfficialNotice } from './types';
 import {
@@ -13,6 +13,7 @@ import { OfficialNoticeModal } from './OfficialNoticeModal';
 
 interface Props {
   isAdmin?: boolean;
+  searchQuery?: string;
   onNoticePublished?: (notice: OfficialNotice) => Promise<void> | void;
 }
 
@@ -56,21 +57,18 @@ const underlineStyle: React.CSSProperties = {
 
 export const OfficialNoticesPanel: React.FC<Props> = ({
   isAdmin = true,
+  searchQuery = '',
   onNoticePublished,
 }) => {
   const [notices, setNotices] = useState<OfficialNotice[]>([]);
   const [letterheads, setLetterheads] = useState<NoticeLetterhead[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [isSearching, setIsSearching] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [selectedNotice, setSelectedNotice] = useState<OfficialNotice | null>(null);
   const [showComposer, setShowComposer] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [actionError, setActionError] = useState('');
-
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const [letterheadId, setLetterheadId] = useState('');
   const [title, setTitle] = useState('');
@@ -87,7 +85,7 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
     try {
       const [lhs, list] = await Promise.all([
         fetchLetterheads(),
-        fetchOfficialNotices({ query: search, status: statusFilter }),
+        fetchOfficialNotices({ query: searchQuery, status: statusFilter }),
       ]);
       setLetterheads(lhs);
       if (lhs.length > 0 && !letterheadId) setLetterheadId(lhs[0].id);
@@ -95,23 +93,11 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
     } finally {
       setLoading(false);
     }
-  }, [search, statusFilter, letterheadId]);
+  }, [searchQuery, statusFilter, letterheadId]);
 
   useEffect(() => {
     loadAll();
   }, [loadAll]);
-
-  const openSearch = () => {
-    setIsSearching(true);
-    requestAnimationFrame(() => {
-      searchInputRef.current?.focus();
-    });
-  };
-
-  const closeSearch = () => {
-    setSearch('');
-    setIsSearching(false);
-  };
 
   const toggleRole = (role: string) => {
     setFormError('');
@@ -213,131 +199,6 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%' }}>
-      <div
-        style={{
-          display: 'flex',
-          gap: isSearching ? '0px' : '12px',
-          alignItems: 'center',
-          transition: 'gap 0.25s ease',
-        }}
-      >
-        <div
-          onClick={() => {
-            if (!isSearching) openSearch();
-          }}
-          style={{
-            flex: 1,
-            minWidth: 0,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            background: '#0A0A0D',
-            border: `1px solid ${isSearching ? '#3A3A44' : '#222228'}`,
-            borderRadius: '999px',
-            padding: '7px 12px',
-            cursor: isSearching ? 'text' : 'pointer',
-            transition: 'border-color 0.2s ease, background 0.2s ease',
-          }}
-        >
-          <input
-            ref={searchInputRef}
-            value={search}
-            onFocus={() => setIsSearching(true)}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              if (!isSearching) setIsSearching(true);
-            }}
-            placeholder="Search memo, subject, issuer..."
-            style={{
-              flex: 1,
-              minWidth: 0,
-              background: 'transparent',
-              border: 'none',
-              padding: 0,
-              color: '#FFFFFF',
-              fontSize: '12px',
-              fontFamily: 'inherit',
-              outline: 'none',
-            }}
-          />
-          {isSearching && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                closeSearch();
-              }}
-              aria-label="Close search"
-              style={{
-                background: 'transparent',
-                border: 'none',
-                padding: '2px',
-                color: softText,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                flexShrink: 0,
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = '#FFF')}
-              onMouseLeave={(e) => (e.currentTarget.style.color = softText)}
-            >
-              <CloseIcon style={{ width: 12, height: 12 }} />
-            </button>
-          )}
-        </div>
-
-        {isAdmin && (
-          <div
-            style={{
-              maxWidth: isSearching ? '0px' : '96px',
-              opacity: isSearching ? 0 : 1,
-              overflow: 'hidden',
-              pointerEvents: isSearching ? 'none' : 'auto',
-              transform: isSearching ? 'translateX(8px)' : 'translateX(0)',
-              transition:
-                'max-width 0.25s ease, opacity 0.2s ease, transform 0.25s ease',
-              flexShrink: 0,
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => {
-                setFormError('');
-                setActionError('');
-                setShowComposer((v) => !v);
-              }}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                padding: '2px 0',
-                color: showComposer ? '#FFFFFF' : softText,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                fontSize: '10px',
-                fontWeight: '600',
-                letterSpacing: '1px',
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-                transition: 'color 0.2s',
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = '#FFF')}
-              onMouseLeave={(e) =>
-                (e.currentTarget.style.color = showComposer ? '#FFF' : softText)
-              }
-            >
-              {showComposer ? (
-                <CloseIcon style={{ width: 12, height: 12 }} />
-              ) : (
-                <PlusIcon style={{ width: 12, height: 12 }} />
-              )}
-              <span>{showComposer ? 'CLOSE' : 'NEW'}</span>
-            </button>
-          </div>
-        )}
-      </div>
-
       {actionError && (
         <div
           style={{
@@ -376,24 +237,73 @@ export const OfficialNoticesPanel: React.FC<Props> = ({
       )}
 
       <div
-        className="sheet-scroll"
         style={{
           display: 'flex',
-          gap: '6px',
-          overflowX: 'auto',
-          paddingBottom: '2px',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '12px',
         }}
       >
-        {STATUS_PILLS.map((st) => (
+        <div
+          className="sheet-scroll"
+          style={{
+            display: 'flex',
+            gap: '6px',
+            overflowX: 'auto',
+            paddingBottom: '2px',
+            flex: 1,
+            minWidth: 0,
+          }}
+        >
+          {STATUS_PILLS.map((st) => (
+            <button
+              key={st}
+              type="button"
+              onClick={() => setStatusFilter(st)}
+              style={pillStyle(statusFilter === st)}
+            >
+              {st}
+            </button>
+          ))}
+        </div>
+
+        {isAdmin && (
           <button
-            key={st}
             type="button"
-            onClick={() => setStatusFilter(st)}
-            style={pillStyle(statusFilter === st)}
+            onClick={() => {
+              setFormError('');
+              setActionError('');
+              setShowComposer((v) => !v);
+            }}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              padding: '2px 0',
+              color: showComposer ? '#FFFFFF' : softText,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '10px',
+              fontWeight: '600',
+              letterSpacing: '1px',
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
+              transition: 'color 0.2s',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = '#FFF')}
+            onMouseLeave={(e) =>
+              (e.currentTarget.style.color = showComposer ? '#FFF' : softText)
+            }
           >
-            {st}
+            {showComposer ? (
+              <CloseIcon style={{ width: 12, height: 12 }} />
+            ) : (
+              <PlusIcon style={{ width: 12, height: 12 }} />
+            )}
+            <span>{showComposer ? 'CLOSE' : 'NEW'}</span>
           </button>
-        ))}
+        )}
       </div>
 
       {showComposer && isAdmin && (
