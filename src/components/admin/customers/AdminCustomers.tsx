@@ -15,10 +15,9 @@ interface Customer {
   created_at: string;
 }
 
-export default function AdminCustomers({ searchQuery = '', isFilterOpen }: AdminCustomersProps) {
+export default function AdminCustomers({ searchQuery = '' }: AdminCustomersProps) {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
   const fetchCustomers = async () => {
@@ -65,79 +64,53 @@ export default function AdminCustomers({ searchQuery = '', isFilterOpen }: Admin
     }
   };
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
   const filteredCustomers = customers.filter((cust) => {
-    const matchesSearch =
-      cust.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      cust.email?.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesStatus = statusFilter === 'ALL' || cust.status === statusFilter;
-    return matchesSearch && matchesStatus;
+    if (!normalizedQuery) return true;
+    const matchesName = cust.name?.toLowerCase().includes(normalizedQuery);
+    const matchesEmail = cust.email?.toLowerCase().includes(normalizedQuery);
+    const matchesStatus = cust.status?.toLowerCase().includes(normalizedQuery);
+    return Boolean(matchesName || matchesEmail || matchesStatus);
   });
 
+  const emptyLines = normalizedQuery
+    ? ['NO', 'CUSTOMERS', 'FOUND']
+    : ['NO', 'CUSTOMERS', 'YET'];
+
   return (
-    <div style={{ 
-      color: '#f1f5f9', 
-      width: '100%', 
-      maxWidth: '100%', 
-      margin: '0 auto', 
-      padding: '16px', 
+    <div style={{
+      color: '#f1f5f9',
+      width: '100%',
+      maxWidth: '100%',
+      margin: '0 auto',
+      padding: '16px',
       boxSizing: 'border-box',
       overflowX: 'hidden',
-      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' 
+      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
     }}>
-      {/* ফিল্টার বার: এক লাইনে এবং স্ক্রিন ছোট হলে ডানে-বামে স্ক্রোলযোগ্য */}
-      {isFilterOpen && (
-        <div style={{ 
-          display: 'flex', 
-          gap: '8px', 
-          marginBottom: '20px',
-          overflowX: 'auto',
-          whiteSpace: 'nowrap',
-          paddingBottom: '4px',
-          scrollbarWidth: 'none' // Firefox-এ স্ক্রলবার হাইড করার জন্য
-        }}>
-          {[
-            { label: 'ALL STATUS', value: 'ALL' },
-            { label: 'ACTIVE', value: 'active' },
-            { label: 'BLOCKED', value: 'blocked' }
-          ].map((tab) => {
-            const isActive = statusFilter === tab.value;
-            return (
-              <button
-                key={tab.value}
-                onClick={() => setStatusFilter(tab.value)}
-                style={{
-                  backgroundColor: isActive ? 'rgba(255, 255, 255, 0.1)' : '#0c0c0e',
-                  color: isActive ? '#f8fafc' : '#94a3b8',
-                  border: `1px solid ${isActive ? 'rgba(255, 255, 255, 0.2)' : 'rgba(255, 255, 255, 0.06)'}`,
-                  borderRadius: '20px',
-                  padding: '6px 16px',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  letterSpacing: '0.5px',
-                  flexShrink: 0,
-                  transition: 'all 0.2s ease',
-                  outline: 'none'
-                }}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Customer List Content */}
       {loading ? (
         <div style={{ fontSize: '12px', color: '#94a3b8', padding: '40px 0', textAlign: 'center', letterSpacing: '1px' }}>
           LOADING CUSTOMERS...
         </div>
       ) : filteredCustomers.length === 0 ? (
-        <div style={{ fontSize: '12px', color: '#64748b', padding: '40px 0', textAlign: 'center', letterSpacing: '0.5px' }}>
-          NO CUSTOMERS FOUND.
+        <div style={{
+          padding: '72px 8px',
+          textAlign: 'left',
+          textTransform: 'uppercase',
+          fontWeight: 900,
+          fontSize: 'clamp(40px, 12vw, 64px)',
+          lineHeight: 0.94,
+          letterSpacing: '-0.03em',
+          color: '#2b2b2e',
+          userSelect: 'none'
+        }}>
+          {emptyLines.map((line) => (
+            <div key={line}>{line}</div>
+          ))}
         </div>
       ) : (
-        <div style={{ 
+        <div style={{
           display: 'flex',
           flexDirection: 'column',
           gap: '14px',
@@ -166,7 +139,6 @@ export default function AdminCustomers({ searchQuery = '', isFilterOpen }: Admin
                 }}
               >
                 <div>
-                  {/* ওপরে নাম, নিচে ইমেইল এবং ডানপাশে স্ট্যাটাস ডট */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', marginBottom: '14px' }}>
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div style={{ fontSize: '15px', fontWeight: 600, color: '#f8fafc', marginBottom: '4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -176,8 +148,7 @@ export default function AdminCustomers({ searchQuery = '', isFilterOpen }: Admin
                         {cust.email}
                       </div>
                     </div>
-                    {/* লাল বা সবুজ ডট স্ট্যাটাস */}
-                    <div 
+                    <div
                       title={isBlocked ? 'Blocked' : 'Active'}
                       style={{
                         width: '8px',
@@ -191,9 +162,8 @@ export default function AdminCustomers({ searchQuery = '', isFilterOpen }: Admin
                     />
                   </div>
 
-                  {/* Joined Date */}
-                  <div style={{ 
-                    fontSize: '11px', 
+                  <div style={{
+                    fontSize: '11px',
                     color: '#64748b',
                     paddingTop: '12px',
                     borderTop: '1px solid rgba(255, 255, 255, 0.04)',
@@ -203,7 +173,6 @@ export default function AdminCustomers({ searchQuery = '', isFilterOpen }: Admin
                   </div>
                 </div>
 
-                {/* সংক্ষিপ্ত ও প্রিমিয়াম অ্যাকশন বাটন */}
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
                   {isConfirming && (
                     <button
