@@ -5,6 +5,7 @@ import { ProductMediaViewer } from './ProductMediaViewer';
 import { ProductActionToolbar } from './ProductActionToolbar';
 import { ProductZoomModal } from './ProductZoomModal';
 import { BrandQrCode } from '@/components/ui/BrandQrCode';
+import { QrPreviewModal } from '@/components/ui/QrPreviewModal';
 import { ChevronDownIcon, ShareIcon } from '@/components/icons';
 
 interface ProductShowroomCardProps {
@@ -23,6 +24,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
   const [isExpanded, setIsExpanded] = useState(false);
   const [isStockEditing, setIsStockEditing] = useState(false);
   const [zoomOpen, setZoomOpen] = useState(false);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
   const mediaList =
@@ -83,7 +85,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
 
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const verifyUrl = product.sku
-    ? `${origin}/?p=${encodeURIComponent(String(product.id))}&sku=${encodeURIComponent(product.sku)}`
+    ? `${origin}/v/${encodeURIComponent(product.sku)}`
     : '';
 
   const handleShareVerifyLink = async () => {
@@ -318,13 +320,30 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                 </button>
               </div>
 
-              <BrandQrCode
-                value={verifyUrl}
-                size={68}
-                label={`QR for ${product.sku}`}
-                fileName={`${product.sku.toLowerCase()}-qr.svg`}
-                showDownload={false}
-              />
+              <div
+                role="button"
+                tabIndex={0}
+                aria-label={`Open QR preview for ${product.sku}`}
+                onClick={() => setQrModalOpen(true)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setQrModalOpen(true);
+                  }
+                }}
+                style={{ cursor: 'pointer', flexShrink: 0 }}
+              >
+                <BrandQrCode
+                  value={verifyUrl}
+                  size={76}
+                  quietZone={4}
+                  color="#000000"
+                  backgroundColor="#ffffff"
+                  label={`QR for ${product.sku}`}
+                  fileName={`${product.sku.toLowerCase()}-qr.svg`}
+                  showDownload={false}
+                />
+              </div>
             </div>
           )}
 
@@ -490,6 +509,15 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
           onClose={() => setZoomOpen(false)}
         />
       )}
+
+      <QrPreviewModal
+        open={qrModalOpen}
+        value={verifyUrl}
+        title={product.name}
+        sku={product.sku || ''}
+        fileName={`${(product.sku || 'product').toLowerCase()}-qr.svg`}
+        onClose={() => setQrModalOpen(false)}
+      />
     </div>
   );
 };
