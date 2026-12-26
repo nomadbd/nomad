@@ -10,6 +10,7 @@ export interface StaffMember {
   name: string;
   email: string;
   role: string;
+  is_owner?: boolean;
   designation?: string | null;
   status: string;
   created_at: string;
@@ -53,6 +54,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
 
   const [currentAdminId, setCurrentAdminId] = useState<string | null>(null);
   const [currentUserRole, setCurrentUserRole] = useState<string | null>(null);
+  const [currentUserIsOwner, setCurrentUserIsOwner] = useState<boolean>(false);
 
   const [showConfirmModal, setShowConfirmModal] = useState<boolean>(false);
   const [confirmText, setConfirmText] = useState<string>('');
@@ -86,20 +88,53 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
         setCurrentAdminId(user.id);
         const { data: userProfile } = await supabase
           .from('profiles')
-          .select('role')
+          .select('role, is_owner')
           .eq('id', user.id)
           .single();
         if (userProfile) {
           setCurrentUserRole((userProfile.role || '').toUpperCase());
+          setCurrentUserIsOwner(Boolean(userProfile.is_owner));
         }
       }
     };
     fetchCurrentUser();
   }, []);
 
-  const isSuperAdmin =
-    currentUserRole === 'ADMIN' || currentUserRole === 'SUPER_ADMIN';
   const isSelf = currentAdminId === staff.id;
+  const isPrimaryOwner =
+    currentUserRole === 'SUPER_ADMIN' && currentUserIsOwner;
+  const isSuperAdminActor = currentUserRole === 'SUPER_ADMIN';
+  const isAdminActor = currentUserRole === 'ADMIN';
+  const targetIsOwner = Boolean(staff.is_owner);
+  const targetRole = (staff.role || '').toUpperCase();
+
+  const canManageTarget = (() => {
+    if (!currentAdminId) return false;
+    if (isSelf) return true;
+    if (isPrimaryOwner) return true;
+    if (isSuperAdminActor) return !targetIsOwner;
+    if (isAdminActor) {
+      return (
+        !targetIsOwner &&
+        ['MANAGER', 'STAFF', 'PARTNER', 'CUSTOMER'].includes(targetRole)
+      );
+    }
+    return false;
+  })();
+
+  const canEditIdentity =
+    (isPrimaryOwner || (isSuperAdminActor && !targetIsOwner)) &&
+    canManageTarget;
+  const canEditDesignation = canManageTarget;
+  const canEditRole = !isSelf && canManageTarget;
+  const canToggleStatus = !isSelf && canManageTarget;
+  const canManageAvatar = canManageTarget && (isSuperAdminActor || isAdminActor);
+
+  const allowedRoles = isPrimaryOwner
+    ? ['STAFF', 'MANAGER', 'ADMIN', 'SUPER_ADMIN']
+    : isSuperAdminActor
+    ? ['STAFF', 'MANAGER', 'ADMIN', 'SUPER_ADMIN']
+    : ['STAFF', 'MANAGER'];
 
   const finalName =
     nameInput.trim() !== '' ? nameInput.trim() : staff.name || '';
@@ -115,10 +150,10 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
     roleInput.trim() !== '' ? roleInput.toUpperCase().trim() : staff.role;
 
   const hasChanges =
-    (isSuperAdmin && (staff.name || '') !== finalName) ||
-    (isSuperAdmin && (staff.email || '').toLowerCase() !== finalEmail) ||
-    (staff.designation || '') !== finalDesignation ||
-    staff.role !== finalRole;
+    (canEditIdentity && (staff.name || '') !== finalName) ||
+    (canEditIdentity && (staff.email || '').toLowerCase() !== finalEmail) ||
+    (canEditDesignation && (staff.designation || '') !== finalDesignation) ||
+    (canEditRole && staff.role !== finalRole);
 
   useEffect(() => {
     setCurrentView('main');
@@ -155,6 +190,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
   };
 
   const triggerSelectImage = () => {
+    if (!canManageAvatar) return;
     if (!avatarReason.trim()) {
       showInlineFeedback(
         'Please enter a reason before updating the photo.',
@@ -233,6 +269,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
   };
 
   const triggerDeleteAvatar = () => {
+    if (!canManageAvatar) return;
     if (!avatarReason.trim()) {
       showInlineFeedback(
         'Please enter a reason before deleting the photo.',
@@ -300,10 +337,11 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
 
     const isNameChanged = (staff.name || '') !== finalName;
     const isEmailChanged = (staff.email || '').toLowerCase() !== finalEmail;
+    const isRoleChanged = staff.role !== finalRole;
 
-    if ((isNameChanged || isEmailChanged) && !isSuperAdmin) {
+    if ((isNameChanged || isEmailChanged) && !canEditIdentity) {
       showInlineFeedback(
-        'Only authorized admins can change name or email.',
+        'You do not have permission to change name or email.',
         'error',
         'main'
       );
@@ -327,18 +365,27 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
       }
     }
 
-    if (!reason.trim()) {
+    if (isRoleChanged && !canEditRole) {
       showInlineFeedback(
-        'Please provide a reason for the change.',
+        'You cannot modify this role.',
         'error',
         'main'
       );
       return;
     }
 
-    if (!['STAFF', 'MANAGER', 'ADMIN'].includes(finalRole)) {
+    if (isRoleChanged && !allowedRoles.includes(finalRole)) {
       showInlineFeedback(
-        'Invalid role. Use STAFF, MANAGER, or ADMIN.',
+        `Invalid role. Allowed: ${allowedRoles.join(', ')}.`,
+        'error',
+        'main'
+      );
+      return;
+    }
+
+    if (!reason.trim()) {
+      showInlineFeedback(
+        'Please provide a reason for the change.',
         'error',
         'main'
       );
@@ -352,6 +399,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
   };
 
   const triggerToggleStatus = () => {
+    if (!canToggleStatus) return;
     if (!reason.trim()) {
       showInlineFeedback(
         'Please provide a reason before changing status.',
@@ -381,12 +429,12 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
 
     try {
       if (pendingAction === 'UPDATE_DETAILS') {
-        const isNameChanged = isSuperAdmin && (staff.name || '') !== finalName;
+        const isNameChanged = canEditIdentity && (staff.name || '') !== finalName;
         const isEmailChanged =
-          isSuperAdmin && (staff.email || '').toLowerCase() !== finalEmail;
+          canEditIdentity && (staff.email || '').toLowerCase() !== finalEmail;
         const isDesignationChanged =
-          (staff.designation || '') !== finalDesignation;
-        const isRoleChanged = staff.role !== finalRole;
+          canEditDesignation && (staff.designation || '') !== finalDesignation;
+        const isRoleChanged = canEditRole && staff.role !== finalRole;
 
         if (isEmailChanged) {
           const { data: existingEmailProfile, error: checkError } = await supabase
@@ -873,7 +921,7 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                 )}
               </div>
 
-              {isSuperAdmin && (
+              {canManageAvatar && (
                 <div
                   style={{
                     width: '100%',
@@ -1209,7 +1257,6 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
             </div>
           ) : (
             <>
-              {/* Top Row: Close Icon Right + Centered Avatar */}
               <div
                 style={{
                   position: 'relative',
@@ -1283,7 +1330,6 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                 </button>
               </div>
 
-              {/* Configuration Section: Direct Inputs with Supabase Placeholders */}
               <div
                 style={{
                   display: 'flex',
@@ -1338,11 +1384,11 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                     setNameInput(e.target.value);
                     clearFeedbackFor('main');
                   }}
-                  readOnly={!isSuperAdmin}
+                  readOnly={!canEditIdentity}
                   placeholder={staff.name || 'Name'}
                   style={{
                     ...cleanInputStyle,
-                    color: isSuperAdmin ? '#ffffff' : '#a1a1aa',
+                    color: canEditIdentity ? '#ffffff' : '#a1a1aa',
                   }}
                 />
 
@@ -1353,11 +1399,11 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                     setEmailInput(e.target.value);
                     clearFeedbackFor('main');
                   }}
-                  readOnly={!isSuperAdmin}
+                  readOnly={!canEditIdentity}
                   placeholder={staff.email || 'Email'}
                   style={{
                     ...cleanInputStyle,
-                    color: isSuperAdmin ? '#ffffff' : '#a1a1aa',
+                    color: canEditIdentity ? '#ffffff' : '#a1a1aa',
                   }}
                 />
 
@@ -1368,8 +1414,12 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                     setDesignationInput(e.target.value);
                     clearFeedbackFor('main');
                   }}
+                  readOnly={!canEditDesignation}
                   placeholder={staff.designation || 'Designation'}
-                  style={cleanInputStyle}
+                  style={{
+                    ...cleanInputStyle,
+                    color: canEditDesignation ? '#ffffff' : '#a1a1aa',
+                  }}
                 />
 
                 <input
@@ -1379,28 +1429,33 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                     setRoleInput(e.target.value);
                     clearFeedbackFor('main');
                   }}
+                  readOnly={!canEditRole}
                   placeholder={staff.role || 'Role'}
-                  style={cleanInputStyle}
-                />
-
-                <input
-                  type="text"
-                  value={reason}
-                  onChange={(e) => {
-                    setReason(e.target.value);
-                    clearFeedbackFor('main');
-                  }}
-                  placeholder="Reason"
                   style={{
                     ...cleanInputStyle,
-                    color: '#e5e5e5',
+                    color: canEditRole ? '#ffffff' : '#a1a1aa',
                   }}
                 />
+
+                {canManageTarget && (
+                  <input
+                    type="text"
+                    value={reason}
+                    onChange={(e) => {
+                      setReason(e.target.value);
+                      clearFeedbackFor('main');
+                    }}
+                    placeholder="Reason"
+                    style={{
+                      ...cleanInputStyle,
+                      color: '#e5e5e5',
+                    }}
+                  />
+                )}
 
                 {renderInlineMessage('main')}
               </div>
 
-              {/* Minimal Boxless Actions */}
               <div
                 style={{
                   display: 'flex',
@@ -1449,24 +1504,26 @@ export const StaffBottomSheet: React.FC<StaffBottomSheetProps> = ({
                   )}
                 </button>
 
-                <button
-                  type="button"
-                  onClick={triggerToggleStatus}
-                  disabled={isSaving}
-                  style={{
-                    backgroundColor: 'transparent',
-                    border: 'none',
-                    padding: 0,
-                    color: isActive ? '#ef4444' : '#22c55e',
-                    fontSize: '13px',
-                    fontWeight: 600,
-                    fontFamily: BASE_FONT,
-                    cursor: isSaving ? 'not-allowed' : 'pointer',
-                    textAlign: 'left',
-                  }}
-                >
-                  {isActive ? 'Revoke Staff Access' : 'Activate Staff Access'}
-                </button>
+                {canToggleStatus && (
+                  <button
+                    type="button"
+                    onClick={triggerToggleStatus}
+                    disabled={isSaving}
+                    style={{
+                      backgroundColor: 'transparent',
+                      border: 'none',
+                      padding: 0,
+                      color: isActive ? '#ef4444' : '#22c55e',
+                      fontSize: '13px',
+                      fontWeight: 600,
+                      fontFamily: BASE_FONT,
+                      cursor: isSaving ? 'not-allowed' : 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    {isActive ? 'Revoke Staff Access' : 'Activate Staff Access'}
+                  </button>
+                )}
               </div>
             </>
           )}
