@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AdminProductsProps } from './products.types';
 import { ProductShowroomCard } from './ProductShowroomCard';
@@ -18,7 +18,7 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
   onCloseAdd
 }) => {
   const {
-    products, filteredProducts, loading, showAddPage, setShowAddPage,
+    products, categories, filteredProducts, loading, showAddPage, setShowAddPage,
     submitting, editingProduct, setEditingProduct,
     setRemovedMediaUrls, editName, setEditName, editPrice, setEditPrice,
     editStock, setEditStock, editCategory, setEditCategory, editDescription, setEditDescription,
@@ -39,6 +39,10 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
     setDeleteConfirmConfig, isConfirmedChecked, setIsConfirmedChecked, handleConfirmDeleteAction
   } = useAdminProducts(searchQuery, onCloseAdd, externalShowAddModal, externalSetShowAddModal);
 
+  const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
+  const [dismissedLowSig, setDismissedLowSig] = useState<string | null>(null);
+  const [dismissedSoldSig, setDismissedSoldSig] = useState<string | null>(null);
+
   useEffect(() => {
     if (isAddOpen !== undefined) {
       setShowAddPage(isAddOpen);
@@ -57,9 +61,60 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
     }
   };
 
-  const totalCount = products.length;
-  const lowStockCount = products.filter(p => p.stock_quantity > 0 && p.stock_quantity <= 5).length;
-  const soldOutCount = products.filter(p => p.stock_quantity <= 0).length;
+  const activeProducts = useMemo(
+    () => products.filter(p => p.status !== 'archived' && p.status !== 'hidden'),
+    [products]
+  );
+
+  const lowStockItems = useMemo(
+    () => activeProducts.filter(p => p.stock_quantity > 0 && p.stock_quantity <= 5),
+    [activeProducts]
+  );
+
+  const soldOutItems = useMemo(
+    () => activeProducts.filter(p => p.stock_quantity <= 0),
+    [activeProducts]
+  );
+
+  const lowStockSig = lowStockItems.map(p => `${p.id}:${p.stock_quantity}`).join(',');
+  const soldOutSig = soldOutItems.map(p => `${p.id}`).join(',');
+
+  useEffect(() => {
+    try {
+      const savedLow = sessionStorage.getItem('admin_dismissed_low_stock_sig');
+      const savedSold = sessionStorage.getItem('admin_dismissed_sold_out_sig');
+      if (savedLow) setDismissedLowSig(savedLow);
+      if (savedSold) setDismissedSoldSig(savedSold);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const dismissLowAlert = () => {
+    setDismissedLowSig(lowStockSig);
+    try {
+      sessionStorage.setItem('admin_dismissed_low_stock_sig', lowStockSig);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const dismissSoldAlert = () => {
+    setDismissedSoldSig(soldOutSig);
+    try {
+      sessionStorage.setItem('admin_dismissed_sold_out_sig', soldOutSig);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const showLowAlert = !loading && lowStockItems.length > 0 && dismissedLowSig !== lowStockSig;
+  const showSoldAlert = !loading && soldOutItems.length > 0 && dismissedSoldSig !== soldOutSig;
+
+  const displayedProducts = useMemo(() => {
+    if (categoryFilter === 'ALL') return filteredProducts;
+    return filteredProducts.filter(p => (p.category || 'GENERAL') === categoryFilter);
+  }, [filteredProducts, categoryFilter]);
 
   if (showAddPage) {
     return (
@@ -230,6 +285,116 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
         document.body
       )}
 
+      {(showLowAlert || showSoldAlert) && (
+        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', marginBottom: '10px' }}>
+          {showLowAlert && (
+            <div
+              style={{
+                width: '100%',
+                boxSizing: 'border-box',
+                backgroundColor: 'rgba(234, 179, 8, 0.08)',
+                borderTop: '1px solid rgba(234, 179, 8, 0.35)',
+                borderBottom: '1px solid rgba(234, 179, 8, 0.35)',
+                padding: '8px 14px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setStockFilter('in_stock')}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  padding: 0,
+                  color: '#facc15',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  fontFamily: 'monospace',
+                  letterSpacing: '0.4px',
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  flex: 1,
+                }}
+              >
+                LOW STOCK ALERT · {lowStockItems.length} {lowStockItems.length === 1 ? 'ITEM' : 'ITEMS'} (≤ 5)
+              </button>
+              <button
+                type="button"
+                onClick={dismissLowAlert}
+                aria-label="Dismiss low stock alert"
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#b8b8b8',
+                  fontSize: '13px',
+                  cursor: 'pointer',
+                  padding: '0 4px',
+                  lineHeight: 1,
+                }}
+              >
+                ×
+              </button>
+            </div>
+          )}
+
+          {showSoldAlert && (
+            <div
+              style={{
+                width: '100%',
+                boxSizing: 'border-box',
+                backgroundColor: 'rgba(239, 68, 68, 0.09)',
+                borderTop: '1px solid rgba(239, 68, 68, 0.38)',
+                borderBottom: '1px solid rgba(239, 68, 68, 0.38)',
+                padding: '8px 14px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setStockFilter('sold_out')}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  padding: 0,
+                  color: '#f87171',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  fontFamily: 'monospace',
+                  letterSpacing: '0.4px',
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  flex: 1,
+                }}
+              >
+                SOLD OUT ALERT · {soldOutItems.length} {soldOutItems.length === 1 ? 'ITEM' : 'ITEMS'}
+              </button>
+              <button
+                type="button"
+                onClick={dismissSoldAlert}
+                aria-label="Dismiss sold out alert"
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#b8b8b8',
+                  fontSize: '13px',
+                  cursor: 'pointer',
+                  padding: '0 4px',
+                  lineHeight: 1,
+                }}
+              >
+                ×
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {isFilterOpen && (
         <div className="filter-expand-wrapper open">
           <div className="filter-expand-content">
@@ -248,36 +413,63 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
               setMinPrice={setMinPrice}
               maxPrice={maxPrice}
               setMaxPrice={setMaxPrice}
+              categories={categories}
+              selectedCategory={categoryFilter}
+              onSelectCategory={setCategoryFilter}
             />
           </div>
         </div>
       )}
 
       {!loading && (
-        <div style={{ display: 'flex', gap: '8px', margin: '12px 0 16px 0', overflowX: 'auto', scrollbarWidth: 'none' }}>
-          <div style={{ backgroundColor: '#0d0d0d', border: '1px solid #262626', padding: '6px 12px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-            <span style={{ fontSize: '10px', color: '#aaaaaa', fontFamily: 'monospace', letterSpacing: '0.5px' }}>PRODUCTS</span>
-            <span style={{ fontSize: '11px', fontWeight: 'bold', color: '#ffffff', fontFamily: 'monospace' }}>{totalCount}</span>
-          </div>
-
-          <div style={{ backgroundColor: lowStockCount > 0 ? 'rgba(234, 179, 8, 0.12)' : '#0d0d0d', border: `1px solid ${lowStockCount > 0 ? 'rgba(234, 179, 8, 0.4)' : '#262626'}`, padding: '6px 12px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-            <span style={{ fontSize: '10px', color: lowStockCount > 0 ? '#facc15' : '#aaaaaa', fontFamily: 'monospace', letterSpacing: '0.5px' }}>LOW STOCK</span>
-            <span style={{ fontSize: '11px', fontWeight: 'bold', color: lowStockCount > 0 ? '#facc15' : '#ffffff', fontFamily: 'monospace' }}>{lowStockCount}</span>
-          </div>
-
-          <div style={{ backgroundColor: soldOutCount > 0 ? 'rgba(239, 68, 68, 0.12)' : '#0d0d0d', border: `1px solid ${soldOutCount > 0 ? 'rgba(239, 68, 68, 0.4)' : '#262626'}`, padding: '6px 12px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-            <span style={{ fontSize: '10px', color: soldOutCount > 0 ? '#f87171' : '#aaaaaa', fontFamily: 'monospace', letterSpacing: '0.5px' }}>SOLD OUT</span>
-            <span style={{ fontSize: '11px', fontWeight: 'bold', color: soldOutCount > 0 ? '#f87171' : '#ffffff', fontFamily: 'monospace' }}>{soldOutCount}</span>
-          </div>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            margin: '10px 0 12px 0',
+            paddingBottom: '6px',
+            borderBottom: '1px solid #161616',
+          }}
+        >
+          <span
+            style={{
+              fontSize: '10px',
+              fontWeight: 600,
+              color: '#b8b8b8',
+              fontFamily: 'monospace',
+              letterSpacing: '0.6px',
+            }}
+          >
+            TOTAL PRODUCTS · {activeProducts.length}
+          </span>
+          {categoryFilter !== 'ALL' && (
+            <button
+              type="button"
+              onClick={() => setCategoryFilter('ALL')}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: '#b8b8b8',
+                fontSize: '10px',
+                fontWeight: 600,
+                fontFamily: 'monospace',
+                cursor: 'pointer',
+                padding: 0,
+              }}
+            >
+              {categoryFilter} ×
+            </button>
+          )}
         </div>
       )}
 
       {!loading && (
         <div style={{ marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {filteredProducts.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '50px 0', color: '#b8b8b8', fontSize: '11px', fontFamily: 'monospace' }}>NO PRODUCTS FOUND</div>
+          {displayedProducts.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '50px 0', color: '#b8b8b8', fontSize: '11px', fontWeight: 600, fontFamily: 'monospace' }}>NO PRODUCTS FOUND</div>
           ) : (
-            filteredProducts.map((product) => (
+            displayedProducts.map((product) => (
               <ProductShowroomCard
                 key={product.id}
                 product={product}
