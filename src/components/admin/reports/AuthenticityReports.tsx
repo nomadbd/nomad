@@ -37,12 +37,12 @@ interface EnrichedAuditEntry extends ReportAuditEntry {
 const DETAILS_LIMIT = 180;
 const STATUS_OPTIONS: ReportStatus[] = ['OPEN', 'IN_REVIEW', 'RESOLVED', 'DISMISSED'];
 
-const buildFullReporterMailto = (report: AuthenticityReport, issueLabel: string) => {
+const buildReporterMailPayload = (report: AuthenticityReport, issueLabel: string) => {
   const recipient = (report.reporter_email || '').trim();
   const reportDate = formatAbsoluteDateTime(report.created_at);
   const statusLabel = (REPORT_STATUS_META[report.status] || REPORT_STATUS_META.OPEN).label;
 
-  const subject = `Authenticity Report ${report.reference_code} | ${report.sku}`;
+  const subject = `NOMAD Authenticity Review · ${report.reference_code} (${report.sku})`;
   const body = [
     `Hello ${report.reporter_name},`,
     '',
@@ -57,9 +57,13 @@ const buildFullReporterMailto = (report: AuthenticityReport, issueLabel: string)
     '',
   ].join('\n');
 
-  return `mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(
+  const href = `mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(
     subject
   )}&body=${encodeURIComponent(body)}`;
+
+  const clipboardText = `To: ${recipient}\nSubject: ${subject}\n\n${body}`;
+
+  return { recipient, subject, body, href, clipboardText };
 };
 
 export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
@@ -81,6 +85,8 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
   const [replyOpenId, setReplyOpenId] = useState<string | null>(null);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
+
+  const [emailToast, setEmailToast] = useState<Record<string, string>>({});
 
   const [historyReportId, setHistoryReportId] = useState<string | null>(null);
   const [historyEntries, setHistoryEntries] = useState<EnrichedAuditEntry[]>([]);
@@ -399,7 +405,7 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
 
         await appendAuditLog({
           report_id: report.id,
-          action: 'NOTE_ADDED',
+          action: 'NOTE_UPDATED',
           from_status: report.status,
           to_status: report.status,
           note: cleanNote,
@@ -416,15 +422,34 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
     setReplyOpenId(seenReport.id);
   };
 
-  const handleTrackEmailContact = async (report: AuthenticityReport, issueLabel: string) => {
-    await markReportAsSeen(report);
-    await appendAuditLog({
+  const handleOpenMailClient = (report: AuthenticityReport, issueLabel: string) => {
+    const { recipient, href, clipboardText } = buildReporterMailPayload(report, issueLabel);
+
+    void markReportAsSeen(report);
+    void appendAuditLog({
       report_id: report.id,
       action: 'CONTACT_INITIATED',
       from_status: report.status,
       to_status: report.status,
-      note: `Opened mail client for ${report.reporter_email} (${report.reference_code}, ${issueLabel})`,
+      note: `Opened mail client for ${recipient || 'unknown'} (${report.reference_code}, ${issueLabel})`,
     });
+
+    if (!recipient) {
+      setEmailToast((prev) => ({ ...prev, [report.id]: 'No email address' }));
+      return;
+    }
+
+    window.location.href = href;
+
+    window.setTimeout(() => {
+      if (document.hasFocus() && navigator.clipboard?.writeText) {
+        void navigator.clipboard.writeText(clipboardText);
+        setEmailToast((prev) => ({ ...prev, [report.id]: 'Mail draft copied' }));
+        window.setTimeout(() => {
+          setEmailToast((prev) => ({ ...prev, [report.id]: '' }));
+        }, 2500);
+      }
+    }, 800);
   };
 
   const sortedAndFiltered = useMemo(() => {
@@ -820,28 +845,34 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                         </span>
                       </div>
 
-                      <a
-                        href={buildFullReporterMailto(report, issueLabel)}
-                        onClick={() => {
-                          void handleTrackEmailContact(report, issueLabel);
-                        }}
-                        aria-label={`Email ${report.reporter_name}`}
-                        style={{
-                          flexShrink: 0,
-                          width: '34px',
-                          height: '34px',
-                          borderRadius: '999px',
-                          border: '1px solid #27272a',
-                          backgroundColor: '#f4f4f5',
-                          color: '#09090b',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          textDecoration: 'none',
-                        }}
-                      >
-                        <EmailIcon width={15} height={15} stroke="currentColor" color="currentColor" />
-                      </a>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenMailClient(report, issueLabel)}
+                          aria-label={`Email ${report.reporter_name}`}
+                          style={{
+                            flexShrink: 0,
+                            width: '34px',
+                            height: '34px',
+                            borderRadius: '999px',
+                            border: '1px solid #27272a',
+                            backgroundColor: '#f4f4f5',
+                            color: '#09090b',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <EmailIcon width={15} height={15} stroke="currentColor" color="currentColor" />
+                        </button>
+
+                        {emailToast[report.id] && (
+                          <span style={{ fontSize: '10px', fontFamily: 'monospace', color: '#a1a1aa' }}>
+                            {emailToast[report.id]}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <div
