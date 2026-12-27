@@ -116,7 +116,6 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
         },
       ]);
     } catch {
-      // Optional log table fallback
     }
   };
 
@@ -191,6 +190,16 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
     }
   };
 
+  const counts = useMemo(() => {
+    return {
+      ALL: reports.length,
+      OPEN: reports.filter((r) => r.status === 'OPEN').length,
+      IN_REVIEW: reports.filter((r) => r.status === 'IN_REVIEW').length,
+      RESOLVED: reports.filter((r) => r.status === 'RESOLVED').length,
+      DISMISSED: reports.filter((r) => r.status === 'DISMISSED').length,
+    };
+  }, [reports]);
+
   const filteredReports = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return reports.filter((r) => {
@@ -201,14 +210,81 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
         r.sku.toLowerCase().includes(q) ||
         r.reporter_name.toLowerCase().includes(q) ||
         r.reporter_email.toLowerCase().includes(q) ||
+        (r.custom_issue_type || '').toLowerCase().includes(q) ||
         r.details.toLowerCase().includes(q);
       return matchesStatus && matchesSearch;
     });
   }, [reports, statusFilter, searchQuery]);
 
   return (
-    <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      {/* Filter Bar */}
+    <div
+      style={{
+        padding: '18px 16px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '16px',
+        color: '#f4f4f5',
+      }}
+    >
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))',
+          gap: '8px',
+        }}
+      >
+        {(
+          [
+            { key: 'ALL', label: 'TOTAL' },
+            { key: 'OPEN', label: 'OPEN' },
+            { key: 'IN_REVIEW', label: 'IN REVIEW' },
+            { key: 'RESOLVED', label: 'RESOLVED' },
+            { key: 'DISMISSED', label: 'DISMISSED' },
+          ] as const
+        ).map((item) => {
+          const active = statusFilter === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setStatusFilter(item.key)}
+              style={{
+                padding: '10px 12px',
+                borderRadius: '10px',
+                border: active ? '1px solid #52525b' : '1px solid #27272a',
+                backgroundColor: active ? '#18181b' : '#111114',
+                textAlign: 'left',
+                cursor: 'pointer',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '3px',
+              }}
+            >
+              <span
+                style={{
+                  fontSize: '9px',
+                  fontFamily: 'monospace',
+                  letterSpacing: '1.4px',
+                  color: active ? '#e4e4e7' : '#71717a',
+                }}
+              >
+                {item.label}
+              </span>
+              <span
+                style={{
+                  fontSize: '16px',
+                  fontFamily: 'monospace',
+                  fontWeight: 700,
+                  color: '#ffffff',
+                }}
+              >
+                {counts[item.key]}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
       <div
         style={{
           display: 'flex',
@@ -216,28 +292,25 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
           justifyContent: 'space-between',
           gap: '10px',
           flexWrap: 'wrap',
+          borderBottom: '1px solid #27272a',
+          paddingBottom: '12px',
         }}
       >
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-          {(['ALL', 'OPEN', 'IN_REVIEW', 'RESOLVED', 'DISMISSED'] as const).map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setStatusFilter(st)}
-              style={{
-                padding: '6px 11px',
-                borderRadius: '7px',
-                border: '1px solid #27272a',
-                backgroundColor: statusFilter === st ? '#f4f4f5' : '#141417',
-                color: statusFilter === st ? '#09090b' : '#d4d4d8',
-                fontSize: '11px',
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              {st.replace('_', ' ')}
-            </button>
-          ))}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span
+            style={{
+              fontSize: '11px',
+              fontFamily: 'monospace',
+              letterSpacing: '1.6px',
+              textTransform: 'uppercase',
+              color: '#a1a1aa',
+            }}
+          >
+            REGISTRY STREAM
+          </span>
+          <span style={{ fontSize: '11px', fontFamily: 'monospace', color: '#71717a' }}>
+            {filteredReports.length} / {reports.length}
+          </span>
         </div>
 
         <button
@@ -245,11 +318,14 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
           onClick={fetchReports}
           style={{
             padding: '6px 12px',
-            borderRadius: '7px',
+            borderRadius: '999px',
             border: '1px solid #27272a',
-            backgroundColor: '#18181b',
+            backgroundColor: '#111114',
             color: '#e4e4e7',
             fontSize: '11px',
+            fontWeight: 600,
+            letterSpacing: '0.8px',
+            textTransform: 'uppercase',
             cursor: 'pointer',
           }}
         >
@@ -260,68 +336,106 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
       {isFilterOpen && (
         <div
           style={{
-            padding: '10px 12px',
-            borderRadius: '8px',
+            padding: '10px 14px',
+            borderRadius: '10px',
             border: '1px solid #27272a',
-            backgroundColor: '#141417',
+            backgroundColor: '#111114',
             fontSize: '12px',
             color: '#a1a1aa',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
           }}
         >
-          Showing <strong style={{ color: '#fff' }}>{filteredReports.length}</strong> of{' '}
-          <strong style={{ color: '#fff' }}>{reports.length}</strong> authenticity reports.
+          <span>Active filter: {statusFilter.replace('_', ' ')}</span>
+          <span style={{ fontFamily: 'monospace', color: '#f4f4f5' }}>
+            {filteredReports.length} matches
+          </span>
         </div>
       )}
 
       {loading ? (
-        <div style={{ color: '#a1a1aa', fontSize: '13px', padding: '16px 0' }}>
-          Loading authenticity reports...
+        <div
+          style={{
+            color: '#a1a1aa',
+            fontSize: '12px',
+            fontFamily: 'monospace',
+            padding: '24px 0',
+            textAlign: 'center',
+          }}
+        >
+          CONSULTING ARCHIVE...
         </div>
       ) : errorMsg ? (
         <div style={{ color: '#fca5a5', fontSize: '13px', padding: '16px 0' }}>{errorMsg}</div>
       ) : filteredReports.length === 0 ? (
-        <div style={{ color: '#a1a1aa', fontSize: '13px', padding: '16px 0' }}>
+        <div style={{ color: '#71717a', fontSize: '13px', padding: '20px 0' }}>
           No authenticity reports match the current filter.
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {filteredReports.map((report) => {
             const meta = REPORT_STATUS_META[report.status] || REPORT_STATUS_META.OPEN;
+            const issueLabel =
+              report.custom_issue_type?.trim() ||
+              ISSUE_CATEGORY_LABELS[report.issue_category] ||
+              report.issue_category;
+
             return (
               <div
                 key={report.id}
                 style={{
                   border: '1px solid #27272a',
-                  borderRadius: '12px',
-                  padding: '14px',
+                  borderRadius: '14px',
+                  padding: '16px',
                   backgroundColor: '#111114',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '10px',
+                  gap: '12px',
                 }}
               >
                 <div
                   style={{
                     display: 'flex',
                     justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: '8px',
+                    alignItems: 'flex-start',
+                    gap: '10px',
                     flexWrap: 'wrap',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '13px', color: '#fff' }}>
+                    <span
+                      style={{
+                        fontFamily: 'monospace',
+                        fontWeight: 700,
+                        fontSize: '13px',
+                        color: '#ffffff',
+                        letterSpacing: '0.4px',
+                      }}
+                    >
                       {report.reference_code}
                     </span>
-                    <span style={{ fontFamily: 'monospace', fontSize: '12px', color: '#a1a1aa' }}>
+                    <span
+                      style={{
+                        fontFamily: 'monospace',
+                        fontSize: '11px',
+                        color: '#a1a1aa',
+                        padding: '2px 7px',
+                        borderRadius: '6px',
+                        backgroundColor: '#18181b',
+                        border: '1px solid #27272a',
+                      }}
+                    >
                       {report.sku}
                     </span>
                     <span
                       style={{
-                        padding: '3px 8px',
+                        padding: '3px 9px',
                         borderRadius: '999px',
                         fontSize: '10px',
                         fontWeight: 700,
+                        letterSpacing: '0.9px',
+                        textTransform: 'uppercase',
                         backgroundColor: meta.bg,
                         border: `1px solid ${meta.border}`,
                         color: meta.color,
@@ -329,38 +443,97 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                     >
                       {meta.label}
                     </span>
+                    {report.custom_issue_type?.trim() && (
+                      <span
+                        style={{
+                          padding: '3px 8px',
+                          borderRadius: '999px',
+                          fontSize: '10px',
+                          fontWeight: 600,
+                          color: '#6ee7b7',
+                          backgroundColor: 'rgba(110, 231, 183, 0.08)',
+                          border: '1px solid rgba(110, 231, 183, 0.25)',
+                        }}
+                      >
+                        Custom: {report.custom_issue_type.trim()}
+                      </span>
+                    )}
                   </div>
 
-                  <span style={{ fontSize: '11px', color: '#a1a1aa' }}>
-                    {formatRelativeTime(report.created_at)} · {formatAbsoluteDateTime(report.created_at)}
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      fontFamily: 'monospace',
+                      color: '#71717a',
+                      whiteSpace: 'nowrap',
+                    }}
+                    title={formatAbsoluteDateTime(report.created_at)}
+                  >
+                    {formatRelativeTime(report.created_at)}
                   </span>
                 </div>
 
-                <div style={{ fontSize: '12px', color: '#d4d4d8' }}>
-                  <strong>{report.reporter_name}</strong> ({report.reporter_email}) ·{' '}
-                  {ISSUE_CATEGORY_LABELS[report.issue_category] || report.issue_category}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    flexWrap: 'wrap',
+                    fontSize: '12px',
+                    color: '#a1a1aa',
+                  }}
+                >
+                  <span style={{ color: '#e4e4e7', fontWeight: 600 }}>
+                    {report.reporter_name}
+                  </span>
+                  <span>·</span>
+                  <span style={{ fontFamily: 'monospace', fontSize: '11px' }}>
+                    {report.reporter_email}
+                  </span>
+                  <span>·</span>
+                  <span>{issueLabel}</span>
                 </div>
 
-                <div style={{ fontSize: '13px', color: '#f4f4f5', lineHeight: 1.5 }}>
+                <div
+                  style={{
+                    fontSize: '13px',
+                    color: '#d4d4d8',
+                    lineHeight: 1.6,
+                    display: '-webkit-box',
+                    WebkitLineClamp: 3,
+                    WebkitBoxOrient: 'vertical',
+                    overflow: 'hidden',
+                  }}
+                >
                   {report.details}
                 </div>
 
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', paddingTop: '2px' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    gap: '8px',
+                    flexWrap: 'wrap',
+                    borderTop: '1px solid #1f1f23',
+                    paddingTop: '12px',
+                  }}
+                >
                   <button
                     type="button"
                     onClick={() => handleOpenReport(report)}
                     style={{
-                      padding: '7px 12px',
-                      borderRadius: '7px',
-                      border: '1px solid #3f3f46',
+                      padding: '8px 13px',
+                      borderRadius: '8px',
+                      border: '1px solid #27272a',
                       backgroundColor: '#18181b',
-                      color: '#ffffff',
-                      fontSize: '12px',
+                      color: '#f4f4f5',
+                      fontSize: '11px',
                       fontWeight: 600,
+                      letterSpacing: '0.8px',
+                      textTransform: 'uppercase',
                       cursor: 'pointer',
                     }}
                   >
-                    Manage & History
+                    Case File
                   </button>
                   <a
                     href={buildReporterMailto({
@@ -371,12 +544,14 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                     })}
                     onClick={() => handleTrackEmailContact(report)}
                     style={{
-                      padding: '7px 12px',
-                      borderRadius: '7px',
+                      padding: '8px 13px',
+                      borderRadius: '8px',
                       backgroundColor: '#f4f4f5',
                       color: '#09090b',
-                      fontSize: '12px',
+                      fontSize: '11px',
                       fontWeight: 700,
+                      letterSpacing: '0.8px',
+                      textTransform: 'uppercase',
                       textDecoration: 'none',
                     }}
                   >
