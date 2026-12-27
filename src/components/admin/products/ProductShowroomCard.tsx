@@ -326,28 +326,47 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                 <span style={{ fontSize: '11px', color: '#8a8a8a', lineHeight: '1.35' }}>
                   Share with customer
                 </span>
-                <button
-                  type="button"
-                  onClick={handleShareVerifyLink}
-                  style={{
-                    alignSelf: 'flex-start',
-                    marginTop: '2px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    background: 'transparent',
-                    border: '1px solid #262626',
-                    borderRadius: '4px',
-                    color: '#b8b8b8',
-                    fontSize: '10px',
-                    fontFamily: 'monospace',
-                    padding: '4px 8px',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <ShareIcon size={12} color="currentColor" />
-                  <span>{copiedLink ? 'COPIED' : 'SHARE TO CUSTOMER'}</span>
-                </button>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '2px' }}>
+                  <button
+                    type="button"
+                    onClick={handleShareVerifyLink}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      background: 'transparent',
+                      border: '1px solid #262626',
+                      borderRadius: '4px',
+                      color: '#b8b8b8',
+                      fontSize: '10px',
+                      fontFamily: 'monospace',
+                      padding: '4px 8px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <ShareIcon size={12} color="currentColor" />
+                    <span>{copiedLink ? 'COPIED' : 'SHARE TO CUSTOMER'}</span>
+                  </button>
+                  <a
+                    href={verifyUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      background: 'transparent',
+                      border: '1px solid #262626',
+                      borderRadius: '4px',
+                      color: '#b8b8b8',
+                      fontSize: '10px',
+                      fontFamily: 'monospace',
+                      padding: '4px 8px',
+                      textDecoration: 'none',
+                    }}
+                  >
+                    OPEN VERIFY
+                  </a>
+                </div>
               </div>
 
               <div
