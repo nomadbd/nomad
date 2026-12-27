@@ -1,6 +1,11 @@
 import React from 'react';
 import { IssueCategory } from './types';
-import { ISSUE_PILLS } from './reportHelpers';
+import {
+  CUSTOM_ISSUE_MAX_LENGTH,
+  DETAILS_MAX_LENGTH,
+  ISSUE_PILLS,
+  NAME_MAX_LENGTH,
+} from './reportHelpers';
 
 interface ReportFormViewProps {
   formId: string;
@@ -40,6 +45,7 @@ export const ReportFormView: React.FC<ReportFormViewProps> = ({
   return (
     <form
       id={formId}
+      noValidate
       onSubmit={onSubmit}
       style={{
         display: 'flex',
@@ -53,6 +59,9 @@ export const ReportFormView: React.FC<ReportFormViewProps> = ({
           <input
             type="text"
             required
+            autoComplete="name"
+            maxLength={NAME_MAX_LENGTH}
+            aria-invalid={Boolean(formError)}
             value={reporterName}
             onChange={(e) => onNameChange(e.target.value)}
             placeholder="Full name"
@@ -71,6 +80,9 @@ export const ReportFormView: React.FC<ReportFormViewProps> = ({
           <input
             type="email"
             required
+            autoComplete="email"
+            maxLength={254}
+            aria-invalid={Boolean(formError)}
             value={reporterEmail}
             onChange={(e) => onEmailChange(e.target.value)}
             placeholder="Email address"
@@ -125,6 +137,8 @@ export const ReportFormView: React.FC<ReportFormViewProps> = ({
             {issueCategory === 'CUSTOM' && (
               <input
                 type="text"
+                maxLength={CUSTOM_ISSUE_MAX_LENGTH}
+                aria-invalid={Boolean(formError)}
                 value={customIssueType}
                 onChange={(e) => onCustomIssueChange(e.target.value)}
                 placeholder="Specify issue type"
@@ -184,6 +198,8 @@ export const ReportFormView: React.FC<ReportFormViewProps> = ({
 
             <textarea
               required
+              maxLength={DETAILS_MAX_LENGTH}
+              aria-invalid={Boolean(formError)}
               value={details}
               onFocus={() => onToggleDetailsExpanded(true)}
               onChange={(e) => onDetailsChange(e.target.value)}
@@ -249,6 +265,8 @@ export const ReportFormView: React.FC<ReportFormViewProps> = ({
           <textarea
             required
             autoFocus
+            maxLength={DETAILS_MAX_LENGTH}
+            aria-invalid={Boolean(formError)}
             value={details}
             onChange={(e) => onDetailsChange(e.target.value)}
             style={{
@@ -269,7 +287,9 @@ export const ReportFormView: React.FC<ReportFormViewProps> = ({
       )}
 
       {formError && (
-        <div style={{ fontSize: '12px', color: '#fca5a5' }}>{formError}</div>
+        <div role="alert" style={{ fontSize: '12px', color: '#fca5a5' }}>
+          {formError}
+        </div>
       )}
     </form>
   );
