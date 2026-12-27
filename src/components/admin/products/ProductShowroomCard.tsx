@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Product } from './products.types';
 import { SizeChartData } from '@/components/products/productTypes';
+import { buildProductShareUrl, shareProductLink } from '@/components/products/productActionHelpers';
 import { ProductMediaViewer } from './ProductMediaViewer';
 import { ProductActionToolbar } from './ProductActionToolbar';
 import { ProductZoomModal } from './ProductZoomModal';
@@ -101,30 +102,33 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
       : 'NOMAD';
 
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const customerShareUrl = buildProductShareUrl(
+    { id: product.id, category: categoryValue },
+    origin
+  );
   const verifyUrl = product.sku
     ? `${origin}/v/${encodeURIComponent(product.sku)}`
-    : '';
+    : customerShareUrl;
 
   const handleShareVerifyLink = async () => {
-    if (!verifyUrl) return;
+    const shareProduct = {
+      ...(product as unknown as Product),
+      category: categoryValue ?? product.category,
+    };
+
     if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({
-          title: product.name,
-          text: `${product.name} (${product.sku})`,
-          url: verifyUrl,
-        });
-        return;
-      } catch {
-        return;
-      }
+      await shareProductLink(shareProduct);
+      return;
     }
-    try {
-      await navigator.clipboard.writeText(verifyUrl);
-      setCopiedLink(true);
-      setTimeout(() => setCopiedLink(false), 2000);
-    } catch {
-      setCopiedLink(false);
+
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(customerShareUrl);
+        setCopiedLink(true);
+        setTimeout(() => setCopiedLink(false), 2000);
+      } catch {
+        setCopiedLink(false);
+      }
     }
   };
 
