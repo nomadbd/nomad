@@ -9,6 +9,23 @@ interface VerifiedProductRecord {
   details?: Record<string, any> | null;
 }
 
+type IssueCategory =
+  | 'COUNTERFEIT'
+  | 'WRONG_SKU'
+  | 'DAMAGED'
+  | 'MISSING_INFO'
+  | 'GENERAL';
+
+interface SubmittedReportReceipt {
+  reference_code: string;
+  status: string;
+  reporter_name: string;
+  reporter_email: string;
+  sku: string;
+}
+
+const EMAIL_REGEX = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+
 const extractSpecValue = (
   details: Record<string, any> | null | undefined,
   keys: string[]
@@ -34,13 +51,14 @@ const extractSpecValue = (
 export const ProductVerifyPage: React.FC = () => {
   const query = useMemo(() => {
     if (typeof window === 'undefined') {
-      return { sku: '', id: '', token: '' };
+      return { sku: '', id: '', token: '', fullUrl: '' };
     }
     const params = new URLSearchParams(window.location.search);
     return {
       sku: (params.get('sku') || '').trim(),
       id: (params.get('id') || '').trim(),
       token: (params.get('code') || params.get('ref') || '').trim(),
+      fullUrl: window.location.href,
     };
   }, []);
 
@@ -48,6 +66,16 @@ export const ProductVerifyPage: React.FC = () => {
   const [record, setRecord] = useState<VerifiedProductRecord | null>(null);
   const [notFound, setNotFound] = useState<boolean>(false);
   const [verifiedAt, setVerifiedAt] = useState<string>('');
+
+  // Report modal state
+  const [isReportOpen, setIsReportOpen] = useState<boolean>(false);
+  const [issueCategory, setIssueCategory] = useState<IssueCategory>('COUNTERFEIT');
+  const [reporterName, setReporterName] = useState<string>('');
+  const [reporterEmail, setReporterEmail] = useState<string>('');
+  const [details, setDetails] = useState<string>('');
+  const [formError, setFormError] = useState<string>('');
+  const [submitting, setSubmitting] = useState<boolean>(false);
+  const [receipt, setReceipt] = useState<SubmittedReportReceipt | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -173,9 +201,75 @@ export const ProductVerifyPage: React.FC = () => {
     'maintenance',
   ]);
 
-  const conciergeSubject = encodeURIComponent(
-    `Client Concierge · Passport ${resolvedSku}`
-  );
+  const openReportModal = () => {
+    setFormError('');
+    setReceipt(null);
+    setIsReportOpen(true);
+  };
+
+  const closeReportModal = () => {
+    if (submitting) return;
+    setIsReportOpen(false);
+    setFormError('');
+  };
+
+  const handleSubmitReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
+
+    const cleanName = reporterName.trim();
+    const cleanEmail = reporterEmail.trim().toLowerCase();
+    const cleanDetails = details.trim();
+
+    if (cleanName.length < 2) {
+      setFormError('Please enter your full name.');
+      return;
+    }
+    if (!EMAIL_REGEX.test(cleanEmail)) {
+      setFormError('Please enter a valid email address so our team can respond.');
+      return;
+    }
+    if (cleanDetails.length < 10) {
+      setFormError('Please provide at least 10 characters describing the issue.');
+      return;
+    }
+
+    setSubmitting(true);
+    setFormError('');
+
+    try {
+      const { data, error } = await supabase.rpc('submit_authenticity_report', {
+        p_product_id: record?.id != null ? String(record.id) : query.id || null,
+        p_sku: resolvedSku,
+        p_verify_url: query.fullUrl || null,
+        p_issue_category: issueCategory,
+        p_reporter_name: cleanName,
+        p_reporter_email: cleanEmail,
+        p_details: cleanDetails,
+      });
+
+      if (error) {
+        throw error;
+      }
+
+      const row = Array.isArray(data) ? data[0] : data;
+      setReceipt({
+        reference_code: row?.reference_code || 'RPT-PENDING',
+        status: row?.status || 'OPEN',
+        reporter_name: cleanName,
+        reporter_email: cleanEmail,
+        sku: resolvedSku,
+      });
+
+      setDetails('');
+    } catch (err: any) {
+      setFormError(
+        err?.message || 'Unable to submit your report right now. Please try again.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <div
@@ -186,7 +280,7 @@ export const ProductVerifyPage: React.FC = () => {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '24px 16px',
+        padding: '20px 14px',
         boxSizing: 'border-box',
         fontFamily: "'Inter', 'Noto Sans Bengali', sans-serif",
       }}
@@ -194,54 +288,80 @@ export const ProductVerifyPage: React.FC = () => {
       <div
         style={{
           width: '100%',
-          maxWidth: '440px',
+          maxWidth: '420px',
           backgroundColor: '#111114',
           border: '1px solid #27272a',
           borderRadius: '14px',
-          padding: '26px 22px',
+          padding: '22px 20px',
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
-          gap: '20px',
+          gap: '16px',
         }}
       >
+        {/* Header: NOMAD + VERIFIED (plain text) + Date below */}
         <div
           style={{
-            display: 'flex',
-            alignItems: 'baseline',
-            justifyContent: 'space-between',
             borderBottom: '1px solid #27272a',
-            paddingBottom: '14px',
+            paddingBottom: '12px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '5px',
           }}
         >
-          <span
+          <div
             style={{
-              fontSize: '16px',
-              fontWeight: 800,
-              letterSpacing: '2.8px',
-              textTransform: 'uppercase',
-              color: '#ffffff',
+              display: 'flex',
+              alignItems: 'baseline',
+              justifyContent: 'space-between',
+              gap: '12px',
             }}
           >
-            NOMAD
-          </span>
-          <span
-            style={{
-              fontSize: '10px',
-              fontFamily: 'monospace',
-              letterSpacing: '1.2px',
-              textTransform: 'uppercase',
-              color: '#a1a1aa',
-            }}
-          >
-            DIGITAL PASSPORT
-          </span>
+            <span
+              style={{
+                fontSize: '17px',
+                fontWeight: 800,
+                letterSpacing: '2.8px',
+                textTransform: 'uppercase',
+                color: '#ffffff',
+              }}
+            >
+              NOMAD
+            </span>
+            {!loading && !notFound && record && (
+              <span
+                style={{
+                  fontSize: '10px',
+                  fontWeight: 500,
+                  letterSpacing: '2px',
+                  textTransform: 'uppercase',
+                  color: '#a1a1aa',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                VERIFIED
+              </span>
+            )}
+          </div>
+
+          {!loading && !notFound && record && verifiedAt && (
+            <span
+              style={{
+                fontSize: '12px',
+                fontWeight: 600,
+                color: '#d4d4d8',
+                letterSpacing: '0.2px',
+              }}
+            >
+              {verifiedAt}
+            </span>
+          )}
         </div>
 
         {loading ? (
           <div
             style={{
-              padding: '32px 12px',
+              padding: '30px 12px',
               textAlign: 'center',
               fontSize: '12px',
               fontFamily: 'monospace',
@@ -252,151 +372,99 @@ export const ProductVerifyPage: React.FC = () => {
           </div>
         ) : notFound || !record ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div
+            <span
               style={{
-                display: 'inline-flex',
-                alignSelf: 'flex-start',
-                padding: '4px 10px',
-                borderRadius: '999px',
                 fontSize: '11px',
-                fontWeight: 700,
-                backgroundColor: 'rgba(239, 68, 68, 0.14)',
-                border: '1px solid rgba(239, 68, 68, 0.35)',
-                color: '#fca5a5',
+                fontWeight: 600,
+                letterSpacing: '1.2px',
+                textTransform: 'uppercase',
+                color: '#f87171',
               }}
             >
               RECORD NOT FOUND
-            </div>
+            </span>
             <div style={{ fontSize: '14px', fontWeight: 600, color: '#ffffff' }}>
               No official passport entry matched this code
             </div>
-            <div style={{ fontSize: '12px', color: '#a1a1aa', lineHeight: 1.5 }}>
+            <div style={{ fontSize: '12px', color: '#a1a1aa' }}>
               Reference:{' '}
-              <span style={{ fontFamily: 'monospace', color: '#e4e4e7' }}>
+              <span
+                style={{
+                  fontFamily: 'monospace',
+                  color: '#e4e4e7',
+                  whiteSpace: 'nowrap',
+                }}
+              >
                 {resolvedSku}
               </span>
             </div>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '8px',
-                flexWrap: 'wrap',
-              }}
-            >
-              <div
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {/* SKU - single line */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+              <span
                 style={{
-                  display: 'inline-flex',
-                  padding: '4px 11px',
-                  borderRadius: '999px',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  letterSpacing: '0.6px',
-                  backgroundColor: 'rgba(34, 197, 94, 0.14)',
-                  border: '1px solid rgba(34, 197, 94, 0.35)',
-                  color: '#86efac',
+                  fontSize: '10px',
+                  fontFamily: 'monospace',
+                  color: '#a1a1aa',
+                  letterSpacing: '1.1px',
+                  textTransform: 'uppercase',
                 }}
               >
-                AUTHENTIC · VERIFIED
-              </div>
-              {verifiedAt && (
-                <span
-                  style={{
-                    fontSize: '10px',
-                    fontFamily: 'monospace',
-                    color: '#71717a',
-                  }}
-                >
-                  {verifiedAt}
-                </span>
-              )}
+                REFERENCE
+              </span>
+              <span
+                style={{
+                  fontSize: '12px',
+                  fontFamily: 'monospace',
+                  fontWeight: 700,
+                  color: '#f4f4f5',
+                  whiteSpace: 'nowrap',
+                  overflowX: 'auto',
+                }}
+              >
+                {record.sku || resolvedSku}
+              </span>
             </div>
 
-            {record.name && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            {/* ORIGIN - full width below SKU */}
+            {originValue && (
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '3px',
+                  borderTop: '1px solid #1f1f23',
+                  paddingTop: '11px',
+                }}
+              >
                 <span
                   style={{
                     fontSize: '10px',
                     fontFamily: 'monospace',
                     color: '#a1a1aa',
-                    letterSpacing: '1px',
+                    letterSpacing: '1.1px',
                     textTransform: 'uppercase',
                   }}
                 >
-                  PIECE
+                  ORIGIN
                 </span>
-                <span style={{ fontSize: '15px', fontWeight: 600, color: '#ffffff' }}>
-                  {record.name}
+                <span style={{ fontSize: '13px', color: '#e4e4e7' }}>
+                  {originValue}
                 </span>
               </div>
             )}
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: originValue ? '1fr 1fr' : '1fr',
-                gap: '12px',
-                borderTop: '1px solid #1f1f23',
-                paddingTop: '12px',
-              }}
-            >
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span
-                  style={{
-                    fontSize: '10px',
-                    fontFamily: 'monospace',
-                    color: '#a1a1aa',
-                    letterSpacing: '1px',
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  REFERENCE
-                </span>
-                <span
-                  style={{
-                    fontSize: '13px',
-                    fontFamily: 'monospace',
-                    fontWeight: 700,
-                    color: '#f4f4f5',
-                    overflowWrap: 'anywhere',
-                  }}
-                >
-                  {record.sku || resolvedSku}
-                </span>
-              </div>
-
-              {originValue && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span
-                    style={{
-                      fontSize: '10px',
-                      fontFamily: 'monospace',
-                      color: '#a1a1aa',
-                      letterSpacing: '1px',
-                      textTransform: 'uppercase',
-                    }}
-                  >
-                    ORIGIN
-                  </span>
-                  <span style={{ fontSize: '13px', color: '#e4e4e7' }}>
-                    {originValue}
-                  </span>
-                </div>
-              )}
-            </div>
-
+            {/* MATERIAL */}
             {materialValue && (
               <div
                 style={{
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '4px',
+                  gap: '3px',
                   borderTop: '1px solid #1f1f23',
-                  paddingTop: '12px',
+                  paddingTop: '11px',
                 }}
               >
                 <span
@@ -404,7 +472,7 @@ export const ProductVerifyPage: React.FC = () => {
                     fontSize: '10px',
                     fontFamily: 'monospace',
                     color: '#a1a1aa',
-                    letterSpacing: '1px',
+                    letterSpacing: '1.1px',
                     textTransform: 'uppercase',
                   }}
                 >
@@ -416,13 +484,14 @@ export const ProductVerifyPage: React.FC = () => {
               </div>
             )}
 
+            {/* CARE */}
             <div
               style={{
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '4px',
+                gap: '3px',
                 borderTop: '1px solid #1f1f23',
-                paddingTop: '12px',
+                paddingTop: '11px',
               }}
             >
               <span
@@ -430,69 +499,47 @@ export const ProductVerifyPage: React.FC = () => {
                   fontSize: '10px',
                   fontFamily: 'monospace',
                   color: '#a1a1aa',
-                  letterSpacing: '1px',
+                  letterSpacing: '1.1px',
                   textTransform: 'uppercase',
                 }}
               >
-                CARE & PRESERVATION
+                CARE
               </span>
-              <span style={{ fontSize: '12px', color: '#d4d4d8', lineHeight: 1.6 }}>
+              <span style={{ fontSize: '12px', color: '#d4d4d8', lineHeight: 1.55 }}>
                 {careValue ||
                   'Specialist garment care recommended. Store on contoured support away from direct heat, humidity, and harsh light.'}
               </span>
             </div>
 
-            <div
+            {/* Full-width compact REPORT button */}
+            <button
+              type="button"
+              onClick={openReportModal}
               style={{
-                display: 'flex',
-                gap: '10px',
-                paddingTop: '4px',
+                width: '100%',
+                marginTop: '4px',
+                padding: '10px 14px',
+                borderRadius: '8px',
+                border: '1px solid #3f3f46',
+                backgroundColor: '#18181b',
+                color: '#f4f4f5',
+                fontSize: '11px',
+                fontWeight: 600,
+                letterSpacing: '1.4px',
+                textTransform: 'uppercase',
+                cursor: 'pointer',
               }}
             >
-              <a
-                href={`mailto:concierge@nomad.example?subject=${conciergeSubject}`}
-                style={{
-                  flex: 1,
-                  textAlign: 'center',
-                  padding: '9px 12px',
-                  borderRadius: '8px',
-                  border: '1px solid #3f3f46',
-                  color: '#f4f4f5',
-                  fontSize: '11px',
-                  letterSpacing: '0.8px',
-                  textTransform: 'uppercase',
-                  textDecoration: 'none',
-                }}
-              >
-                Care & Service
-              </a>
-              <a
-                href={`mailto:concierge@nomad.example?subject=${encodeURIComponent(
-                  `Discrepancy Report · ${resolvedSku}`
-                )}`}
-                style={{
-                  flex: 1,
-                  textAlign: 'center',
-                  padding: '9px 12px',
-                  borderRadius: '8px',
-                  border: '1px solid #27272a',
-                  color: '#a1a1aa',
-                  fontSize: '11px',
-                  letterSpacing: '0.8px',
-                  textTransform: 'uppercase',
-                  textDecoration: 'none',
-                }}
-              >
-                Report Issue
-              </a>
-            </div>
+              REPORT ISSUE
+            </button>
           </div>
         )}
 
+        {/* Footer */}
         <div
           style={{
             borderTop: '1px solid #27272a',
-            paddingTop: '14px',
+            paddingTop: '12px',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
@@ -513,6 +560,260 @@ export const ProductVerifyPage: React.FC = () => {
           </span>
         </div>
       </div>
+
+      {/* Report Modal */}
+      {isReportOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Report Authenticity Issue"
+          onClick={closeReportModal}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.72)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            zIndex: 50,
+            boxSizing: 'border-box',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '420px',
+              backgroundColor: '#111114',
+              border: '1px solid #27272a',
+              borderRadius: '14px',
+              padding: '20px',
+              boxSizing: 'border-box',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '14px',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                borderBottom: '1px solid #27272a',
+                paddingBottom: '10px',
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '14px', fontWeight: 700, color: '#ffffff' }}>
+                  {receipt ? 'Report Received' : 'Report Issue'}
+                </div>
+                <div style={{ fontSize: '11px', fontFamily: 'monospace', color: '#a1a1aa' }}>
+                  SKU: {resolvedSku}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={closeReportModal}
+                disabled={submitting}
+                style={{
+                  background: 'transparent',
+                  border: '1px solid #27272a',
+                  borderRadius: '6px',
+                  color: '#d4d4d8',
+                  fontSize: '11px',
+                  padding: '4px 9px',
+                  cursor: 'pointer',
+                }}
+              >
+                Close
+              </button>
+            </div>
+
+            {receipt ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div
+                  style={{
+                    padding: '12px',
+                    borderRadius: '10px',
+                    backgroundColor: 'rgba(34, 197, 94, 0.1)',
+                    border: '1px solid rgba(34, 197, 94, 0.3)',
+                    fontSize: '12px',
+                    color: '#e4e4e7',
+                    lineHeight: 1.6,
+                  }}
+                >
+                  Thank you, <strong>{receipt.reporter_name}</strong>. Your authenticity report for{' '}
+                  <span style={{ fontFamily: 'monospace' }}>{receipt.sku}</span> has been recorded.
+                  Our team will review it and contact you at{' '}
+                  <strong>{receipt.reporter_email}</strong> if follow-up is required.
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '10px 12px',
+                    borderRadius: '8px',
+                    backgroundColor: '#18181b',
+                    border: '1px solid #27272a',
+                    fontSize: '11px',
+                  }}
+                >
+                  <span style={{ color: '#a1a1aa' }}>Reference Code</span>
+                  <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#ffffff' }}>
+                    {receipt.reference_code}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={closeReportModal}
+                  style={{
+                    width: '100%',
+                    padding: '10px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    backgroundColor: '#f4f4f5',
+                    color: '#09090b',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+              <form
+                onSubmit={handleSubmitReport}
+                style={{ display: 'flex', flexDirection: 'column', gap: '11px' }}
+              >
+                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <span style={{ fontSize: '11px', color: '#d4d4d8' }}>Full Name *</span>
+                  <input
+                    type="text"
+                    required
+                    value={reporterName}
+                    onChange={(e) => setReporterName(e.target.value)}
+                    placeholder="Your full name"
+                    style={{
+                      padding: '9px 11px',
+                      borderRadius: '8px',
+                      border: '1px solid #27272a',
+                      backgroundColor: '#18181b',
+                      color: '#ffffff',
+                      fontSize: '13px',
+                      outline: 'none',
+                    }}
+                  />
+                </label>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <span style={{ fontSize: '11px', color: '#d4d4d8' }}>Email Address *</span>
+                  <input
+                    type="email"
+                    required
+                    value={reporterEmail}
+                    onChange={(e) => setReporterEmail(e.target.value)}
+                    placeholder="name@example.com"
+                    style={{
+                      padding: '9px 11px',
+                      borderRadius: '8px',
+                      border: '1px solid #27272a',
+                      backgroundColor: '#18181b',
+                      color: '#ffffff',
+                      fontSize: '13px',
+                      outline: 'none',
+                    }}
+                  />
+                </label>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <span style={{ fontSize: '11px', color: '#d4d4d8' }}>Issue Type</span>
+                  <select
+                    value={issueCategory}
+                    onChange={(e) => setIssueCategory(e.target.value as IssueCategory)}
+                    style={{
+                      padding: '9px 11px',
+                      borderRadius: '8px',
+                      border: '1px solid #27272a',
+                      backgroundColor: '#18181b',
+                      color: '#ffffff',
+                      fontSize: '13px',
+                      outline: 'none',
+                    }}
+                  >
+                    <option value="COUNTERFEIT">Authenticity / Counterfeit Concern</option>
+                    <option value="WRONG_SKU">SKU / Reference Mismatch</option>
+                    <option value="DAMAGED">Damaged or Tampered Packaging</option>
+                    <option value="MISSING_INFO">Missing or Incorrect Details</option>
+                    <option value="GENERAL">General Inquiry</option>
+                  </select>
+                </label>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <span style={{ fontSize: '11px', color: '#d4d4d8' }}>Details *</span>
+                  <textarea
+                    required
+                    rows={3}
+                    value={details}
+                    onChange={(e) => setDetails(e.target.value)}
+                    placeholder="Describe where you purchased the piece and what discrepancy you noticed..."
+                    style={{
+                      padding: '9px 11px',
+                      borderRadius: '8px',
+                      border: '1px solid #27272a',
+                      backgroundColor: '#18181b',
+                      color: '#ffffff',
+                      fontSize: '13px',
+                      resize: 'vertical',
+                      outline: 'none',
+                    }}
+                  />
+                </label>
+
+                {formError && (
+                  <div
+                    style={{
+                      fontSize: '12px',
+                      color: '#fca5a5',
+                      backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                      border: '1px solid rgba(239, 68, 68, 0.3)',
+                      borderRadius: '8px',
+                      padding: '8px 10px',
+                    }}
+                  >
+                    {formError}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  style={{
+                    width: '100%',
+                    marginTop: '2px',
+                    padding: '10px 14px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    backgroundColor: '#f4f4f5',
+                    color: '#09090b',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    letterSpacing: '0.8px',
+                    textTransform: 'uppercase',
+                    cursor: submitting ? 'default' : 'pointer',
+                  }}
+                >
+                  {submitting ? 'Submitting...' : 'Submit Report'}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
