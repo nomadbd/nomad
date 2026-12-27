@@ -20,7 +20,7 @@ import { useSession } from './hooks/useSession';
 import ProfilePage from './components/profile/ProfilePage';
 import AdminDashboard from './pages/admin-dashboard/AdminDashboard';
 import PolicyPage from './pages/policy/PolicyPage';
-import ProductVerifyPage from '@/components/pages/verify/ProductVerifyPage';
+import ProductVerifyPage from './pages/verify/ProductVerifyPage';
 
 import Header, { StorefrontHeaderBadge } from './components/header/Header';
 import Footer from './components/footer/Footer';
