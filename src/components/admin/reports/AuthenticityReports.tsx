@@ -51,7 +51,6 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
 
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
-  // একই সময়ে হয় statusEditId, নয়তো replyOpenId সক্রিয় থাকবে
   const [statusEditId, setStatusEditId] = useState<string | null>(null);
   const [draftStatuses, setDraftStatuses] = useState<Record<string, ReportStatus>>({});
 
@@ -371,11 +370,12 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
         };
 
         setReports((prev) => prev.map((r) => (r.id === report.id ? updated : r)));
+        setReplyDrafts((prev) => ({ ...prev, [report.id]: '' }));
         setReplyOpenId(null);
 
         await appendAuditLog({
           report_id: report.id,
-          action: 'NOTE_UPDATED',
+          action: 'NOTE_ADDED',
           from_status: report.status,
           to_status: report.status,
           note: cleanNote,
@@ -388,10 +388,7 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
 
     const seenReport = await markReportAsSeen(report);
     setStatusEditId(null);
-    setReplyDrafts((prev) => ({
-      ...prev,
-      [seenReport.id]: prev[seenReport.id] ?? seenReport.admin_notes ?? '',
-    }));
+    setReplyDrafts((prev) => ({ ...prev, [seenReport.id]: '' }));
     setReplyOpenId(seenReport.id);
   };
 
@@ -660,7 +657,7 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                       display: 'flex',
                       gap: '10px',
                       overflowX: 'auto',
-                      flexDirection: 'row-reverse',
+                      flexDirection: 'row',
                     }}
                   >
                     {loadingHistory ? (
@@ -756,7 +753,14 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                           </div>
 
                           {entry.note && (
-                            <div style={{ fontSize: '12px', color: '#d4d4d8', lineHeight: 1.45 }}>
+                            <div
+                              style={{
+                                fontSize: '12px',
+                                color: '#d4d4d8',
+                                lineHeight: 1.5,
+                                whiteSpace: 'pre-wrap',
+                              }}
+                            >
                               {entry.note}
                             </div>
                           )}
@@ -874,19 +878,25 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                             color: '#71717a',
                           }}
                         >
-                          NOTE
+                          LATEST NOTE
                         </span>
-                        <span style={{ fontSize: '13px', color: '#d4d4d8', lineHeight: 1.5 }}>
+                        <span
+                          style={{
+                            fontSize: '13px',
+                            color: '#d4d4d8',
+                            lineHeight: 1.55,
+                            whiteSpace: 'pre-wrap',
+                          }}
+                        >
                           {report.admin_notes}
                         </span>
                       </div>
                     )}
 
-                    {/* Unified Morphing Action Row */}
                     <div
                       style={{
                         display: 'flex',
-                        alignItems: 'center',
+                        alignItems: 'flex-end',
                         justifyContent: 'space-between',
                         gap: '8px',
                         paddingTop: '2px',
@@ -904,8 +914,8 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                         }}
                       >
                         {isReplyOpen ? (
-                          <input
-                            type="text"
+                          <textarea
+                            rows={2}
                             autoFocus
                             value={draftNote}
                             onChange={(e) =>
@@ -914,13 +924,7 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                                 [report.id]: e.target.value,
                               }))
                             }
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' && !e.shiftKey) {
-                                e.preventDefault();
-                                handleMessageAction(report);
-                              }
-                            }}
-                            placeholder="Write internal note..."
+                            placeholder="Add new comment / note (Enter for new line)..."
                             style={{
                               width: '100%',
                               background: 'transparent',
@@ -928,7 +932,9 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                               borderBottom: '1px solid #52525b',
                               padding: '5px 2px',
                               fontSize: '13px',
+                              lineHeight: 1.5,
                               color: '#ffffff',
+                              resize: 'vertical',
                               outline: 'none',
                             }}
                           />
@@ -1084,7 +1090,7 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                             <button
                               type="button"
                               onClick={() => handleMessageAction(report)}
-                              aria-label="Write internal note"
+                              aria-label="Add new note"
                               style={{
                                 width: '32px',
                                 height: '32px',
