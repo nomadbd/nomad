@@ -20,6 +20,7 @@ import { useSession } from './hooks/useSession';
 import ProfilePage from './components/profile/ProfilePage';
 import AdminDashboard from './pages/admin-dashboard/AdminDashboard';
 import PolicyPage from './pages/policy/PolicyPage';
+import ProductVerifyPage from '@/components/pages/verify/ProductVerifyPage';
 
 import Header, { StorefrontHeaderBadge } from './components/header/Header';
 import Footer from './components/footer/Footer';
@@ -364,6 +365,7 @@ const AppContent: React.FC<AppContentProps> = ({
       : undefined;
 
   const isAdminRoute = location.pathname.startsWith('/admin');
+  const isVerifyRoute = location.pathname === '/verify';
   const isProfileRoute =
     location.pathname === '/profile' ||
     location.pathname === '/notifications' ||
@@ -373,7 +375,7 @@ const AppContent: React.FC<AppContentProps> = ({
     pathSegments[0] === 'invite' || pathSegments[0] === 'vip';
   const isHomeRoute = location.pathname === '/';
   const isCategoryRoute = Boolean(matchedCategory);
-  const isSingleSlugRoute = pathSegments.length === 1;
+  const isSingleSlugRoute = pathSegments.length === 1 && !isVerifyRoute;
 
   useEffect(() => {
     let isMounted = true;
@@ -443,11 +445,12 @@ const AppContent: React.FC<AppContentProps> = ({
     (isSingleSlugRoute && !matchedCategory && hideSlugChrome);
 
   const showHeader =
-    !isAdminRoute && !isProfileRoute && !shouldHidePartnerChrome;
+    !isAdminRoute && !isProfileRoute && !isVerifyRoute && !shouldHidePartnerChrome;
 
   const showFooter =
     !isAdminRoute &&
     !isProfileRoute &&
+    !isVerifyRoute &&
     !shouldHidePartnerChrome &&
     location.pathname !== '/update-password';
 
@@ -586,10 +589,10 @@ const AppContent: React.FC<AppContentProps> = ({
 
       <div
         style={
-          isAdminRoute
+          isAdminRoute || isVerifyRoute
             ? {
                 minHeight: '100dvh',
-                backgroundColor: '#030303',
+                backgroundColor: isAdminRoute ? '#030303' : '#09090b',
                 color: '#fff',
                 paddingTop: 0,
                 opacity: isWaitingForInitialData ? 0 : 1,
@@ -636,6 +639,8 @@ const AppContent: React.FC<AppContentProps> = ({
                   </main>
                 }
               />
+
+              <Route path="/verify" element={<ProductVerifyPage />} />
 
               <Route path="/policy/:slug" element={<PolicyPage />} />
 
