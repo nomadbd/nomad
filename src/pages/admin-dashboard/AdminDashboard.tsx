@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styles from './AdminDashboard.module.css';
 import { supabase } from '@/supabaseClient';
-import { buildProductShareUrl } from '@/components/products/productActionHelpers';
 
 import AdminOverview from '@/components/admin/overview/AdminOverview';
 import AdminOrders from '@/components/admin/orders/AdminOrders';
@@ -60,7 +59,6 @@ export const AdminDashboard: React.FC = () => {
   const [isNotificationSearchVisible, setIsNotificationSearchVisible] = useState<boolean>(false);
   const [isRecipientModalOpen, setIsRecipientModalOpen] = useState<boolean>(false);
   const [isNoticeComposerOpen, setIsNoticeComposerOpen] = useState<boolean>(false);
-  const [pendingShareDraft, setPendingShareDraft] = useState<string | null>(null);
 
   const [activeChat, setActiveChat] = useState<{
     id: string;
@@ -202,49 +200,6 @@ export const AdminDashboard: React.FC = () => {
 
     window.history.pushState({ path: newPath }, '', newPath);
   };
-
-  const handleInternalShareProduct = useCallback((product: any) => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : '';
-    const categoryValue =
-      typeof product?.category === 'string'
-        ? product.category
-        : typeof product?.category_name === 'string'
-        ? product.category_name
-        : typeof product?.categories?.name === 'string'
-        ? product.categories.name
-        : undefined;
-
-    const shareUrl = buildProductShareUrl(
-      { id: product.id, category: categoryValue },
-      origin
-    );
-    const skuPart = product?.sku ? ` (${product.sku})` : '';
-    const draft = `${product?.name || 'Product'}${skuPart}\n${shareUrl}`;
-
-    setPendingShareDraft(draft);
-    setActiveChat(null);
-    setMenuOpen(false);
-    setIsSearchOpen(false);
-    setIsFilterOpen(false);
-    setIsAddOpen(false);
-    setIsLogisticsSettingsOpen(false);
-    setSearchQuery('');
-    setIsNotificationSearchVisible(false);
-    setIsRecipientModalOpen(false);
-    setIsNoticeComposerOpen(false);
-    setActiveTab('messages');
-
-    if (mainScrollRef.current) {
-      mainScrollRef.current.scrollTop = 0;
-    }
-
-    if (typeof window !== 'undefined') {
-      const searchParams = new URLSearchParams(window.location.search);
-      searchParams.set('tab', 'messages');
-      const newPath = `${window.location.pathname}?${searchParams.toString()}`;
-      window.history.pushState({ path: newPath }, '', newPath);
-    }
-  }, []);
 
   const toggleMenu = () => {
     setMenuOpen((wasOpen) => {
@@ -470,7 +425,6 @@ export const AdminDashboard: React.FC = () => {
               isAddOpen={isAddOpen}
               onToggleAdd={() => setIsAddOpen(prev => !prev)}
               onCloseAdd={() => setIsAddOpen(false)}
-              onInternalShareToMessages={handleInternalShareProduct}
             />
           )}
           {activeTab === 'banners' && (
@@ -496,8 +450,6 @@ export const AdminDashboard: React.FC = () => {
               isSearchOpen={isSearchOpen}
               isAddOpen={isAddOpen}
               onCloseAdd={() => setIsAddOpen(false)}
-              pendingShareDraft={pendingShareDraft}
-              onConsumeShareDraft={() => setPendingShareDraft(null)}
               activeThreadId={activeChat?.id || null}
               onSelectThread={(id, thread) => {
                 if (!id || !thread) {
