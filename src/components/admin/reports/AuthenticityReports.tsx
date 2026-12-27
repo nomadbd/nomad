@@ -36,7 +36,7 @@ interface EnrichedAuditEntry extends ReportAuditEntry {
 }
 
 const DETAILS_LIMIT = 180;
-const STATUS_CYCLE: ReportStatus[] = ['OPEN', 'IN_REVIEW', 'RESOLVED', 'DISMISSED'];
+const STATUS_OPTIONS: ReportStatus[] = ['OPEN', 'IN_REVIEW', 'RESOLVED', 'DISMISSED'];
 
 export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
   searchQuery = '',
@@ -50,18 +50,34 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
   const [newIncomingCount, setNewIncomingCount] = useState<number>(0);
 
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+
+  // একই সময়ে হয় statusEditId, নয়তো replyOpenId সক্রিয় থাকবে
+  const [statusEditId, setStatusEditId] = useState<string | null>(null);
+  const [draftStatuses, setDraftStatuses] = useState<Record<string, ReportStatus>>({});
+
   const [replyOpenId, setReplyOpenId] = useState<string | null>(null);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
-  const [sendingId, setSendingId] = useState<string | null>(null);
-
-  const [pendingStatus, setPendingStatus] = useState<{
-    reportId: string;
-    nextStatus: ReportStatus;
-  } | null>(null);
+  const [savingId, setSavingId] = useState<string | null>(null);
 
   const [historyReportId, setHistoryReportId] = useState<string | null>(null);
   const [historyEntries, setHistoryEntries] = useState<EnrichedAuditEntry[]>([]);
   const [loadingHistory, setLoadingHistory] = useState<boolean>(false);
+
+  const closeAllInlineModes = useCallback(() => {
+    setStatusEditId(null);
+    setReplyOpenId(null);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeAllInlineModes();
+        setHistoryReportId(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [closeAllInlineModes]);
 
   const fetchProfilesMap = useCallback(
     async (logs: ReportAuditEntry[]): Promise<Record<string, ProfileRow>> => {
@@ -252,8 +268,7 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
     }
 
     const seenReport = await markReportAsSeen(report);
-    setReplyOpenId(null);
-    setPendingStatus(null);
+    closeAllInlineModes();
     setHistoryReportId(seenReport.id);
     setLoadingHistory(true);
 
@@ -277,73 +292,26 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
     }
   };
 
-  const handleOpenInlineNote = async (report: AuthenticityReport) => {
+  const handleOpenStatusEdit = async (report: AuthenticityReport) => {
     const seenReport = await markReportAsSeen(report);
-    setHistoryReportId(null);
-    setPendingStatus(null);
-    setReplyOpenId((prev) => (prev === seenReport.id ? null : seenReport.id));
-    setReplyDrafts((prev) => ({
+    setReplyOpenId(null);
+    setDraftStatuses((prev) => ({
       ...prev,
-      [seenReport.id]: prev[seenReport.id] ?? seenReport.admin_notes ?? '',
+      [seenReport.id]: prev[seenReport.id] ?? seenReport.status,
     }));
+    setStatusEditId(seenReport.id);
   };
 
-  const handleSendNote = async (report: AuthenticityReport) => {
-    const cleanNote = (replyDrafts[report.id] || '').trim();
-    if (!cleanNote || sendingId === report.id) return;
+  const handleSaveStatus = async (report: AuthenticityReport) => {
+    if (savingId === report.id) return;
+    const nextStatus = draftStatuses[report.id] ?? report.status;
 
-    setSendingId(report.id);
-    try {
-      const { error } = await supabase
-        .from('authenticity_reports')
-        .update({ admin_notes: cleanNote })
-        .eq('id', report.id);
-
-      if (error) throw error;
-
-      const updated: AuthenticityReport = {
-        ...report,
-        admin_notes: cleanNote,
-      };
-
-      setReports((prev) => prev.map((r) => (r.id === report.id ? updated : r)));
-      setReplyOpenId(null);
-
-      await appendAuditLog({
-        report_id: report.id,
-        action: 'NOTE_UPDATED',
-        from_status: report.status,
-        to_status: report.status,
-        note: cleanNote,
-      });
-    } finally {
-      setSendingId(null);
-    }
-  };
-
-  const requestStatusChange = async (report: AuthenticityReport, targetStatus?: ReportStatus) => {
-    const seenReport = await markReportAsSeen(report);
-    const currentIdx = STATUS_CYCLE.indexOf(seenReport.status);
-    const nextStatus =
-      targetStatus || STATUS_CYCLE[(currentIdx + 1) % STATUS_CYCLE.length];
-
-    if (
-      pendingStatus?.reportId === seenReport.id &&
-      pendingStatus?.nextStatus === nextStatus
-    ) {
-      setPendingStatus(null);
+    if (nextStatus === report.status) {
+      setStatusEditId(null);
       return;
     }
 
-    setPendingStatus({ reportId: seenReport.id, nextStatus });
-  };
-
-  const confirmStatusChange = async (report: AuthenticityReport, nextStatus: ReportStatus) => {
-    if (sendingId === report.id || report.status === nextStatus) return;
-
-    setSendingId(report.id);
-    setPendingStatus(null);
-
+    setSavingId(report.id);
     try {
       const nowIso = new Date().toISOString();
       const { error } = await supabase
@@ -363,6 +331,7 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
       };
 
       setReports((prev) => prev.map((r) => (r.id === report.id ? updated : r)));
+      setStatusEditId(null);
 
       await appendAuditLog({
         report_id: report.id,
@@ -372,8 +341,58 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
         note: `Status updated to ${nextStatus}`,
       });
     } finally {
-      setSendingId(null);
+      setSavingId(null);
     }
+  };
+
+  const handleMessageAction = async (report: AuthenticityReport) => {
+    const isOpen = replyOpenId === report.id;
+
+    if (isOpen) {
+      const cleanNote = (replyDrafts[report.id] || '').trim();
+      if (!cleanNote) {
+        setReplyOpenId(null);
+        return;
+      }
+      if (savingId === report.id) return;
+
+      setSavingId(report.id);
+      try {
+        const { error } = await supabase
+          .from('authenticity_reports')
+          .update({ admin_notes: cleanNote })
+          .eq('id', report.id);
+
+        if (error) throw error;
+
+        const updated: AuthenticityReport = {
+          ...report,
+          admin_notes: cleanNote,
+        };
+
+        setReports((prev) => prev.map((r) => (r.id === report.id ? updated : r)));
+        setReplyOpenId(null);
+
+        await appendAuditLog({
+          report_id: report.id,
+          action: 'NOTE_UPDATED',
+          from_status: report.status,
+          to_status: report.status,
+          note: cleanNote,
+        });
+      } finally {
+        setSavingId(null);
+      }
+      return;
+    }
+
+    const seenReport = await markReportAsSeen(report);
+    setStatusEditId(null);
+    setReplyDrafts((prev) => ({
+      ...prev,
+      [seenReport.id]: prev[seenReport.id] ?? seenReport.admin_notes ?? '',
+    }));
+    setReplyOpenId(seenReport.id);
   };
 
   const handleTrackEmailContact = async (report: AuthenticityReport) => {
@@ -550,10 +569,11 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                 ? report.details
                 : `${report.details.slice(0, DETAILS_LIMIT).trimEnd()}...`;
             const isHistoryOpen = historyReportId === report.id;
+            const isStatusEditing = statusEditId === report.id;
             const isReplyOpen = replyOpenId === report.id;
             const isUnseen = !report.is_seen;
-            const isConfirming = pendingStatus?.reportId === report.id;
-            const nextStatusLabel = pendingStatus?.nextStatus.replace('_', ' ');
+            const activeDraftStatus = draftStatuses[report.id] ?? report.status;
+            const draftNote = replyDrafts[report.id] ?? '';
 
             return (
               <article
@@ -834,7 +854,7 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                       )}
                     </div>
 
-                    {report.admin_notes && (
+                    {report.admin_notes && !isReplyOpen && (
                       <div
                         style={{
                           marginLeft: '14px',
@@ -862,173 +882,228 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                       </div>
                     )}
 
+                    {/* Unified Morphing Action Row */}
                     <div
                       style={{
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'flex-end',
+                        justifyContent: 'space-between',
                         gap: '8px',
                         paddingTop: '2px',
                       }}
                     >
-                      <button
-                        type="button"
-                        disabled={sendingId === report.id}
-                        onClick={() => requestStatusChange(report)}
-                        aria-label={`Change status from ${meta.label}`}
+                      <div
                         style={{
-                          display: 'inline-flex',
+                          flex: 1,
+                          minWidth: 0,
+                          display: 'flex',
                           alignItems: 'center',
                           gap: '6px',
-                          padding: '5px 10px',
-                          borderRadius: '999px',
-                          border: `1px solid ${isConfirming ? '#f4f4f5' : meta.border}`,
-                          backgroundColor: meta.bg,
-                          color: meta.color,
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          letterSpacing: '0.6px',
-                          textTransform: 'uppercase',
-                          cursor: 'pointer',
+                          overflowX: isStatusEditing ? 'auto' : 'visible',
+                          scrollbarWidth: 'none',
                         }}
                       >
-                        <CheckIcon width={12} height={12} stroke="currentColor" color="currentColor" />
-                        <span>{meta.label}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleOpenInlineNote(report)}
-                        aria-label="Write internal note"
-                        style={{
-                          width: '32px',
-                          height: '32px',
-                          borderRadius: '999px',
-                          border: isReplyOpen ? '1px solid #f4f4f5' : '1px solid #27272a',
-                          backgroundColor: isReplyOpen ? '#f4f4f5' : '#18181b',
-                          color: isReplyOpen ? '#09090b' : '#e4e4e7',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <MessageIcon width={14} height={14} stroke="currentColor" color="currentColor" />
-                      </button>
-                    </div>
-
-                    {isConfirming && pendingStatus && (
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '8px',
-                          padding: '8px 12px',
-                          borderRadius: '10px',
-                          backgroundColor: '#09090b',
-                          border: '1px solid #3f3f46',
-                          fontSize: '11px',
-                          fontFamily: 'monospace',
-                        }}
-                      >
-                        <span style={{ color: '#d4d4d8' }}>
-                          Set status → <strong style={{ color: '#ffffff' }}>{nextStatusLabel}</strong>?
-                        </span>
-                        <div style={{ display: 'flex', gap: '6px' }}>
-                          <button
-                            type="button"
-                            onClick={() => setPendingStatus(null)}
-                            style={{
-                              padding: '4px 9px',
-                              borderRadius: '7px',
-                              border: '1px solid #27272a',
-                              backgroundColor: '#18181b',
-                              color: '#a1a1aa',
-                              fontSize: '10px',
-                              cursor: 'pointer',
+                        {isReplyOpen ? (
+                          <input
+                            type="text"
+                            autoFocus
+                            value={draftNote}
+                            onChange={(e) =>
+                              setReplyDrafts((prev) => ({
+                                ...prev,
+                                [report.id]: e.target.value,
+                              }))
+                            }
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' && !e.shiftKey) {
+                                e.preventDefault();
+                                handleMessageAction(report);
+                              }
                             }}
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            disabled={sendingId === report.id}
-                            onClick={() => confirmStatusChange(report, pendingStatus.nextStatus)}
+                            placeholder="Write internal note..."
                             style={{
-                              padding: '4px 10px',
-                              borderRadius: '7px',
+                              width: '100%',
+                              background: 'transparent',
                               border: 'none',
-                              backgroundColor: '#f4f4f5',
-                              color: '#09090b',
-                              fontSize: '10px',
-                              fontWeight: 700,
-                              cursor: 'pointer',
+                              borderBottom: '1px solid #52525b',
+                              padding: '5px 2px',
+                              fontSize: '13px',
+                              color: '#ffffff',
+                              outline: 'none',
                             }}
-                          >
-                            Confirm
-                          </button>
-                        </div>
+                          />
+                        ) : isStatusEditing ? (
+                          STATUS_OPTIONS.map((st) => {
+                            const selected = activeDraftStatus === st;
+                            const stMeta = REPORT_STATUS_META[st] || REPORT_STATUS_META.OPEN;
+                            return (
+                              <button
+                                key={st}
+                                type="button"
+                                onClick={() =>
+                                  setDraftStatuses((prev) => ({
+                                    ...prev,
+                                    [report.id]: st,
+                                  }))
+                                }
+                                style={{
+                                  flexShrink: 0,
+                                  padding: '4px 9px',
+                                  borderRadius: '999px',
+                                  border: selected ? '1px solid #f4f4f5' : '1px solid #27272a',
+                                  backgroundColor: selected ? stMeta.bg : '#09090b',
+                                  color: selected ? stMeta.color : '#a1a1aa',
+                                  fontSize: '10px',
+                                  fontWeight: 700,
+                                  letterSpacing: '0.6px',
+                                  textTransform: 'uppercase',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                {stMeta.label}
+                              </button>
+                            );
+                          })
+                        ) : null}
                       </div>
-                    )}
 
-                    {isReplyOpen && (
-                      <div
-                        style={{
-                          marginLeft: '14px',
-                          borderLeft: '2px solid #52525b',
-                          paddingLeft: '12px',
-                          display: 'flex',
-                          alignItems: 'flex-end',
-                          gap: '8px',
-                        }}
-                      >
-                        <textarea
-                          rows={2}
-                          autoFocus
-                          value={replyDrafts[report.id] || ''}
-                          onChange={(e) =>
-                            setReplyDrafts((prev) => ({
-                              ...prev,
-                              [report.id]: e.target.value,
-                            }))
-                          }
-                          placeholder="Write internal note..."
-                          style={{
-                            flex: 1,
-                            background: 'transparent',
-                            border: 'none',
-                            borderBottom: '1px solid #3f3f46',
-                            padding: '6px 2px',
-                            fontSize: '13px',
-                            color: '#ffffff',
-                            resize: 'none',
-                            outline: 'none',
-                          }}
-                        />
-                        <button
-                          type="button"
-                          disabled={sendingId === report.id || !(replyDrafts[report.id] || '').trim()}
-                          onClick={() => handleSendNote(report)}
-                          aria-label="Send note"
-                          style={{
-                            width: '34px',
-                            height: '34px',
-                            borderRadius: '999px',
-                            border: 'none',
-                            backgroundColor: '#f4f4f5',
-                            color: '#09090b',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer',
-                            flexShrink: 0,
-                          }}
-                        >
-                          <SendIcon width={14} height={14} stroke="currentColor" color="currentColor" />
-                        </button>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                        {isReplyOpen ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setReplyOpenId(null)}
+                              aria-label="Cancel note"
+                              style={{
+                                width: '28px',
+                                height: '28px',
+                                borderRadius: '999px',
+                                border: '1px solid #27272a',
+                                backgroundColor: 'transparent',
+                                color: '#a1a1aa',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <CloseIcon width={12} height={12} stroke="currentColor" color="currentColor" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={savingId === report.id}
+                              onClick={() => handleMessageAction(report)}
+                              aria-label="Send note"
+                              style={{
+                                width: '32px',
+                                height: '32px',
+                                borderRadius: '999px',
+                                border: 'none',
+                                backgroundColor: '#f4f4f5',
+                                color: '#09090b',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <SendIcon width={14} height={14} stroke="currentColor" color="currentColor" />
+                            </button>
+                          </>
+                        ) : isStatusEditing ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setStatusEditId(null)}
+                              aria-label="Cancel status change"
+                              style={{
+                                width: '28px',
+                                height: '28px',
+                                borderRadius: '999px',
+                                border: '1px solid #27272a',
+                                backgroundColor: 'transparent',
+                                color: '#a1a1aa',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <CloseIcon width={12} height={12} stroke="currentColor" color="currentColor" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={savingId === report.id}
+                              onClick={() => handleSaveStatus(report)}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '5px',
+                                padding: '6px 11px',
+                                borderRadius: '999px',
+                                border: 'none',
+                                backgroundColor: '#f4f4f5',
+                                color: '#09090b',
+                                fontSize: '10px',
+                                fontWeight: 700,
+                                letterSpacing: '0.8px',
+                                textTransform: 'uppercase',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <CheckIcon width={12} height={12} stroke="currentColor" color="currentColor" />
+                              <span>{savingId === report.id ? 'Saving' : 'Save'}</span>
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenStatusEdit(report)}
+                              aria-label={`Change status from ${meta.label}`}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                padding: '5px 10px',
+                                borderRadius: '999px',
+                                border: `1px solid ${meta.border}`,
+                                backgroundColor: meta.bg,
+                                color: meta.color,
+                                fontSize: '10px',
+                                fontWeight: 700,
+                                letterSpacing: '0.6px',
+                                textTransform: 'uppercase',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <CheckIcon width={12} height={12} stroke="currentColor" color="currentColor" />
+                              <span>{meta.label}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleMessageAction(report)}
+                              aria-label="Write internal note"
+                              style={{
+                                width: '32px',
+                                height: '32px',
+                                borderRadius: '999px',
+                                border: '1px solid #27272a',
+                                backgroundColor: '#18181b',
+                                color: '#e4e4e7',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <MessageIcon width={14} height={14} stroke="currentColor" color="currentColor" />
+                            </button>
+                          </>
+                        )}
                       </div>
-                    )}
+                    </div>
                   </>
                 )}
               </article>
