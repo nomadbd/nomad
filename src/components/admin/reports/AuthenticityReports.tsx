@@ -19,7 +19,6 @@ import {
   ISSUE_CATEGORY_LABELS,
   formatAbsoluteDateTime,
   formatRelativeTime,
-  buildReporterMailto,
 } from './reportHelpers';
 
 interface ProfileRow {
@@ -37,6 +36,31 @@ interface EnrichedAuditEntry extends ReportAuditEntry {
 
 const DETAILS_LIMIT = 180;
 const STATUS_OPTIONS: ReportStatus[] = ['OPEN', 'IN_REVIEW', 'RESOLVED', 'DISMISSED'];
+
+const buildFullReporterMailto = (report: AuthenticityReport, issueLabel: string) => {
+  const recipient = (report.reporter_email || '').trim();
+  const reportDate = formatAbsoluteDateTime(report.created_at);
+  const statusLabel = (REPORT_STATUS_META[report.status] || REPORT_STATUS_META.OPEN).label;
+
+  const subject = `Authenticity Report ${report.reference_code} | ${report.sku}`;
+  const body = [
+    `Hello ${report.reporter_name},`,
+    '',
+    'We are contacting you regarding your authenticity report:',
+    `Report No: ${report.reference_code}`,
+    `SKU: ${report.sku}`,
+    `Report Date: ${reportDate}`,
+    `Issue Selected: ${issueLabel}`,
+    `Status: ${statusLabel}`,
+    '',
+    '---',
+    '',
+  ].join('\n');
+
+  return `mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(
+    subject
+  )}&body=${encodeURIComponent(body)}`;
+};
 
 export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
   searchQuery = '',
@@ -392,14 +416,14 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
     setReplyOpenId(seenReport.id);
   };
 
-  const handleTrackEmailContact = async (report: AuthenticityReport) => {
+  const handleTrackEmailContact = async (report: AuthenticityReport, issueLabel: string) => {
     await markReportAsSeen(report);
     await appendAuditLog({
       report_id: report.id,
       action: 'CONTACT_INITIATED',
       from_status: report.status,
       to_status: report.status,
-      note: `Opened mail client for ${report.reporter_email}`,
+      note: `Opened mail client for ${report.reporter_email} (${report.reference_code}, ${issueLabel})`,
     });
   };
 
@@ -797,13 +821,10 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                       </div>
 
                       <a
-                        href={buildReporterMailto({
-                          email: report.reporter_email,
-                          reporterName: report.reporter_name,
-                          referenceCode: report.reference_code,
-                          sku: report.sku,
-                        })}
-                        onClick={() => handleTrackEmailContact(report)}
+                        href={buildFullReporterMailto(report, issueLabel)}
+                        onClick={() => {
+                          void handleTrackEmailContact(report, issueLabel);
+                        }}
                         aria-label={`Email ${report.reporter_name}`}
                         style={{
                           flexShrink: 0,
