@@ -3,6 +3,7 @@ import React from 'react';
 export interface StockCounts {
   all: number;
   inStock: number;
+  lowStock: number;
   soldOut: number;
   hidden: number;
 }
@@ -63,6 +64,7 @@ export const ProductFilterPanel: React.FC<ProductFilterPanelProps> = ({
   const stockItems = [
     { label: 'ALL', value: 'all', count: stockCounts?.all },
     { label: 'IN STOCK', value: 'in_stock', count: stockCounts?.inStock },
+    { label: 'LOW STOCK', value: 'low_stock', count: stockCounts?.lowStock },
     { label: 'SOLD OUT', value: 'sold_out', count: stockCounts?.soldOut },
     { label: 'HIDDEN', value: 'hidden', count: stockCounts?.hidden },
   ];
@@ -88,6 +90,20 @@ export const ProductFilterPanel: React.FC<ProductFilterPanelProps> = ({
     setMaxPrice('');
   };
 
+  const scrollRowStyle: React.CSSProperties = {
+    display: 'flex',
+    flexDirection: 'row',
+    flexWrap: 'nowrap',
+    alignItems: 'center',
+    gap: '6px',
+    overflowX: 'auto',
+    overflowY: 'hidden',
+    whiteSpace: 'nowrap',
+    scrollbarWidth: 'none',
+    WebkitOverflowScrolling: 'touch',
+    paddingBottom: '2px',
+  };
+
   return (
     <div
       style={{
@@ -101,6 +117,9 @@ export const ProductFilterPanel: React.FC<ProductFilterPanelProps> = ({
         border: '1px solid #1d1d1d',
         borderRadius: '8px',
         boxSizing: 'border-box',
+        width: '100%',
+        maxWidth: '100%',
+        overflow: 'hidden',
       }}
     >
       <div
@@ -135,6 +154,7 @@ export const ProductFilterPanel: React.FC<ProductFilterPanelProps> = ({
               fontSize: '9px',
               fontFamily: 'monospace',
               cursor: 'pointer',
+              flexShrink: 0,
             }}
           >
             RESET
@@ -143,7 +163,7 @@ export const ProductFilterPanel: React.FC<ProductFilterPanelProps> = ({
       </div>
 
       {onSelectCategory && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0 }}>
           <span
             style={{
               fontSize: '9px',
@@ -155,16 +175,7 @@ export const ProductFilterPanel: React.FC<ProductFilterPanelProps> = ({
           >
             CATEGORY
           </span>
-          <div
-            style={{
-              display: 'flex',
-              gap: '6px',
-              overflowX: 'auto',
-              whiteSpace: 'nowrap',
-              scrollbarWidth: 'none',
-              paddingBottom: '2px',
-            }}
-          >
+          <div style={scrollRowStyle}>
             {categoryOptions.map((cat) => {
               const active = selectedCategory === cat;
               const count =
@@ -213,7 +224,7 @@ export const ProductFilterPanel: React.FC<ProductFilterPanelProps> = ({
         </div>
       )}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0 }}>
         <span
           style={{
             fontSize: '9px',
@@ -225,16 +236,7 @@ export const ProductFilterPanel: React.FC<ProductFilterPanelProps> = ({
         >
           STOCK STATUS
         </span>
-        <div
-          style={{
-            display: 'flex',
-            gap: '6px',
-            overflowX: 'auto',
-            whiteSpace: 'nowrap',
-            scrollbarWidth: 'none',
-            paddingBottom: '2px',
-          }}
-        >
+        <div style={scrollRowStyle}>
           {stockItems.map((item) => {
             const active = stockFilter === item.value;
             return (
@@ -273,161 +275,175 @@ export const ProductFilterPanel: React.FC<ProductFilterPanelProps> = ({
 
       <div
         style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: '10px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '6px',
           borderTop: '1px solid #161616',
           paddingTop: '10px',
+          minWidth: 0,
         }}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <span
+        <span
+          style={{
+            fontSize: '9px',
+            fontWeight: 700,
+            color: '#9e9e9e',
+            fontFamily: 'monospace',
+            letterSpacing: '0.8px',
+          }}
+        >
+          SORT & DATE
+        </span>
+        <div style={scrollRowStyle}>
+          {[
+            { label: 'NEWEST', value: 'newest' },
+            { label: 'OLDEST', value: 'oldest' },
+          ].map((item) => {
+            const active = dateSort === item.value;
+            return (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() => setDateSort(active ? 'none' : item.value)}
+                style={{
+                  backgroundColor: active ? '#181818' : '#050505',
+                  border: `1px solid ${active ? '#666' : '#202020'}`,
+                  borderRadius: '5px',
+                  padding: '4px 8px',
+                  color: active ? '#fff' : '#b8b8b8',
+                  fontSize: '10px',
+                  fontFamily: 'monospace',
+                  fontWeight: active ? 700 : 500,
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+          <input
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
             style={{
-              fontSize: '9px',
-              fontWeight: 700,
-              color: '#9e9e9e',
+              backgroundColor: '#040404',
+              border: '1px solid #262626',
+              color: '#d4d4d4',
+              fontSize: '10px',
               fontFamily: 'monospace',
-              letterSpacing: '0.8px',
+              padding: '3px 6px',
+              borderRadius: '5px',
+              outline: 'none',
+              flexShrink: 0,
             }}
-          >
-            SORT & DATE
-          </span>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
-            {[
-              { label: 'NEWEST', value: 'newest' },
-              { label: 'OLDEST', value: 'oldest' },
-            ].map((item) => {
-              const active = dateSort === item.value;
-              return (
-                <button
-                  key={item.value}
-                  type="button"
-                  onClick={() => setDateSort(active ? 'none' : item.value)}
-                  style={{
-                    backgroundColor: active ? '#181818' : '#050505',
-                    border: `1px solid ${active ? '#666' : '#202020'}`,
-                    borderRadius: '5px',
-                    padding: '4px 8px',
-                    color: active ? '#fff' : '#b8b8b8',
-                    fontSize: '10px',
-                    fontFamily: 'monospace',
-                    fontWeight: active ? 700 : 500,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              style={{
-                backgroundColor: '#040404',
-                border: '1px solid #262626',
-                color: '#d4d4d4',
-                fontSize: '10px',
-                fontFamily: 'monospace',
-                padding: '3px 6px',
-                borderRadius: '5px',
-                outline: 'none',
-                minWidth: 0,
-              }}
-            />
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              style={{
-                backgroundColor: '#040404',
-                border: '1px solid #262626',
-                color: '#d4d4d4',
-                fontSize: '10px',
-                fontFamily: 'monospace',
-                padding: '3px 6px',
-                borderRadius: '5px',
-                outline: 'none',
-                minWidth: 0,
-              }}
-            />
-          </div>
+          />
+          <span style={{ color: '#6b7280', fontSize: '10px', flexShrink: 0 }}>-</span>
+          <input
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            style={{
+              backgroundColor: '#040404',
+              border: '1px solid #262626',
+              color: '#d4d4d4',
+              fontSize: '10px',
+              fontFamily: 'monospace',
+              padding: '3px 6px',
+              borderRadius: '5px',
+              outline: 'none',
+              flexShrink: 0,
+            }}
+          />
         </div>
+      </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <span
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '6px',
+          borderTop: '1px solid #161616',
+          paddingTop: '10px',
+          minWidth: 0,
+        }}
+      >
+        <span
+          style={{
+            fontSize: '9px',
+            fontWeight: 700,
+            color: '#9e9e9e',
+            fontFamily: 'monospace',
+            letterSpacing: '0.8px',
+          }}
+        >
+          PRICE
+        </span>
+        <div style={scrollRowStyle}>
+          {[
+            { label: 'HIGH → LOW', value: 'price_high' },
+            { label: 'LOW → HIGH', value: 'price_low' },
+          ].map((item) => {
+            const active = priceSort === item.value;
+            return (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() => setPriceSort(active ? 'none' : item.value)}
+                style={{
+                  backgroundColor: active ? '#181818' : '#050505',
+                  border: `1px solid ${active ? '#666' : '#202020'}`,
+                  borderRadius: '5px',
+                  padding: '4px 8px',
+                  color: active ? '#fff' : '#b8b8b8',
+                  fontSize: '10px',
+                  fontFamily: 'monospace',
+                  fontWeight: active ? 700 : 500,
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+          <input
+            type="number"
+            placeholder="MIN"
+            value={minPrice}
+            onChange={(e) => setMinPrice(e.target.value)}
             style={{
-              fontSize: '9px',
-              fontWeight: 700,
-              color: '#9e9e9e',
+              width: '66px',
+              backgroundColor: '#040404',
+              border: '1px solid #262626',
+              color: '#fff',
+              fontSize: '10px',
               fontFamily: 'monospace',
-              letterSpacing: '0.8px',
+              padding: '4px 6px',
+              borderRadius: '5px',
+              outline: 'none',
+              flexShrink: 0,
             }}
-          >
-            PRICE
-          </span>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
-            {[
-              { label: 'HIGH → LOW', value: 'price_high' },
-              { label: 'LOW → HIGH', value: 'price_low' },
-            ].map((item) => {
-              const active = priceSort === item.value;
-              return (
-                <button
-                  key={item.value}
-                  type="button"
-                  onClick={() => setPriceSort(active ? 'none' : item.value)}
-                  style={{
-                    backgroundColor: active ? '#181818' : '#050505',
-                    border: `1px solid ${active ? '#666' : '#202020'}`,
-                    borderRadius: '5px',
-                    padding: '4px 8px',
-                    color: active ? '#fff' : '#b8b8b8',
-                    fontSize: '10px',
-                    fontFamily: 'monospace',
-                    fontWeight: active ? 700 : 500,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-            <input
-              type="number"
-              placeholder="MIN"
-              value={minPrice}
-              onChange={(e) => setMinPrice(e.target.value)}
-              style={{
-                width: '62px',
-                backgroundColor: '#040404',
-                border: '1px solid #262626',
-                color: '#fff',
-                fontSize: '10px',
-                fontFamily: 'monospace',
-                padding: '4px 6px',
-                borderRadius: '5px',
-                outline: 'none',
-              }}
-            />
-            <input
-              type="number"
-              placeholder="MAX"
-              value={maxPrice}
-              onChange={(e) => setMaxPrice(e.target.value)}
-              style={{
-                width: '62px',
-                backgroundColor: '#040404',
-                border: '1px solid #262626',
-                color: '#fff',
-                fontSize: '10px',
-                fontFamily: 'monospace',
-                padding: '4px 6px',
-                borderRadius: '5px',
-                outline: 'none',
-              }}
-            />
-          </div>
+          />
+          <span style={{ color: '#6b7280', fontSize: '10px', flexShrink: 0 }}>-</span>
+          <input
+            type="number"
+            placeholder="MAX"
+            value={maxPrice}
+            onChange={(e) => setMaxPrice(e.target.value)}
+            style={{
+              width: '66px',
+              backgroundColor: '#040404',
+              border: '1px solid #262626',
+              color: '#fff',
+              fontSize: '10px',
+              fontFamily: 'monospace',
+              padding: '4px 6px',
+              borderRadius: '5px',
+              outline: 'none',
+              flexShrink: 0,
+            }}
+          />
         </div>
       </div>
     </div>
