@@ -268,10 +268,6 @@ export const ProductVerifyPage: React.FC = () => {
     }
 
     const rpcCategory = issueCategory === 'CUSTOM' ? 'GENERAL' : issueCategory;
-    const formattedDetails =
-      issueCategory === 'CUSTOM'
-        ? `[Custom Issue: ${cleanCustomType}] ${cleanDetails}`
-        : cleanDetails;
 
     setSubmitting(true);
     setFormError('');
@@ -284,7 +280,8 @@ export const ProductVerifyPage: React.FC = () => {
         p_issue_category: rpcCategory,
         p_reporter_name: cleanName,
         p_reporter_email: cleanEmail,
-        p_details: formattedDetails,
+        p_details: cleanDetails,
+        p_custom_issue_type: issueCategory === 'CUSTOM' ? cleanCustomType : null,
       });
 
       if (error) throw error;
