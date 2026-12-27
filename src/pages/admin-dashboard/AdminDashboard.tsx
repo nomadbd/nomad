@@ -6,6 +6,7 @@ import { supabase } from '@/supabaseClient';
 import AdminOverview from '@/components/admin/overview/AdminOverview';
 import AdminOrders from '@/components/admin/orders/AdminOrders';
 import AdminProducts from '@/components/admin/products/AdminProducts';
+import { AuthenticityReports } from '@/components/admin/reports';
 import AdminStaff from '@/components/admin/staff/AdminStaff';
 import AdminCustomers from '../../components/admin/customers/AdminCustomers';
 import AdminLogistics from '../../components/admin/logistics/AdminLogistics';
@@ -35,22 +36,6 @@ export type TabType =
   | 'staff'
   | 'history'
   | 'footer';
-
-interface AuthenticityReportRow {
-  id: string;
-  reference_code: string;
-  product_id: string | null;
-  sku: string;
-  verify_url: string | null;
-  issue_category: string;
-  reporter_name: string;
-  reporter_email: string;
-  details: string;
-  status: 'OPEN' | 'IN_REVIEW' | 'RESOLVED' | 'DISMISSED';
-  is_seen: boolean;
-  admin_notes: string | null;
-  created_at: string;
-}
 
 export const AdminDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -94,11 +79,6 @@ export const AdminDashboard: React.FC = () => {
   const [pendingOrdersCount, setPendingOrdersCount] = useState<number>(0);
   const [unreadReportsCount, setUnreadReportsCount] = useState<number>(0);
 
-  // Reports tab state
-  const [reports, setReports] = useState<AuthenticityReportRow[]>([]);
-  const [reportsLoading, setReportsLoading] = useState<boolean>(false);
-  const [reportStatusFilter, setReportStatusFilter] = useState<string>('ALL');
-
   const [loading, setLoading] = useState<boolean>(true);
   const [isProfileOpen, setIsProfileOpen] = useState<boolean>(false);
 
@@ -116,20 +96,18 @@ export const AdminDashboard: React.FC = () => {
     activeTabRef.current = activeTab;
   }, [activeTab]);
 
-  const fetchReportsAndCount = useCallback(async (markSeenIfOpen = false) => {
-    setReportsLoading(true);
+  const syncUnreadReportsCount = useCallback(async (markSeenIfOpen = false) => {
     try {
       const { data, error } = await supabase
         .from('authenticity_reports')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(100);
+        .select('id, is_seen');
 
       if (error || !data) return;
-      const rows = data as AuthenticityReportRow[];
-      setReports(rows);
 
-      const unseenIds = rows.filter((r) => !r.is_seen).map((r) => r.id);
+      const unseenIds = data
+        .filter((row: any) => row.is_seen !== true && row.id != null)
+        .map((row: any) => String(row.id));
+
       if (
         (markSeenIfOpen || activeTabRef.current === 'reports') &&
         unseenIds.length > 0 &&
@@ -141,7 +119,6 @@ export const AdminDashboard: React.FC = () => {
           .from('authenticity_reports')
           .update({ is_seen: true, seen_at: new Date().toISOString() })
           .in('id', unseenIds);
-        setReports((prev) => prev.map((r) => ({ ...r, is_seen: true })));
         isMarkingReportsSeenRef.current = false;
         return;
       }
@@ -149,30 +126,9 @@ export const AdminDashboard: React.FC = () => {
       setUnreadReportsCount(unseenIds.length);
     } catch (err) {
       isMarkingReportsSeenRef.current = false;
-      console.error('Failed to fetch authenticity reports:', err);
-    } finally {
-      setReportsLoading(false);
+      console.error('Failed to sync authenticity reports count:', err);
     }
   }, []);
-
-  const handleReportStatusUpdate = async (
-    reportId: string,
-    nextStatus: AuthenticityReportRow['status']
-  ) => {
-    const { error } = await supabase
-      .from('authenticity_reports')
-      .update({
-        status: nextStatus,
-        resolved_at: nextStatus === 'RESOLVED' ? new Date().toISOString() : null,
-      })
-      .eq('id', reportId);
-
-    if (!error) {
-      setReports((prev) =>
-        prev.map((r) => (r.id === reportId ? { ...r, status: nextStatus } : r))
-      );
-    }
-  };
 
   const syncPendingOrdersCount = useCallback(async () => {
     try {
@@ -271,7 +227,8 @@ export const AdminDashboard: React.FC = () => {
     if (tab === 'orders') {
       markPendingOrdersAsSeen();
     } else if (tab === 'reports') {
-      fetchReportsAndCount(true);
+      setUnreadReportsCount(0);
+      syncUnreadReportsCount(true);
     }
 
     if (mainScrollRef.current) {
@@ -304,13 +261,14 @@ export const AdminDashboard: React.FC = () => {
       if (nextTab === 'orders') {
         markPendingOrdersAsSeen();
       } else if (nextTab === 'reports') {
-        fetchReportsAndCount(true);
+        setUnreadReportsCount(0);
+        syncUnreadReportsCount(true);
       }
     };
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [markPendingOrdersAsSeen, fetchReportsAndCount]);
+  }, [markPendingOrdersAsSeen, syncUnreadReportsCount]);
 
   const fetchCurrentUserAndRole = async (): Promise<boolean> => {
     try {
@@ -338,7 +296,7 @@ export const AdminDashboard: React.FC = () => {
 
         fetchUnreadMessagesCount(email);
         syncPendingOrdersCount();
-        fetchReportsAndCount(false);
+        syncUnreadReportsCount(false);
         return true;
       } else {
         navigate('/', { replace: true });
@@ -414,7 +372,7 @@ export const AdminDashboard: React.FC = () => {
   useEffect(() => {
     if (!userEmail) return;
 
-    fetchReportsAndCount(activeTabRef.current === 'reports');
+    syncUnreadReportsCount(activeTabRef.current === 'reports');
 
     const channel = supabase
       .channel('dashboard-authenticity-reports')
@@ -423,7 +381,7 @@ export const AdminDashboard: React.FC = () => {
         { event: '*', schema: 'public', table: 'authenticity_reports' },
         () => {
           if (isMarkingReportsSeenRef.current) return;
-          fetchReportsAndCount(activeTabRef.current === 'reports');
+          syncUnreadReportsCount(activeTabRef.current === 'reports');
         }
       )
       .subscribe();
@@ -431,7 +389,7 @@ export const AdminDashboard: React.FC = () => {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [userEmail, fetchReportsAndCount]);
+  }, [userEmail, syncUnreadReportsCount]);
 
   const normalizedRole = userRole.toUpperCase().trim();
   const hasAdminAccess = ['SUPER_ADMIN', 'ADMIN', 'STAFF'].includes(normalizedRole);
@@ -454,20 +412,6 @@ export const AdminDashboard: React.FC = () => {
   const isHeaderHidden =
     isChatOpen ||
     (activeTab === 'notifications' && (isRecipientModalOpen || isNoticeComposerOpen));
-
-  const filteredReports = reports.filter((r) => {
-    const matchesStatus =
-      reportStatusFilter === 'ALL' || r.status === reportStatusFilter;
-    const q = searchQuery.trim().toLowerCase();
-    const matchesSearch =
-      !q ||
-      r.reference_code.toLowerCase().includes(q) ||
-      r.sku.toLowerCase().includes(q) ||
-      r.reporter_name.toLowerCase().includes(q) ||
-      r.reporter_email.toLowerCase().includes(q) ||
-      r.details.toLowerCase().includes(q);
-    return matchesStatus && matchesSearch;
-  });
 
   return (
     <div className={styles.dashboardShell}>
@@ -553,84 +497,12 @@ export const AdminDashboard: React.FC = () => {
             />
           )}
           {activeTab === 'reports' && (
-            <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                {['ALL', 'OPEN', 'IN_REVIEW', 'RESOLVED', 'DISMISSED'].map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => setReportStatusFilter(st)}
-                    style={{
-                      padding: '6px 10px',
-                      borderRadius: '6px',
-                      border: '1px solid #27272a',
-                      backgroundColor: reportStatusFilter === st ? '#f4f4f5' : '#141417',
-                      color: reportStatusFilter === st ? '#09090b' : '#d4d4d8',
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {st}
-                  </button>
-                ))}
-              </div>
-
-              {reportsLoading ? (
-                <div style={{ color: '#a1a1aa', fontSize: '13px' }}>Loading reports...</div>
-              ) : filteredReports.length === 0 ? (
-                <div style={{ color: '#a1a1aa', fontSize: '13px' }}>No authenticity reports found.</div>
-              ) : (
-                filteredReports.map((rep) => (
-                  <div
-                    key={rep.id}
-                    style={{
-                      border: '1px solid #27272a',
-                      borderRadius: '10px',
-                      padding: '14px',
-                      backgroundColor: '#111114',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '8px',
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
-                      <strong style={{ fontFamily: 'monospace', color: '#ffffff', fontSize: '13px' }}>
-                        {rep.reference_code} · {rep.sku}
-                      </strong>
-                      <select
-                        value={rep.status}
-                        onChange={(e) =>
-                          handleReportStatusUpdate(
-                            rep.id,
-                            e.target.value as AuthenticityReportRow['status']
-                          )
-                        }
-                        style={{
-                          backgroundColor: '#18181b',
-                          color: '#f4f4f5',
-                          border: '1px solid #3f3f46',
-                          borderRadius: '6px',
-                          padding: '4px 8px',
-                          fontSize: '11px',
-                        }}
-                      >
-                        <option value="OPEN">OPEN</option>
-                        <option value="IN_REVIEW">IN_REVIEW</option>
-                        <option value="RESOLVED">RESOLVED</option>
-                        <option value="DISMISSED">DISMISSED</option>
-                      </select>
-                    </div>
-                    <div style={{ fontSize: '12px', color: '#d4d4d8' }}>
-                      {rep.reporter_name} ({rep.reporter_email}) · {rep.issue_category}
-                    </div>
-                    <div style={{ fontSize: '13px', color: '#f4f4f5', lineHeight: 1.5 }}>
-                      {rep.details}
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
+            <AuthenticityReports
+              key="reports"
+              searchQuery={searchQuery}
+              isFilterOpen={isFilterOpen}
+              onReportsSeen={() => setUnreadReportsCount(0)}
+            />
           )}
           {activeTab === 'banners' && (
             <BannerManager
