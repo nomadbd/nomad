@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/supabaseClient';
+import { CloseIcon } from '@/components/icons';
 
 interface VerifiedProductRecord {
   id: string | number;
@@ -14,7 +15,8 @@ type IssueCategory =
   | 'WRONG_SKU'
   | 'DAMAGED'
   | 'MISSING_INFO'
-  | 'GENERAL';
+  | 'GENERAL'
+  | 'CUSTOM';
 
 interface SubmittedReportReceipt {
   reference_code: string;
@@ -25,6 +27,15 @@ interface SubmittedReportReceipt {
 }
 
 const EMAIL_REGEX = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+
+const ISSUE_PILLS: { id: IssueCategory; label: string }[] = [
+  { id: 'COUNTERFEIT', label: 'Counterfeit' },
+  { id: 'WRONG_SKU', label: 'Wrong SKU' },
+  { id: 'DAMAGED', label: 'Damaged' },
+  { id: 'MISSING_INFO', label: 'Missing Info' },
+  { id: 'GENERAL', label: 'General' },
+  { id: 'CUSTOM', label: 'Custom' },
+];
 
 const extractSpecValue = (
   details: Record<string, any> | null | undefined,
@@ -67,12 +78,14 @@ export const ProductVerifyPage: React.FC = () => {
   const [notFound, setNotFound] = useState<boolean>(false);
   const [verifiedAt, setVerifiedAt] = useState<string>('');
 
-  // Report modal state
+  // Full-screen report sheet state
   const [isReportOpen, setIsReportOpen] = useState<boolean>(false);
   const [issueCategory, setIssueCategory] = useState<IssueCategory>('COUNTERFEIT');
+  const [customIssueType, setCustomIssueType] = useState<string>('');
   const [reporterName, setReporterName] = useState<string>('');
   const [reporterEmail, setReporterEmail] = useState<string>('');
   const [details, setDetails] = useState<string>('');
+  const [detailsExpanded, setDetailsExpanded] = useState<boolean>(false);
   const [formError, setFormError] = useState<string>('');
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [receipt, setReceipt] = useState<SubmittedReportReceipt | null>(null);
@@ -181,6 +194,15 @@ export const ProductVerifyPage: React.FC = () => {
     };
   }, [query.sku, query.id, query.token]);
 
+  useEffect(() => {
+    if (!isReportOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isReportOpen]);
+
   const resolvedSku = record?.sku || query.sku || query.token || 'N/A';
   const materialValue = extractSpecValue(record?.details, [
     'material',
@@ -201,15 +223,17 @@ export const ProductVerifyPage: React.FC = () => {
     'maintenance',
   ]);
 
-  const openReportModal = () => {
+  const openReportSheet = () => {
     setFormError('');
     setReceipt(null);
+    setDetailsExpanded(false);
     setIsReportOpen(true);
   };
 
-  const closeReportModal = () => {
+  const closeReportSheet = () => {
     if (submitting) return;
     setIsReportOpen(false);
+    setDetailsExpanded(false);
     setFormError('');
   };
 
@@ -219,20 +243,35 @@ export const ProductVerifyPage: React.FC = () => {
 
     const cleanName = reporterName.trim();
     const cleanEmail = reporterEmail.trim().toLowerCase();
+    const cleanCustomType = customIssueType.trim();
     const cleanDetails = details.trim();
 
     if (cleanName.length < 2) {
+      setDetailsExpanded(false);
       setFormError('Please enter your full name.');
       return;
     }
     if (!EMAIL_REGEX.test(cleanEmail)) {
-      setFormError('Please enter a valid email address so our team can respond.');
+      setDetailsExpanded(false);
+      setFormError('Please enter a valid email address.');
+      return;
+    }
+    if (issueCategory === 'CUSTOM' && cleanCustomType.length < 2) {
+      setDetailsExpanded(false);
+      setFormError('Please specify the custom issue type.');
       return;
     }
     if (cleanDetails.length < 10) {
-      setFormError('Please provide at least 10 characters describing the issue.');
+      setDetailsExpanded(true);
+      setFormError('Please describe the issue in at least 10 characters.');
       return;
     }
+
+    const rpcCategory = issueCategory === 'CUSTOM' ? 'GENERAL' : issueCategory;
+    const formattedDetails =
+      issueCategory === 'CUSTOM'
+        ? `[Custom Issue: ${cleanCustomType}] ${cleanDetails}`
+        : cleanDetails;
 
     setSubmitting(true);
     setFormError('');
@@ -242,15 +281,13 @@ export const ProductVerifyPage: React.FC = () => {
         p_product_id: record?.id != null ? String(record.id) : query.id || null,
         p_sku: resolvedSku,
         p_verify_url: query.fullUrl || null,
-        p_issue_category: issueCategory,
+        p_issue_category: rpcCategory,
         p_reporter_name: cleanName,
         p_reporter_email: cleanEmail,
-        p_details: cleanDetails,
+        p_details: formattedDetails,
       });
 
-      if (error) {
-        throw error;
-      }
+      if (error) throw error;
 
       const row = Array.isArray(data) ? data[0] : data;
       setReceipt({
@@ -260,8 +297,9 @@ export const ProductVerifyPage: React.FC = () => {
         reporter_email: cleanEmail,
         sku: resolvedSku,
       });
-
+      setDetailsExpanded(false);
       setDetails('');
+      setCustomIssueType('');
     } catch (err: any) {
       setFormError(
         err?.message || 'Unable to submit your report right now. Please try again.'
@@ -299,62 +337,66 @@ export const ProductVerifyPage: React.FC = () => {
           gap: '16px',
         }}
       >
-        {/* Header: NOMAD + VERIFIED (plain text) + Date below */}
+        {/* Header: NOMAD + VERIFIED (balanced) + Date under VERIFIED */}
         <div
           style={{
             borderBottom: '1px solid #27272a',
             paddingBottom: '12px',
             display: 'flex',
-            flexDirection: 'column',
-            gap: '5px',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: '12px',
           }}
         >
-          <div
+          <span
             style={{
-              display: 'flex',
-              alignItems: 'baseline',
-              justifyContent: 'space-between',
-              gap: '12px',
+              fontSize: '17px',
+              fontWeight: 800,
+              letterSpacing: '2.8px',
+              textTransform: 'uppercase',
+              color: '#ffffff',
+              lineHeight: 1.2,
             }}
           >
-            <span
+            NOMAD
+          </span>
+
+          {!loading && !notFound && record && (
+            <div
               style={{
-                fontSize: '17px',
-                fontWeight: 800,
-                letterSpacing: '2.8px',
-                textTransform: 'uppercase',
-                color: '#ffffff',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'flex-end',
+                gap: '3px',
               }}
             >
-              NOMAD
-            </span>
-            {!loading && !notFound && record && (
               <span
                 style={{
-                  fontSize: '10px',
-                  fontWeight: 500,
-                  letterSpacing: '2px',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  letterSpacing: '2.4px',
                   textTransform: 'uppercase',
-                  color: '#a1a1aa',
+                  color: '#6ee7b7',
                   whiteSpace: 'nowrap',
+                  lineHeight: 1.2,
                 }}
               >
                 VERIFIED
               </span>
-            )}
-          </div>
-
-          {!loading && !notFound && record && verifiedAt && (
-            <span
-              style={{
-                fontSize: '12px',
-                fontWeight: 600,
-                color: '#d4d4d8',
-                letterSpacing: '0.2px',
-              }}
-            >
-              {verifiedAt}
-            </span>
+              {verifiedAt && (
+                <span
+                  style={{
+                    fontSize: '10px',
+                    fontWeight: 500,
+                    color: '#71717a',
+                    letterSpacing: '0.3px',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {verifiedAt}
+                </span>
+              )}
+            </div>
           )}
         </div>
 
@@ -401,7 +443,6 @@ export const ProductVerifyPage: React.FC = () => {
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {/* SKU - single line */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
               <span
                 style={{
@@ -428,7 +469,6 @@ export const ProductVerifyPage: React.FC = () => {
               </span>
             </div>
 
-            {/* ORIGIN - full width below SKU */}
             {originValue && (
               <div
                 style={{
@@ -456,7 +496,6 @@ export const ProductVerifyPage: React.FC = () => {
               </div>
             )}
 
-            {/* MATERIAL */}
             {materialValue && (
               <div
                 style={{
@@ -484,7 +523,6 @@ export const ProductVerifyPage: React.FC = () => {
               </div>
             )}
 
-            {/* CARE */}
             <div
               style={{
                 display: 'flex',
@@ -511,14 +549,13 @@ export const ProductVerifyPage: React.FC = () => {
               </span>
             </div>
 
-            {/* Full-width compact REPORT button */}
             <button
               type="button"
-              onClick={openReportModal}
+              onClick={openReportSheet}
               style={{
                 width: '100%',
                 marginTop: '4px',
-                padding: '10px 14px',
+                padding: '11px 14px',
                 borderRadius: '8px',
                 border: '1px solid #3f3f46',
                 backgroundColor: '#18181b',
@@ -535,7 +572,6 @@ export const ProductVerifyPage: React.FC = () => {
           </div>
         )}
 
-        {/* Footer */}
         <div
           style={{
             borderTop: '1px solid #27272a',
@@ -561,255 +597,432 @@ export const ProductVerifyPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Report Modal */}
+      {/* Full-Screen Ultra-Minimal Report View */}
       {isReportOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Report Authenticity Issue"
-          onClick={closeReportModal}
           style={{
             position: 'fixed',
             inset: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.72)',
+            backgroundColor: '#09090b',
+            color: '#f4f4f5',
+            zIndex: 60,
             display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px',
-            zIndex: 50,
+            flexDirection: 'column',
+            padding: '24px 20px',
             boxSizing: 'border-box',
           }}
         >
           <div
-            onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',
-              maxWidth: '420px',
-              backgroundColor: '#111114',
-              border: '1px solid #27272a',
-              borderRadius: '14px',
-              padding: '20px',
-              boxSizing: 'border-box',
+              maxWidth: '520px',
+              margin: '0 auto',
+              height: '100%',
               display: 'flex',
               flexDirection: 'column',
-              gap: '14px',
+              justifyContent: 'space-between',
+              gap: '20px',
             }}
           >
+            {/* Top Bar */}
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 borderBottom: '1px solid #27272a',
-                paddingBottom: '10px',
+                paddingBottom: '14px',
               }}
             >
-              <div>
-                <div style={{ fontSize: '14px', fontWeight: 700, color: '#ffffff' }}>
-                  {receipt ? 'Report Received' : 'Report Issue'}
-                </div>
-                <div style={{ fontSize: '11px', fontFamily: 'monospace', color: '#a1a1aa' }}>
-                  SKU: {resolvedSku}
-                </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                <span
+                  style={{
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    letterSpacing: '2px',
+                    textTransform: 'uppercase',
+                    color: '#ffffff',
+                  }}
+                >
+                  {receipt ? 'REPORT LOGGED' : 'REPORT ISSUE'}
+                </span>
+                <span
+                  style={{
+                    fontSize: '11px',
+                    fontFamily: 'monospace',
+                    color: '#71717a',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {resolvedSku}
+                </span>
               </div>
+
               <button
                 type="button"
-                onClick={closeReportModal}
+                onClick={closeReportSheet}
                 disabled={submitting}
+                aria-label="Close report view"
                 style={{
-                  background: 'transparent',
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '999px',
                   border: '1px solid #27272a',
-                  borderRadius: '6px',
-                  color: '#d4d4d8',
-                  fontSize: '11px',
-                  padding: '4px 9px',
-                  cursor: 'pointer',
+                  backgroundColor: '#111114',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: submitting ? 'default' : 'pointer',
                 }}
               >
-                Close
+                <CloseIcon width={14} height={14} stroke="#e4e4e7" />
               </button>
             </div>
 
-            {receipt ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                <div
-                  style={{
-                    padding: '12px',
-                    borderRadius: '10px',
-                    backgroundColor: 'rgba(34, 197, 94, 0.1)',
-                    border: '1px solid rgba(34, 197, 94, 0.3)',
-                    fontSize: '12px',
-                    color: '#e4e4e7',
-                    lineHeight: 1.6,
-                  }}
-                >
-                  Thank you, <strong>{receipt.reporter_name}</strong>. Your authenticity report for{' '}
-                  <span style={{ fontFamily: 'monospace' }}>{receipt.sku}</span> has been recorded.
-                  Our team will review it and contact you at{' '}
-                  <strong>{receipt.reporter_email}</strong> if follow-up is required.
-                </div>
-
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    padding: '10px 12px',
-                    borderRadius: '8px',
-                    backgroundColor: '#18181b',
-                    border: '1px solid #27272a',
-                    fontSize: '11px',
-                  }}
-                >
-                  <span style={{ color: '#a1a1aa' }}>Reference Code</span>
-                  <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#ffffff' }}>
-                    {receipt.reference_code}
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={closeReportModal}
-                  style={{
-                    width: '100%',
-                    padding: '10px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    backgroundColor: '#f4f4f5',
-                    color: '#09090b',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Done
-                </button>
-              </div>
-            ) : (
-              <form
-                onSubmit={handleSubmitReport}
-                style={{ display: 'flex', flexDirection: 'column', gap: '11px' }}
-              >
-                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '11px', color: '#d4d4d8' }}>Full Name *</span>
-                  <input
-                    type="text"
-                    required
-                    value={reporterName}
-                    onChange={(e) => setReporterName(e.target.value)}
-                    placeholder="Your full name"
-                    style={{
-                      padding: '9px 11px',
-                      borderRadius: '8px',
-                      border: '1px solid #27272a',
-                      backgroundColor: '#18181b',
-                      color: '#ffffff',
-                      fontSize: '13px',
-                      outline: 'none',
-                    }}
-                  />
-                </label>
-
-                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '11px', color: '#d4d4d8' }}>Email Address *</span>
-                  <input
-                    type="email"
-                    required
-                    value={reporterEmail}
-                    onChange={(e) => setReporterEmail(e.target.value)}
-                    placeholder="name@example.com"
-                    style={{
-                      padding: '9px 11px',
-                      borderRadius: '8px',
-                      border: '1px solid #27272a',
-                      backgroundColor: '#18181b',
-                      color: '#ffffff',
-                      fontSize: '13px',
-                      outline: 'none',
-                    }}
-                  />
-                </label>
-
-                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '11px', color: '#d4d4d8' }}>Issue Type</span>
-                  <select
-                    value={issueCategory}
-                    onChange={(e) => setIssueCategory(e.target.value as IssueCategory)}
-                    style={{
-                      padding: '9px 11px',
-                      borderRadius: '8px',
-                      border: '1px solid #27272a',
-                      backgroundColor: '#18181b',
-                      color: '#ffffff',
-                      fontSize: '13px',
-                      outline: 'none',
-                    }}
-                  >
-                    <option value="COUNTERFEIT">Authenticity / Counterfeit Concern</option>
-                    <option value="WRONG_SKU">SKU / Reference Mismatch</option>
-                    <option value="DAMAGED">Damaged or Tampered Packaging</option>
-                    <option value="MISSING_INFO">Missing or Incorrect Details</option>
-                    <option value="GENERAL">General Inquiry</option>
-                  </select>
-                </label>
-
-                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '11px', color: '#d4d4d8' }}>Details *</span>
-                  <textarea
-                    required
-                    rows={3}
-                    value={details}
-                    onChange={(e) => setDetails(e.target.value)}
-                    placeholder="Describe where you purchased the piece and what discrepancy you noticed..."
-                    style={{
-                      padding: '9px 11px',
-                      borderRadius: '8px',
-                      border: '1px solid #27272a',
-                      backgroundColor: '#18181b',
-                      color: '#ffffff',
-                      fontSize: '13px',
-                      resize: 'vertical',
-                      outline: 'none',
-                    }}
-                  />
-                </label>
-
-                {formError && (
+            {/* Fixed-size Content Frame (smooth switch between receipt & form) */}
+            <div
+              style={{
+                flex: 1,
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: receipt ? 'center' : 'flex-start',
+                transition: 'all 220ms ease',
+              }}
+            >
+              {receipt ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
                   <div
                     style={{
-                      fontSize: '12px',
-                      color: '#fca5a5',
-                      backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                      border: '1px solid rgba(239, 68, 68, 0.3)',
-                      borderRadius: '8px',
-                      padding: '8px 10px',
+                      fontSize: '11px',
+                      letterSpacing: '2px',
+                      textTransform: 'uppercase',
+                      color: '#6ee7b7',
+                      fontWeight: 600,
                     }}
                   >
-                    {formError}
+                    VERIFICATION SUBMISSION CONFIRMED
                   </div>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={submitting}
+                  <div style={{ fontSize: '15px', lineHeight: 1.65, color: '#e4e4e7' }}>
+                    Thank you, <strong style={{ color: '#ffffff' }}>{receipt.reporter_name}</strong>.
+                    Your report for <span style={{ fontFamily: 'monospace' }}>{receipt.sku}</span> is
+                    now with our archive team. We will reach out to{' '}
+                    <span style={{ color: '#ffffff' }}>{receipt.reporter_email}</span> if follow-up is
+                    needed.
+                  </div>
+                  <div
+                    style={{
+                      borderTop: '1px solid #27272a',
+                      borderBottom: '1px solid #27272a',
+                      padding: '14px 0',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <span style={{ fontSize: '11px', color: '#71717a', letterSpacing: '1px' }}>
+                      REFERENCE
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '13px',
+                        fontFamily: 'monospace',
+                        fontWeight: 700,
+                        color: '#ffffff',
+                      }}
+                    >
+                      {receipt.reference_code}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <form
+                  id="nomad-report-form"
+                  onSubmit={handleSubmitReport}
                   style={{
-                    width: '100%',
-                    marginTop: '2px',
-                    padding: '10px 14px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    backgroundColor: '#f4f4f5',
-                    color: '#09090b',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    letterSpacing: '0.8px',
-                    textTransform: 'uppercase',
-                    cursor: submitting ? 'default' : 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    flex: 1,
+                    gap: '22px',
                   }}
                 >
-                  {submitting ? 'Submitting...' : 'Submit Report'}
-                </button>
-              </form>
+                  {!detailsExpanded ? (
+                    <>
+                      {/* Name - underline only */}
+                      <input
+                        type="text"
+                        required
+                        value={reporterName}
+                        onChange={(e) => setReporterName(e.target.value)}
+                        placeholder="Full name"
+                        style={{
+                          width: '100%',
+                          background: 'transparent',
+                          border: 'none',
+                          borderBottom: '1px solid #3f3f46',
+                          padding: '12px 2px',
+                          fontSize: '15px',
+                          color: '#ffffff',
+                          outline: 'none',
+                        }}
+                      />
+
+                      {/* Email - underline only */}
+                      <input
+                        type="email"
+                        required
+                        value={reporterEmail}
+                        onChange={(e) => setReporterEmail(e.target.value)}
+                        placeholder="Email address"
+                        style={{
+                          width: '100%',
+                          background: 'transparent',
+                          border: 'none',
+                          borderBottom: '1px solid #3f3f46',
+                          padding: '12px 2px',
+                          fontSize: '15px',
+                          color: '#ffffff',
+                          outline: 'none',
+                        }}
+                      />
+
+                      {/* Horizontal scrolling pill buttons */}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        <div
+                          style={{
+                            display: 'flex',
+                            gap: '8px',
+                            overflowX: 'auto',
+                            paddingBottom: '4px',
+                            scrollbarWidth: 'none',
+                          }}
+                        >
+                          {ISSUE_PILLS.map((pill) => {
+                            const active = issueCategory === pill.id;
+                            return (
+                              <button
+                                key={pill.id}
+                                type="button"
+                                onClick={() => setIssueCategory(pill.id)}
+                                style={{
+                                  flexShrink: 0,
+                                  padding: '8px 14px',
+                                  borderRadius: '999px',
+                                  border: active
+                                    ? '1px solid #f4f4f5'
+                                    : '1px solid #27272a',
+                                  backgroundColor: active ? '#f4f4f5' : '#111114',
+                                  color: active ? '#09090b' : '#a1a1aa',
+                                  fontSize: '12px',
+                                  fontWeight: 600,
+                                  whiteSpace: 'nowrap',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                {pill.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {issueCategory === 'CUSTOM' && (
+                          <input
+                            type="text"
+                            value={customIssueType}
+                            onChange={(e) => setCustomIssueType(e.target.value)}
+                            placeholder="Specify issue type"
+                            style={{
+                              width: '100%',
+                              background: 'transparent',
+                              border: 'none',
+                              borderBottom: '1px solid #3f3f46',
+                              padding: '10px 2px',
+                              fontSize: '14px',
+                              color: '#ffffff',
+                              outline: 'none',
+                            }}
+                          />
+                        )}
+                      </div>
+
+                      {/* Details header + underline */}
+                      <div
+                        style={{
+                          flex: 1,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '8px',
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <span
+                            style={{
+                              fontSize: '11px',
+                              letterSpacing: '1.6px',
+                              textTransform: 'uppercase',
+                              color: '#a1a1aa',
+                            }}
+                          >
+                            Details
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setDetailsExpanded(true)}
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              color: '#71717a',
+                              fontSize: '11px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Expand
+                          </button>
+                        </div>
+
+                        <textarea
+                          required
+                          value={details}
+                          onFocus={() => setDetailsExpanded(true)}
+                          onChange={(e) => setDetails(e.target.value)}
+                          rows={4}
+                          style={{
+                            width: '100%',
+                            flex: 1,
+                            minHeight: '110px',
+                            background: 'transparent',
+                            border: 'none',
+                            borderBottom: '1px solid #3f3f46',
+                            padding: '8px 2px',
+                            fontSize: '14px',
+                            lineHeight: 1.65,
+                            color: '#ffffff',
+                            resize: 'none',
+                            outline: 'none',
+                          }}
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <div
+                      style={{
+                        flex: 1,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '12px',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontSize: '11px',
+                            letterSpacing: '1.8px',
+                            textTransform: 'uppercase',
+                            color: '#e4e4e7',
+                          }}
+                        >
+                          Details
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setDetailsExpanded(false)}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            color: '#a1a1aa',
+                            fontSize: '12px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Back to fields
+                        </button>
+                      </div>
+
+                      <textarea
+                        required
+                        autoFocus
+                        value={details}
+                        onChange={(e) => setDetails(e.target.value)}
+                        style={{
+                          width: '100%',
+                          flex: 1,
+                          background: 'transparent',
+                          border: 'none',
+                          borderBottom: '1px solid #52525b',
+                          padding: '10px 2px',
+                          fontSize: '15px',
+                          lineHeight: 1.75,
+                          color: '#ffffff',
+                          resize: 'none',
+                          outline: 'none',
+                        }}
+                      />
+                    </div>
+                  )}
+
+                  {formError && (
+                    <div style={{ fontSize: '12px', color: '#fca5a5' }}>{formError}</div>
+                  )}
+                </form>
+              )}
+            </div>
+
+            {/* Bottom Action */}
+            {receipt ? (
+              <button
+                type="button"
+                onClick={closeReportSheet}
+                style={{
+                  width: '100%',
+                  padding: '13px 16px',
+                  borderRadius: '10px',
+                  border: 'none',
+                  backgroundColor: '#f4f4f5',
+                  color: '#09090b',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  letterSpacing: '1.5px',
+                  textTransform: 'uppercase',
+                  cursor: 'pointer',
+                }}
+              >
+                Done
+              </button>
+            ) : (
+              <button
+                type="submit"
+                form="nomad-report-form"
+                disabled={submitting}
+                style={{
+                  width: '100%',
+                  padding: '13px 16px',
+                  borderRadius: '10px',
+                  border: 'none',
+                  backgroundColor: '#f4f4f5',
+                  color: '#09090b',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  letterSpacing: '1.5px',
+                  textTransform: 'uppercase',
+                  cursor: submitting ? 'default' : 'pointer',
+                }}
+              >
+                {submitting ? 'Submitting...' : 'Submit Report'}
+              </button>
             )}
           </div>
         </div>
