@@ -1,6 +1,13 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { supabase } from '@/supabaseClient';
-import { CloseIcon, EmailIcon, HistoryIcon } from '@/components/icons';
+import {
+  CheckIcon,
+  CloseIcon,
+  EmailIcon,
+  HistoryIcon,
+  MessageIcon,
+  SendIcon,
+} from '@/components/icons';
 import type {
   AuthenticityReport,
   AuthenticityReportsProps,
@@ -14,21 +21,22 @@ import {
   formatRelativeTime,
   buildReporterMailto,
 } from './reportHelpers';
-import { ReportDetailDrawer } from './ReportDetailDrawer';
 
-interface ActorProfile {
-  full_name?: string | null;
-  role?: string | null;
-  title?: string | null;
+interface ProfileRow {
+  id?: string;
+  email?: string | null;
+  name?: string | null;
+  designation?: string | null;
   avatar_url?: string | null;
 }
 
 interface EnrichedAuditEntry extends ReportAuditEntry {
-  actor_role?: string | null;
+  actor_designation?: string | null;
   actor_avatar_url?: string | null;
 }
 
 const DETAILS_LIMIT = 180;
+const STATUS_CYCLE: ReportStatus[] = ['OPEN', 'IN_REVIEW', 'RESOLVED', 'DISMISSED'];
 
 export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
   searchQuery = '',
@@ -42,53 +50,64 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
   const [newIncomingCount, setNewIncomingCount] = useState<number>(0);
 
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
-  const [historyReport, setHistoryReport] = useState<AuthenticityReport | null>(null);
+  const [replyOpenId, setReplyOpenId] = useState<string | null>(null);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [sendingId, setSendingId] = useState<string | null>(null);
+
+  const [pendingStatus, setPendingStatus] = useState<{
+    reportId: string;
+    nextStatus: ReportStatus;
+  } | null>(null);
+
+  const [historyReportId, setHistoryReportId] = useState<string | null>(null);
   const [historyEntries, setHistoryEntries] = useState<EnrichedAuditEntry[]>([]);
   const [loadingHistory, setLoadingHistory] = useState<boolean>(false);
 
-  const [selectedReport, setSelectedReport] = useState<AuthenticityReport | null>(null);
-  const [saving, setSaving] = useState<boolean>(false);
-
-  const enrichLogsWithProfiles = useCallback(
-    async (logs: ReportAuditEntry[]): Promise<EnrichedAuditEntry[]> => {
-      if (!logs.length) return [];
-
+  const fetchProfilesMap = useCallback(
+    async (logs: ReportAuditEntry[]): Promise<Record<string, ProfileRow>> => {
       const emails = Array.from(
         new Set(logs.map((l) => l.actor_email).filter(Boolean) as string[])
       );
+      if (!emails.length) return {};
 
-      let profileMap: Record<string, ActorProfile> = {};
-      if (emails.length > 0) {
-        try {
-          const { data } = await supabase
-            .from('profiles')
-            .select('email, full_name, role, title, avatar_url')
-            .in('email', emails);
+      const map: Record<string, ProfileRow> = {};
+      try {
+        const { data } = await supabase
+          .from('profiles')
+          .select('id, email, name, designation, avatar_url')
+          .in('email', emails);
 
-          if (Array.isArray(data)) {
-            for (const row of data as Array<ActorProfile & { email?: string }>) {
-              if (row.email) {
-                profileMap[row.email.toLowerCase()] = row;
-              }
+        if (Array.isArray(data)) {
+          for (const row of data as ProfileRow[]) {
+            if (row.email) {
+              map[row.email.toLowerCase()] = row;
             }
           }
-        } catch {
-          profileMap = {};
         }
+      } catch {
       }
+      return map;
+    },
+    []
+  );
+
+  const enrichLogs = useCallback(
+    async (logs: ReportAuditEntry[]): Promise<EnrichedAuditEntry[]> => {
+      if (!logs.length) return [];
+      const profileMap = await fetchProfilesMap(logs);
 
       return logs.map((item) => {
         const key = (item.actor_email || '').toLowerCase();
         const profile = profileMap[key];
         return {
           ...item,
-          actor_name: profile?.full_name || item.actor_name || item.actor_email || 'Admin',
-          actor_role: profile?.role || profile?.title || 'Staff',
+          actor_name: profile?.name || item.actor_name || item.actor_email || 'Admin',
+          actor_designation: profile?.designation || 'Staff',
           actor_avatar_url: profile?.avatar_url || null,
         };
       });
     },
-    []
+    [fetchProfilesMap]
   );
 
   const fetchReports = useCallback(
@@ -170,11 +189,23 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
         data: { user },
       } = await supabase.auth.getUser();
 
+      let actorName = user?.user_metadata?.name || user?.email || 'Admin';
+      if (user?.email) {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('name')
+          .eq('email', user.email)
+          .maybeSingle();
+        if (profile?.name) {
+          actorName = profile.name;
+        }
+      }
+
       await supabase.from('authenticity_report_logs').insert([
         {
           ...entry,
           actor_email: user?.email || null,
-          actor_name: user?.user_metadata?.name || user?.email || 'Admin',
+          actor_name: actorName,
         },
       ]);
     } catch {
@@ -214,14 +245,16 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
   };
 
   const handleToggleHistory = async (report: AuthenticityReport) => {
-    if (historyReport?.id === report.id) {
-      setHistoryReport(null);
+    if (historyReportId === report.id) {
+      setHistoryReportId(null);
       setHistoryEntries([]);
       return;
     }
 
     const seenReport = await markReportAsSeen(report);
-    setHistoryReport(seenReport);
+    setReplyOpenId(null);
+    setPendingStatus(null);
+    setHistoryReportId(seenReport.id);
     setLoadingHistory(true);
 
     try {
@@ -230,11 +263,10 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
         .select('*')
         .eq('report_id', report.id)
         .order('created_at', { ascending: false })
-        .limit(40);
+        .limit(50);
 
       if (!error && Array.isArray(data)) {
-        const enriched = await enrichLogsWithProfiles(data as ReportAuditEntry[]);
-        setHistoryEntries(enriched);
+        setHistoryEntries(await enrichLogs(data as ReportAuditEntry[]));
       } else {
         setHistoryEntries([]);
       }
@@ -245,73 +277,102 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
     }
   };
 
-  const handleOpenCaseFile = async (report: AuthenticityReport) => {
+  const handleOpenInlineNote = async (report: AuthenticityReport) => {
     const seenReport = await markReportAsSeen(report);
-    setSelectedReport(seenReport);
+    setHistoryReportId(null);
+    setPendingStatus(null);
+    setReplyOpenId((prev) => (prev === seenReport.id ? null : seenReport.id));
+    setReplyDrafts((prev) => ({
+      ...prev,
+      [seenReport.id]: prev[seenReport.id] ?? seenReport.admin_notes ?? '',
+    }));
   };
 
-  const handleUpdateReport = async (
-    reportId: string,
-    payload: { status: ReportStatus; admin_notes: string }
-  ) => {
-    const existing = reports.find((r) => r.id === reportId);
-    if (!existing || saving) return;
+  const handleSendNote = async (report: AuthenticityReport) => {
+    const cleanNote = (replyDrafts[report.id] || '').trim();
+    if (!cleanNote || sendingId === report.id) return;
 
-    setSaving(true);
+    setSendingId(report.id);
     try {
       const { error } = await supabase
         .from('authenticity_reports')
-        .update({
-          status: payload.status,
-          admin_notes: payload.admin_notes || null,
-          resolved_at: payload.status === 'RESOLVED' ? new Date().toISOString() : null,
-        })
-        .eq('id', reportId);
+        .update({ admin_notes: cleanNote })
+        .eq('id', report.id);
 
       if (error) throw error;
 
       const updated: AuthenticityReport = {
-        ...existing,
-        status: payload.status,
-        admin_notes: payload.admin_notes || null,
+        ...report,
+        admin_notes: cleanNote,
       };
 
-      setReports((prev) => prev.map((r) => (r.id === reportId ? updated : r)));
-      setSelectedReport(updated);
+      setReports((prev) => prev.map((r) => (r.id === report.id ? updated : r)));
+      setReplyOpenId(null);
 
-      if (existing.status !== payload.status) {
-        await appendAuditLog({
-          report_id: reportId,
-          action: 'STATUS_CHANGED',
-          from_status: existing.status,
-          to_status: payload.status,
-          note: payload.admin_notes || null,
-        });
-      } else if ((existing.admin_notes || '') !== payload.admin_notes) {
-        await appendAuditLog({
-          report_id: reportId,
-          action: 'NOTE_UPDATED',
-          from_status: existing.status,
-          to_status: payload.status,
-          note: payload.admin_notes || null,
-        });
-      }
-
-      if (historyReport?.id === reportId) {
-        setHistoryReport(updated);
-        const { data } = await supabase
-          .from('authenticity_report_logs')
-          .select('*')
-          .eq('report_id', reportId)
-          .order('created_at', { ascending: false })
-          .limit(40);
-
-        if (Array.isArray(data)) {
-          setHistoryEntries(await enrichLogsWithProfiles(data as ReportAuditEntry[]));
-        }
-      }
+      await appendAuditLog({
+        report_id: report.id,
+        action: 'NOTE_UPDATED',
+        from_status: report.status,
+        to_status: report.status,
+        note: cleanNote,
+      });
     } finally {
-      setSaving(false);
+      setSendingId(null);
+    }
+  };
+
+  const requestStatusChange = async (report: AuthenticityReport, targetStatus?: ReportStatus) => {
+    const seenReport = await markReportAsSeen(report);
+    const currentIdx = STATUS_CYCLE.indexOf(seenReport.status);
+    const nextStatus =
+      targetStatus || STATUS_CYCLE[(currentIdx + 1) % STATUS_CYCLE.length];
+
+    if (
+      pendingStatus?.reportId === seenReport.id &&
+      pendingStatus?.nextStatus === nextStatus
+    ) {
+      setPendingStatus(null);
+      return;
+    }
+
+    setPendingStatus({ reportId: seenReport.id, nextStatus });
+  };
+
+  const confirmStatusChange = async (report: AuthenticityReport, nextStatus: ReportStatus) => {
+    if (sendingId === report.id || report.status === nextStatus) return;
+
+    setSendingId(report.id);
+    setPendingStatus(null);
+
+    try {
+      const nowIso = new Date().toISOString();
+      const { error } = await supabase
+        .from('authenticity_reports')
+        .update({
+          status: nextStatus,
+          resolved_at: nextStatus === 'RESOLVED' ? nowIso : null,
+        })
+        .eq('id', report.id);
+
+      if (error) throw error;
+
+      const updated: AuthenticityReport = {
+        ...report,
+        status: nextStatus,
+        resolved_at: nextStatus === 'RESOLVED' ? nowIso : null,
+      };
+
+      setReports((prev) => prev.map((r) => (r.id === report.id ? updated : r)));
+
+      await appendAuditLog({
+        report_id: report.id,
+        action: 'STATUS_CHANGED',
+        from_status: report.status,
+        to_status: nextStatus,
+        note: `Status updated to ${nextStatus}`,
+      });
+    } finally {
+      setSendingId(null);
     }
   };
 
@@ -422,7 +483,7 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
               flexShrink: 0,
               padding: '4px 10px',
               borderRadius: '999px',
-              border: '1px solid rgba(248, 113, 113, 0.5)',
+              border: '1px solid rgba(239, 68, 68, 0.6)',
               backgroundColor: 'rgba(127, 29, 29, 0.35)',
               color: '#fca5a5',
               fontSize: '10px',
@@ -488,8 +549,11 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
               isExpanded || !isLong
                 ? report.details
                 : `${report.details.slice(0, DETAILS_LIMIT).trimEnd()}...`;
-            const isHistoryOpen = historyReport?.id === report.id;
+            const isHistoryOpen = historyReportId === report.id;
+            const isReplyOpen = replyOpenId === report.id;
             const isUnseen = !report.is_seen;
+            const isConfirming = pendingStatus?.reportId === report.id;
+            const nextStatusLabel = pendingStatus?.nextStatus.replace('_', ' ');
 
             return (
               <article
@@ -515,48 +579,16 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                   }}
                 >
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                      <span
-                        style={{
-                          fontFamily: 'monospace',
-                          fontWeight: 700,
-                          fontSize: '13px',
-                          color: '#ffffff',
-                        }}
-                      >
-                        {report.reference_code}
-                      </span>
-                      {isUnseen && (
-                        <span
-                          style={{
-                            fontSize: '9px',
-                            fontWeight: 700,
-                            letterSpacing: '0.8px',
-                            textTransform: 'uppercase',
-                            color: '#fca5a5',
-                            padding: '1px 6px',
-                            borderRadius: '999px',
-                            border: '1px solid rgba(239, 68, 68, 0.5)',
-                          }}
-                        >
-                          New
-                        </span>
-                      )}
-                      <span
-                        style={{
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          color: meta.color,
-                          backgroundColor: meta.bg,
-                          border: `1px solid ${meta.border}`,
-                          padding: '1px 7px',
-                          borderRadius: '999px',
-                        }}
-                      >
-                        {meta.label}
-                      </span>
-                    </div>
-
+                    <span
+                      style={{
+                        fontFamily: 'monospace',
+                        fontWeight: 700,
+                        fontSize: '13px',
+                        color: '#ffffff',
+                      }}
+                    >
+                      {report.reference_code}
+                    </span>
                     <span
                       style={{
                         fontFamily: 'monospace',
@@ -566,7 +598,6 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                     >
                       {report.sku}
                     </span>
-
                     <span style={{ fontSize: '11px', color: '#71717a' }}>
                       {formatRelativeTime(report.created_at)} ·{' '}
                       {formatAbsoluteDateTime(report.created_at)}
@@ -642,8 +673,8 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                                 src={entry.actor_avatar_url}
                                 alt={entry.actor_name || 'Admin'}
                                 style={{
-                                  width: '28px',
-                                  height: '28px',
+                                  width: '30px',
+                                  height: '30px',
                                   borderRadius: '999px',
                                   objectFit: 'cover',
                                   border: '1px solid #3f3f46',
@@ -652,8 +683,8 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                             ) : (
                               <div
                                 style={{
-                                  width: '28px',
-                                  height: '28px',
+                                  width: '30px',
+                                  height: '30px',
                                   borderRadius: '999px',
                                   backgroundColor: '#18181b',
                                   border: '1px solid #3f3f46',
@@ -683,7 +714,7 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                                 {entry.actor_name || 'Admin'}
                               </div>
                               <div style={{ fontSize: '10px', color: '#71717a' }}>
-                                {entry.actor_role || 'Staff'}
+                                {entry.actor_designation || 'Staff'}
                               </div>
                             </div>
                           </div>
@@ -696,8 +727,10 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                               color: '#e4e4e7',
                             }}
                           >
-                            {entry.action.replace(/_/g, ' ')}
-                            {entry.from_status && entry.to_status
+                            {entry.action === 'SEEN'
+                              ? 'OPENED REPORT'
+                              : entry.action.replace(/_/g, ' ')}
+                            {entry.from_status && entry.to_status && entry.action !== 'SEEN'
                               ? ` · ${entry.from_status} → ${entry.to_status}`
                               : ''}
                           </div>
@@ -809,7 +842,7 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                           borderLeft: '2px solid #3f3f46',
                           display: 'flex',
                           flexDirection: 'column',
-                          gap: '3px',
+                          gap: '2px',
                         }}
                       >
                         <span
@@ -821,7 +854,7 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                             color: '#71717a',
                           }}
                         >
-                          INTERNAL NOTE
+                          NOTE
                         </span>
                         <span style={{ fontSize: '13px', color: '#d4d4d8', lineHeight: 1.5 }}>
                           {report.admin_notes}
@@ -829,24 +862,173 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                       </div>
                     )}
 
-                    <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'flex-end',
+                        gap: '8px',
+                        paddingTop: '2px',
+                      }}
+                    >
                       <button
                         type="button"
-                        onClick={() => handleOpenCaseFile(report)}
+                        disabled={sendingId === report.id}
+                        onClick={() => requestStatusChange(report)}
+                        aria-label={`Change status from ${meta.label}`}
                         style={{
-                          padding: '6px 12px',
-                          borderRadius: '8px',
-                          border: '1px solid #27272a',
-                          backgroundColor: '#18181b',
-                          color: '#e4e4e7',
-                          fontSize: '11px',
-                          fontWeight: 600,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          padding: '5px 10px',
+                          borderRadius: '999px',
+                          border: `1px solid ${isConfirming ? '#f4f4f5' : meta.border}`,
+                          backgroundColor: meta.bg,
+                          color: meta.color,
+                          fontSize: '10px',
+                          fontWeight: 700,
+                          letterSpacing: '0.6px',
+                          textTransform: 'uppercase',
                           cursor: 'pointer',
                         }}
                       >
-                        Manage / Note
+                        <CheckIcon width={12} height={12} stroke="currentColor" color="currentColor" />
+                        <span>{meta.label}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleOpenInlineNote(report)}
+                        aria-label="Write internal note"
+                        style={{
+                          width: '32px',
+                          height: '32px',
+                          borderRadius: '999px',
+                          border: isReplyOpen ? '1px solid #f4f4f5' : '1px solid #27272a',
+                          backgroundColor: isReplyOpen ? '#f4f4f5' : '#18181b',
+                          color: isReplyOpen ? '#09090b' : '#e4e4e7',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <MessageIcon width={14} height={14} stroke="currentColor" color="currentColor" />
                       </button>
                     </div>
+
+                    {isConfirming && pendingStatus && (
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '8px',
+                          padding: '8px 12px',
+                          borderRadius: '10px',
+                          backgroundColor: '#09090b',
+                          border: '1px solid #3f3f46',
+                          fontSize: '11px',
+                          fontFamily: 'monospace',
+                        }}
+                      >
+                        <span style={{ color: '#d4d4d8' }}>
+                          Set status → <strong style={{ color: '#ffffff' }}>{nextStatusLabel}</strong>?
+                        </span>
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                          <button
+                            type="button"
+                            onClick={() => setPendingStatus(null)}
+                            style={{
+                              padding: '4px 9px',
+                              borderRadius: '7px',
+                              border: '1px solid #27272a',
+                              backgroundColor: '#18181b',
+                              color: '#a1a1aa',
+                              fontSize: '10px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={sendingId === report.id}
+                            onClick={() => confirmStatusChange(report, pendingStatus.nextStatus)}
+                            style={{
+                              padding: '4px 10px',
+                              borderRadius: '7px',
+                              border: 'none',
+                              backgroundColor: '#f4f4f5',
+                              color: '#09090b',
+                              fontSize: '10px',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Confirm
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {isReplyOpen && (
+                      <div
+                        style={{
+                          marginLeft: '14px',
+                          borderLeft: '2px solid #52525b',
+                          paddingLeft: '12px',
+                          display: 'flex',
+                          alignItems: 'flex-end',
+                          gap: '8px',
+                        }}
+                      >
+                        <textarea
+                          rows={2}
+                          autoFocus
+                          value={replyDrafts[report.id] || ''}
+                          onChange={(e) =>
+                            setReplyDrafts((prev) => ({
+                              ...prev,
+                              [report.id]: e.target.value,
+                            }))
+                          }
+                          placeholder="Write internal note..."
+                          style={{
+                            flex: 1,
+                            background: 'transparent',
+                            border: 'none',
+                            borderBottom: '1px solid #3f3f46',
+                            padding: '6px 2px',
+                            fontSize: '13px',
+                            color: '#ffffff',
+                            resize: 'none',
+                            outline: 'none',
+                          }}
+                        />
+                        <button
+                          type="button"
+                          disabled={sendingId === report.id || !(replyDrafts[report.id] || '').trim()}
+                          onClick={() => handleSendNote(report)}
+                          aria-label="Send note"
+                          style={{
+                            width: '34px',
+                            height: '34px',
+                            borderRadius: '999px',
+                            border: 'none',
+                            backgroundColor: '#f4f4f5',
+                            color: '#09090b',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <SendIcon width={14} height={14} stroke="currentColor" color="currentColor" />
+                        </button>
+                      </div>
+                    )}
                   </>
                 )}
               </article>
@@ -854,14 +1036,6 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
           })}
         </div>
       )}
-
-      <ReportDetailDrawer
-        report={selectedReport}
-        saving={saving}
-        onClose={() => setSelectedReport(null)}
-        onUpdateReport={handleUpdateReport}
-        onTrackEmailContact={handleTrackEmailContact}
-      />
     </div>
   );
 };
