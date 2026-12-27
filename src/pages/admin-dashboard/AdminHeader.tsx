@@ -23,6 +23,7 @@ interface AdminHeaderProps {
   subPage?: string | null;
   unreadMessagesCount?: number;
   pendingOrdersCount?: number;
+  unreadReportsCount?: number;
   showSearch?: boolean;
 }
 
@@ -45,10 +46,14 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
   subPage,
   unreadMessagesCount = 0,
   pendingOrdersCount = 0,
+  unreadReportsCount = 0,
   showSearch = true,
 }) => {
   const hasMenuIndicator =
-    !menuOpen && (Math.max(0, Number(unreadMessagesCount) || 0) + Math.max(0, Number(pendingOrdersCount) || 0)) > 0;
+    !menuOpen &&
+    (Math.max(0, Number(unreadMessagesCount) || 0) +
+      Math.max(0, Number(pendingOrdersCount) || 0) +
+      Math.max(0, Number(unreadReportsCount) || 0)) > 0;
 
   const getHeaderTitle = () => {
     if (subPage === 'history') return 'ACTIVITY LOGS';
@@ -57,6 +62,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
       case 'overview': return 'OVERVIEW';
       case 'orders': return 'ORDERS';
       case 'products': return 'PRODUCTS';
+      case 'reports': return 'REPORTS';
       case 'banners': return 'BANNERS';
       case 'logistics': return 'LOGISTICS';
       case 'messages': return 'MESSAGES';
@@ -70,7 +76,11 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
     }
   };
 
-  const canShowSearch = activeTab !== 'overview' && activeTab !== 'banners' && activeTab !== 'footer' && showSearch;
+  const canShowSearch =
+    activeTab !== 'overview' &&
+    activeTab !== 'banners' &&
+    activeTab !== 'footer' &&
+    showSearch;
 
   const headerContent = (
     <header className={styles.nomadHeader}>
