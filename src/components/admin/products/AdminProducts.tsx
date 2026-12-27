@@ -85,10 +85,11 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
     () => ({
       all: activeProducts.length,
       inStock: activeProducts.filter(p => p.stock_quantity > 0).length,
+      lowStock: lowStockItems.length,
       soldOut: soldOutItems.length,
       hidden: hiddenProducts.length,
     }),
-    [activeProducts, soldOutItems, hiddenProducts]
+    [activeProducts, lowStockItems, soldOutItems, hiddenProducts]
   );
 
   const mergedCategories = useMemo(() => {
@@ -155,9 +156,14 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
   const showSoldAlert = !loading && soldOutItems.length > 0 && dismissedSoldSig !== soldOutSig;
 
   const displayedProducts = useMemo(() => {
-    if (categoryFilter === 'ALL') return filteredProducts;
-    return filteredProducts.filter(p => (p.category || 'GENERAL') === categoryFilter);
-  }, [filteredProducts, categoryFilter]);
+    const baseList =
+      stockFilter === 'low_stock'
+        ? activeProducts.filter(p => p.stock_quantity > 0 && p.stock_quantity <= 5)
+        : filteredProducts;
+
+    if (categoryFilter === 'ALL') return baseList;
+    return baseList.filter(p => (p.category || 'GENERAL') === categoryFilter);
+  }, [stockFilter, activeProducts, filteredProducts, categoryFilter]);
 
   if (showAddPage) {
     return (
@@ -347,7 +353,7 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
             >
               <button
                 type="button"
-                onClick={() => setStockFilter('in_stock')}
+                onClick={() => setStockFilter('low_stock')}
                 style={{
                   background: 'transparent',
                   border: 'none',
