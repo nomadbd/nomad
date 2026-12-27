@@ -12,6 +12,7 @@ interface AdminSidebarProps {
   onOpenProfile: () => void;
   unreadMessagesCount?: number;
   pendingOrdersCount?: number;
+  unreadReportsCount?: number;
 }
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({
@@ -25,6 +26,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   onOpenProfile,
   unreadMessagesCount = 0,
   pendingOrdersCount = 0,
+  unreadReportsCount = 0,
 }) => {
   const navScrollRef = useRef<HTMLElement | null>(null);
 
@@ -38,6 +40,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { id: 'overview', label: 'OVERVIEW' },
     { id: 'orders', label: 'ORDERS' },
     { id: 'products', label: 'PRODUCTS' },
+    { id: 'reports', label: 'REPORTS' },
     { id: 'banners', label: 'BANNERS' },
     { id: 'logistics', label: 'LOGISTICS' },
     { id: 'messages', label: 'MESSAGES' },
@@ -51,6 +54,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 
   const safeUnread = Math.max(0, Number(unreadMessagesCount) || 0);
   const safePendingOrders = Math.max(0, Number(pendingOrdersCount) || 0);
+  const safeUnreadReports = Math.max(0, Number(unreadReportsCount) || 0);
 
   return (
     <aside
@@ -60,7 +64,14 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         {tabs.map((tab) => {
           const isMessagesTab = tab.id === 'messages';
           const isOrdersTab = tab.id === 'orders';
-          const badgeCount = isMessagesTab ? safeUnread : isOrdersTab ? safePendingOrders : 0;
+          const isReportsTab = tab.id === 'reports';
+          const badgeCount = isMessagesTab
+            ? safeUnread
+            : isOrdersTab
+            ? safePendingOrders
+            : isReportsTab
+            ? safeUnreadReports
+            : 0;
           const showBadge = badgeCount > 0;
           const badgeText = badgeCount > 99 ? '99+' : String(badgeCount);
           const isActive = activeTab === tab.id;
