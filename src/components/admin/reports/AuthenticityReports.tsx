@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { supabase } from '@/supabaseClient';
+import { CloseIcon, EmailIcon, HistoryIcon } from '@/components/icons';
 import type {
   AuthenticityReport,
   AuthenticityReportsProps,
@@ -15,89 +16,150 @@ import {
 } from './reportHelpers';
 import { ReportDetailDrawer } from './ReportDetailDrawer';
 
+interface ActorProfile {
+  full_name?: string | null;
+  role?: string | null;
+  title?: string | null;
+  avatar_url?: string | null;
+}
+
+interface EnrichedAuditEntry extends ReportAuditEntry {
+  actor_role?: string | null;
+  actor_avatar_url?: string | null;
+}
+
+const DETAILS_LIMIT = 180;
+
 export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
   searchQuery = '',
   isFilterOpen = false,
   onReportsSeen,
 }) => {
   const [reports, setReports] = useState<AuthenticityReport[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [initialLoading, setInitialLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState<'ALL' | ReportStatus>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'UNSEEN' | ReportStatus>('ALL');
+  const [newIncomingCount, setNewIncomingCount] = useState<number>(0);
+
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [historyReport, setHistoryReport] = useState<AuthenticityReport | null>(null);
+  const [historyEntries, setHistoryEntries] = useState<EnrichedAuditEntry[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState<boolean>(false);
 
   const [selectedReport, setSelectedReport] = useState<AuthenticityReport | null>(null);
-  const [history, setHistory] = useState<ReportAuditEntry[]>([]);
-  const [loadingHistory, setLoadingHistory] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
 
-  const loadHistory = useCallback(async (reportId: string) => {
-    setLoadingHistory(true);
-    try {
-      const { data, error } = await supabase
-        .from('authenticity_report_logs')
-        .select('*')
-        .eq('report_id', reportId)
-        .order('created_at', { ascending: false })
-        .limit(40);
+  const enrichLogsWithProfiles = useCallback(
+    async (logs: ReportAuditEntry[]): Promise<EnrichedAuditEntry[]> => {
+      if (!logs.length) return [];
 
-      if (!error && data) {
-        setHistory(data as ReportAuditEntry[]);
-      } else {
-        setHistory([]);
+      const emails = Array.from(
+        new Set(logs.map((l) => l.actor_email).filter(Boolean) as string[])
+      );
+
+      let profileMap: Record<string, ActorProfile> = {};
+      if (emails.length > 0) {
+        try {
+          const { data } = await supabase
+            .from('profiles')
+            .select('email, full_name, role, title, avatar_url')
+            .in('email', emails);
+
+          if (Array.isArray(data)) {
+            for (const row of data as Array<ActorProfile & { email?: string }>) {
+              if (row.email) {
+                profileMap[row.email.toLowerCase()] = row;
+              }
+            }
+          }
+        } catch {
+          profileMap = {};
+        }
       }
-    } catch {
-      setHistory([]);
-    } finally {
-      setLoadingHistory(false);
-    }
-  }, []);
 
-  const fetchReports = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const { data, error } = await supabase
-        .from('authenticity_reports')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(150);
+      return logs.map((item) => {
+        const key = (item.actor_email || '').toLowerCase();
+        const profile = profileMap[key];
+        return {
+          ...item,
+          actor_name: profile?.full_name || item.actor_name || item.actor_email || 'Admin',
+          actor_role: profile?.role || profile?.title || 'Staff',
+          actor_avatar_url: profile?.avatar_url || null,
+        };
+      });
+    },
+    []
+  );
 
-      if (error) throw error;
-      const rows = (data || []) as AuthenticityReport[];
-      setReports(rows);
+  const fetchReports = useCallback(
+    async (options?: { silent?: boolean; detectNew?: boolean }) => {
+      if (!options?.silent) {
+        setInitialLoading(true);
+      }
+      setErrorMsg(null);
 
-      const unseenIds = rows.filter((r) => !r.is_seen).map((r) => r.id);
-      if (unseenIds.length > 0) {
-        await supabase
+      try {
+        const { data, error } = await supabase
           .from('authenticity_reports')
-          .update({ is_seen: true, seen_at: new Date().toISOString() })
-          .in('id', unseenIds);
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(150);
 
-        setReports((prev) => prev.map((r) => ({ ...r, is_seen: true })));
-        onReportsSeen?.();
+        if (error) throw error;
+        const rows = (data || []) as AuthenticityReport[];
+
+        if (options?.detectNew) {
+          setReports((prev) => {
+            const prevIds = new Set(prev.map((r) => r.id));
+            const added = rows.filter((r) => !prevIds.has(r.id)).length;
+            if (added > 0) {
+              setNewIncomingCount((c) => c + added);
+            }
+            return rows;
+          });
+        } else {
+          setReports(rows);
+        }
+      } catch (err: any) {
+        setErrorMsg(err?.message || 'Failed to load authenticity reports.');
+      } finally {
+        setInitialLoading(false);
       }
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Failed to load authenticity reports.');
-    } finally {
-      setLoading(false);
-    }
-  }, [onReportsSeen]);
+    },
+    []
+  );
 
   useEffect(() => {
-    fetchReports();
+    fetchReports({ silent: false });
 
     const channel = supabase
       .channel('admin-authenticity-reports-stream')
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'authenticity_reports' },
+        { event: 'INSERT', schema: 'public', table: 'authenticity_reports' },
         () => {
-          fetchReports();
+          fetchReports({ silent: true, detectNew: true });
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'authenticity_reports' },
+        () => {
+          fetchReports({ silent: true, detectNew: false });
         }
       )
       .subscribe();
 
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        fetchReports({ silent: true, detectNew: true });
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+
     return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
       supabase.removeChannel(channel);
     };
   }, [fetchReports]);
@@ -119,9 +181,73 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
     }
   };
 
-  const handleOpenReport = async (report: AuthenticityReport) => {
-    setSelectedReport(report);
-    await loadHistory(report.id);
+  const markReportAsSeen = async (report: AuthenticityReport) => {
+    if (report.is_seen) return report;
+
+    const nowIso = new Date().toISOString();
+    const updated: AuthenticityReport = {
+      ...report,
+      is_seen: true,
+      seen_at: nowIso,
+    };
+
+    setReports((prev) => prev.map((r) => (r.id === report.id ? updated : r)));
+    onReportsSeen?.();
+
+    try {
+      await supabase
+        .from('authenticity_reports')
+        .update({ is_seen: true, seen_at: nowIso })
+        .eq('id', report.id);
+
+      await appendAuditLog({
+        report_id: report.id,
+        action: 'SEEN',
+        from_status: report.status,
+        to_status: report.status,
+        note: 'Opened report card',
+      });
+    } catch {
+    }
+
+    return updated;
+  };
+
+  const handleToggleHistory = async (report: AuthenticityReport) => {
+    if (historyReport?.id === report.id) {
+      setHistoryReport(null);
+      setHistoryEntries([]);
+      return;
+    }
+
+    const seenReport = await markReportAsSeen(report);
+    setHistoryReport(seenReport);
+    setLoadingHistory(true);
+
+    try {
+      const { data, error } = await supabase
+        .from('authenticity_report_logs')
+        .select('*')
+        .eq('report_id', report.id)
+        .order('created_at', { ascending: false })
+        .limit(40);
+
+      if (!error && Array.isArray(data)) {
+        const enriched = await enrichLogsWithProfiles(data as ReportAuditEntry[]);
+        setHistoryEntries(enriched);
+      } else {
+        setHistoryEntries([]);
+      }
+    } catch {
+      setHistoryEntries([]);
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
+  const handleOpenCaseFile = async (report: AuthenticityReport) => {
+    const seenReport = await markReportAsSeen(report);
+    setSelectedReport(seenReport);
   };
 
   const handleUpdateReport = async (
@@ -171,13 +297,26 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
         });
       }
 
-      await loadHistory(reportId);
+      if (historyReport?.id === reportId) {
+        setHistoryReport(updated);
+        const { data } = await supabase
+          .from('authenticity_report_logs')
+          .select('*')
+          .eq('report_id', reportId)
+          .order('created_at', { ascending: false })
+          .limit(40);
+
+        if (Array.isArray(data)) {
+          setHistoryEntries(await enrichLogsWithProfiles(data as ReportAuditEntry[]));
+        }
+      }
     } finally {
       setSaving(false);
     }
   };
 
   const handleTrackEmailContact = async (report: AuthenticityReport) => {
+    await markReportAsSeen(report);
     await appendAuditLog({
       report_id: report.id,
       action: 'CONTACT_INITIATED',
@@ -185,25 +324,16 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
       to_status: report.status,
       note: `Opened mail client for ${report.reporter_email}`,
     });
-    if (selectedReport?.id === report.id) {
-      await loadHistory(report.id);
-    }
   };
 
-  const counts = useMemo(() => {
-    return {
-      ALL: reports.length,
-      OPEN: reports.filter((r) => r.status === 'OPEN').length,
-      IN_REVIEW: reports.filter((r) => r.status === 'IN_REVIEW').length,
-      RESOLVED: reports.filter((r) => r.status === 'RESOLVED').length,
-      DISMISSED: reports.filter((r) => r.status === 'DISMISSED').length,
-    };
-  }, [reports]);
-
-  const filteredReports = useMemo(() => {
+  const sortedAndFiltered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return reports.filter((r) => {
-      const matchesStatus = statusFilter === 'ALL' || r.status === statusFilter;
+
+    const filtered = reports.filter((r) => {
+      const matchesStatus =
+        statusFilter === 'ALL' ||
+        (statusFilter === 'UNSEEN' ? !r.is_seen : r.status === statusFilter);
+
       const matchesSearch =
         !q ||
         r.reference_code.toLowerCase().includes(q) ||
@@ -212,183 +342,165 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
         r.reporter_email.toLowerCase().includes(q) ||
         (r.custom_issue_type || '').toLowerCase().includes(q) ||
         r.details.toLowerCase().includes(q);
+
       return matchesStatus && matchesSearch;
     });
+
+    return [...filtered].sort((a, b) => {
+      if (!a.is_seen && b.is_seen) return -1;
+      if (a.is_seen && !b.is_seen) return 1;
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
   }, [reports, statusFilter, searchQuery]);
+
+  const unseenTotal = useMemo(
+    () => reports.filter((r) => !r.is_seen).length,
+    [reports]
+  );
 
   return (
     <div
       style={{
-        padding: '18px 16px',
+        width: '100%',
         display: 'flex',
         flexDirection: 'column',
-        gap: '16px',
+        backgroundColor: '#09090b',
         color: '#f4f4f5',
       }}
     >
       <div
         style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))',
-          gap: '8px',
-        }}
-      >
-        {(
-          [
-            { key: 'ALL', label: 'TOTAL' },
-            { key: 'OPEN', label: 'OPEN' },
-            { key: 'IN_REVIEW', label: 'IN REVIEW' },
-            { key: 'RESOLVED', label: 'RESOLVED' },
-            { key: 'DISMISSED', label: 'DISMISSED' },
-          ] as const
-        ).map((item) => {
-          const active = statusFilter === item.key;
-          return (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setStatusFilter(item.key)}
-              style={{
-                padding: '10px 12px',
-                borderRadius: '10px',
-                border: active ? '1px solid #52525b' : '1px solid #27272a',
-                backgroundColor: active ? '#18181b' : '#111114',
-                textAlign: 'left',
-                cursor: 'pointer',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '3px',
-              }}
-            >
-              <span
-                style={{
-                  fontSize: '9px',
-                  fontFamily: 'monospace',
-                  letterSpacing: '1.4px',
-                  color: active ? '#e4e4e7' : '#71717a',
-                }}
-              >
-                {item.label}
-              </span>
-              <span
-                style={{
-                  fontSize: '16px',
-                  fontFamily: 'monospace',
-                  fontWeight: 700,
-                  color: '#ffffff',
-                }}
-              >
-                {counts[item.key]}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div
-        style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '10px',
-          flexWrap: 'wrap',
-          borderBottom: '1px solid #27272a',
-          paddingBottom: '12px',
+          gap: '8px',
+          padding: '10px 14px',
+          borderBottom: '1px solid #1f1f23',
+          overflowX: 'auto',
+          scrollbarWidth: 'none',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span
-            style={{
-              fontSize: '11px',
-              fontFamily: 'monospace',
-              letterSpacing: '1.6px',
-              textTransform: 'uppercase',
-              color: '#a1a1aa',
-            }}
-          >
-            REGISTRY STREAM
-          </span>
-          <span style={{ fontSize: '11px', fontFamily: 'monospace', color: '#71717a' }}>
-            {filteredReports.length} / {reports.length}
-          </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          {(
+            [
+              { key: 'ALL', label: `All (${reports.length})` },
+              { key: 'UNSEEN', label: `Unseen (${unseenTotal})` },
+              { key: 'OPEN', label: 'Open' },
+              { key: 'IN_REVIEW', label: 'Review' },
+              { key: 'RESOLVED', label: 'Resolved' },
+            ] as const
+          ).map((tab) => {
+            const active = statusFilter === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setStatusFilter(tab.key)}
+                style={{
+                  flexShrink: 0,
+                  padding: '5px 10px',
+                  borderRadius: '999px',
+                  border: active ? '1px solid #f4f4f5' : '1px solid #27272a',
+                  backgroundColor: active ? '#f4f4f5' : '#111114',
+                  color: active ? '#09090b' : '#a1a1aa',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
-        <button
-          type="button"
-          onClick={fetchReports}
-          style={{
-            padding: '6px 12px',
-            borderRadius: '999px',
-            border: '1px solid #27272a',
-            backgroundColor: '#111114',
-            color: '#e4e4e7',
-            fontSize: '11px',
-            fontWeight: 600,
-            letterSpacing: '0.8px',
-            textTransform: 'uppercase',
-            cursor: 'pointer',
-          }}
-        >
-          Refresh
-        </button>
+        {newIncomingCount > 0 && (
+          <button
+            type="button"
+            onClick={() => setNewIncomingCount(0)}
+            style={{
+              flexShrink: 0,
+              padding: '4px 10px',
+              borderRadius: '999px',
+              border: '1px solid rgba(248, 113, 113, 0.5)',
+              backgroundColor: 'rgba(127, 29, 29, 0.35)',
+              color: '#fca5a5',
+              fontSize: '10px',
+              fontWeight: 700,
+              letterSpacing: '0.8px',
+              textTransform: 'uppercase',
+              cursor: 'pointer',
+            }}
+          >
+            +{newIncomingCount} New
+          </button>
+        )}
       </div>
 
       {isFilterOpen && (
         <div
           style={{
-            padding: '10px 14px',
-            borderRadius: '10px',
-            border: '1px solid #27272a',
-            backgroundColor: '#111114',
-            fontSize: '12px',
+            padding: '8px 14px',
+            borderBottom: '1px solid #1f1f23',
+            fontSize: '11px',
+            fontFamily: 'monospace',
             color: '#a1a1aa',
             display: 'flex',
             justifyContent: 'space-between',
-            alignItems: 'center',
           }}
         >
-          <span>Active filter: {statusFilter.replace('_', ' ')}</span>
-          <span style={{ fontFamily: 'monospace', color: '#f4f4f5' }}>
-            {filteredReports.length} matches
-          </span>
+          <span>UNSEEN PINNED TOP</span>
+          <span>{sortedAndFiltered.length} ITEMS</span>
         </div>
       )}
 
-      {loading ? (
+      {initialLoading ? (
         <div
           style={{
-            color: '#a1a1aa',
+            padding: '28px 16px',
+            textAlign: 'center',
             fontSize: '12px',
             fontFamily: 'monospace',
-            padding: '24px 0',
-            textAlign: 'center',
+            color: '#71717a',
           }}
         >
-          CONSULTING ARCHIVE...
+          LOADING ARCHIVE...
         </div>
       ) : errorMsg ? (
-        <div style={{ color: '#fca5a5', fontSize: '13px', padding: '16px 0' }}>{errorMsg}</div>
-      ) : filteredReports.length === 0 ? (
-        <div style={{ color: '#71717a', fontSize: '13px', padding: '20px 0' }}>
-          No authenticity reports match the current filter.
+        <div style={{ padding: '18px 14px', fontSize: '13px', color: '#fca5a5' }}>
+          {errorMsg}
+        </div>
+      ) : sortedAndFiltered.length === 0 ? (
+        <div style={{ padding: '24px 14px', fontSize: '13px', color: '#71717a' }}>
+          No authenticity reports found.
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {filteredReports.map((report) => {
+        <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
+          {sortedAndFiltered.map((report) => {
             const meta = REPORT_STATUS_META[report.status] || REPORT_STATUS_META.OPEN;
             const issueLabel =
               report.custom_issue_type?.trim() ||
               ISSUE_CATEGORY_LABELS[report.issue_category] ||
               report.issue_category;
+            const isExpanded = Boolean(expandedIds[report.id]);
+            const isLong = report.details.length > DETAILS_LIMIT;
+            const displayDetails =
+              isExpanded || !isLong
+                ? report.details
+                : `${report.details.slice(0, DETAILS_LIMIT).trimEnd()}...`;
+            const isHistoryOpen = historyReport?.id === report.id;
+            const isUnseen = !report.is_seen;
 
             return (
-              <div
+              <article
                 key={report.id}
                 style={{
-                  border: '1px solid #27272a',
-                  borderRadius: '14px',
-                  padding: '16px',
+                  width: '100%',
+                  boxSizing: 'border-box',
                   backgroundColor: '#111114',
+                  borderBottom: '1px solid #27272a',
+                  borderLeft: isUnseen ? '3px solid #ef4444' : '3px solid transparent',
+                  padding: '16px 14px',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '12px',
@@ -399,166 +511,345 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'flex-start',
-                    gap: '10px',
-                    flexWrap: 'wrap',
+                    gap: '12px',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <span
-                      style={{
-                        fontFamily: 'monospace',
-                        fontWeight: 700,
-                        fontSize: '13px',
-                        color: '#ffffff',
-                        letterSpacing: '0.4px',
-                      }}
-                    >
-                      {report.reference_code}
-                    </span>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span
+                        style={{
+                          fontFamily: 'monospace',
+                          fontWeight: 700,
+                          fontSize: '13px',
+                          color: '#ffffff',
+                        }}
+                      >
+                        {report.reference_code}
+                      </span>
+                      {isUnseen && (
+                        <span
+                          style={{
+                            fontSize: '9px',
+                            fontWeight: 700,
+                            letterSpacing: '0.8px',
+                            textTransform: 'uppercase',
+                            color: '#fca5a5',
+                            padding: '1px 6px',
+                            borderRadius: '999px',
+                            border: '1px solid rgba(239, 68, 68, 0.5)',
+                          }}
+                        >
+                          New
+                        </span>
+                      )}
+                      <span
+                        style={{
+                          fontSize: '10px',
+                          fontWeight: 700,
+                          color: meta.color,
+                          backgroundColor: meta.bg,
+                          border: `1px solid ${meta.border}`,
+                          padding: '1px 7px',
+                          borderRadius: '999px',
+                        }}
+                      >
+                        {meta.label}
+                      </span>
+                    </div>
+
                     <span
                       style={{
                         fontFamily: 'monospace',
                         fontSize: '11px',
                         color: '#a1a1aa',
-                        padding: '2px 7px',
-                        borderRadius: '6px',
-                        backgroundColor: '#18181b',
-                        border: '1px solid #27272a',
                       }}
                     >
                       {report.sku}
                     </span>
-                    <span
-                      style={{
-                        padding: '3px 9px',
-                        borderRadius: '999px',
-                        fontSize: '10px',
-                        fontWeight: 700,
-                        letterSpacing: '0.9px',
-                        textTransform: 'uppercase',
-                        backgroundColor: meta.bg,
-                        border: `1px solid ${meta.border}`,
-                        color: meta.color,
-                      }}
-                    >
-                      {meta.label}
+
+                    <span style={{ fontSize: '11px', color: '#71717a' }}>
+                      {formatRelativeTime(report.created_at)} ·{' '}
+                      {formatAbsoluteDateTime(report.created_at)}
                     </span>
-                    {report.custom_issue_type?.trim() && (
-                      <span
-                        style={{
-                          padding: '3px 8px',
-                          borderRadius: '999px',
-                          fontSize: '10px',
-                          fontWeight: 600,
-                          color: '#6ee7b7',
-                          backgroundColor: 'rgba(110, 231, 183, 0.08)',
-                          border: '1px solid rgba(110, 231, 183, 0.25)',
-                        }}
-                      >
-                        Custom: {report.custom_issue_type.trim()}
-                      </span>
-                    )}
                   </div>
 
-                  <span
-                    style={{
-                      fontSize: '11px',
-                      fontFamily: 'monospace',
-                      color: '#71717a',
-                      whiteSpace: 'nowrap',
-                    }}
-                    title={formatAbsoluteDateTime(report.created_at)}
-                  >
-                    {formatRelativeTime(report.created_at)}
-                  </span>
-                </div>
-
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    flexWrap: 'wrap',
-                    fontSize: '12px',
-                    color: '#a1a1aa',
-                  }}
-                >
-                  <span style={{ color: '#e4e4e7', fontWeight: 600 }}>
-                    {report.reporter_name}
-                  </span>
-                  <span>·</span>
-                  <span style={{ fontFamily: 'monospace', fontSize: '11px' }}>
-                    {report.reporter_email}
-                  </span>
-                  <span>·</span>
-                  <span>{issueLabel}</span>
-                </div>
-
-                <div
-                  style={{
-                    fontSize: '13px',
-                    color: '#d4d4d8',
-                    lineHeight: 1.6,
-                    display: '-webkit-box',
-                    WebkitLineClamp: 3,
-                    WebkitBoxOrient: 'vertical',
-                    overflow: 'hidden',
-                  }}
-                >
-                  {report.details}
-                </div>
-
-                <div
-                  style={{
-                    display: 'flex',
-                    gap: '8px',
-                    flexWrap: 'wrap',
-                    borderTop: '1px solid #1f1f23',
-                    paddingTop: '12px',
-                  }}
-                >
                   <button
                     type="button"
-                    onClick={() => handleOpenReport(report)}
+                    onClick={() => handleToggleHistory(report)}
+                    aria-label={isHistoryOpen ? 'Close history' : 'Open history'}
                     style={{
-                      padding: '8px 13px',
-                      borderRadius: '8px',
-                      border: '1px solid #27272a',
-                      backgroundColor: '#18181b',
-                      color: '#f4f4f5',
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      letterSpacing: '0.8px',
-                      textTransform: 'uppercase',
+                      flexShrink: 0,
+                      width: '34px',
+                      height: '34px',
+                      borderRadius: '999px',
+                      border: isHistoryOpen ? '1px solid #f4f4f5' : '1px solid #27272a',
+                      backgroundColor: isHistoryOpen ? '#f4f4f5' : '#18181b',
+                      color: isHistoryOpen ? '#09090b' : '#f4f4f5',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
                       cursor: 'pointer',
                     }}
                   >
-                    Case File
+                    {isHistoryOpen ? (
+                      <CloseIcon width={14} height={14} stroke="currentColor" color="currentColor" />
+                    ) : (
+                      <HistoryIcon width={15} height={15} stroke="currentColor" color="currentColor" />
+                    )}
                   </button>
-                  <a
-                    href={buildReporterMailto({
-                      email: report.reporter_email,
-                      reporterName: report.reporter_name,
-                      referenceCode: report.reference_code,
-                      sku: report.sku,
-                    })}
-                    onClick={() => handleTrackEmailContact(report)}
+                </div>
+
+                {isHistoryOpen ? (
+                  <div
                     style={{
-                      padding: '8px 13px',
-                      borderRadius: '8px',
-                      backgroundColor: '#f4f4f5',
-                      color: '#09090b',
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      letterSpacing: '0.8px',
-                      textTransform: 'uppercase',
-                      textDecoration: 'none',
+                      border: '1px solid #27272a',
+                      borderRadius: '12px',
+                      backgroundColor: '#09090b',
+                      padding: '12px',
+                      display: 'flex',
+                      gap: '10px',
+                      overflowX: 'auto',
+                      flexDirection: 'row-reverse',
                     }}
                   >
-                    Email Reporter
-                  </a>
-                </div>
-              </div>
+                    {loadingHistory ? (
+                      <div style={{ fontSize: '11px', fontFamily: 'monospace', color: '#71717a' }}>
+                        LOADING HISTORY...
+                      </div>
+                    ) : historyEntries.length === 0 ? (
+                      <div style={{ fontSize: '12px', color: '#71717a' }}>
+                        No audit entries recorded yet.
+                      </div>
+                    ) : (
+                      historyEntries.map((entry) => (
+                        <div
+                          key={entry.id}
+                          style={{
+                            flexShrink: 0,
+                            width: '250px',
+                            border: '1px solid #27272a',
+                            borderRadius: '10px',
+                            backgroundColor: '#111114',
+                            padding: '11px',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '8px',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            {entry.actor_avatar_url ? (
+                              <img
+                                src={entry.actor_avatar_url}
+                                alt={entry.actor_name || 'Admin'}
+                                style={{
+                                  width: '28px',
+                                  height: '28px',
+                                  borderRadius: '999px',
+                                  objectFit: 'cover',
+                                  border: '1px solid #3f3f46',
+                                }}
+                              />
+                            ) : (
+                              <div
+                                style={{
+                                  width: '28px',
+                                  height: '28px',
+                                  borderRadius: '999px',
+                                  backgroundColor: '#18181b',
+                                  border: '1px solid #3f3f46',
+                                  color: '#e4e4e7',
+                                  fontSize: '11px',
+                                  fontWeight: 700,
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                }}
+                              >
+                                {(entry.actor_name || 'A').slice(0, 1).toUpperCase()}
+                              </div>
+                            )}
+
+                            <div style={{ minWidth: 0 }}>
+                              <div
+                                style={{
+                                  fontSize: '12px',
+                                  fontWeight: 600,
+                                  color: '#ffffff',
+                                  whiteSpace: 'nowrap',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                }}
+                              >
+                                {entry.actor_name || 'Admin'}
+                              </div>
+                              <div style={{ fontSize: '10px', color: '#71717a' }}>
+                                {entry.actor_role || 'Staff'}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div
+                            style={{
+                              fontSize: '10px',
+                              fontFamily: 'monospace',
+                              fontWeight: 700,
+                              color: '#e4e4e7',
+                            }}
+                          >
+                            {entry.action.replace(/_/g, ' ')}
+                            {entry.from_status && entry.to_status
+                              ? ` · ${entry.from_status} → ${entry.to_status}`
+                              : ''}
+                          </div>
+
+                          {entry.note && (
+                            <div style={{ fontSize: '12px', color: '#d4d4d8', lineHeight: 1.45 }}>
+                              {entry.note}
+                            </div>
+                          )}
+
+                          <div style={{ fontSize: '10px', fontFamily: 'monospace', color: '#71717a' }}>
+                            {formatAbsoluteDateTime(entry.created_at)}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '10px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
+                        <span style={{ fontSize: '14px', fontWeight: 700, color: '#ffffff' }}>
+                          {report.reporter_name}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: '12px',
+                            color: report.custom_issue_type ? '#6ee7b7' : '#a1a1aa',
+                          }}
+                        >
+                          {issueLabel}
+                        </span>
+                      </div>
+
+                      <a
+                        href={buildReporterMailto({
+                          email: report.reporter_email,
+                          reporterName: report.reporter_name,
+                          referenceCode: report.reference_code,
+                          sku: report.sku,
+                        })}
+                        onClick={() => handleTrackEmailContact(report)}
+                        aria-label={`Email ${report.reporter_name}`}
+                        style={{
+                          flexShrink: 0,
+                          width: '34px',
+                          height: '34px',
+                          borderRadius: '999px',
+                          border: '1px solid #27272a',
+                          backgroundColor: '#f4f4f5',
+                          color: '#09090b',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          textDecoration: 'none',
+                        }}
+                      >
+                        <EmailIcon width={15} height={15} stroke="currentColor" color="currentColor" />
+                      </a>
+                    </div>
+
+                    <div
+                      style={{
+                        fontSize: '14px',
+                        color: '#f4f4f5',
+                        lineHeight: 1.6,
+                        whiteSpace: 'pre-wrap',
+                        transition: 'all 200ms ease',
+                      }}
+                    >
+                      {displayDetails}
+                      {isLong && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedIds((prev) => ({
+                              ...prev,
+                              [report.id]: !prev[report.id],
+                            }))
+                          }
+                          style={{
+                            marginLeft: '6px',
+                            background: 'none',
+                            border: 'none',
+                            padding: 0,
+                            color: '#a1a1aa',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {isExpanded ? 'Show less' : 'See more'}
+                        </button>
+                      )}
+                    </div>
+
+                    {report.admin_notes && (
+                      <div
+                        style={{
+                          marginLeft: '14px',
+                          paddingLeft: '12px',
+                          borderLeft: '2px solid #3f3f46',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '3px',
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontSize: '10px',
+                            fontFamily: 'monospace',
+                            letterSpacing: '1px',
+                            textTransform: 'uppercase',
+                            color: '#71717a',
+                          }}
+                        >
+                          INTERNAL NOTE
+                        </span>
+                        <span style={{ fontSize: '13px', color: '#d4d4d8', lineHeight: 1.5 }}>
+                          {report.admin_notes}
+                        </span>
+                      </div>
+                    )}
+
+                    <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenCaseFile(report)}
+                        style={{
+                          padding: '6px 12px',
+                          borderRadius: '8px',
+                          border: '1px solid #27272a',
+                          backgroundColor: '#18181b',
+                          color: '#e4e4e7',
+                          fontSize: '11px',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Manage / Note
+                      </button>
+                    </div>
+                  </>
+                )}
+              </article>
             );
           })}
         </div>
@@ -566,8 +857,6 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
 
       <ReportDetailDrawer
         report={selectedReport}
-        history={history}
-        loadingHistory={loadingHistory}
         saving={saving}
         onClose={() => setSelectedReport(null)}
         onUpdateReport={handleUpdateReport}
