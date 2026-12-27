@@ -14,6 +14,7 @@ export interface AuthenticityReport {
   sku: string;
   verify_url: string | null;
   issue_category: IssueCategory | string;
+  custom_issue_type?: string | null;
   reporter_name: string;
   reporter_email: string;
   details: string;
