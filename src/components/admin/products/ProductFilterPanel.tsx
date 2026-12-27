@@ -61,8 +61,8 @@ export const ProductFilterPanel: React.FC<ProductFilterPanelProps> = ({
 
   const categoryOptions = ['ALL', ...normalizedCategories];
 
+  // STOCK STATUS থেকে ডুপ্লিকেট ALL বাদ দেওয়া হয়েছে; সক্রিয় ফিল্টারে আবার ক্লিক করলে 'all' হবে
   const stockItems = [
-    { label: 'ALL', value: 'all', count: stockCounts?.all },
     { label: 'IN STOCK', value: 'in_stock', count: stockCounts?.inStock },
     { label: 'LOW STOCK', value: 'low_stock', count: stockCounts?.lowStock },
     { label: 'SOLD OUT', value: 'sold_out', count: stockCounts?.soldOut },
@@ -104,6 +104,22 @@ export const ProductFilterPanel: React.FC<ProductFilterPanelProps> = ({
     paddingBottom: '2px',
   };
 
+  const pillStyle = (active: boolean): React.CSSProperties => ({
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    backgroundColor: active ? '#1b1b1b' : '#050505',
+    border: `1px solid ${active ? '#6e6e6e' : '#222222'}`,
+    borderRadius: '999px',
+    padding: '4px 10px',
+    color: active ? '#ffffff' : '#b8b8b8',
+    fontSize: '10px',
+    fontFamily: 'monospace',
+    fontWeight: active ? 700 : 500,
+    cursor: 'pointer',
+    flexShrink: 0,
+  });
+
   return (
     <div
       style={{
@@ -115,7 +131,7 @@ export const ProductFilterPanel: React.FC<ProductFilterPanelProps> = ({
         backgroundColor: '#080808',
         padding: '12px 14px',
         border: '1px solid #1d1d1d',
-        borderRadius: '8px',
+        borderRadius: '10px',
         boxSizing: 'border-box',
         width: '100%',
         maxWidth: '100%',
@@ -148,8 +164,8 @@ export const ProductFilterPanel: React.FC<ProductFilterPanelProps> = ({
             style={{
               background: 'transparent',
               border: '1px solid #2a2a2a',
-              borderRadius: '4px',
-              padding: '2px 8px',
+              borderRadius: '999px',
+              padding: '2px 9px',
               color: '#d4d4d4',
               fontSize: '9px',
               fontFamily: 'monospace',
@@ -189,28 +205,14 @@ export const ProductFilterPanel: React.FC<ProductFilterPanelProps> = ({
                   type="button"
                   onClick={() => onSelectCategory(cat)}
                   className="smooth-transition"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    backgroundColor: active ? '#181818' : '#050505',
-                    border: `1px solid ${active ? '#666' : '#202020'}`,
-                    borderRadius: '999px',
-                    padding: '4px 10px',
-                    color: active ? '#ffffff' : '#b8b8b8',
-                    fontSize: '10px',
-                    fontFamily: 'monospace',
-                    fontWeight: active ? 700 : 500,
-                    cursor: 'pointer',
-                    flexShrink: 0,
-                  }}
+                  style={pillStyle(active)}
                 >
                   <span>{cat}</span>
                   <span
                     style={{
                       fontSize: '9px',
                       color: active ? '#ffffff' : '#858585',
-                      backgroundColor: active ? 'rgba(255,255,255,0.12)' : '#111',
+                      backgroundColor: active ? 'rgba(255,255,255,0.14)' : '#111',
                       padding: '1px 5px',
                       borderRadius: '999px',
                     }}
@@ -243,27 +245,21 @@ export const ProductFilterPanel: React.FC<ProductFilterPanelProps> = ({
               <button
                 key={item.value}
                 type="button"
-                onClick={() => setStockFilter(item.value)}
+                onClick={() => setStockFilter(active ? 'all' : item.value)}
                 className="smooth-transition"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  backgroundColor: active ? '#181818' : '#050505',
-                  border: `1px solid ${active ? '#666' : '#202020'}`,
-                  borderRadius: '6px',
-                  padding: '5px 9px',
-                  color: active ? '#ffffff' : '#b8b8b8',
-                  fontSize: '10px',
-                  fontFamily: 'monospace',
-                  fontWeight: active ? 700 : 500,
-                  cursor: 'pointer',
-                  flexShrink: 0,
-                }}
+                style={pillStyle(active)}
               >
                 <span>{item.label}</span>
                 {typeof item.count === 'number' && (
-                  <span style={{ fontSize: '9px', color: active ? '#e5e5e5' : '#7d7d7d' }}>
+                  <span
+                    style={{
+                      fontSize: '9px',
+                      color: active ? '#ffffff' : '#858585',
+                      backgroundColor: active ? 'rgba(255,255,255,0.14)' : '#111',
+                      padding: '1px 5px',
+                      borderRadius: '999px',
+                    }}
+                  >
                     {item.count}
                   </span>
                 )}
@@ -305,18 +301,7 @@ export const ProductFilterPanel: React.FC<ProductFilterPanelProps> = ({
                 key={item.value}
                 type="button"
                 onClick={() => setDateSort(active ? 'none' : item.value)}
-                style={{
-                  backgroundColor: active ? '#181818' : '#050505',
-                  border: `1px solid ${active ? '#666' : '#202020'}`,
-                  borderRadius: '5px',
-                  padding: '4px 8px',
-                  color: active ? '#fff' : '#b8b8b8',
-                  fontSize: '10px',
-                  fontFamily: 'monospace',
-                  fontWeight: active ? 700 : 500,
-                  cursor: 'pointer',
-                  flexShrink: 0,
-                }}
+                style={pillStyle(active)}
               >
                 {item.label}
               </button>
@@ -332,8 +317,8 @@ export const ProductFilterPanel: React.FC<ProductFilterPanelProps> = ({
               color: '#d4d4d4',
               fontSize: '10px',
               fontFamily: 'monospace',
-              padding: '3px 6px',
-              borderRadius: '5px',
+              padding: '4px 8px',
+              borderRadius: '999px',
               outline: 'none',
               flexShrink: 0,
             }}
@@ -349,8 +334,8 @@ export const ProductFilterPanel: React.FC<ProductFilterPanelProps> = ({
               color: '#d4d4d4',
               fontSize: '10px',
               fontFamily: 'monospace',
-              padding: '3px 6px',
-              borderRadius: '5px',
+              padding: '4px 8px',
+              borderRadius: '999px',
               outline: 'none',
               flexShrink: 0,
             }}
@@ -390,18 +375,7 @@ export const ProductFilterPanel: React.FC<ProductFilterPanelProps> = ({
                 key={item.value}
                 type="button"
                 onClick={() => setPriceSort(active ? 'none' : item.value)}
-                style={{
-                  backgroundColor: active ? '#181818' : '#050505',
-                  border: `1px solid ${active ? '#666' : '#202020'}`,
-                  borderRadius: '5px',
-                  padding: '4px 8px',
-                  color: active ? '#fff' : '#b8b8b8',
-                  fontSize: '10px',
-                  fontFamily: 'monospace',
-                  fontWeight: active ? 700 : 500,
-                  cursor: 'pointer',
-                  flexShrink: 0,
-                }}
+                style={pillStyle(active)}
               >
                 {item.label}
               </button>
@@ -413,14 +387,14 @@ export const ProductFilterPanel: React.FC<ProductFilterPanelProps> = ({
             value={minPrice}
             onChange={(e) => setMinPrice(e.target.value)}
             style={{
-              width: '66px',
+              width: '68px',
               backgroundColor: '#040404',
               border: '1px solid #262626',
               color: '#fff',
               fontSize: '10px',
               fontFamily: 'monospace',
-              padding: '4px 6px',
-              borderRadius: '5px',
+              padding: '4px 9px',
+              borderRadius: '999px',
               outline: 'none',
               flexShrink: 0,
             }}
@@ -432,14 +406,14 @@ export const ProductFilterPanel: React.FC<ProductFilterPanelProps> = ({
             value={maxPrice}
             onChange={(e) => setMaxPrice(e.target.value)}
             style={{
-              width: '66px',
+              width: '68px',
               backgroundColor: '#040404',
               border: '1px solid #262626',
               color: '#fff',
               fontSize: '10px',
               fontFamily: 'monospace',
-              padding: '4px 6px',
-              borderRadius: '5px',
+              padding: '4px 9px',
+              borderRadius: '999px',
               outline: 'none',
               flexShrink: 0,
             }}
