@@ -106,8 +106,13 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
     { id: product.id, category: categoryValue },
     origin
   );
-  const verifyUrl = product.sku
-    ? `${origin}/v/${encodeURIComponent(product.sku)}`
+
+  const verifyParams = new URLSearchParams();
+  if (product.sku) verifyParams.set('sku', String(product.sku).trim());
+  if (product.id !== undefined && product.id !== null) verifyParams.set('id', String(product.id));
+  const verifyQuery = verifyParams.toString();
+  const verifyUrl = verifyQuery
+    ? `${origin}/verify?${verifyQuery}`
     : customerShareUrl;
 
   const handleShareVerifyLink = async () => {
