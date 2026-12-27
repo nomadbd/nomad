@@ -310,15 +310,19 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                 padding: '8px 10px',
               }}
             >
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
                 <span style={{ fontSize: '10px', color: '#b8b8b8', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                   Authenticity QR
+                </span>
+                <span style={{ fontSize: '11px', color: '#8a8a8a', lineHeight: '1.35' }}>
+                  Share with customer
                 </span>
                 <button
                   type="button"
                   onClick={handleShareVerifyLink}
                   style={{
                     alignSelf: 'flex-start',
+                    marginTop: '2px',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '5px',
@@ -333,7 +337,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                   }}
                 >
                   <ShareIcon size={12} color="currentColor" />
-                  <span>{copiedLink ? 'COPIED' : 'SHARE'}</span>
+                  <span>{copiedLink ? 'COPIED' : 'SHARE TO CUSTOMER'}</span>
                 </button>
               </div>
 
