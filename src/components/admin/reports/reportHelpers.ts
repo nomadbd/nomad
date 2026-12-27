@@ -78,6 +78,66 @@ export const formatRelativeTime = (iso?: string | null): string => {
   return formatAbsoluteDateTime(iso);
 };
 
+const normalizeText = (value?: string | null): string =>
+  (value || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\u0980-\u09ff@._-]+/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
+ * মাল্টি-টোকেন স্কোরড সার্চ:
+ * প্রতিটি শব্দের (token) অন্তত একটি ফিল্ডে ম্যাচ থাকতে হবে; বেশি নির্দিষ্ট ফিল্ডে বেশি স্কোর।
+ */
+export const scoreReportSearch = (report: AuthenticityReport, rawQuery: string): number => {
+  const normalizedQuery = normalizeText(rawQuery);
+  if (!normalizedQuery) return 1;
+
+  const tokens = normalizedQuery.split(' ').filter(Boolean);
+  const issueLabel = resolveIssueLabel(report);
+  const formattedDate = formatAbsoluteDateTime(report.created_at);
+
+  const fields: Array<{ text: string; weight: number }> = [
+    { text: normalizeText(report.reference_code), weight: 100 },
+    { text: normalizeText(report.sku), weight: 90 },
+    { text: normalizeText(report.reporter_email), weight: 80 },
+    { text: normalizeText(report.reporter_name), weight: 75 },
+    { text: normalizeText(report.status), weight: 60 },
+    { text: normalizeText(issueLabel), weight: 55 },
+    { text: normalizeText(report.issue_category), weight: 50 },
+    { text: normalizeText(report.admin_notes), weight: 45 },
+    { text: normalizeText(report.details), weight: 35 },
+    { text: normalizeText(formattedDate), weight: 25 },
+    { text: report.is_seen ? 'seen read' : 'unseen unread new', weight: 20 },
+  ];
+
+  let totalScore = 0;
+
+  for (const token of tokens) {
+    let tokenMatched = false;
+    let bestTokenScore = 0;
+
+    for (const field of fields) {
+      if (!field.text) continue;
+      if (field.text === token) {
+        tokenMatched = true;
+        bestTokenScore = Math.max(bestTokenScore, field.weight + 40);
+      } else if (field.text.startsWith(token)) {
+        tokenMatched = true;
+        bestTokenScore = Math.max(bestTokenScore, field.weight + 25);
+      } else if (field.text.includes(token)) {
+        tokenMatched = true;
+        bestTokenScore = Math.max(bestTokenScore, field.weight);
+      }
+    }
+
+    if (!tokenMatched) return -1;
+    totalScore += bestTokenScore;
+  }
+
+  return totalScore;
+};
+
 export const buildReporterMailPayload = (
   report: AuthenticityReport,
   issueLabel: string
@@ -108,17 +168,4 @@ export const buildReporterMailPayload = (
   const clipboardText = `To: ${recipient}\nSubject: ${subject}\n\n${body}`;
 
   return { recipient, subject, body, href, clipboardText };
-};
-
-export const buildReporterMailto = (params: {
-  email: string;
-  reporterName: string;
-  referenceCode: string;
-  sku: string;
-}): string => {
-  const subject = encodeURIComponent(PROFESSIONAL_MAIL_SUBJECT);
-  const body = encodeURIComponent(
-    `Hello ${params.reporterName},\n\nThank you for contacting NOMAD regarding authenticity report ${params.referenceCode} (SKU: ${params.sku}).\n\nOur verification team is reviewing your submission and will assist further.\n\nRegards,\nNOMAD Client Services`
-  );
-  return `mailto:${encodeURIComponent(params.email.trim())}?subject=${subject}&body=${body}`;
 };
