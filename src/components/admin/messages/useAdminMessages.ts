@@ -5,9 +5,7 @@ import { Thread, Message } from './types';
 export const useAdminMessages = (
   searchQuery: string,
   propActiveThreadId: string | null,
-  onSelectThread?: (id: string | null, thread?: Thread | null) => void,
-  pendingShareDraft?: string | null,
-  onConsumeShareDraft?: () => void
+  onSelectThread?: (id: string | null, thread?: Thread | null) => void
 ) => {
   const getInitialThreadId = () => {
     if (propActiveThreadId) return propActiveThreadId;
@@ -43,15 +41,6 @@ export const useAdminMessages = (
     propActiveThreadId !== undefined && propActiveThreadId !== null
       ? propActiveThreadId
       : internalActiveThreadId;
-
-  useEffect(() => {
-    if (pendingShareDraft && pendingShareDraft.trim()) {
-      setInputText(pendingShareDraft);
-      if (onConsumeShareDraft) {
-        onConsumeShareDraft();
-      }
-    }
-  }, [pendingShareDraft, onConsumeShareDraft]);
 
   useEffect(() => {
     activeThreadIdRef.current = activeThreadId;
