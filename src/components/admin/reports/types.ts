@@ -7,6 +7,13 @@ export type IssueCategory =
   | 'MISSING_INFO'
   | 'GENERAL';
 
+export type AuditAction =
+  | 'CREATED'
+  | 'SEEN'
+  | 'STATUS_CHANGED'
+  | 'NOTE_UPDATED'
+  | 'CONTACT_INITIATED';
+
 export interface AuthenticityReport {
   id: string;
   reference_code: string;
@@ -31,7 +38,7 @@ export interface AuthenticityReport {
 export interface ReportAuditEntry {
   id: string;
   report_id: string;
-  action: 'CREATED' | 'SEEN' | 'STATUS_CHANGED' | 'NOTE_UPDATED' | 'CONTACT_INITIATED';
+  action: AuditAction;
   from_status?: ReportStatus | null;
   to_status?: ReportStatus | null;
   note?: string | null;
@@ -40,8 +47,29 @@ export interface ReportAuditEntry {
   created_at: string;
 }
 
+export interface ActorProfile {
+  id?: string;
+  email?: string | null;
+  name?: string | null;
+  designation?: string | null;
+  avatar_url?: string | null;
+}
+
+export interface EnrichedAuditEntry extends ReportAuditEntry {
+  actor_designation?: string | null;
+  actor_avatar_url?: string | null;
+}
+
 export interface AuthenticityReportsProps {
   searchQuery?: string;
   isFilterOpen?: boolean;
   onReportsSeen?: () => void;
+}
+
+export interface MailLaunchPayload {
+  recipient: string;
+  subject: string;
+  body: string;
+  href: string;
+  clipboardText: string;
 }
