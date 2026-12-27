@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '@/supabaseClient';
 import { IssueCategory, ReportSheetProps, SubmittedReportReceipt } from './types';
-import { EMAIL_REGEX } from './reportHelpers';
+import { validateReportInput } from './reportHelpers';
 import { ReportSheetHeader } from './ReportSheetHeader';
 import { ReportFormView } from './ReportFormView';
 import { ReportReceiptView } from './ReportReceiptView';
@@ -50,29 +50,17 @@ export const ReportSheet: React.FC<ReportSheetProps> = ({
     e.preventDefault();
     if (submitting) return;
 
-    const cleanName = reporterName.trim();
-    const cleanEmail = reporterEmail.trim().toLowerCase();
-    const cleanCustomType = customIssueType.trim();
-    const cleanDetails = details.trim();
+    const result = validateReportInput({
+      reporterName,
+      reporterEmail,
+      issueCategory,
+      customIssueType,
+      details,
+    });
 
-    if (cleanName.length < 2) {
-      setDetailsExpanded(false);
-      setFormError('Please enter your full name.');
-      return;
-    }
-    if (!EMAIL_REGEX.test(cleanEmail)) {
-      setDetailsExpanded(false);
-      setFormError('Please enter a valid email address.');
-      return;
-    }
-    if (issueCategory === 'CUSTOM' && cleanCustomType.length < 2) {
-      setDetailsExpanded(false);
-      setFormError('Please specify the custom issue type.');
-      return;
-    }
-    if (cleanDetails.length < 10) {
-      setDetailsExpanded(true);
-      setFormError('Please describe the issue in at least 10 characters.');
+    if (!result.valid) {
+      setDetailsExpanded(Boolean(result.expandDetails));
+      setFormError(result.error || 'Please review your submission before sending.');
       return;
     }
 
@@ -87,10 +75,11 @@ export const ReportSheet: React.FC<ReportSheetProps> = ({
         p_sku: sku,
         p_verify_url: verifyUrl,
         p_issue_category: rpcCategory,
-        p_reporter_name: cleanName,
-        p_reporter_email: cleanEmail,
-        p_details: cleanDetails,
-        p_custom_issue_type: issueCategory === 'CUSTOM' ? cleanCustomType : null,
+        p_reporter_name: result.normalizedName,
+        p_reporter_email: result.normalizedEmail,
+        p_details: result.normalizedDetails,
+        p_custom_issue_type:
+          issueCategory === 'CUSTOM' ? result.normalizedCustomType : null,
       });
 
       if (error) throw error;
@@ -99,8 +88,8 @@ export const ReportSheet: React.FC<ReportSheetProps> = ({
       setReceipt({
         reference_code: row?.reference_code || 'RPT-PENDING',
         status: row?.status || 'OPEN',
-        reporter_name: cleanName,
-        reporter_email: cleanEmail,
+        reporter_name: result.normalizedName,
+        reporter_email: result.normalizedEmail,
         sku,
       });
       setDetailsExpanded(false);
