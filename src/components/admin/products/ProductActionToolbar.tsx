@@ -7,7 +7,7 @@ interface ProductActionToolbarProps {
   onUpdateStock: (id: string | number, currentStock: number, change: number) => void;
   onEdit: (product: Product) => void;
   onUnhide: (id: string | number) => void;
-  onInternalShare?: (product: Product) => void;
+  onShareToCustomer?: (product: Product) => void;
   setIsStockEditing?: (editing: boolean) => void;
 }
 
@@ -16,7 +16,7 @@ export const ProductActionToolbar: React.FC<ProductActionToolbarProps> = ({
   onUpdateStock,
   onEdit,
   onUnhide,
-  onInternalShare,
+  onShareToCustomer,
   setIsStockEditing,
 }) => {
   const [showStockInput, setShowStockInput] = useState(false);
@@ -181,11 +181,9 @@ export const ProductActionToolbar: React.FC<ProductActionToolbarProps> = ({
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (onInternalShare) {
-                    onInternalShare(product);
-                  }
+                  onShareToCustomer?.(product);
                 }}
-                title="Send in Messages"
+                title="Share to Customer"
                 style={{
                   background: 'none',
                   border: 'none',
