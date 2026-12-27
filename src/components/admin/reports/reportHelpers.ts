@@ -1,4 +1,9 @@
-import type { IssueCategory, ReportStatus } from './types';
+import type {
+  AuthenticityReport,
+  IssueCategory,
+  MailLaunchPayload,
+  ReportStatus,
+} from './types';
 
 export const REPORT_STATUS_META: Record<
   ReportStatus,
@@ -38,11 +43,18 @@ export const ISSUE_CATEGORY_LABELS: Record<IssueCategory | string, string> = {
   GENERAL: 'General Inquiry',
 };
 
+export const PROFESSIONAL_MAIL_SUBJECT = 'NOMAD Client Services · Authenticity Update';
+
+export const resolveIssueLabel = (report: AuthenticityReport): string =>
+  report.custom_issue_type?.trim() ||
+  ISSUE_CATEGORY_LABELS[report.issue_category] ||
+  report.issue_category;
+
 export const formatAbsoluteDateTime = (iso?: string | null): string => {
   if (!iso) return 'N/A';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return String(iso);
-  return d.toLocaleString('en-GB', {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return String(iso);
+  return date.toLocaleString('en-GB', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -53,9 +65,9 @@ export const formatAbsoluteDateTime = (iso?: string | null): string => {
 
 export const formatRelativeTime = (iso?: string | null): string => {
   if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const diffSec = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const diffSec = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
   if (diffSec < 60) return 'Just now';
   const diffMin = Math.floor(diffSec / 60);
   if (diffMin < 60) return `${diffMin}m ago`;
@@ -66,17 +78,47 @@ export const formatRelativeTime = (iso?: string | null): string => {
   return formatAbsoluteDateTime(iso);
 };
 
+export const buildReporterMailPayload = (
+  report: AuthenticityReport,
+  issueLabel: string
+): MailLaunchPayload => {
+  const recipient = (report.reporter_email || '').trim();
+  const reportDate = formatAbsoluteDateTime(report.created_at);
+  const statusLabel = (REPORT_STATUS_META[report.status] || REPORT_STATUS_META.OPEN).label;
+
+  const subject = PROFESSIONAL_MAIL_SUBJECT;
+  const body = [
+    `Hello ${report.reporter_name},`,
+    '',
+    'We are contacting you regarding your authenticity report:',
+    `Report No: ${report.reference_code}`,
+    `SKU: ${report.sku}`,
+    `Report Date: ${reportDate}`,
+    `Issue Selected: ${issueLabel}`,
+    `Status: ${statusLabel}`,
+    '',
+    '---',
+    '',
+  ].join('\n');
+
+  const href = `mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(
+    subject
+  )}&body=${encodeURIComponent(body)}`;
+
+  const clipboardText = `To: ${recipient}\nSubject: ${subject}\n\n${body}`;
+
+  return { recipient, subject, body, href, clipboardText };
+};
+
 export const buildReporterMailto = (params: {
   email: string;
   reporterName: string;
   referenceCode: string;
   sku: string;
 }): string => {
-  const subject = encodeURIComponent(
-    `NOMAD Authenticity Review · ${params.referenceCode} (${params.sku})`
-  );
+  const subject = encodeURIComponent(PROFESSIONAL_MAIL_SUBJECT);
   const body = encodeURIComponent(
-    `Hello ${params.reporterName},\n\nThank you for contacting NOMAD regarding authenticity report ${params.referenceCode} (SKU: ${params.sku}).\n\nOur verification team is reviewing your submission and will be glad to assist further.\n\nRegards,\nNOMAD Client Services`
+    `Hello ${params.reporterName},\n\nThank you for contacting NOMAD regarding authenticity report ${params.referenceCode} (SKU: ${params.sku}).\n\nOur verification team is reviewing your submission and will assist further.\n\nRegards,\nNOMAD Client Services`
   );
-  return `mailto:${encodeURIComponent(params.email)}?subject=${subject}&body=${body}`;
+  return `mailto:${encodeURIComponent(params.email.trim())}?subject=${subject}&body=${body}`;
 };
