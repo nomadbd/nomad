@@ -20,8 +20,6 @@ interface ExtendedAdminMessagesProps extends AdminMessagesProps {
   isAddOpen?: boolean;
   onCloseAdd?: () => void;
   isSearchOpen?: boolean;
-  pendingShareDraft?: string | null;
-  onConsumeShareDraft?: () => void;
 }
 
 const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
@@ -32,8 +30,6 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
   activeThreadId: propActiveThreadId = null,
   onSelectThread,
   onNavigateToTab,
-  pendingShareDraft = null,
-  onConsumeShareDraft,
 }) => {
   const {
     activeThreadId,
@@ -54,13 +50,7 @@ const AdminMessagesContent: React.FC<ExtendedAdminMessagesProps> = ({
     setThreadMessagingPaused,
     fetchCommunicationsAndUsers,
     adminEmail,
-  } = useAdminMessages(
-    searchQuery,
-    propActiveThreadId,
-    onSelectThread,
-    pendingShareDraft,
-    onConsumeShareDraft
-  );
+  } = useAdminMessages(searchQuery, propActiveThreadId, onSelectThread);
 
   const [viewportHeight, setViewportHeight] = useState<number | null>(null);
   const [readThreadIds, setReadThreadIds] = useState<Record<string, boolean>>({});
