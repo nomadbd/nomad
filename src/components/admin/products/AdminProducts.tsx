@@ -66,6 +66,11 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
     [products]
   );
 
+  const hiddenProducts = useMemo(
+    () => products.filter(p => p.status === 'archived' || p.status === 'hidden'),
+    [products]
+  );
+
   const lowStockItems = useMemo(
     () => activeProducts.filter(p => p.stock_quantity > 0 && p.stock_quantity <= 5),
     [activeProducts]
@@ -75,6 +80,44 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
     () => activeProducts.filter(p => p.stock_quantity <= 0),
     [activeProducts]
   );
+
+  const stockCounts = useMemo(
+    () => ({
+      all: activeProducts.length,
+      inStock: activeProducts.filter(p => p.stock_quantity > 0).length,
+      soldOut: soldOutItems.length,
+      hidden: hiddenProducts.length,
+    }),
+    [activeProducts, soldOutItems, hiddenProducts]
+  );
+
+  const mergedCategories = useMemo(() => {
+    const set = new Set<string>();
+    (categories || []).forEach(c => {
+      if (typeof c === 'string' && c.trim() && c.trim().toUpperCase() !== 'ALL') {
+        set.add(c.trim());
+      }
+    });
+    activeProducts.forEach(p => {
+      const cat = (p.category || 'GENERAL').trim();
+      if (cat && cat.toUpperCase() !== 'ALL') {
+        set.add(cat);
+      }
+    });
+    return Array.from(set);
+  }, [categories, activeProducts]);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    mergedCategories.forEach(cat => {
+      counts[cat] = 0;
+    });
+    activeProducts.forEach(p => {
+      const cat = (p.category || 'GENERAL').trim() || 'GENERAL';
+      counts[cat] = (counts[cat] ?? 0) + 1;
+    });
+    return counts;
+  }, [mergedCategories, activeProducts]);
 
   const lowStockSig = lowStockItems.map(p => `${p.id}:${p.stock_quantity}`).join(',');
   const soldOutSig = soldOutItems.map(p => `${p.id}`).join(',');
@@ -413,54 +456,13 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
               setMinPrice={setMinPrice}
               maxPrice={maxPrice}
               setMaxPrice={setMaxPrice}
-              categories={categories}
+              categories={mergedCategories}
+              categoryCounts={categoryCounts}
+              stockCounts={stockCounts}
               selectedCategory={categoryFilter}
               onSelectCategory={setCategoryFilter}
             />
           </div>
-        </div>
-      )}
-
-      {!loading && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            margin: '10px 0 12px 0',
-            paddingBottom: '6px',
-            borderBottom: '1px solid #161616',
-          }}
-        >
-          <span
-            style={{
-              fontSize: '10px',
-              fontWeight: 600,
-              color: '#b8b8b8',
-              fontFamily: 'monospace',
-              letterSpacing: '0.6px',
-            }}
-          >
-            TOTAL PRODUCTS · {activeProducts.length}
-          </span>
-          {categoryFilter !== 'ALL' && (
-            <button
-              type="button"
-              onClick={() => setCategoryFilter('ALL')}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: '#b8b8b8',
-                fontSize: '10px',
-                fontWeight: 600,
-                fontFamily: 'monospace',
-                cursor: 'pointer',
-                padding: 0,
-              }}
-            >
-              {categoryFilter} ×
-            </button>
-          )}
         </div>
       )}
 
