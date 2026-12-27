@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import type { AuthenticityReport, ReportAuditEntry, ReportStatus } from './types';
+import { CloseIcon, EmailIcon } from '@/components/icons';
+import type { AuthenticityReport, ReportStatus } from './types';
 import {
   REPORT_STATUS_META,
   ISSUE_CATEGORY_LABELS,
@@ -10,8 +11,6 @@ import {
 
 interface ReportDetailDrawerProps {
   report: AuthenticityReport | null;
-  history: ReportAuditEntry[];
-  loadingHistory: boolean;
   saving: boolean;
   onClose: () => void;
   onUpdateReport: (
@@ -23,8 +22,6 @@ interface ReportDetailDrawerProps {
 
 export const ReportDetailDrawer: React.FC<ReportDetailDrawerProps> = ({
   report,
-  history,
-  loadingHistory,
   saving,
   onClose,
   onUpdateReport,
@@ -96,16 +93,16 @@ export const ReportDetailDrawer: React.FC<ReportDetailDrawerProps> = ({
         onClick={(e) => e.stopPropagation()}
         style={{
           width: '100%',
-          maxWidth: '500px',
+          maxWidth: '480px',
           height: '100dvh',
           backgroundColor: '#09090b',
           borderLeft: '1px solid #27272a',
-          padding: '22px 20px',
+          padding: '20px 16px',
           overflowY: 'auto',
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
-          gap: '18px',
+          gap: '16px',
         }}
       >
         <div
@@ -118,51 +115,35 @@ export const ReportDetailDrawer: React.FC<ReportDetailDrawerProps> = ({
             paddingBottom: '14px',
           }}
         >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
             <span
               style={{
-                fontSize: '10px',
                 fontFamily: 'monospace',
-                letterSpacing: '1.8px',
-                textTransform: 'uppercase',
-                color: '#71717a',
-              }}
-            >
-              ARCHIVE CASE FILE
-            </span>
-            <div
-              style={{
-                fontSize: '15px',
                 fontWeight: 700,
-                fontFamily: 'monospace',
+                fontSize: '14px',
                 color: '#ffffff',
-                letterSpacing: '0.5px',
               }}
             >
               {report.reference_code}
-            </div>
-            <div style={{ fontSize: '11px', color: '#a1a1aa' }}>
-              <span style={{ fontFamily: 'monospace', color: '#e4e4e7' }}>{report.sku}</span>
-              {' · '}
-              <span style={{ color: report.custom_issue_type ? '#6ee7b7' : '#a1a1aa' }}>
-                {issueLabel}
-              </span>
-            </div>
+            </span>
+            <span style={{ fontFamily: 'monospace', fontSize: '11px', color: '#a1a1aa' }}>
+              {report.sku}
+            </span>
+            <span style={{ fontSize: '11px', color: '#71717a' }}>
+              {formatRelativeTime(report.created_at)} · {formatAbsoluteDateTime(report.created_at)}
+            </span>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span
               style={{
-                padding: '4px 10px',
+                padding: '4px 9px',
                 borderRadius: '999px',
                 fontSize: '10px',
                 fontWeight: 700,
-                letterSpacing: '1px',
-                textTransform: 'uppercase',
                 backgroundColor: meta.bg,
                 border: `1px solid ${meta.border}`,
                 color: meta.color,
-                whiteSpace: 'nowrap',
               }}
             >
               {meta.label}
@@ -178,14 +159,13 @@ export const ReportDetailDrawer: React.FC<ReportDetailDrawerProps> = ({
                 border: '1px solid #27272a',
                 backgroundColor: '#111114',
                 color: '#f4f4f5',
-                fontSize: '13px',
-                cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
+                cursor: 'pointer',
               }}
             >
-              ✕
+              <CloseIcon width={14} height={14} stroke="currentColor" color="currentColor" />
             </button>
           </div>
         </div>
@@ -197,79 +177,52 @@ export const ReportDetailDrawer: React.FC<ReportDetailDrawerProps> = ({
             borderRadius: '12px',
             padding: '14px',
             display: 'flex',
-            flexDirection: 'column',
-            gap: '8px',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '10px',
           }}
         >
-          <span
-            style={{
-              fontSize: '10px',
-              fontFamily: 'monospace',
-              letterSpacing: '1.4px',
-              textTransform: 'uppercase',
-              color: '#71717a',
-            }}
-          >
-            REPORTER & DISPATCH
-          </span>
-          <div style={{ fontSize: '14px', color: '#ffffff', fontWeight: 600 }}>
-            {report.reporter_name}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+            <span style={{ fontSize: '14px', fontWeight: 700, color: '#ffffff' }}>
+              {report.reporter_name}
+            </span>
+            <span style={{ fontSize: '12px', color: '#a1a1aa' }}>{issueLabel}</span>
           </div>
-          <div style={{ fontSize: '12px', color: '#a1a1aa', fontFamily: 'monospace' }}>
-            {report.reporter_email}
-          </div>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', paddingTop: '4px' }}>
-            <a
-              href={mailtoHref}
-              onClick={() => onTrackEmailContact(report)}
-              style={{
-                padding: '8px 13px',
-                borderRadius: '8px',
-                backgroundColor: '#f4f4f5',
-                color: '#09090b',
-                fontSize: '11px',
-                fontWeight: 700,
-                letterSpacing: '1px',
-                textTransform: 'uppercase',
-                textDecoration: 'none',
-              }}
-            >
-              Email Reporter
-            </a>
+
+          <div style={{ display: 'flex', gap: '8px' }}>
             <button
               type="button"
               onClick={handleCopyEmail}
               style={{
-                padding: '8px 13px',
+                padding: '7px 10px',
                 borderRadius: '8px',
-                backgroundColor: '#18181b',
                 border: '1px solid #27272a',
+                backgroundColor: '#18181b',
                 color: '#e4e4e7',
                 fontSize: '11px',
-                fontWeight: 600,
                 cursor: 'pointer',
               }}
             >
-              {copiedEmail ? 'Copied' : 'Copy Email'}
+              {copiedEmail ? 'Copied' : 'Copy'}
             </button>
-            {report.verify_url && (
-              <a
-                href={report.verify_url}
-                target="_blank"
-                rel="noreferrer"
-                style={{
-                  padding: '8px 13px',
-                  borderRadius: '8px',
-                  backgroundColor: 'transparent',
-                  border: '1px solid #27272a',
-                  color: '#a1a1aa',
-                  fontSize: '11px',
-                  textDecoration: 'none',
-                }}
-              >
-                Passport
-              </a>
-            )}
+            <a
+              href={mailtoHref}
+              onClick={() => onTrackEmailContact(report)}
+              aria-label="Email reporter"
+              style={{
+                width: '34px',
+                height: '34px',
+                borderRadius: '999px',
+                backgroundColor: '#f4f4f5',
+                color: '#09090b',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                textDecoration: 'none',
+              }}
+            >
+              <EmailIcon width={15} height={15} stroke="currentColor" color="currentColor" />
+            </a>
           </div>
         </div>
 
@@ -279,33 +232,13 @@ export const ReportDetailDrawer: React.FC<ReportDetailDrawerProps> = ({
             border: '1px solid #27272a',
             borderRadius: '12px',
             padding: '14px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '8px',
+            fontSize: '13px',
+            color: '#f4f4f5',
+            lineHeight: 1.65,
+            whiteSpace: 'pre-wrap',
           }}
         >
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: '8px',
-              fontSize: '10px',
-              fontFamily: 'monospace',
-              color: '#71717a',
-              letterSpacing: '1.2px',
-              textTransform: 'uppercase',
-            }}
-          >
-            <span>SUBMISSION</span>
-            <span>{formatRelativeTime(report.created_at)}</span>
-          </div>
-          <div style={{ fontSize: '13px', color: '#f4f4f5', lineHeight: 1.65, whiteSpace: 'pre-wrap' }}>
-            {report.details}
-          </div>
-          <div style={{ fontSize: '10px', fontFamily: 'monospace', color: '#71717a', paddingTop: '2px' }}>
-            {formatAbsoluteDateTime(report.created_at)}
-          </div>
+          {report.details}
         </div>
 
         <div
@@ -342,7 +275,6 @@ export const ReportDetailDrawer: React.FC<ReportDetailDrawerProps> = ({
                 color: '#ffffff',
                 fontSize: '12px',
                 fontWeight: 600,
-                outline: 'none',
               }}
             >
               <option value="OPEN">OPEN</option>
@@ -362,13 +294,13 @@ export const ReportDetailDrawer: React.FC<ReportDetailDrawerProps> = ({
                 textTransform: 'uppercase',
               }}
             >
-              INTERNAL NOTES
+              INTERNAL NOTE (COMMENT)
             </span>
             <textarea
-              rows={3}
+              rows={4}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Verification findings, batch check, or follow-up log..."
+              placeholder="Write internal review note..."
               style={{
                 padding: '10px 12px',
                 borderRadius: '8px',
@@ -378,7 +310,6 @@ export const ReportDetailDrawer: React.FC<ReportDetailDrawerProps> = ({
                 fontSize: '13px',
                 lineHeight: 1.55,
                 resize: 'vertical',
-                outline: 'none',
               }}
             />
           </label>
@@ -402,80 +333,6 @@ export const ReportDetailDrawer: React.FC<ReportDetailDrawerProps> = ({
           >
             {saving ? 'Saving...' : 'Save Changes'}
           </button>
-        </div>
-
-        <div
-          style={{
-            backgroundColor: '#111114',
-            border: '1px solid #27272a',
-            borderRadius: '12px',
-            padding: '14px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '10px',
-          }}
-        >
-          <span
-            style={{
-              fontSize: '10px',
-              fontFamily: 'monospace',
-              letterSpacing: '1.4px',
-              textTransform: 'uppercase',
-              color: '#71717a',
-            }}
-          >
-            AUDIT TRAIL
-          </span>
-
-          {loadingHistory ? (
-            <div style={{ fontSize: '12px', color: '#71717a', fontFamily: 'monospace' }}>
-              LOADING TRAIL...
-            </div>
-          ) : history.length === 0 ? (
-            <div style={{ fontSize: '12px', color: '#71717a' }}>
-              Logged {formatAbsoluteDateTime(report.created_at)} · No further events.
-            </div>
-          ) : (
-            history.map((item) => (
-              <div
-                key={item.id}
-                style={{
-                  borderLeft: '1px solid #52525b',
-                  paddingLeft: '12px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '3px',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
-                  <span
-                    style={{
-                      fontSize: '11px',
-                      fontFamily: 'monospace',
-                      fontWeight: 700,
-                      color: '#f4f4f5',
-                    }}
-                  >
-                    {item.action.replace(/_/g, ' ')}
-                    {item.from_status && item.to_status
-                      ? ` · ${item.from_status} → ${item.to_status}`
-                      : ''}
-                  </span>
-                  <span style={{ fontSize: '10px', fontFamily: 'monospace', color: '#71717a' }}>
-                    {formatRelativeTime(item.created_at)}
-                  </span>
-                </div>
-                {item.actor_name && (
-                  <div style={{ fontSize: '11px', color: '#71717a' }}>{item.actor_name}</div>
-                )}
-                {item.note && (
-                  <div style={{ fontSize: '12px', color: '#d4d4d8', lineHeight: 1.5 }}>
-                    {item.note}
-                  </div>
-                )}
-              </div>
-            ))
-          )}
         </div>
       </div>
     </div>
