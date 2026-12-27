@@ -39,11 +39,7 @@ function getCurrentDateString(): string {
 export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
   open,
   value,
-  title,
   sku,
-  brandName = 'NOMAD',
-  price,
-  category,
   fileName = 'authenticity-qr.svg',
   onClose,
 }) => {
@@ -105,6 +101,7 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
   if (!open || !value || typeof document === 'undefined') return null;
 
   const printDate = getCurrentDateString();
+  const displaySku = sku || '';
 
   const handlePrint = () => {
     const svgEl = qrAreaRef.current?.querySelector('svg');
@@ -114,35 +111,21 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
     const previousTitle = document.title;
     document.getElementById(PRINT_AREA_ID)?.remove();
 
-    const metaLines = [
-      sku ? `<div style="font-size:12px;font-family:monospace;font-weight:700;letter-spacing:1.6px;color:#0f172a;">${escapeHtml(sku)}</div>` : '',
-      title ? `<div style="font-size:13px;font-weight:600;color:#334155;">${escapeHtml(title)}</div>` : '',
-      category ? `<div style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:0.8px;">${escapeHtml(category)}</div>` : '',
-      price !== undefined && price !== null && price !== ''
-        ? `<div style="font-size:12px;font-weight:700;color:#0f172a;">৳${escapeHtml(String(price))}</div>`
-        : '',
-    ]
-      .filter(Boolean)
-      .join('');
-
     const printArea = document.createElement('div');
     printArea.id = PRINT_AREA_ID;
     printArea.innerHTML = `
       <div style="font-family:'Inter','Noto Sans Bengali',sans-serif;color:#0f172a;background:#ffffff;max-width:680px;margin:0 auto;">
-        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:16px;border-bottom:1.5px solid #0f172a;padding-bottom:12px;">
-          <div style="font-size:22px;font-weight:900;letter-spacing:2.8px;text-transform:uppercase;color:#0f172a;">${escapeHtml(brandName)}</div>
-          <div style="font-size:11px;font-family:monospace;color:#475569;white-space:nowrap;flex-shrink:0;">${escapeHtml(printDate)}</div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:16px;border-bottom:1.5px solid #0f172a;padding-bottom:10px;">
+          <div style="font-size:13px;font-family:monospace;font-weight:700;letter-spacing:1.4px;color:#0f172a;overflow-wrap:anywhere;">${escapeHtml(displaySku)}</div>
+          <div style="font-size:12px;font-family:monospace;color:#0f172a;white-space:nowrap;flex-shrink:0;">${escapeHtml(printDate)}</div>
         </div>
-        <div style="margin-top:14px;display:flex;flex-direction:column;gap:4px;">
-          ${metaLines}
-        </div>
-        <div style="margin-top:28px;display:flex;justify-content:center;">
+        <div style="margin-top:32px;display:flex;justify-content:center;align-items:center;">
           ${svgMarkup}
         </div>
       </div>
     `;
     document.body.appendChild(printArea);
-    document.title = sku || 'QR Code';
+    document.title = displaySku || 'QR Code';
 
     const cleanup = () => {
       document.title = previousTitle;
@@ -185,98 +168,44 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
             margin: '0 auto',
             display: 'flex',
             flexDirection: 'column',
-            gap: '26px',
+            gap: '28px',
             boxSizing: 'border-box',
           }}
         >
           <div
             style={{
               display: 'flex',
-              flexDirection: 'column',
-              gap: '8px',
-              width: '100%',
+              justifyContent: 'space-between',
+              alignItems: 'baseline',
+              gap: '12px',
+              borderBottom: '1.5px solid #0f172a',
+              paddingBottom: '10px',
             }}
           >
-            <div
+            <span
               style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'baseline',
-                gap: '12px',
-                borderBottom: '1.5px solid #0f172a',
-                paddingBottom: '10px',
+                fontSize: '13px',
+                fontFamily: 'monospace',
+                fontWeight: 700,
+                letterSpacing: '1.4px',
+                color: '#0f172a',
+                minWidth: 0,
+                overflowWrap: 'anywhere',
               }}
             >
-              <span
-                style={{
-                  fontSize: '22px',
-                  fontWeight: 900,
-                  letterSpacing: '2.8px',
-                  textTransform: 'uppercase',
-                  color: '#0f172a',
-                  lineHeight: 1.05,
-                  minWidth: 0,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {brandName}
-              </span>
-              <span
-                style={{
-                  fontSize: '11px',
-                  fontFamily: 'monospace',
-                  color: '#475569',
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0,
-                }}
-              >
-                {printDate}
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 }}>
-              <span
-                style={{
-                  fontSize: '12px',
-                  fontFamily: 'monospace',
-                  fontWeight: 700,
-                  letterSpacing: '1.6px',
-                  color: '#0f172a',
-                  overflowWrap: 'anywhere',
-                }}
-              >
-                {sku}
-              </span>
-              <span
-                style={{
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  color: '#334155',
-                  overflowWrap: 'anywhere',
-                }}
-              >
-                {title}
-              </span>
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  gap: '12px',
-                  fontSize: '11px',
-                  color: '#64748b',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.8px',
-                  marginTop: '2px',
-                }}
-              >
-                {category && <span>{category}</span>}
-                {price !== undefined && price !== null && price !== '' && (
-                  <span style={{ color: '#0f172a', fontWeight: 700 }}>৳{price}</span>
-                )}
-              </div>
-            </div>
+              {displaySku}
+            </span>
+            <span
+              style={{
+                fontSize: '12px',
+                fontFamily: 'monospace',
+                color: '#0f172a',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
+              {printDate}
+            </span>
           </div>
 
           <div
@@ -295,7 +224,7 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
               quietZone={4}
               color="#000000"
               backgroundColor="#ffffff"
-              label={`QR for ${sku}`}
+              label={`QR for ${displaySku}`}
               fileName={fileName}
               showDownload={false}
             />
