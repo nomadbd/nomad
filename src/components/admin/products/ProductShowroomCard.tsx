@@ -7,7 +7,7 @@ import { ProductActionToolbar } from './ProductActionToolbar';
 import { ProductZoomModal } from './ProductZoomModal';
 import { BrandQrCode } from '@/components/ui/BrandQrCode';
 import { QrPreviewModal } from '@/components/ui/QrPreviewModal';
-import { ChevronDownIcon, ShareIcon } from '@/components/icons';
+import { ChevronDownIcon } from '@/components/icons';
 
 interface ProductShowroomCardProps {
   product: Product;
@@ -26,7 +26,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
   const [isStockEditing, setIsStockEditing] = useState(false);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
-  const [copiedLink, setCopiedLink] = useState(false);
+  const [, setCopiedLink] = useState(false);
 
   const mediaList =
     product.product_media && product.product_media.length > 0
@@ -287,6 +287,9 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
           onUpdateStock={onUpdateStock}
           onEdit={onEdit}
           onUnhide={onUnhide}
+          onShareToCustomer={() => {
+            void handleShareVerifyLink();
+          }}
           setIsStockEditing={setIsStockEditing}
         />
       </div>
@@ -324,49 +327,29 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                   Authenticity QR
                 </span>
                 <span style={{ fontSize: '11px', color: '#8a8a8a', lineHeight: '1.35' }}>
-                  Share with customer
+                  Verify passport link
                 </span>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '2px' }}>
-                  <button
-                    type="button"
-                    onClick={handleShareVerifyLink}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      background: 'transparent',
-                      border: '1px solid #262626',
-                      borderRadius: '4px',
-                      color: '#b8b8b8',
-                      fontSize: '10px',
-                      fontFamily: 'monospace',
-                      padding: '4px 8px',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <ShareIcon size={12} color="currentColor" />
-                    <span>{copiedLink ? 'COPIED' : 'SHARE TO CUSTOMER'}</span>
-                  </button>
-                  <a
-                    href={verifyUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      background: 'transparent',
-                      border: '1px solid #262626',
-                      borderRadius: '4px',
-                      color: '#b8b8b8',
-                      fontSize: '10px',
-                      fontFamily: 'monospace',
-                      padding: '4px 8px',
-                      textDecoration: 'none',
-                    }}
-                  >
-                    OPEN VERIFY
-                  </a>
-                </div>
+                <a
+                  href={verifyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    alignSelf: 'flex-start',
+                    marginTop: '2px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    background: 'transparent',
+                    border: '1px solid #262626',
+                    borderRadius: '4px',
+                    color: '#b8b8b8',
+                    fontSize: '10px',
+                    fontFamily: 'monospace',
+                    padding: '4px 8px',
+                    textDecoration: 'none',
+                  }}
+                >
+                  OPEN VERIFY
+                </a>
               </div>
 
               <div
