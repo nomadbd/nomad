@@ -6,7 +6,7 @@ import type {
   EnrichedAuditEntry,
   ReportStatus,
 } from './types';
-import { buildReporterMailPayload } from './reportHelpers';
+import { buildReporterMailPayload, scoreReportSearch } from './reportHelpers';
 import {
   appendReportAuditLog,
   fetchAuthenticityReports,
@@ -23,6 +23,7 @@ const FILTER_TABS: ReadonlyArray<{ key: 'ALL' | 'UNSEEN' | ReportStatus; label: 
   { key: 'OPEN', label: 'Open' },
   { key: 'IN_REVIEW', label: 'Review' },
   { key: 'RESOLVED', label: 'Resolved' },
+  { key: 'DISMISSED', label: 'Dismissed' },
 ];
 
 export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
@@ -184,7 +185,9 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
       await persistReportStatus(report, nextStatus, nowIso);
       setReports((prev) =>
         prev.map((r) =>
-          r.id === report.id ? { ...r, status: nextStatus, resolved_at: nextStatus === 'RESOLVED' ? nowIso : null } : r
+          r.id === report.id
+            ? { ...r, status: nextStatus, resolved_at: nextStatus === 'RESOLVED' ? nowIso : null }
+            : r
         )
       );
       setStatusEditId(null);
@@ -252,117 +255,152 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
   };
 
   const unseenTotal = useMemo(() => reports.filter((r) => !r.is_seen).length, [reports]);
+  const hasQuery = searchQuery.trim().length > 0;
 
   const sortedAndFiltered = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const ranked = reports
+      .filter((r) =>
+        statusFilter === 'ALL'
+          ? true
+          : statusFilter === 'UNSEEN'
+            ? !r.is_seen
+            : r.status === statusFilter
+      )
+      .map((report) => ({ report, score: scoreReportSearch(report, searchQuery) }))
+      .filter((item) => item.score >= 0);
 
-    const filtered = reports.filter((r) => {
-      const matchesStatus =
-        statusFilter === 'ALL' ||
-        (statusFilter === 'UNSEEN' ? !r.is_seen : r.status === statusFilter);
-
-      const matchesSearch =
-        !q ||
-        r.reference_code.toLowerCase().includes(q) ||
-        r.sku.toLowerCase().includes(q) ||
-        r.reporter_name.toLowerCase().includes(q) ||
-        r.reporter_email.toLowerCase().includes(q) ||
-        (r.custom_issue_type || '').toLowerCase().includes(q) ||
-        r.details.toLowerCase().includes(q);
-
-      return matchesStatus && matchesSearch;
-    });
-
-    return [...filtered].sort((a, b) => {
-      if (!a.is_seen && b.is_seen) return -1;
-      if (a.is_seen && !b.is_seen) return 1;
-      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-    });
-  }, [reports, statusFilter, searchQuery]);
+    return ranked
+      .sort((a, b) => {
+        if (hasQuery && b.score !== a.score) return b.score - a.score;
+        if (!a.report.is_seen && b.report.is_seen) return -1;
+        if (a.report.is_seen && !b.report.is_seen) return 1;
+        return new Date(b.report.created_at).getTime() - new Date(a.report.created_at).getTime();
+      })
+      .map((item) => item.report);
+  }, [reports, statusFilter, searchQuery, hasQuery]);
 
   return (
     <div style={{ width: '100%', display: 'flex', flexDirection: 'column', backgroundColor: '#09090b', color: '#f4f4f5' }}>
+      {/* হেডার ফিল্টার আইকনে ক্লিক করলে স্মুথলি দৃশ্যমান পিল বার */}
       <div
+        aria-hidden={!isFilterOpen}
         style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '8px',
-          padding: '10px 14px',
-          borderBottom: '1px solid #1f1f23',
-          overflowX: 'auto',
-          scrollbarWidth: 'none',
+          maxHeight: isFilterOpen ? '60px' : '0px',
+          opacity: isFilterOpen ? 1 : 0,
+          transform: isFilterOpen ? 'translateY(0)' : 'translateY(-6px)',
+          overflow: 'hidden',
+          transition: 'max-height 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease, transform 220ms ease',
+          borderBottom: isFilterOpen ? '1px solid #1f1f23' : '1px solid transparent',
+          pointerEvents: isFilterOpen ? 'auto' : 'none',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          {FILTER_TABS.map((tab) => {
-            const active = statusFilter === tab.key;
-            const countSuffix =
-              tab.key === 'ALL'
-                ? ` (${reports.length})`
-                : tab.key === 'UNSEEN'
-                  ? ` (${unseenTotal})`
-                  : '';
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setStatusFilter(tab.key)}
-                style={{
-                  flexShrink: 0,
-                  padding: '5px 10px',
-                  borderRadius: '999px',
-                  border: active ? '1px solid #f4f4f5' : '1px solid #27272a',
-                  backgroundColor: active ? '#f4f4f5' : '#111114',
-                  color: active ? '#09090b' : '#a1a1aa',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                {`${tab.label}${countSuffix}`}
-              </button>
-            );
-          })}
-        </div>
-
-        {newIncomingCount > 0 && (
-          <button
-            type="button"
-            onClick={() => setNewIncomingCount(0)}
-            style={{
-              flexShrink: 0,
-              padding: '4px 10px',
-              borderRadius: '999px',
-              border: '1px solid rgba(239, 68, 68, 0.6)',
-              backgroundColor: 'rgba(127, 29, 29, 0.35)',
-              color: '#fca5a5',
-              fontSize: '10px',
-              fontWeight: 700,
-              letterSpacing: '0.8px',
-              textTransform: 'uppercase',
-              cursor: 'pointer',
-            }}
-          >
-            +{newIncomingCount} New
-          </button>
-        )}
-      </div>
-
-      {isFilterOpen && (
         <div
           style={{
-            padding: '8px 14px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            padding: '10px 14px',
+            overflowX: 'auto',
+            scrollbarWidth: 'none',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            {FILTER_TABS.map((tab) => {
+              const active = statusFilter === tab.key;
+              const countSuffix =
+                tab.key === 'ALL'
+                  ? ` (${reports.length})`
+                  : tab.key === 'UNSEEN'
+                    ? ` (${unseenTotal})`
+                    : '';
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.key)}
+                  style={{
+                    flexShrink: 0,
+                    padding: '5px 10px',
+                    borderRadius: '999px',
+                    border: active ? '1px solid #f4f4f5' : '1px solid #27272a',
+                    backgroundColor: active ? '#f4f4f5' : '#111114',
+                    color: active ? '#09090b' : '#a1a1aa',
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {`${tab.label}${countSuffix}`}
+                </button>
+              );
+            })}
+          </div>
+
+          {newIncomingCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setNewIncomingCount(0)}
+              style={{
+                flexShrink: 0,
+                padding: '4px 10px',
+                borderRadius: '999px',
+                border: '1px solid rgba(239, 68, 68, 0.6)',
+                backgroundColor: 'rgba(127, 29, 29, 0.35)',
+                color: '#fca5a5',
+                fontSize: '10px',
+                fontWeight: 700,
+                letterSpacing: '0.8px',
+                textTransform: 'uppercase',
+                cursor: 'pointer',
+              }}
+            >
+              +{newIncomingCount} New
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* অ্যাক্টিভ ফিল্টার বা সার্চ থাকলে কমপ্যাক্ট স্ট্যাটাস স্ট্রিপ */}
+      {(statusFilter !== 'ALL' || hasQuery) && (
+        <div
+          style={{
+            padding: '7px 14px',
             borderBottom: '1px solid #1f1f23',
             fontSize: '11px',
             fontFamily: 'monospace',
             color: '#a1a1aa',
             display: 'flex',
+            alignItems: 'center',
             justifyContent: 'space-between',
+            gap: '8px',
           }}
         >
-          <span>UNSEEN PINNED TOP</span>
-          <span>{sortedAndFiltered.length} ITEMS</span>
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {statusFilter !== 'ALL' ? `FILTER: ${statusFilter}` : 'ALL STATUS'}
+            {hasQuery ? ` · QUERY: "${searchQuery.trim()}"` : ''}
+          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+            <span>{sortedAndFiltered.length} MATCHES</span>
+            {statusFilter !== 'ALL' && (
+              <button
+                type="button"
+                onClick={() => setStatusFilter('ALL')}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  color: '#f4f4f5',
+                  fontSize: '10px',
+                  fontFamily: 'monospace',
+                  textDecoration: 'underline',
+                  cursor: 'pointer',
+                }}
+              >
+                RESET
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -376,7 +414,7 @@ export const AuthenticityReports: React.FC<AuthenticityReportsProps> = ({
         </div>
       ) : sortedAndFiltered.length === 0 ? (
         <div style={{ padding: '24px 14px', fontSize: '13px', color: '#71717a' }}>
-          No authenticity reports found.
+          No authenticity reports match your current filter or search.
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
