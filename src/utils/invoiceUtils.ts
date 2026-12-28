@@ -17,6 +17,7 @@ export const printInvoice = (placedOrderDetails: any) => {
 
   const itemsHtml = (placedOrderDetails.items || []).map((item: any) => {
     const detailsArray = [];
+    if (item.sku) detailsArray.push(`SKU: ${String(item.sku).toUpperCase()}`);
     if (item.size) detailsArray.push(`SIZE: ${String(item.size).toUpperCase()}`);
     if (item.color) detailsArray.push(`COLOR: ${String(item.color).toUpperCase()}`);
     detailsArray.push(`QTY: ${item.quantity}`);
@@ -303,15 +304,22 @@ export const handlePrintInvoice = (
         <div>DESCRIPTION</div>
         <div>TOTAL</div>
       </div>
-      ${order.items.length > 0 ? order.items.map(item => `
-        <div class="item-row">
-          <div class="item-details">
-            <span class="bold" style="text-transform: uppercase;">${item.product_name}</span>
-            <span class="item-meta">SIZE: ${item.size} | COLOR: ${item.color} | QTY: ${item.quantity} x ৳${item.price}</span>
+      ${order.items.length > 0 ? order.items.map((item: any) => {
+        const metaParts = [];
+        if (item.sku) metaParts.push(`SKU: ${String(item.sku).toUpperCase()}`);
+        if (item.size) metaParts.push(`SIZE: ${item.size}`);
+        if (item.color) metaParts.push(`COLOR: ${item.color}`);
+        metaParts.push(`QTY: ${item.quantity} x ৳${item.price}`);
+        return `
+          <div class="item-row">
+            <div class="item-details">
+              <span class="bold" style="text-transform: uppercase;">${item.product_name}</span>
+              <span class="item-meta">${metaParts.join(' | ')}</span>
+            </div>
+            <div style="font-weight: 600; white-space: nowrap;">৳${item.price * item.quantity}</div>
           </div>
-          <div style="font-weight: 600; white-space: nowrap;">৳${item.price * item.quantity}</div>
-        </div>
-      `).join('') : '<div style="margin-bottom: 15px;">No item details available.</div>'}
+        `;
+      }).join('') : '<div style="margin-bottom: 15px;">No item details available.</div>'}
       <div class="totals-section">
         <div class="totals-table">
           <div class="totals-row">
@@ -401,15 +409,22 @@ export const handlePrintBulkInvoices = (
           <div>TOTAL</div>
         </div>
 
-        ${order.items.length > 0 ? order.items.map(item => `
-          <div class="item-row">
-            <div class="item-details">
-              <span class="bold" style="text-transform: uppercase;">${item.product_name}</span>
-              <span class="item-meta">SIZE: ${item.size} | COLOR: ${item.color} | QTY: ${item.quantity} x ৳${item.price}</span>
+        ${order.items.length > 0 ? order.items.map((item: any) => {
+          const metaParts = [];
+          if (item.sku) metaParts.push(`SKU: ${String(item.sku).toUpperCase()}`);
+          if (item.size) metaParts.push(`SIZE: ${item.size}`);
+          if (item.color) metaParts.push(`COLOR: ${item.color}`);
+          metaParts.push(`QTY: ${item.quantity} x ৳${item.price}`);
+          return `
+            <div class="item-row">
+              <div class="item-details">
+                <span class="bold" style="text-transform: uppercase;">${item.product_name}</span>
+                <span class="item-meta">${metaParts.join(' | ')}</span>
+              </div>
+              <div style="font-weight: 600; white-space: nowrap;">৳${item.price * item.quantity}</div>
             </div>
-            <div style="font-weight: 600; white-space: nowrap;">৳${item.price * item.quantity}</div>
-          </div>
-        `).join('') : '<div style="margin-bottom: 15px;">No item details available.</div>'}
+          `;
+        }).join('') : '<div style="margin-bottom: 15px;">No item details available.</div>'}
 
         <div class="totals-section">
           <div class="totals-table">
