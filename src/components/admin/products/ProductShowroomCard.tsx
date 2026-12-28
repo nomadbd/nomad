@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Product } from './products.types';
 import { SizeChartData } from '@/components/products/productTypes';
 import { buildProductShareUrl, shareProductLink } from '@/components/products/productActionHelpers';
@@ -27,6 +27,11 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
   const [zoomOpen, setZoomOpen] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [, setCopiedLink] = useState(false);
+  const [selectedVariantSku, setSelectedVariantSku] = useState<string>(product.sku || '');
+
+  useEffect(() => {
+    setSelectedVariantSku(product.sku || '');
+  }, [product.id, product.sku]);
 
   const mediaList =
     product.product_media && product.product_media.length > 0
@@ -107,8 +112,10 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
     origin
   );
 
+  const activeVerifySku = selectedVariantSku || product.sku || '';
+
   const verifyParams = new URLSearchParams();
-  if (product.sku) verifyParams.set('sku', String(product.sku).trim());
+  if (activeVerifySku) verifyParams.set('sku', String(activeVerifySku).trim());
   if (product.id !== undefined && product.id !== null) verifyParams.set('id', String(product.id));
   const verifyQuery = verifyParams.toString();
   const verifyUrl = verifyQuery
@@ -309,7 +316,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
             gap: '10px',
           }}
         >
-          {product.sku && (
+          {activeVerifySku && (
             <div
               style={{
                 display: 'flex',
@@ -326,8 +333,8 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                 <span style={{ fontSize: '10px', color: '#b8b8b8', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                   Authenticity QR
                 </span>
-                <span style={{ fontSize: '11px', color: '#8a8a8a', lineHeight: '1.35' }}>
-                  Verify passport link
+                <span style={{ fontSize: '11px', color: '#8a8a8a', lineHeight: '1.35', fontFamily: 'monospace' }}>
+                  {activeVerifySku}
                 </span>
                 <a
                   href={verifyUrl}
@@ -355,7 +362,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
               <div
                 role="button"
                 tabIndex={0}
-                aria-label={`Open QR preview for ${product.sku}`}
+                aria-label={`Open QR preview for ${activeVerifySku}`}
                 onClick={() => setQrModalOpen(true)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -371,10 +378,42 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                   quietZone={4}
                   color="#000000"
                   backgroundColor="#ffffff"
-                  label={`QR for ${product.sku}`}
-                  fileName={`${product.sku.toLowerCase()}-qr.svg`}
+                  label={`QR for ${activeVerifySku}`}
+                  fileName={`${activeVerifySku.toLowerCase()}-qr.svg`}
                   showDownload={false}
                 />
+              </div>
+            </div>
+          )}
+
+          {product.variants && product.variants.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+              <span style={{ fontSize: '10px', color: '#b8b8b8', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                Variant SKUs ({product.variants.length})
+              </span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                {product.variants.map((v, idx) => {
+                  const active = activeVerifySku === v.sku;
+                  return (
+                    <button
+                      key={v.id || `${v.sku}-${idx}`}
+                      type="button"
+                      onClick={() => setSelectedVariantSku(v.sku)}
+                      style={{
+                        background: active ? '#1b1b1b' : '#050505',
+                        border: `1px solid ${active ? '#6e6e6e' : '#222'}`,
+                        borderRadius: '4px',
+                        padding: '3px 7px',
+                        color: active ? '#fff' : '#b8b8b8',
+                        fontSize: '10px',
+                        fontFamily: 'monospace',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {v.size}/{v.color} · {v.sku}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -546,11 +585,11 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
         open={qrModalOpen}
         value={verifyUrl}
         title={product.name}
-        sku={product.sku || ''}
+        sku={activeVerifySku}
         brandName={brandNameValue}
         price={product.price}
         category={categoryValue}
-        fileName={`${(product.sku || 'product').toLowerCase()}-qr.svg`}
+        fileName={`${(activeVerifySku || 'product').toLowerCase()}-qr.svg`}
         onClose={() => setQrModalOpen(false)}
       />
     </div>
