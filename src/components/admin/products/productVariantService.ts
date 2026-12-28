@@ -147,4 +147,4 @@ export const syncProductVariants = async (
   if (error) {
     console.warn('product_variants sync skipped/fallback:', error.message);
   }
-};
+}; 
