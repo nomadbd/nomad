@@ -32,28 +32,52 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
         `)
         .order('created_at', { ascending: false });
 
-      if (error) throw error;
+      if (error) {
+        showToast(`DBG orders err: ${error.message}`, 'error');
+        throw error;
+      }
 
       if (data) {
         const orderRows = data as unknown as SupabaseOrderResponse[];
+        const nestedCount = orderRows.reduce((sum, o) => sum + (o.order_items?.length || 0), 0);
+
+        const orderIds = orderRows.map((o) => o.id);
+        const { data: directItems, error: directErr } = orderIds.length
+          ? await supabase
+              .from('order_items')
+              .select('id, order_id, product_id, sku, size, color, quantity, price_at_purchase, product_name, product_image')
+              .in('order_id', orderIds)
+          : { data: [], error: null };
+
+        if (directErr || nestedCount === 0) {
+          showToast(
+            `DBG ord:${orderRows.length} joinItems:${nestedCount} dirItems:${directItems?.length ?? 0} err:${directErr?.message || 'none'}`,
+            'error'
+          );
+        }
+
+        const directByOrder = new Map<string, typeof directItems>();
+        (directItems || []).forEach((it) => {
+          const list = directByOrder.get(it.order_id) || [];
+          list.push(it);
+          directByOrder.set(it.order_id, list);
+        });
 
         const unitIds = Array.from(
           new Set(
-            orderRows.flatMap((o) =>
-              (o.order_items || [])
-                .map((it) => it.unit_id)
-                .filter((id): id is string => Boolean(id))
-            )
+            orderRows.flatMap((o) => {
+              const src = (o.order_items && o.order_items.length > 0 ? o.order_items : directByOrder.get(o.id)) || [];
+              return src.map((it) => (it as { unit_id?: string | null }).unit_id).filter((id): id is string => Boolean(id));
+            })
           )
         );
 
         const productIds = Array.from(
           new Set(
-            orderRows.flatMap((o) =>
-              (o.order_items || [])
-                .map((it) => it.product_id)
-                .filter((id): id is string => Boolean(id))
-            )
+            orderRows.flatMap((o) => {
+              const src = (o.order_items && o.order_items.length > 0 ? o.order_items : directByOrder.get(o.id)) || [];
+              return src.map((it) => it.product_id).filter((id): id is string => Boolean(id));
+            })
           )
         );
 
@@ -87,21 +111,28 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
         }
 
         const formatted = orderRows.map((order) => {
-          const items = (order.order_items || []).map((item) => {
-            const unitInfo = item.unit_id ? unitMap.get(item.unit_id) : undefined;
+          const sourceItems =
+            order.order_items && order.order_items.length > 0
+              ? order.order_items
+              : (directByOrder.get(order.id) || []);
+
+          const items = sourceItems.map((item) => {
+            const rec = item as unknown as Record<string, unknown>;
+            const unitId = (rec.unit_id as string | null) || null;
+            const unitInfo = unitId ? unitMap.get(unitId) : undefined;
             const productInfo = item.product_id ? productMap.get(item.product_id) : undefined;
 
             return {
               order_item_id: item.id,
               product_id: item.product_id || '',
-              variant_id: item.variant_id || null,
-              unit_id: item.unit_id || null,
+              variant_id: (rec.variant_id as string | null) || null,
+              unit_id: unitId,
               sku: item.sku || unitInfo?.sku || null,
               unit_status: unitInfo?.status || null,
               product_name: item.product_name || productInfo?.name || 'NOMAD APPAREL',
               product_image:
                 item.product_image ||
-                item.product_image_url ||
+                (rec.product_image_url as string | undefined) ||
                 productInfo?.image ||
                 'https://via.placeholder.com/80x100',
               size: item.size || 'N/A',
@@ -137,7 +168,8 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
       }
     } catch (err) {
       console.error('Error fetching admin orders:', err);
-      showToast('Failed to fetch orders.', 'error');
+      const msg = (err as { message?: string })?.message || 'unknown';
+      showToast(`Failed to fetch orders: ${msg}`, 'error');
     } finally {
       setLoading(false);
     }
