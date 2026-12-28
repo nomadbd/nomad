@@ -3,9 +3,13 @@ export interface CartItem {
   name: string;
   price: number;
   quantity: number;
+  variant_id?: string | null;
+  sku?: string | null;
+  unit_id?: string | null;
   size?: string;
   color?: string;
   image_url?: string;
+  partner_slug?: string | null;
 }
 
 export interface CountryInfo {
