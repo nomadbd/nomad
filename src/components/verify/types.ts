@@ -4,6 +4,11 @@ export interface VerifiedProductRecord {
   sku?: string | null;
   status?: string | null;
   details?: Record<string, any> | null;
+  unit_id?: string | null;
+  unit_status?: string | null;
+  sold_at?: string | null;
+  reserved_at?: string | null;
+  verification_scope?: 'unit' | 'catalog';
 }
 
 export interface VerifyQueryParams {
