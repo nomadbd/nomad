@@ -196,10 +196,12 @@ function CheckoutContent({
       const hydratedItems = await hydrateItemsWithVariants(selectedItems);
       const distinctPartners = Array.from(partnerValidation.partnerMap.values());
       const primaryPartner = distinctPartners.length === 1 ? distinctPartners[0] : null;
+      const orderId = crypto.randomUUID();
 
-      const { data: order, error: orderError } = await supabase
+      const { error: orderError } = await supabase
         .from('orders')
         .insert([{
+          id: orderId,
           user_id: activeUserId,
           customer_name: formData.name.trim(),
           customer_email: cleanEmail,
@@ -213,8 +215,7 @@ function CheckoutContent({
           partner_id: primaryPartner ? primaryPartner.id : null,
           partner_slug: primaryPartner ? primaryPartner.assigned_slug : null,
           partner_discount_percent: primaryPartner ? primaryPartner.discount_percent : 0,
-        }])
-        .select().single();
+        }]);
 
       if (orderError) throw orderError;
 
@@ -223,7 +224,7 @@ function CheckoutContent({
         const partnerInfo = slug ? partnerValidation.partnerMap.get(slug) : undefined;
 
         return {
-          order_id: order.id,
+          order_id: orderId,
           product_id: item.id,
           variant_id: item.variant_id,
           sku: item.sku,
@@ -244,7 +245,7 @@ function CheckoutContent({
       if (itemsError) throw itemsError;
 
       setPlacedOrderDetails({
-        orderId: order.id,
+        orderId,
         customerName: formData.name.trim(),
         customerEmail: cleanEmail,
         customerPhone: fullPhone,
