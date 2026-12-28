@@ -236,7 +236,7 @@ const buildSingleInvoiceHtml = (order: PrintableOrder) => {
                 `;
               })
               .join('')
-          : `<div style="margin-bottom: 15px;">No item details available. (items:${Array.isArray(order.items) ? order.items.length : 'na'}, order_items:${Array.isArray(order.order_items) ? order.order_items.length : 'na'})</div>`
+          : '<div style="margin-bottom: 15px;">No item details available.</div>'
       }
       <div class="totals-section">
         <div class="totals-table">
