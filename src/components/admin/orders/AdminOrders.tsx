@@ -267,13 +267,7 @@ const AdminOrdersContent: React.FC<AdminOrdersProps> = ({
               onSelectToggle={handleSelectToggle}
               onOpenStatusModal={(ord) => setActiveModalOrder(ord)}
               onUpdateDetails={handleUpdateDetails}
-              onPrintInvoice={(ord) => {
-                showToast(
-                  `DBG items:${ord.items?.length ?? 0} | first:${ord.items?.[0]?.product_name || 'NONE'}`,
-                  'error'
-                );
-                handlePrintInvoice(ord, showToast);
-              }}
+              onPrintInvoice={(ord) => handlePrintInvoice(ord, showToast)}
               getStatusColor={getStatusColor}
             />
           ))
