@@ -1,6 +1,6 @@
 import React from 'react';
 import { VerifiedProductRecord } from './types';
-import { extractSpecValue } from './verifyHelpers';
+import { extractSpecValue, formatUnitDate } from './verifyHelpers';
 
 interface VerifyPassportCardProps {
   loading: boolean;
@@ -10,6 +10,20 @@ interface VerifyPassportCardProps {
   resolvedSku: string;
   onOpenReport: () => void;
 }
+
+const getUnitBadgeStyle = (status?: string | null) => {
+  const normalized = (status || '').toLowerCase().trim();
+  if (normalized === 'sold') {
+    return { text: 'SOLD', color: '#6ee7b7' };
+  }
+  if (normalized === 'reserved') {
+    return { text: 'RESERVED', color: '#fbbf24' };
+  }
+  if (normalized === 'active') {
+    return { text: 'ACTIVE', color: '#93c5fd' };
+  }
+  return { text: (status || 'VERIFIED').toUpperCase(), color: '#d4d4d8' };
+};
 
 export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
   loading,
@@ -37,6 +51,10 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
     'care instructions',
     'maintenance',
   ]);
+
+  const isUnitVerified = record?.verification_scope === 'unit' && Boolean(record?.unit_id);
+  const unitBadge = getUnitBadgeStyle(record?.unit_status);
+  const formattedSoldAt = formatUnitDate(record?.sold_at);
 
   return (
     <div
@@ -96,7 +114,7 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
                 lineHeight: 1.2,
               }}
             >
-              VERIFIED
+              {isUnitVerified ? `VERIFIED · ${unitBadge.text}` : 'CATALOG MATCH'}
             </span>
             {verifiedAt && (
               <span
@@ -183,6 +201,45 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
               {record.sku || resolvedSku}
             </span>
           </div>
+
+          {isUnitVerified && record.unit_id && (
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '3px',
+                borderTop: '1px solid #1f1f23',
+                paddingTop: '11px',
+              }}
+            >
+              <span
+                style={{
+                  fontSize: '10px',
+                  fontFamily: 'monospace',
+                  color: '#a1a1aa',
+                  letterSpacing: '1.1px',
+                  textTransform: 'uppercase',
+                }}
+              >
+                UNIT PASSPORT ID
+              </span>
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontFamily: 'monospace',
+                  color: unitBadge.color,
+                  wordBreak: 'break-all',
+                }}
+              >
+                {record.unit_id}
+              </span>
+              {formattedSoldAt && (
+                <span style={{ fontSize: '11px', color: '#a1a1aa', marginTop: '2px' }}>
+                  Dispatch / Sold: {formattedSoldAt}
+                </span>
+              )}
+            </div>
+          )}
 
           {originValue && (
             <div
