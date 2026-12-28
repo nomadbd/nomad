@@ -10,6 +10,9 @@ export interface CartItem {
   readonly name: string;
   readonly price: number;
   readonly quantity: number;
+  readonly variant_id?: string | null;
+  readonly sku?: string | null;
+  readonly unit_id?: string | null;
   readonly image_url?: string;
   readonly product_media?: readonly ProductMediaItem[];
   readonly color?: string;
