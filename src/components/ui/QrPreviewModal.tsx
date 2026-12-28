@@ -44,6 +44,7 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
   onClose,
 }) => {
   const qrAreaRef = useRef<HTMLDivElement | null>(null);
+  const safeValue = (value || '').trim();
 
   useEffect(() => {
     if (!open) return;
@@ -98,14 +99,14 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
     };
   }, [open]);
 
-  if (!open || !value || typeof document === 'undefined') return null;
+  if (!open || typeof document === 'undefined') return null;
 
   const printDate = getCurrentDateString();
-  const displaySku = sku || '';
+  const displaySku = (sku || '').trim() || 'NO-SKU';
 
   const handlePrint = () => {
     const svgEl = qrAreaRef.current?.querySelector('svg');
-    if (!svgEl) return;
+    if (!svgEl || !safeValue) return;
 
     const svgMarkup = new XMLSerializer().serializeToString(svgEl);
     const previousTitle = document.title;
@@ -125,7 +126,7 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
       </div>
     `;
     document.body.appendChild(printArea);
-    document.title = displaySku || 'QR Code';
+    document.title = displaySku;
 
     const cleanup = () => {
       document.title = previousTitle;
@@ -168,7 +169,7 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
             margin: '0 auto',
             display: 'flex',
             flexDirection: 'column',
-            gap: '28px',
+            gap: '24px',
             boxSizing: 'border-box',
           }}
         >
@@ -219,7 +220,7 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
             }}
           >
             <BrandQrCode
-              value={value}
+              value={safeValue}
               size={256}
               quietZone={4}
               color="#000000"
@@ -229,6 +230,23 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
               showDownload={false}
             />
           </div>
+
+          {safeValue && (
+            <div
+              style={{
+                fontSize: '11px',
+                fontFamily: 'monospace',
+                color: '#475569',
+                wordBreak: 'break-all',
+                background: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: '6px',
+                padding: '8px 10px',
+              }}
+            >
+              {safeValue}
+            </div>
+          )}
         </div>
       </div>
 
@@ -253,6 +271,7 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
         <button
           type="button"
           onClick={handlePrint}
+          disabled={!safeValue}
           style={{
             height: '36px',
             padding: '0 16px',
@@ -262,7 +281,8 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
             color: '#0f172a',
             fontSize: '12px',
             fontWeight: 600,
-            cursor: 'pointer',
+            cursor: safeValue ? 'pointer' : 'not-allowed',
+            opacity: safeValue ? 1 : 0.5,
             flexShrink: 0,
           }}
         >
