@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Product } from './products.types';
 import { SizeChartData } from '@/components/products/productTypes';
 import { buildProductShareUrl, shareProductLink } from '@/components/products/productActionHelpers';
+import { formatLuxurySku, normalizeSkuForLookup } from '@/utils/skuFormat';
 import { ProductMediaViewer } from './ProductMediaViewer';
 import { ProductActionToolbar } from './ProductActionToolbar';
 import { ProductZoomModal } from './ProductZoomModal';
@@ -53,7 +54,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
 
   const qrItems = useMemo(() => {
     const buildVerifyUrl = (sku?: string | null, variantId?: string) => {
-      const cleanSku = (sku || '').trim();
+      const cleanSku = normalizeSkuForLookup(sku);
       const cleanVariantId = (variantId || '').trim();
       const params = new URLSearchParams();
       if (cleanSku) params.set('sku', cleanSku);
@@ -64,25 +65,27 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
 
     if (product.variants && product.variants.length > 0) {
       return product.variants.map((v, idx) => {
-        const sku = (v.sku || '').trim();
+        const sku = normalizeSkuForLookup(v.sku);
         const key = v.id ? String(v.id) : `${sku || 'var'}-${idx}`;
         return {
           key,
           label: `${v.size || 'STD'}/${v.color || 'STD'}`,
           sku,
+          displaySku: formatLuxurySku(sku),
           stock: typeof v.stock_quantity === 'number' ? v.stock_quantity : undefined,
           url: buildVerifyUrl(sku, v.id),
         };
       });
     }
 
-    const baseSku = (product.sku || '').trim();
+    const baseSku = normalizeSkuForLookup(product.sku);
     if (!baseSku) return [];
     return [
       {
         key: `base-${baseSku}`,
         label: 'BASE',
         sku: baseSku,
+        displaySku: formatLuxurySku(baseSku),
         stock: typeof product.stock_quantity === 'number' ? product.stock_quantity : undefined,
         url: buildVerifyUrl(baseSku),
       },
@@ -101,11 +104,13 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
       key: 'empty',
       label: 'NONE',
       sku: '',
+      displaySku: '',
       stock: undefined,
       url: '',
     };
 
   const activeVerifySku = activeQrItem.sku;
+  const activeDisplaySku = activeQrItem.displaySku || formatLuxurySku(activeVerifySku);
   const verifyUrl = activeQrItem.url;
 
   const mediaList =
@@ -382,7 +387,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                 <span style={{ fontSize: '10px', color: '#9ca3af', fontWeight: 600, letterSpacing: '0.4px' }}>
-                  {activeQrItem.label} · {activeVerifySku || 'NO-SKU'}
+                  {activeQrItem.label} · {activeDisplaySku || 'NO-SKU'}
                 </span>
                 {verifyUrl ? (
                   <a
@@ -427,7 +432,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                       key={item.key}
                       role="button"
                       tabIndex={0}
-                      aria-label={`Select and preview QR for ${item.sku || item.label}`}
+                      aria-label={`Select and preview QR for ${item.displaySku || item.label}`}
                       onClick={() => {
                         setSelectedKey(item.key);
                         if (item.url) setQrModalOpen(true);
@@ -459,7 +464,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                         quietZone={4}
                         color="#000000"
                         backgroundColor="#ffffff"
-                        label={`QR for ${item.sku || item.label}`}
+                        label={`QR for ${item.displaySku || item.label}`}
                         fileName={`${(item.sku || item.label).toLowerCase()}-qr.svg`}
                         showDownload={false}
                       />
@@ -478,9 +483,9 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
                         }}
-                        title={item.sku}
+                        title={item.displaySku}
                       >
-                        {item.sku || 'NO-SKU'}
+                        {item.displaySku || 'NO-SKU'}
                       </span>
                     </div>
                   );
