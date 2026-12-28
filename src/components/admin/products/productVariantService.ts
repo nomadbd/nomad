@@ -11,6 +11,8 @@ export interface ProductVariantRecord {
   is_active?: boolean;
 }
 
+export type ProductVariantsById = Record<string, ProductVariantRecord[]>;
+
 const sanitizeCode = (value: string, fallback: string, maxLen = 6): string => {
   const cleaned = String(value || '')
     .toUpperCase()
@@ -39,23 +41,23 @@ export const buildVariantSku = (
 };
 
 export const fetchVariantsByProductIds = async (
-  productIds: (string | number)[]
-): Promise> => {
-  const map = new Map<string, ProductVariantRecord[]>();
+  productIds: Array<string | number>
+): Promise<ProductVariantsById> => {
+  const result: ProductVariantsById = {};
   const ids = Array.from(new Set(productIds.filter(Boolean).map(String)));
-  if (ids.length === 0) return map;
+  if (ids.length === 0) return result;
 
   const { data, error } = await supabase
     .from('product_variants')
     .select('id, product_id, size, color, sku, stock_quantity, price, is_active')
     .in('product_id', ids);
 
-  if (error || !data) return map;
+  if (error || !data) return result;
 
   for (const row of data as ProductVariantRecord[]) {
     const key = String(row.product_id);
-    const list = map.get(key) || [];
-    list.push({
+    if (!result[key]) result[key] = [];
+    result[key].push({
       id: row.id,
       product_id: row.product_id,
       size: row.size || 'STD',
@@ -65,10 +67,9 @@ export const fetchVariantsByProductIds = async (
       price: row.price ?? null,
       is_active: row.is_active ?? true,
     });
-    map.set(key, list);
   }
 
-  return map;
+  return result;
 };
 
 export const buildVariantMatrix = (
@@ -147,4 +148,4 @@ export const syncProductVariants = async (
   if (error) {
     console.warn('product_variants sync skipped/fallback:', error.message);
   }
-}; 
+};
