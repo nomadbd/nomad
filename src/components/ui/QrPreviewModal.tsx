@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseIcon } from '@/components/icons';
 import { BrandQrCode } from '@/components/ui/BrandQrCode';
+import { formatLuxurySku } from '@/utils/skuFormat';
 
 interface QrPreviewModalProps {
   open: boolean;
@@ -102,7 +103,7 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
   if (!open || typeof document === 'undefined') return null;
 
   const printDate = getCurrentDateString();
-  const displaySku = (sku || '').trim() || 'NO-SKU';
+  const displaySku = formatLuxurySku(sku) || 'NO-SKU';
 
   const handlePrint = () => {
     const svgEl = qrAreaRef.current?.querySelector('svg');
