@@ -25,8 +25,8 @@ const OrderSummarySection: React.FC<OrderSummarySectionProps> = ({
     <div style={styles.rightColumn}>
       <h2 style={{ ...styles.sectionHeading, borderBottom: '1px solid #262626', paddingBottom: '12px' }}>ORDER SUMMARY</h2>
       <div>
-        {selectedItems.map((item: CartItem) => (
-          <div key={item.id} style={styles.productRow}>
+        {selectedItems.map((item: CartItem, idx: number) => (
+          <div key={`${item.id}-${item.variant_id || item.sku || idx}`} style={styles.productRow}>
             <img src={item.image_url || 'https://via.placeholder.com/65x80'} alt={item.name} style={styles.productImg} />
             <div style={{ flexGrow: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', marginBottom: '5px' }}>
@@ -36,6 +36,11 @@ const OrderSummarySection: React.FC<OrderSummarySectionProps> = ({
               <div style={{ fontSize: '10px', color: '#bbbbbb', letterSpacing: '0.4px' }}>
                 QTY: {item.quantity} {item.color && ` • ${item.color}`} {item.size && ` / ${item.size}`}
               </div>
+              {item.sku && (
+                <div style={{ fontSize: '9px', color: '#8e8e8e', fontFamily: 'monospace', letterSpacing: '0.6px', marginTop: '3px', textTransform: 'uppercase' }}>
+                  SKU: {item.sku}
+                </div>
+              )}
             </div>
           </div>
         ))}
