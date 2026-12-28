@@ -139,10 +139,10 @@ const OrderCard: React.FC<OrderCardProps> = ({
     });
   };
 
-  const partnerSlug = (order as any).partner_slug
-    ? String((order as any).partner_slug).trim().toUpperCase()
+  const partnerSlug = (order as unknown as Record<string, unknown>).partner_slug
+    ? String((order as unknown as Record<string, unknown>).partner_slug).trim().toUpperCase()
     : '';
-  const partnerDiscountPercent = Number((order as any).partner_discount_percent ?? 0);
+  const partnerDiscountPercent = Number((order as unknown as Record<string, unknown>).partner_discount_percent ?? 0);
 
   const statusColor = getStatusColor(order.status);
   const paymentStatusVal = order.payment_status || 'Unpaid / COD';
@@ -382,32 +382,46 @@ const OrderCard: React.FC<OrderCardProps> = ({
 
               <div>
                 <h4 style={{ color: '#888', fontSize: '10px', letterSpacing: '1px', marginBottom: '10px', marginTop: '10px', fontWeight: 'bold' }}>ORDERED ITEMS</h4>
-                {order.items.length > 0 ? order.items.map((item, idx) => (
-                  <div key={`${item.product_name}-${idx}`} className="animate-fade-in" style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '12px',
-                    background: '#0a0a0a',
-                    padding: '10px',
-                    marginBottom: '8px',
-                    borderRadius: '3px'
-                  }}>
-                    <img
-                      src={item.product_image}
-                      alt={item.product_name}
-                      style={{ width: '45px', height: '55px', objectFit: 'cover', borderRadius: '2px', flexShrink: 0 }}
-                    />
-                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-                      <div style={{ fontWeight: 'bold', fontSize: '11px', color: '#fff', lineHeight: '1.3' }}>{item.product_name}</div>
-                      <div style={{ fontSize: '9.5px', color: '#888', marginTop: '4px' }}>
-                        SIZE: {item.size} • COLOR: {item.color} • QTY: {item.quantity}
+                {order.items.length > 0 ? order.items.map((item, idx) => {
+                  const itemRecord = item as unknown as Record<string, unknown>;
+                  const sku = itemRecord.sku ? String(itemRecord.sku).trim() : '';
+                  const unitId = itemRecord.unit_id ? String(itemRecord.unit_id).trim() : '';
+                  const unitStatus = itemRecord.unit_status ? String(itemRecord.unit_status).trim() : '';
+                  const itemKey = String(itemRecord.order_item_id || unitId || `${item.product_name}-${idx}`);
+
+                  return (
+                    <div key={itemKey} className="animate-fade-in" style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      background: '#0a0a0a',
+                      padding: '10px',
+                      marginBottom: '8px',
+                      borderRadius: '3px'
+                    }}>
+                      <img
+                        src={item.product_image}
+                        alt={item.product_name}
+                        style={{ width: '45px', height: '55px', objectFit: 'cover', borderRadius: '2px', flexShrink: 0 }}
+                      />
+                      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                        <div style={{ fontWeight: 'bold', fontSize: '11px', color: '#fff', lineHeight: '1.3' }}>{item.product_name}</div>
+                        <div style={{ fontSize: '9.5px', color: '#888', marginTop: '4px' }}>
+                          SIZE: {item.size} • COLOR: {item.color} • QTY: {item.quantity}
+                        </div>
+                        <div style={{ fontSize: '9px', color: unitId ? '#34d399' : '#888', marginTop: '3px', fontFamily: 'monospace' }}>
+                          {sku ? `SKU: ${sku}` : 'SKU: N/A'}
+                          {' • '}
+                          {unitId ? `UNIT: ${unitId.slice(0, 8)}` : 'UNIT: UNASSIGNED'}
+                          {unitStatus ? ` (${unitStatus.toUpperCase()})` : ''}
+                        </div>
+                      </div>
+                      <div style={{ fontWeight: 'bold', fontSize: '12px', color: '#fff', whiteSpace: 'nowrap', marginLeft: 'auto' }}>
+                        ৳{item.price * item.quantity}
                       </div>
                     </div>
-                    <div style={{ fontWeight: 'bold', fontSize: '12px', color: '#fff', whiteSpace: 'nowrap', marginLeft: 'auto' }}>
-                      ৳{item.price * item.quantity}
-                    </div>
-                  </div>
-                )) : (
+                  );
+                }) : (
                   <div style={{ color: '#666', fontSize: '11px', fontStyle: 'italic', padding: '10px' }}>
                     No items found for this order.
                   </div>
@@ -667,8 +681,8 @@ const OrderCard: React.FC<OrderCardProps> = ({
                         const profileName = profileObj?.name || profileObj?.email || 'Admin';
                         const profileRole = profileObj?.role;
 
-                        let validChanges = log.changes && typeof log.changes === 'object'
-                          ? Object.entries(log.changes).filter(([_, val]) => {
+                        const validChanges = log.changes && typeof log.changes === 'object'
+                          ? Object.entries(log.changes).filter(([, val]) => {
                               if (!val) return false;
                               const oldVal = val.old ?? '';
                               const newVal = val.new ?? '';
