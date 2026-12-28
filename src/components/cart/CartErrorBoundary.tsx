@@ -21,9 +21,7 @@ export class CartErrorBoundary extends Component<
     return { hasError: true };
   }
 
-  public componentDidCatch(_error: Error, _errorInfo: ErrorInfo): void {
-    // Safe fallback so cart errors do not crash the entire app
-  }
+  public componentDidCatch(_error: Error, _errorInfo: ErrorInfo): void {}
 
   public render(): ReactNode {
     if (this.state.hasError) {
