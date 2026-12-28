@@ -51,7 +51,7 @@ export const fetchVariantsByProductIds = async (
 
   const { data, error } = await supabase
     .from('product_variants')
-    .select('id, product_id, size, color, sku, stock_quantity, price, is_active')
+    .select('id, product_id, size, color, sku, stock_quantity')
     .in('product_id', ids);
 
   if (error || !data) return result;
@@ -66,8 +66,6 @@ export const fetchVariantsByProductIds = async (
       color: row.color || 'STD',
       sku: String(row.sku || '').toUpperCase(),
       stock_quantity: Number(row.stock_quantity ?? 0),
-      price: row.price ?? null,
-      is_active: row.is_active ?? true,
     });
   }
 
@@ -146,8 +144,6 @@ export const syncProductVariants = async (
     color: v.color,
     sku: v.sku.toUpperCase(),
     stock_quantity: Math.max(0, Number(v.stock_quantity ?? 0)),
-    price: v.price ?? null,
-    is_active: v.is_active ?? true,
   }));
 
   const { error: upsertError } = await supabase
