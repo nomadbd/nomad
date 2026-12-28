@@ -37,6 +37,8 @@ interface ProductEditViewProps {
   setEditDetails: (val: string) => void;
   editSizeChart: SizeChartData;
   setEditSizeChart: (val: SizeChartData) => void;
+  editVariantSkuOverrides?: Record<string, string>;
+  setEditVariantSkuOverrides?: (val: Record<string, string>) => void;
   editExistingMedia: { id?: string | number; media_url: string; media_type: string }[];
   editMediaPreviews: { url: string; type: 'image' | 'video' }[];
   handleEditMediaChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -79,6 +81,8 @@ export const ProductEditView: React.FC<ProductEditViewProps> = ({
   setEditDetails,
   editSizeChart,
   setEditSizeChart,
+  editVariantSkuOverrides = {},
+  setEditVariantSkuOverrides,
   editExistingMedia,
   editMediaPreviews,
   handleEditMediaChange,
@@ -87,6 +91,15 @@ export const ProductEditView: React.FC<ProductEditViewProps> = ({
 }) => {
   const columns = editSizeChart.columns || ['chest', 'length', 'shoulder'];
   const rows = editSizeChart.rows || [];
+
+  const parsedSizes = (editSizes || '').split(',').map(s => s.trim()).filter(Boolean);
+  const parsedColors = (editColors || '').split(',').map(c => c.trim().toUpperCase()).filter(Boolean);
+  const previewPairs = (parsedSizes.length ? parsedSizes : ['STD']).flatMap(sz =>
+    (parsedColors.length ? parsedColors : ['STD']).map(clr => ({
+      key: `${sz.toUpperCase()}::${clr.toUpperCase()}`,
+      label: `${sz} / ${clr}`,
+    }))
+  );
 
   const updateRowMeasurement = (rowIdx: number, col: string, value: string) => {
     const nextRows = rows.map((r, i) =>
@@ -305,6 +318,33 @@ export const ProductEditView: React.FC<ProductEditViewProps> = ({
             <input type="text" value={editCare} onChange={(e) => setEditCare(e.target.value)} placeholder="Care (e.g. Machine Wash Cold)" className="minimal-input" />
             <input type="text" value={editMadeIn} onChange={(e) => setEditMadeIn(e.target.value)} placeholder="Made In (e.g. Bangladesh)" className="minimal-input" />
           </div>
+
+          {setEditVariantSkuOverrides && previewPairs.length > 0 && (
+            <div style={{ border: '1px solid #1f1f1f', borderRadius: '6px', padding: '12px', backgroundColor: '#060606' }}>
+              <div style={{ fontSize: '10px', color: '#c4c4c4', letterSpacing: '1px', textTransform: 'uppercase', fontFamily: 'monospace', marginBottom: '8px' }}>
+                Variant SKUs ({previewPairs.length})
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '8px' }}>
+                {previewPairs.map((pair) => (
+                  <div key={pair.key} style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                    <span style={{ fontSize: '9px', color: '#8f8f8f', fontFamily: 'monospace' }}>{pair.label}</span>
+                    <input
+                      type="text"
+                      value={editVariantSkuOverrides[pair.key] ?? ''}
+                      onChange={(e) =>
+                        setEditVariantSkuOverrides({
+                          ...editVariantSkuOverrides,
+                          [pair.key]: e.target.value.toUpperCase(),
+                        })
+                      }
+                      placeholder="Auto-generated SKU"
+                      className="minimal-input"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div style={{ border: '1px solid #1f1f1f', borderRadius: '6px', padding: '12px', backgroundColor: '#060606' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '10px', flexWrap: 'wrap' }}>
