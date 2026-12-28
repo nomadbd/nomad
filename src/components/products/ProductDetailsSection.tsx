@@ -1,5 +1,6 @@
 import { ProductSpecRow } from '@/components/products/productSpecHelpers';
 import { SizeChartData } from '@/components/products/productTypes';
+import { formatLuxurySku } from '@/utils/skuFormat';
 
 interface ProductDetailsSectionProps {
   isExpanded: boolean;
@@ -21,6 +22,7 @@ export default function ProductDetailsSection({
   const chart = (sizeChart || null) as SizeChartData | null;
   const chartRows = Array.isArray(chart?.rows) ? chart.rows : [];
   const chartColumns = Array.isArray(chart?.columns) ? chart.columns : [];
+  const formattedSku = formatLuxurySku(sku);
 
   return (
     <div
@@ -175,16 +177,17 @@ export default function ProductDetailsSection({
             </div>
           )}
 
-          {sku && (
+          {formattedSku && (
             <div
               style={{
                 marginTop: '4px',
                 color: '#888',
                 fontSize: '11px',
                 letterSpacing: '0.5px',
+                fontFamily: 'monospace',
               }}
             >
-              SKU: {sku}
+              SKU: {formattedSku}
             </div>
           )}
 
