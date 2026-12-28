@@ -116,7 +116,7 @@ export function useAdminProducts(
 
         const formatted: Product[] = data.map((p: any) => {
           const sortedMedia = p.product_media?.sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-          const prodVariants: ProductVariant[] = variantMap.get(String(p.id)) || [];
+          const prodVariants: ProductVariant[] = variantMap[String(p.id)] || [];
 
           return {
             id: p.id,
