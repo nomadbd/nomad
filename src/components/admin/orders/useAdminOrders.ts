@@ -15,18 +15,32 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
         .select(`
           *,
           order_items (
+            id,
             product_id,
-            quantity, 
-            size, 
-            color, 
+            variant_id,
+            unit_id,
+            sku,
+            quantity,
+            size,
+            color,
             price_at_purchase,
             product_name,
             product_image,
+            product_image_url,
             products:product_id (
               name,
               product_media (
                 media_url
               )
+            ),
+            product_units:unit_id (
+              id,
+              sku,
+              status,
+              order_id,
+              order_item_id,
+              reserved_at,
+              sold_at
             )
           )
         `)
@@ -36,34 +50,51 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
 
       if (data) {
         const formatted = (data as unknown as SupabaseOrderResponse[]).map((order) => {
-          const items = (order.order_items || []).map((item) => ({
-            product_id: item.product_id,
-            product_name: item.product_name || item.products?.name || 'NOMAD APPAREL',
-            product_image: item.product_image || item.products?.product_media?.[0]?.media_url || 'https://via.placeholder.com/80x100',
-            size: item.size || 'N/A',
-            color: item.color || 'N/A',
-            quantity: item.quantity ? Number(item.quantity) : 1,
-            price: item.price_at_purchase || 0
-          }));
+          const items = (order.order_items || []).map((item) => {
+            const unitObj = Array.isArray(item.product_units)
+              ? item.product_units[0]
+              : item.product_units;
+
+            return {
+              order_item_id: item.id,
+              product_id: item.product_id || '',
+              variant_id: item.variant_id || null,
+              unit_id: item.unit_id || null,
+              sku: item.sku || unitObj?.sku || null,
+              unit_status: unitObj?.status || null,
+              product_name: item.product_name || item.products?.name || 'NOMAD APPAREL',
+              product_image:
+                item.product_image ||
+                item.product_image_url ||
+                item.products?.product_media?.[0]?.media_url ||
+                'https://via.placeholder.com/80x100',
+              size: item.size || 'N/A',
+              color: item.color || 'N/A',
+              quantity: item.quantity ? Number(item.quantity) : 1,
+              price: item.price_at_purchase || 0
+            };
+          });
 
           return {
             id: order.id,
             created_at: order.created_at,
             total_amount: order.total_amount,
             status: order.status === 'Delivered / Completed' ? 'Delivered' : (order.status || 'Pending'),
-            customer_name: order.customer_name,
-            customer_phone: order.customer_phone,
-            customer_email: order.customer_email,
-            shipping_address: order.shipping_address,
-            delivery_charge: order.delivery_charge,
-            vat_amount: order.vat_amount,
+            customer_name: order.customer_name || undefined,
+            customer_phone: order.customer_phone || undefined,
+            customer_email: order.customer_email || undefined,
+            shipping_address: order.shipping_address || undefined,
+            delivery_charge: order.delivery_charge ?? undefined,
+            vat_amount: order.vat_amount ?? undefined,
             payment_status: order.payment_status || 'Unpaid / COD',
             courier_name: order.courier_name || '',
             tracking_id: order.tracking_id || '',
             admin_notes: order.admin_notes || '',
             customer_notes: order.customer_notes || '',
             return_reason: order.return_reason || '',
-            items: items
+            partner_slug: order.partner_slug || undefined,
+            partner_discount_percent: order.partner_discount_percent ?? undefined,
+            items
           };
         });
         setOrders(formatted);
@@ -80,14 +111,14 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
     fetchAdminOrders();
   }, []);
 
-  const logOrderAction = async (actionType: string, entityId: string, changes: any) => {
+  const logOrderAction = async (actionType: string, entityId: string, changes: Record<string, unknown>) => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       await supabase.from('audit_logs').insert({
         entity_type: 'orders',
         action_type: actionType,
         user_id: user?.id || null,
-        changes: changes,
+        changes,
         metadata: { order_id: entityId },
         created_at: new Date().toISOString(),
       });
@@ -96,13 +127,52 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
     }
   };
 
+  const syncUnitsForOrderStatus = async (orderId: string, oldStatus: string | undefined, newStatus: string) => {
+    const nowIso = new Date().toISOString();
+
+    if (newStatus === 'Cancelled' && oldStatus !== 'Cancelled' && oldStatus !== 'Shipped' && oldStatus !== 'Delivered') {
+      const { error: releaseUnitsError } = await supabase
+        .from('product_units')
+        .update({
+          status: 'active',
+          order_id: null,
+          order_item_id: null,
+          reserved_at: null,
+          sold_at: null
+        })
+        .eq('order_id', orderId);
+
+      if (releaseUnitsError) throw releaseUnitsError;
+
+      const { error: clearItemUnitError } = await supabase
+        .from('order_items')
+        .update({ unit_id: null })
+        .eq('order_id', orderId);
+
+      if (clearItemUnitError) throw clearItemUnitError;
+    }
+
+    if ((newStatus === 'Shipped' || newStatus === 'Delivered') && oldStatus !== 'Cancelled') {
+      const { error: markSoldError } = await supabase
+        .from('product_units')
+        .update({
+          status: newStatus === 'Delivered' ? 'sold' : 'reserved',
+          sold_at: nowIso
+        })
+        .eq('order_id', orderId)
+        .is('sold_at', null);
+
+      if (markSoldError) throw markSoldError;
+    }
+  };
+
   const handleUpdateDetails = async (
-    orderId: string, 
-    updatedFields: { 
-      payment_status: string; 
-      courier_name: string; 
-      tracking_id: string; 
-      admin_notes: string; 
+    orderId: string,
+    updatedFields: {
+      payment_status: string;
+      courier_name: string;
+      tracking_id: string;
+      admin_notes: string;
       customer_notes: string;
       return_reason?: string;
     }
@@ -131,13 +201,13 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
         admin_notes: { old: currentOrder?.admin_notes, new: updatedFields.admin_notes }
       });
 
-      setOrders(prev => prev.map(o => 
-        o.id === orderId 
-          ? { 
-              ...o, 
+      setOrders(prev => prev.map(o =>
+        o.id === orderId
+          ? {
+              ...o,
               ...updatedFields,
-              return_reason: updatedFields.return_reason || '' 
-            } 
+              return_reason: updatedFields.return_reason || ''
+            }
           : o
       ));
 
@@ -173,10 +243,12 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
 
       if (error) throw error;
 
+      await syncUnitsForOrderStatus(orderId, oldStatus, newStatus);
+
       if (newStatus === 'Cancelled' && oldStatus !== 'Cancelled' && oldStatus !== 'Shipped' && oldStatus !== 'Delivered') {
         if (currentOrder && currentOrder.items) {
           for (const item of currentOrder.items) {
-            const prodId = (item as any).product_id;
+            const prodId = (item as { product_id?: string }).product_id;
             const qty = item.quantity;
             if (prodId) {
               const { data: prodData } = await supabase
@@ -203,7 +275,20 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
         return_reason: { old: currentOrder?.return_reason, new: cancelReason || null }
       });
 
-      setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: newStatus, return_reason: cancelReason || '' } : o));
+      setOrders(prev => prev.map(o =>
+        o.id === orderId
+          ? {
+              ...o,
+              status: newStatus,
+              return_reason: cancelReason || '',
+              items: newStatus === 'Cancelled'
+                ? o.items.map(it => ({ ...it, unit_id: null, unit_status: 'active' }))
+                : o.items
+            }
+          : o
+      ));
+
+      await fetchAdminOrders();
       showToast(`Order marked as ${newStatus}`, 'success');
     } catch (err) {
       console.error('Failed to update status:', err);
@@ -261,15 +346,13 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
 
       for (const id of selectedOrderIds) {
         const oldStatus = orders.find(o => o.id === id)?.status;
+        await syncUnitsForOrderStatus(id, oldStatus, newStatus);
         await logOrderAction('BULK_UPDATE_ORDER_STATUS', id, {
           status: { old: oldStatus, new: newStatus }
         });
       }
 
-      setOrders(prev => prev.map(o =>
-        selectedOrderIds.includes(o.id) ? { ...o, status: newStatus } : o
-      ));
-
+      await fetchAdminOrders();
       showToast(`Updated order status to "${newStatus}" for ${selectedOrderIds.length} orders.`, 'success');
     } catch (err) {
       console.error('Failed to bulk update order status:', err);
@@ -285,6 +368,7 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
     handleUpdateDetails,
     handleStatusChange,
     handleBulkPaymentStatusChange,
-    handleBulkStatusChange
+    handleBulkStatusChange,
+    refetchOrders: fetchAdminOrders
   };
 };
