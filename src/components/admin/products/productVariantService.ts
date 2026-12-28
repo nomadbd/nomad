@@ -26,18 +26,20 @@ const shortProductCode = (productId: string | number): string => {
   return (raw.slice(-6) || 'PRD').padStart(3, '0');
 };
 
+export const makeVariantPairKey = (size: string, color: string): string =>
+  `${String(size || 'STD').trim().toUpperCase() || 'STD'}::${String(color || 'STD').trim().toUpperCase() || 'STD'}`;
+
 export const buildVariantSku = (
   productId: string | number,
   size: string,
   color: string,
   baseSku?: string | null
 ): string => {
-  const prefix = baseSku
-    ? sanitizeCode(baseSku, 'NMD', 10)
-    : `NMD-${shortProductCode(productId)}`;
+  const idPart = shortProductCode(productId);
+  const prefix = baseSku ? sanitizeCode(baseSku, 'NMD', 8) : 'NMD';
   const sz = sanitizeCode(size || 'STD', 'STD', 4);
   const clr = sanitizeCode(color || 'STD', 'STD', 5);
-  return `${prefix}-${sz}-${clr}`;
+  return `${prefix}-${idPart}-${sz}-${clr}`;
 };
 
 export const fetchVariantsByProductIds = async (
@@ -82,34 +84,41 @@ export const buildVariantMatrix = (
   overrides?: Record<string, string>,
   existingVariants?: ProductVariantRecord[]
 ): ProductVariantRecord[] => {
-  const normSizes = sizes.length > 0 ? sizes : ['STD'];
-  const normColors = colors.length > 0 ? colors : ['STD'];
-  const combos: { size: string; color: string }[] = [];
+  const normSizes = Array.from(new Set((sizes || []).map(s => s.trim()).filter(Boolean)));
+  const normColors = Array.from(new Set((colors || []).map(c => c.trim().toUpperCase()).filter(Boolean)));
+  const finalSizes = normSizes.length > 0 ? normSizes : ['STD'];
+  const finalColors = normColors.length > 0 ? normColors : ['STD'];
 
-  for (const size of normSizes) {
-    for (const color of normColors) {
-      combos.push({ size: size.trim() || 'STD', color: color.trim().toUpperCase() || 'STD' });
+  const combos: { size: string; color: string }[] = [];
+  for (const size of finalSizes) {
+    for (const color of finalColors) {
+      combos.push({ size, color });
     }
   }
 
-  const baseShare = Math.floor(Math.max(0, totalStock) / combos.length);
-  let remainder = Math.max(0, totalStock) % combos.length;
+  const safeStock = Math.max(0, Number.isFinite(totalStock) ? totalStock : 0);
+  const baseShare = Math.floor(safeStock / combos.length);
+  let remainder = safeStock % combos.length;
+  const hasExisting = Array.isArray(existingVariants) && existingVariants.length > 0;
+  const usedSkus = new Set<string>();
 
-  return combos.map((combo) => {
-    const pairKey = `${combo.size.toUpperCase()}::${combo.color.toUpperCase()}`;
+  return combos.map((combo, idx) => {
+    const pairKey = makeVariantPairKey(combo.size, combo.color);
     const existing = existingVariants?.find(
-      (v) =>
-        String(v.size || 'STD').toUpperCase() === combo.size.toUpperCase() &&
-        String(v.color || 'STD').toUpperCase() === combo.color.toUpperCase()
+      (v) => makeVariantPairKey(v.size || 'STD', v.color || 'STD') === pairKey
     );
 
     const overrideSku = overrides?.[pairKey]?.trim().toUpperCase();
-    const sku = overrideSku || existing?.sku || buildVariantSku(productId, combo.size, combo.color, baseSku);
+    let sku = overrideSku || existing?.sku || buildVariantSku(productId, combo.size, combo.color, baseSku);
 
-    const allocatedStock =
-      existingVariants && existingVariants.length > 0
-        ? existing?.stock_quantity ?? 0
-        : baseShare + (remainder-- > 0 ? 1 : 0);
+    if (usedSkus.has(sku)) {
+      sku = `${sku}-${idx + 1}`;
+    }
+    usedSkus.add(sku);
+
+    const allocatedStock = hasExisting
+      ? Number(existing?.stock_quantity ?? 0)
+      : baseShare + (remainder-- > 0 ? 1 : 0);
 
     return {
       id: existing?.id,
@@ -141,11 +150,35 @@ export const syncProductVariants = async (
     is_active: v.is_active ?? true,
   }));
 
-  const { error } = await supabase
+  const { error: upsertError } = await supabase
     .from('product_variants')
     .upsert(payload, { onConflict: 'product_id,size,color' });
 
-  if (error) {
-    console.warn('product_variants sync skipped/fallback:', error.message);
+  if (upsertError) {
+    throw new Error(upsertError.message);
+  }
+
+  const { data: existingRows, error: fetchError } = await supabase
+    .from('product_variants')
+    .select('id, size, color')
+    .eq('product_id', productId);
+
+  if (fetchError || !existingRows) return;
+
+  const activeKeys = new Set(variants.map(v => makeVariantPairKey(v.size, v.color)));
+  const staleIds = existingRows
+    .filter((row: any) => !activeKeys.has(makeVariantPairKey(row.size, row.color)))
+    .map((row: any) => row.id)
+    .filter(Boolean);
+
+  if (staleIds.length > 0) {
+    const { error: deleteError } = await supabase
+      .from('product_variants')
+      .delete()
+      .in('id', staleIds);
+
+    if (deleteError) {
+      throw new Error(deleteError.message);
+    }
   }
 };
