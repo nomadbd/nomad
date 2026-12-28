@@ -14,12 +14,22 @@ const normalizePartnerSlug = (slug?: string | null): string => {
   return slug.trim().toLowerCase();
 };
 
+const normalizeSku = (sku?: string | null): string | null => {
+  if (!sku || typeof sku !== 'string') return null;
+  const trimmed = sku.trim().toUpperCase();
+  return trimmed || null;
+};
+
 export const getCartItemKey = (
-  item: Pick<CartItem, 'id' | 'color' | 'size' | 'partner_slug' | 'price'>
+  item: Pick<
+    CartItem,
+    'id' | 'variant_id' | 'sku' | 'color' | 'size' | 'partner_slug' | 'price'
+  >
 ): string => {
   const slug = normalizePartnerSlug(item.partner_slug);
   const price = Number(item.price ?? 0);
-  return `${item.id}::${item.color || ''}::${item.size || ''}::${slug}::${price}`;
+  const variantPart = item.variant_id || normalizeSku(item.sku) || `${item.color || ''}::${item.size || ''}`;
+  return `${item.id}::${variantPart}::${slug}::${price}`;
 };
 
 const readInitialBagUrlState = (): { isOpen: boolean; itemKey: string | null } => {
@@ -58,6 +68,9 @@ const aggregateCartItems = (items: CartItem[]): CartItem[] => {
     const normalizedItem: CartItem = {
       ...item,
       price: Number(item.price ?? 0),
+      variant_id: item.variant_id ?? null,
+      sku: normalizeSku(item.sku),
+      unit_id: item.unit_id ?? null,
       partner_slug: normalizePartnerSlug(item.partner_slug) || null,
     };
     const key = getCartItemKey(normalizedItem);
@@ -69,6 +82,9 @@ const aggregateCartItems = (items: CartItem[]): CartItem[] => {
           : true;
       map.set(key, {
         ...existing,
+        variant_id: existing.variant_id || normalizedItem.variant_id || null,
+        sku: existing.sku || normalizedItem.sku || null,
+        unit_id: existing.unit_id || normalizedItem.unit_id || null,
         quantity: existing.quantity + normalizedItem.quantity,
         is_selected: mergedSelected,
       });
@@ -97,6 +113,45 @@ const readGuestSelection = (): string[] | null => {
 const writeGuestSelection = (keys: string[]) => {
   if (typeof window === 'undefined') return;
   localStorage.setItem(GUEST_SELECTION_STORAGE_KEY, JSON.stringify(keys));
+};
+
+const resolveVariantMetadata = async (
+  productId: string,
+  color?: string,
+  size?: string,
+  existingVariantId?: string | null,
+  existingSku?: string | null
+): Promise<{ variant_id: string | null; sku: string | null }> => {
+  if (existingVariantId && existingSku) {
+    return { variant_id: existingVariantId, sku: normalizeSku(existingSku) };
+  }
+
+  try {
+    let query = supabase
+      .from('product_variants')
+      .select('id, sku')
+      .eq('product_id', productId);
+
+    if (existingVariantId) {
+      query = query.eq('id', existingVariantId);
+    } else {
+      query = query
+        .eq('size', size || 'STD')
+        .eq('color', color || 'STD');
+    }
+
+    const { data, error } = await query.limit(1).maybeSingle();
+    if (!error && data) {
+      return {
+        variant_id: data.id,
+        sku: normalizeSku(data.sku) || normalizeSku(existingSku),
+      };
+    }
+  } catch {
+    return { variant_id: existingVariantId || null, sku: normalizeSku(existingSku) };
+  }
+
+  return { variant_id: existingVariantId || null, sku: normalizeSku(existingSku) };
 };
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -276,6 +331,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return {
           user_id: uid,
           product_id: item.id,
+          variant_id: item.variant_id || null,
+          sku: normalizeSku(item.sku),
           name: item.name,
           price: item.price,
           quantity: item.quantity,
@@ -344,6 +401,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       let finalItems: CartItem[] = dbItems
         ? dbItems.map((item: any) => ({
             id: item.product_id,
+            variant_id: item.variant_id || null,
+            sku: normalizeSku(item.sku),
+            unit_id: item.unit_id || null,
             name: item.name,
             price: Number(item.price ?? 0),
             quantity: item.quantity,
@@ -367,6 +427,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
             const gKey = getCartItemKey(gItem);
             return {
               ...gItem,
+              variant_id: gItem.variant_id || null,
+              sku: normalizeSku(gItem.sku),
               partner_slug: normalizePartnerSlug(gItem.partner_slug) || null,
               is_selected: guestSelection !== null ? guestSelection.includes(gKey) : true,
             };
@@ -417,9 +479,14 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const chosenSize = size || product.size || product.selected_size || undefined;
     const chosenPartnerSlug = normalizePartnerSlug(product.partner_slug) || null;
     const chosenPrice = Number(product.price ?? 0);
+    const initialVariantId = product.variant_id || null;
+    const initialSku = normalizeSku(product.sku || product.variant_sku);
 
     const newItem: CartItem = {
       id: product.id,
+      variant_id: initialVariantId,
+      sku: initialSku,
+      unit_id: product.unit_id || null,
       name: product.name,
       price: chosenPrice,
       quantity: 1,
@@ -435,6 +502,31 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     setSelectedItemKeys((prev) => (prev.includes(targetKey) ? prev : [...prev, targetKey]));
     setCartItems((prev) => aggregateCartItems([...prev, newItem]));
+
+    if (!initialVariantId || !initialSku) {
+      resolveVariantMetadata(
+        product.id,
+        chosenColor,
+        chosenSize,
+        initialVariantId,
+        initialSku
+      ).then(({ variant_id, sku }) => {
+        if (!variant_id && !sku) return;
+        setCartItems((prev) =>
+          aggregateCartItems(
+            prev.map((item) =>
+              getCartItemKey(item) === targetKey
+                ? {
+                    ...item,
+                    variant_id: variant_id || item.variant_id || null,
+                    sku: sku || item.sku || null,
+                  }
+                : item
+            )
+          )
+        );
+      });
+    }
   };
 
   const incrementQuantity = (itemKey: string) => {
