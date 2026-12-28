@@ -7,6 +7,27 @@ import {
 } from '@/components/verify';
 import { ReportSheet } from '@/components/reports';
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+type ProductVerifyRecordWithUnit = VerifiedProductRecord & {
+  unit_id?: string | null;
+  unit_status?: string | null;
+  sold_at?: string | null;
+  reserved_at?: string | null;
+  verification_scope?: 'unit' | 'catalog';
+};
+
+interface ProductUnitRow {
+  id: string;
+  product_id: string;
+  variant_id: string;
+  sku: string;
+  status: string;
+  reserved_at: string | null;
+  sold_at: string | null;
+}
+
 export const ProductVerifyPage: React.FC = () => {
   const query = useMemo<VerifyQueryParams>(() => {
     if (typeof window === 'undefined') {
@@ -21,8 +42,17 @@ export const ProductVerifyPage: React.FC = () => {
     };
   }, []);
 
+  const unitParam = useMemo<string>(() => {
+    if (typeof window === 'undefined') return '';
+    const params = new URLSearchParams(window.location.search);
+    const explicitUnit = (params.get('unit') || '').trim();
+    if (explicitUnit) return explicitUnit;
+    if (query.id && UUID_REGEX.test(query.id)) return query.id;
+    return '';
+  }, [query.id]);
+
   const [loading, setLoading] = useState<boolean>(true);
-  const [record, setRecord] = useState<VerifiedProductRecord | null>(null);
+  const [record, setRecord] = useState<ProductVerifyRecordWithUnit | null>(null);
   const [notFound, setNotFound] = useState<boolean>(false);
   const [verifiedAt, setVerifiedAt] = useState<string>('');
   const [isReportOpen, setIsReportOpen] = useState<boolean>(false);
@@ -34,8 +64,9 @@ export const ProductVerifyPage: React.FC = () => {
       const lookupSku = query.sku;
       const lookupId = query.id;
       const lookupToken = query.token;
+      const lookupUnitId = unitParam;
 
-      if (!lookupSku && !lookupId && !lookupToken) {
+      if (!lookupUnitId && !lookupSku && !lookupId && !lookupToken) {
         if (active) {
           setRecord(null);
           setNotFound(true);
@@ -48,9 +79,55 @@ export const ProductVerifyPage: React.FC = () => {
       setNotFound(false);
 
       try {
-        let data: VerifiedProductRecord | null = null;
+        let matchedUnit: ProductUnitRow | null = null;
+        let data: ProductVerifyRecordWithUnit | null = null;
 
-        if (lookupSku) {
+        if (lookupUnitId && UUID_REGEX.test(lookupUnitId)) {
+          const unitRes = await supabase
+            .from('product_units')
+            .select('id, product_id, variant_id, sku, status, reserved_at, sold_at')
+            .eq('id', lookupUnitId)
+            .limit(1)
+            .maybeSingle();
+
+          if (!unitRes.error && unitRes.data) {
+            matchedUnit = unitRes.data as ProductUnitRow;
+
+            const prodRes = await supabase
+              .from('products')
+              .select('id, name, sku, status, details')
+              .eq('id', matchedUnit.product_id)
+              .limit(1)
+              .maybeSingle();
+
+            if (!prodRes.error && prodRes.data) {
+              data = {
+                ...(prodRes.data as VerifiedProductRecord),
+                sku: matchedUnit.sku || (prodRes.data as VerifiedProductRecord).sku,
+                unit_id: matchedUnit.id,
+                unit_status: matchedUnit.status,
+                sold_at: matchedUnit.sold_at,
+                reserved_at: matchedUnit.reserved_at,
+                verification_scope: 'unit',
+              };
+            } else {
+              data = {
+                id: matchedUnit.product_id,
+                name: 'NOMAD UNIT',
+                sku: matchedUnit.sku,
+                status: matchedUnit.status,
+                details: null,
+                unit_id: matchedUnit.id,
+                unit_status: matchedUnit.status,
+                sold_at: matchedUnit.sold_at,
+                reserved_at: matchedUnit.reserved_at,
+                verification_scope: 'unit',
+              } as ProductVerifyRecordWithUnit;
+            }
+          }
+        }
+
+        if (!data && lookupSku) {
           const res = await supabase
             .from('products')
             .select('id, name, sku, status, details')
@@ -59,7 +136,10 @@ export const ProductVerifyPage: React.FC = () => {
             .maybeSingle();
 
           if (!res.error && res.data) {
-            data = res.data as VerifiedProductRecord;
+            data = {
+              ...(res.data as VerifiedProductRecord),
+              verification_scope: 'catalog',
+            };
           }
         }
 
@@ -72,7 +152,10 @@ export const ProductVerifyPage: React.FC = () => {
             .maybeSingle();
 
           if (!res.error && res.data) {
-            data = res.data as VerifiedProductRecord;
+            data = {
+              ...(res.data as VerifiedProductRecord),
+              verification_scope: 'catalog',
+            };
           }
         }
 
@@ -85,7 +168,10 @@ export const ProductVerifyPage: React.FC = () => {
             .maybeSingle();
 
           if (!res.error && res.data) {
-            data = res.data as VerifiedProductRecord;
+            data = {
+              ...(res.data as VerifiedProductRecord),
+              verification_scope: 'catalog',
+            };
           }
         }
 
@@ -129,7 +215,7 @@ export const ProductVerifyPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [query.sku, query.id, query.token]);
+  }, [query.sku, query.id, query.token, unitParam]);
 
   const resolvedSku = record?.sku || query.sku || query.token || 'N/A';
 
