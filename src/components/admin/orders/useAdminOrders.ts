@@ -32,29 +32,20 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
         `)
         .order('created_at', { ascending: false });
 
-      if (error) {
-        showToast(`DBG orders err: ${error.message}`, 'error');
-        throw error;
-      }
+      if (error) throw error;
 
       if (data) {
         const orderRows = data as unknown as SupabaseOrderResponse[];
         const nestedCount = orderRows.reduce((sum, o) => sum + (o.order_items?.length || 0), 0);
 
         const orderIds = orderRows.map((o) => o.id);
-        const { data: directItems, error: directErr } = orderIds.length
-          ? await supabase
-              .from('order_items')
-              .select('id, order_id, product_id, sku, size, color, quantity, price_at_purchase, product_name, product_image')
-              .in('order_id', orderIds)
-          : { data: [], error: null };
-
-        if (directErr || nestedCount === 0) {
-          showToast(
-            `DBG ord:${orderRows.length} joinItems:${nestedCount} dirItems:${directItems?.length ?? 0} err:${directErr?.message || 'none'}`,
-            'error'
-          );
-        }
+        const { data: directItems } =
+          nestedCount === 0 && orderIds.length
+            ? await supabase
+                .from('order_items')
+                .select('id, order_id, product_id, sku, size, color, quantity, price_at_purchase, product_name, product_image')
+                .in('order_id', orderIds)
+            : { data: [] };
 
         const directByOrder = new Map<string, typeof directItems>();
         (directItems || []).forEach((it) => {
@@ -168,8 +159,7 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
       }
     } catch (err) {
       console.error('Error fetching admin orders:', err);
-      const msg = (err as { message?: string })?.message || 'unknown';
-      showToast(`Failed to fetch orders: ${msg}`, 'error');
+      showToast('Failed to fetch orders.', 'error');
     } finally {
       setLoading(false);
     }
