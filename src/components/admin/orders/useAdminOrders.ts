@@ -16,6 +16,7 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
           *,
           order_items (
             id,
+            order_id,
             product_id,
             variant_id,
             unit_id,
@@ -26,22 +27,7 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
             price_at_purchase,
             product_name,
             product_image,
-            product_image_url,
-            products:product_id (
-              name,
-              product_media (
-                media_url
-              )
-            ),
-            product_units:unit_id (
-              id,
-              sku,
-              status,
-              order_id,
-              order_item_id,
-              reserved_at,
-              sold_at
-            )
+            product_image_url
           )
         `)
         .order('created_at', { ascending: false });
@@ -49,29 +35,79 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
       if (error) throw error;
 
       if (data) {
-        const formatted = (data as unknown as SupabaseOrderResponse[]).map((order) => {
+        const orderRows = data as unknown as SupabaseOrderResponse[];
+
+        const unitIds = Array.from(
+          new Set(
+            orderRows.flatMap((o) =>
+              (o.order_items || [])
+                .map((it) => it.unit_id)
+                .filter((id): id is string => Boolean(id))
+            )
+          )
+        );
+
+        const productIds = Array.from(
+          new Set(
+            orderRows.flatMap((o) =>
+              (o.order_items || [])
+                .map((it) => it.product_id)
+                .filter((id): id is string => Boolean(id))
+            )
+          )
+        );
+
+        const unitMap = new Map<string, { status: string | null; sku: string | null }>();
+        if (unitIds.length > 0) {
+          const { data: unitsData } = await supabase
+            .from('product_units')
+            .select('id, status, sku')
+            .in('id', unitIds);
+
+          (unitsData || []).forEach((u: { id: string; status?: string | null; sku?: string | null }) => {
+            unitMap.set(u.id, { status: u.status ?? null, sku: u.sku ?? null });
+          });
+        }
+
+        const productMap = new Map<string, { name?: string | null; image?: string | null }>();
+        if (productIds.length > 0) {
+          const { data: productsData } = await supabase
+            .from('products')
+            .select('id, name, product_media ( media_url )')
+            .in('id', productIds);
+
+          (
+            productsData || []
+          ).forEach((p: { id: string; name?: string | null; product_media?: { media_url?: string }[] }) => {
+            productMap.set(p.id, {
+              name: p.name ?? null,
+              image: p.product_media?.[0]?.media_url ?? null,
+            });
+          });
+        }
+
+        const formatted = orderRows.map((order) => {
           const items = (order.order_items || []).map((item) => {
-            const unitObj = Array.isArray(item.product_units)
-              ? item.product_units[0]
-              : item.product_units;
+            const unitInfo = item.unit_id ? unitMap.get(item.unit_id) : undefined;
+            const productInfo = item.product_id ? productMap.get(item.product_id) : undefined;
 
             return {
               order_item_id: item.id,
               product_id: item.product_id || '',
               variant_id: item.variant_id || null,
               unit_id: item.unit_id || null,
-              sku: item.sku || unitObj?.sku || null,
-              unit_status: unitObj?.status || null,
-              product_name: item.product_name || item.products?.name || 'NOMAD APPAREL',
+              sku: item.sku || unitInfo?.sku || null,
+              unit_status: unitInfo?.status || null,
+              product_name: item.product_name || productInfo?.name || 'NOMAD APPAREL',
               product_image:
                 item.product_image ||
                 item.product_image_url ||
-                item.products?.product_media?.[0]?.media_url ||
+                productInfo?.image ||
                 'https://via.placeholder.com/80x100',
               size: item.size || 'N/A',
               color: item.color || 'N/A',
               quantity: item.quantity ? Number(item.quantity) : 1,
-              price: item.price_at_purchase || 0
+              price: Number(item.price_at_purchase ?? 0),
             };
           });
 
@@ -94,7 +130,7 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
             return_reason: order.return_reason || '',
             partner_slug: order.partner_slug || undefined,
             partner_discount_percent: order.partner_discount_percent ?? undefined,
-            items
+            items,
           };
         });
         setOrders(formatted);
@@ -138,7 +174,7 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
           order_id: null,
           order_item_id: null,
           reserved_at: null,
-          sold_at: null
+          sold_at: null,
         })
         .eq('order_id', orderId);
 
@@ -157,7 +193,7 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
         .from('product_units')
         .update({
           status: newStatus === 'Delivered' ? 'sold' : 'reserved',
-          sold_at: nowIso
+          sold_at: nowIso,
         })
         .eq('order_id', orderId)
         .is('sold_at', null);
@@ -178,7 +214,7 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
     }
   ) => {
     try {
-      const currentOrder = orders.find(o => o.id === orderId);
+      const currentOrder = orders.find((o) => o.id === orderId);
 
       const { error } = await supabase
         .from('orders')
@@ -188,7 +224,7 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
           tracking_id: updatedFields.tracking_id,
           admin_notes: updatedFields.admin_notes,
           customer_notes: updatedFields.customer_notes,
-          return_reason: updatedFields.return_reason || null
+          return_reason: updatedFields.return_reason || null,
         })
         .eq('id', orderId);
 
@@ -198,18 +234,20 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
         payment_status: { old: currentOrder?.payment_status, new: updatedFields.payment_status },
         courier_name: { old: currentOrder?.courier_name, new: updatedFields.courier_name },
         tracking_id: { old: currentOrder?.tracking_id, new: updatedFields.tracking_id },
-        admin_notes: { old: currentOrder?.admin_notes, new: updatedFields.admin_notes }
+        admin_notes: { old: currentOrder?.admin_notes, new: updatedFields.admin_notes },
       });
 
-      setOrders(prev => prev.map(o =>
-        o.id === orderId
-          ? {
-              ...o,
-              ...updatedFields,
-              return_reason: updatedFields.return_reason || ''
-            }
-          : o
-      ));
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === orderId
+            ? {
+                ...o,
+                ...updatedFields,
+                return_reason: updatedFields.return_reason || '',
+              }
+            : o
+        )
+      );
 
       showToast('Order details updated successfully!', 'success');
     } catch (err) {
@@ -220,7 +258,7 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
 
   const handleStatusChange = async (orderId: string, newStatus: string, cancelReason?: string) => {
     try {
-      const currentOrder = orders.find(o => o.id === orderId);
+      const currentOrder = orders.find((o) => o.id === orderId);
       const oldStatus = currentOrder?.status;
 
       const updateData: { status: string; is_seen?: boolean; seen_at?: string; return_reason?: string | null } = {
@@ -272,21 +310,24 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
 
       await logOrderAction('UPDATE_ORDER_STATUS', orderId, {
         status: { old: oldStatus, new: newStatus },
-        return_reason: { old: currentOrder?.return_reason, new: cancelReason || null }
+        return_reason: { old: currentOrder?.return_reason, new: cancelReason || null },
       });
 
-      setOrders(prev => prev.map(o =>
-        o.id === orderId
-          ? {
-              ...o,
-              status: newStatus,
-              return_reason: cancelReason || '',
-              items: newStatus === 'Cancelled'
-                ? o.items.map(it => ({ ...it, unit_id: null, unit_status: 'active' }))
-                : o.items
-            }
-          : o
-      ));
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === orderId
+            ? {
+                ...o,
+                status: newStatus,
+                return_reason: cancelReason || '',
+                items:
+                  newStatus === 'Cancelled'
+                    ? o.items.map((it) => ({ ...it, unit_id: null, unit_status: 'active' }))
+                    : o.items,
+              }
+            : o
+        )
+      );
 
       await fetchAdminOrders();
       showToast(`Order marked as ${newStatus}`, 'success');
@@ -308,15 +349,15 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
       if (error) throw error;
 
       for (const id of selectedOrderIds) {
-        const oldStatus = orders.find(o => o.id === id)?.payment_status;
+        const oldStatus = orders.find((o) => o.id === id)?.payment_status;
         await logOrderAction('BULK_UPDATE_PAYMENT_STATUS', id, {
-          payment_status: { old: oldStatus, new: newPaymentStatus }
+          payment_status: { old: oldStatus, new: newPaymentStatus },
         });
       }
 
-      setOrders(prev => prev.map(o =>
-        selectedOrderIds.includes(o.id) ? { ...o, payment_status: newPaymentStatus } : o
-      ));
+      setOrders((prev) =>
+        prev.map((o) => (selectedOrderIds.includes(o.id) ? { ...o, payment_status: newPaymentStatus } : o))
+      );
 
       showToast(`Updated payment status to "${newPaymentStatus}" for ${selectedOrderIds.length} orders.`, 'success');
     } catch (err) {
@@ -345,10 +386,10 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
       if (error) throw error;
 
       for (const id of selectedOrderIds) {
-        const oldStatus = orders.find(o => o.id === id)?.status;
+        const oldStatus = orders.find((o) => o.id === id)?.status;
         await syncUnitsForOrderStatus(id, oldStatus, newStatus);
         await logOrderAction('BULK_UPDATE_ORDER_STATUS', id, {
-          status: { old: oldStatus, new: newStatus }
+          status: { old: oldStatus, new: newStatus },
         });
       }
 
@@ -369,6 +410,6 @@ export const useAdminOrders = (showToast: (msg: string, type?: 'success' | 'erro
     handleStatusChange,
     handleBulkPaymentStatusChange,
     handleBulkStatusChange,
-    refetchOrders: fetchAdminOrders
+    refetchOrders: fetchAdminOrders,
   };
 };
