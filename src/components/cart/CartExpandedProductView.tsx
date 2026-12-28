@@ -62,6 +62,8 @@ const CartExpandedProductView: React.FC<CartExpandedProductViewProps> = ({
     product.details
   );
 
+  const variantLine = [item.color, item.size].filter(Boolean).join(' • ');
+
   return (
     <div
       className="cart-items-scroll-area"
@@ -97,6 +99,23 @@ const CartExpandedProductView: React.FC<CartExpandedProductViewProps> = ({
         >
           {product.name}
         </h3>
+
+        {(variantLine || item.sku) && (
+          <div
+            style={{
+              fontSize: '10px',
+              color: '#b5b5b5',
+              fontFamily: 'monospace',
+              textTransform: 'uppercase',
+              letterSpacing: '0.8px',
+              marginBottom: '8px',
+            }}
+          >
+            {variantLine}
+            {variantLine && item.sku ? ' • ' : ''}
+            {item.sku ? `SKU: ${item.sku}` : ''}
+          </div>
+        )}
 
         {product.description && (
           <p
