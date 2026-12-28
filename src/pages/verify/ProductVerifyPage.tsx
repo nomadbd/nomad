@@ -18,7 +18,7 @@ type ProductVerifyRecordWithUnit = VerifiedProductRecord & {
   verification_scope?: 'unit' | 'catalog';
 };
 
-interface ProductUnitRow {
+interface ProductUnitRpcRow {
   id: string;
   product_id: string;
   variant_id: string;
@@ -26,6 +26,7 @@ interface ProductUnitRow {
   status: string;
   reserved_at: string | null;
   sold_at: string | null;
+  created_at: string;
 }
 
 export const ProductVerifyPage: React.FC = () => {
@@ -79,20 +80,20 @@ export const ProductVerifyPage: React.FC = () => {
       setNotFound(false);
 
       try {
-        let matchedUnit: ProductUnitRow | null = null;
         let data: ProductVerifyRecordWithUnit | null = null;
 
         if (lookupUnitId && UUID_REGEX.test(lookupUnitId)) {
-          const unitRes = await supabase
-            .from('product_units')
-            .select('id, product_id, variant_id, sku, status, reserved_at, sold_at')
-            .eq('id', lookupUnitId)
-            .limit(1)
-            .maybeSingle();
+          const { data: rpcRows, error: rpcError } = await supabase.rpc(
+            'verify_product_unit',
+            { p_unit_id: lookupUnitId }
+          );
 
-          if (!unitRes.error && unitRes.data) {
-            matchedUnit = unitRes.data as ProductUnitRow;
+          const matchedUnit =
+            !rpcError && Array.isArray(rpcRows) && rpcRows.length > 0
+              ? (rpcRows[0] as ProductUnitRpcRow)
+              : null;
 
+          if (matchedUnit) {
             const prodRes = await supabase
               .from('products')
               .select('id, name, sku, status, details')
