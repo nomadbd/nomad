@@ -1,14 +1,20 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/supabaseClient';
 import { uploadToCloudinary, deleteFromCloudinary } from '@/cloudinary';
-import { Product } from './products.types';
+import { Product, ProductVariant } from './products.types';
 import { SizeChartData } from '@/components/products/productTypes';
+import {
+  buildVariantMatrix,
+  buildVariantSku,
+  fetchVariantsByProductIds,
+  syncProductVariants,
+} from './productVariantService';
 
 const DEFAULT_SIZE_CHART: SizeChartData = {
   unit: 'in',
   columns: ['chest', 'length', 'shoulder'],
   rows: [],
-  model_info: ''
+  model_info: '',
 };
 
 const normalizeSearchKey = (value: string) =>
@@ -43,11 +49,12 @@ export function useAdminProducts(
   const [editColors, setEditColors] = useState<string>('');
   const [editDetails, setEditDetails] = useState<string>('');
   const [editSizeChart, setEditSizeChart] = useState<SizeChartData>(DEFAULT_SIZE_CHART);
+  const [editVariantSkuOverrides, setEditVariantSkuOverrides] = useState<Record<string, string>>({});
   const [editExistingMedia, setEditExistingMedia] = useState<{ id?: string | number; media_url: string; media_type: string }[]>([]);
   const [editMediaFiles, setEditMediaFiles] = useState<File[]>([]);
   const [editMediaPreviews, setEditMediaPreviews] = useState<{ url: string; type: 'image' | 'video' }[]>([]);
 
-  const [stockFilter, setStockFilter] = useState<'all' | 'in_stock' | 'sold_out' | 'hidden'>('all');
+  const [stockFilter, setStockFilter] = useState<'all' | 'in_stock' | 'low_stock' | 'sold_out' | 'hidden'>('all');
   const [dateSort, setDateSort] = useState<'none' | 'newest' | 'oldest'>('none');
   const [priceSort, setPriceSort] = useState<'none' | 'price_low' | 'price_high'>('none');
   const [startDate, setStartDate] = useState<string>('');
@@ -70,6 +77,7 @@ export function useAdminProducts(
   const [newColors, setNewColors] = useState<string>('');
   const [newDetails, setNewDetails] = useState<string>('');
   const [newSizeChart, setNewSizeChart] = useState<SizeChartData>(DEFAULT_SIZE_CHART);
+  const [newVariantSkuOverrides, setNewVariantSkuOverrides] = useState<Record<string, string>>({});
 
   const [mediaFiles, setMediaFiles] = useState<File[]>([]);
   const [mediaPreviews, setMediaPreviews] = useState<{ url: string; type: 'image' | 'video' }[]>([]);
@@ -104,24 +112,29 @@ export function useAdminProducts(
       if (error) throw error;
 
       if (data) {
-        const formatted = data.map((p: any) => {
+        const variantMap = await fetchVariantsByProductIds(data.map((p: any) => p.id));
+
+        const formatted: Product[] = data.map((p: any) => {
           const sortedMedia = p.product_media?.sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+          const prodVariants: ProductVariant[] = variantMap.get(String(p.id)) || [];
+
           return {
             id: p.id,
-            sku: p.sku || null,
+            sku: p.sku || buildVariantSku(p.id, 'STD', 'STD', null),
             name: p.name,
             description: p.description || '',
             details: p.details || {},
             size_chart: p.size_chart || null,
             sizes: p.sizes || [],
             colors: p.colors || [],
+            variants: prodVariants,
             price: p.price,
             stock_quantity: p.stock_quantity ?? 0,
             status: p.status || 'active',
             category: p.category || 'GENERAL',
             created_at: p.created_at,
             product_media: sortedMedia || [],
-            image_url: p.image_url
+            image_url: p.image_url,
           };
         });
 
@@ -146,7 +159,7 @@ export function useAdminProducts(
       setMediaFiles(prev => [...prev, ...files]);
       const newPreviews = files.map(file => ({
         url: URL.createObjectURL(file),
-        type: file.type.startsWith('video') ? ('video' as const) : ('image' as const)
+        type: file.type.startsWith('video') ? ('video' as const) : ('image' as const),
       }));
       setMediaPreviews(prev => [...prev, ...newPreviews]);
     }
@@ -155,9 +168,7 @@ export function useAdminProducts(
 
   const removeSelectedMedia = (index: number) => {
     setMediaPreviews(prev => {
-      if (prev[index]?.url) {
-        URL.revokeObjectURL(prev[index].url);
-      }
+      if (prev[index]?.url) URL.revokeObjectURL(prev[index].url);
       return prev.filter((_, i) => i !== index);
     });
     setMediaFiles(prev => prev.filter((_, i) => i !== index));
@@ -181,6 +192,7 @@ export function useAdminProducts(
     setNewColors('');
     setNewDetails('');
     setNewSizeChart(DEFAULT_SIZE_CHART);
+    setNewVariantSkuOverrides({});
     setMediaFiles([]);
     setMediaPreviews([]);
   };
@@ -200,7 +212,7 @@ export function useAdminProducts(
       unit: chart.unit || 'in',
       columns: chart.columns || ['chest', 'length', 'shoulder'],
       rows: validRows,
-      model_info: chart.model_info?.trim() || ''
+      model_info: chart.model_info?.trim() || '',
     };
   };
 
@@ -225,24 +237,39 @@ export function useAdminProducts(
       const sizesArray = newSizes.split(',').map(s => s.trim()).filter(Boolean);
       const colorsArray = newColors.split(',').map(c => c.trim().toUpperCase()).filter(Boolean);
       const sizeChartPayload = normalizeSizeChartForSave(newSizeChart);
+      const priceNum = parseFloat(newPrice);
+      const stockNum = parseInt(newStock || '0', 10);
 
       const { data: newProd, error: prodError } = await supabase
         .from('products')
         .insert([{
           name: newName,
-          price: parseFloat(newPrice),
-          stock_quantity: parseInt(newStock || '0', 10),
+          price: priceNum,
+          stock_quantity: stockNum,
           category: newCategory || 'GENERAL',
           description: newDescription,
           details: detailsJson,
           size_chart: sizeChartPayload,
           sizes: sizesArray,
-          colors: colorsArray
+          colors: colorsArray,
         }])
         .select()
         .single();
 
       if (prodError) throw prodError;
+
+      if (newProd) {
+        const matrix = buildVariantMatrix(
+          newProd.id,
+          sizesArray,
+          colorsArray,
+          stockNum,
+          priceNum,
+          newProd.sku || null,
+          newVariantSkuOverrides
+        );
+        await syncProductVariants(newProd.id, matrix);
+      }
 
       if (mediaFiles.length > 0 && newProd) {
         setUploadingMedia(true);
@@ -255,7 +282,7 @@ export function useAdminProducts(
             product_id: newProd.id,
             media_url: mediaUrl,
             media_type: mediaType,
-            sort_order: i
+            sort_order: i,
           }]);
         }
         setUploadingMedia(false);
@@ -266,7 +293,7 @@ export function useAdminProducts(
       if (onCloseAdd) onCloseAdd();
       resetForm();
       fetchProducts();
-      showNotification('Product published successfully.');
+      showNotification('Product & variant SKUs published.');
     } catch (err: any) {
       console.error('Error creating product:', err);
       showNotification(err.message || 'Failed to create product.', 'error');
@@ -305,8 +332,14 @@ export function useAdminProducts(
       unit: existingChart?.unit || 'in',
       columns: existingChart?.columns?.length ? existingChart.columns : ['chest', 'length', 'shoulder'],
       rows: Array.isArray(existingChart?.rows) ? existingChart.rows : [],
-      model_info: existingChart?.model_info || ''
+      model_info: existingChart?.model_info || '',
     });
+
+    const overrides: Record<string, string> = {};
+    (product.variants || []).forEach((v) => {
+      overrides[`${String(v.size || 'STD').toUpperCase()}::${String(v.color || 'STD').toUpperCase()}`] = v.sku;
+    });
+    setEditVariantSkuOverrides(overrides);
 
     setEditSizes(product.sizes ? product.sizes.join(', ') : '');
     setEditColors(product.colors ? product.colors.join(', ') : '');
@@ -321,7 +354,7 @@ export function useAdminProducts(
       setEditMediaFiles(prev => [...prev, ...files]);
       const newPreviews = files.map(file => ({
         url: URL.createObjectURL(file),
-        type: file.type.startsWith('video') ? ('video' as const) : ('image' as const)
+        type: file.type.startsWith('video') ? ('video' as const) : ('image' as const),
       }));
       setEditMediaPreviews(prev => [...prev, ...newPreviews]);
     }
@@ -330,9 +363,7 @@ export function useAdminProducts(
 
   const removeSelectedEditMedia = (index: number) => {
     setEditMediaPreviews(prev => {
-      if (prev[index]?.url) {
-        URL.revokeObjectURL(prev[index].url);
-      }
+      if (prev[index]?.url) URL.revokeObjectURL(prev[index].url);
       return prev.filter((_, i) => i !== index);
     });
     setEditMediaFiles(prev => prev.filter((_, i) => i !== index));
@@ -375,23 +406,37 @@ export function useAdminProducts(
       const sizesArray = editSizes.split(',').map(s => s.trim()).filter(Boolean);
       const colorsArray = editColors.split(',').map(c => c.trim().toUpperCase()).filter(Boolean);
       const sizeChartPayload = normalizeSizeChartForSave(editSizeChart);
+      const priceNum = parseFloat(editPrice);
+      const stockNum = parseInt(editStock || '0', 10);
 
       const { error: updateError } = await supabase
         .from('products')
         .update({
           name: editName,
-          price: parseFloat(editPrice),
-          stock_quantity: parseInt(editStock || '0', 10),
+          price: priceNum,
+          stock_quantity: stockNum,
           category: editCategory || 'GENERAL',
           description: editDescription,
           details: detailsJson,
           size_chart: sizeChartPayload,
           sizes: sizesArray,
-          colors: colorsArray
+          colors: colorsArray,
         })
         .eq('id', editingProduct.id);
 
       if (updateError) throw updateError;
+
+      const matrix = buildVariantMatrix(
+        editingProduct.id,
+        sizesArray,
+        colorsArray,
+        stockNum,
+        priceNum,
+        editingProduct.sku || null,
+        editVariantSkuOverrides,
+        editingProduct.variants
+      );
+      await syncProductVariants(editingProduct.id, matrix);
 
       if (removedMediaUrls.length > 0 && typeof deleteFromCloudinary === 'function') {
         for (const url of removedMediaUrls) {
@@ -410,7 +455,7 @@ export function useAdminProducts(
           product_id: editingProduct.id,
           media_url: editExistingMedia[i].media_url,
           media_type: editExistingMedia[i].media_type,
-          sort_order: i
+          sort_order: i,
         }]);
       }
 
@@ -426,7 +471,7 @@ export function useAdminProducts(
             product_id: editingProduct.id,
             media_url: mediaUrl,
             media_type: mediaType,
-            sort_order: startOrder + i
+            sort_order: startOrder + i,
           }]);
         }
         setUploadingMedia(false);
@@ -435,7 +480,7 @@ export function useAdminProducts(
       setEditingProduct(null);
       setRemovedMediaUrls([]);
       fetchProducts();
-      showNotification('Product details updated.');
+      showNotification('Product & variant SKUs updated.');
     } catch (err: any) {
       console.error('Error updating product:', err);
       showNotification(err.message || 'Failed to update product.', 'error');
@@ -504,6 +549,7 @@ export function useAdminProducts(
             }
           }
         }
+        await supabase.from('product_variants').delete().eq('product_id', productId);
         await supabase.from('product_media').delete().eq('product_id', productId);
         const { error } = await supabase.from('products').delete().eq('id', productId);
         if (error) throw error;
@@ -534,7 +580,8 @@ export function useAdminProducts(
     if (searchTokens.length > 0) {
       const idStr = String(p.id).toLowerCase();
       const skuRaw = (p.sku || '').toLowerCase();
-      const skuCompact = normalizeSearchKey(skuRaw);
+      const variantSkus = (p.variants || []).map(v => (v.sku || '').toLowerCase()).join(' ');
+      const skuCompact = normalizeSearchKey(`${skuRaw} ${variantSkus}`);
       const queryCompact = normalizeSearchKey(activeSearch);
       const nameStr = (p.name || '').toLowerCase();
       const nameCompact = normalizeSearchKey(nameStr);
@@ -558,7 +605,7 @@ export function useAdminProducts(
         }
       }
 
-      const combinedText = `${idStr} ${skuRaw} ${nameStr} ${descStr} ${catStr} ${priceStr} ${colorsStr} ${sizesStr} ${detailsStr} ${dateStr}`;
+      const combinedText = `${idStr} ${skuRaw} ${variantSkus} ${nameStr} ${descStr} ${catStr} ${priceStr} ${colorsStr} ${sizesStr} ${detailsStr} ${dateStr}`;
       const combinedCompact = `${skuCompact} ${nameCompact} ${normalizeSearchKey(catStr)}`;
 
       const matchesAllTokens = searchTokens.every(token => {
@@ -572,10 +619,8 @@ export function useAdminProducts(
       if (!matchesAllTokens) return false;
 
       let score = 0;
-      if (skuRaw && skuRaw === activeSearch) score += 1000;
-      else if (skuCompact && queryCompact && skuCompact === queryCompact) score += 900;
-      else if (skuRaw.startsWith(activeSearch) || (queryCompact && skuCompact.startsWith(queryCompact))) score += 700;
-      else if (skuRaw.includes(activeSearch) || (queryCompact && skuCompact.includes(queryCompact))) score += 500;
+      if (skuRaw === activeSearch || variantSkus.includes(activeSearch)) score += 1000;
+      else if (skuCompact && queryCompact && skuCompact.includes(queryCompact)) score += 700;
 
       if (nameStr.startsWith(activeSearch)) score += 300;
       else if (nameStr.includes(activeSearch)) score += 180;
@@ -650,7 +695,7 @@ export function useAdminProducts(
     editStock, setEditStock, editCategory, setEditCategory, editDescription, setEditDescription,
     editFit, setEditFit, editGsm, setEditGsm, editMadeIn, setEditMadeIn, editMaterial, setEditMaterial,
     editCare, setEditCare, editSizes, setEditSizes, editColors, setEditColors, editDetails, setEditDetails,
-    editSizeChart, setEditSizeChart,
+    editSizeChart, setEditSizeChart, editVariantSkuOverrides, setEditVariantSkuOverrides,
     editExistingMedia, editMediaFiles, editMediaPreviews, handleEditMediaChange, removeExistingMedia,
     removeSelectedEditMedia, handleEditDescriptionChange, handleUpdateProduct, handleStockUpdate,
     handleUnhideProduct, handleOpenEdit, handleAddProduct, handleMediaChange, removeSelectedMedia,
@@ -658,10 +703,10 @@ export function useAdminProducts(
     newCategory, setNewCategory, newDescription, setNewDescription, newFit, setNewFit, newGsm,
     setNewGsm, newMadeIn, setNewMadeIn, newMaterial, setNewMaterial, newCare, setNewCare,
     newSizes, setNewSizes, newColors, setNewColors, newDetails, setNewDetails,
-    newSizeChart, setNewSizeChart,
+    newSizeChart, setNewSizeChart, newVariantSkuOverrides, setNewVariantSkuOverrides,
     mediaPreviews, uploadingMedia,
     stockFilter, setStockFilter, dateSort, setDateSort, priceSort, setPriceSort, startDate, setStartDate,
     endDate, setEndDate, minPrice, setMinPrice, maxPrice, setMaxPrice, notification, deleteConfirmConfig,
-    setDeleteConfirmConfig, isConfirmedChecked, setIsConfirmedChecked, handleConfirmDeleteAction
+    setDeleteConfirmConfig, isConfirmedChecked, setIsConfirmedChecked, handleConfirmDeleteAction,
   };
 }
