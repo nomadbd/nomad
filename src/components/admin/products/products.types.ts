@@ -1,6 +1,17 @@
 import React from 'react';
 import { SizeChartData } from '@/components/products/productTypes';
 
+export interface ProductVariant {
+  id?: string;
+  product_id?: string | number;
+  size: string;
+  color: string;
+  sku: string;
+  stock_quantity: number;
+  price?: number | null;
+  is_active?: boolean;
+}
+
 export interface Product {
   id: string | number;
   sku?: string | null;
@@ -12,6 +23,7 @@ export interface Product {
   status: 'active' | 'sold_out' | 'archived' | 'hidden' | string;
   sizes: string[];
   colors: string[];
+  variants?: ProductVariant[];
   size_chart?: SizeChartData | Record<string, unknown> | null;
   created_at: string;
   product_media: { media_url: string; media_type: string; sort_order?: number }[];
