@@ -269,8 +269,8 @@ function placeFormatBits(matrix: (boolean | null)[][], size: number, mask: numbe
   matrix[7][8] = getBit(8);
   for (let i = 9; i < 15; i++) matrix[14 - i][8] = getBit(i);
 
-  for (let i = 0; i < 8; i++) matrix[size - 1 - i][8] = getBit(i);
-  for (let i = 8; i < 15; i++) matrix[8][size - 15 + i] = getBit(i);
+  for (let i = 0; i < 7; i++) matrix[size - 1 - i][8] = getBit(i);
+  for (let i = 7; i < 15; i++) matrix[8][size - 15 + i] = getBit(i);
 }
 
 function placeVersionBits(matrix: (boolean | null)[][], size: number, version: number) {
