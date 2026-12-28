@@ -136,6 +136,19 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
     selectedItemKeys.includes(getCartItemKey(item))
   );
 
+  const hydratedCheckoutSnapshot = checkoutSnapshot.map((snapItem) => {
+    const liveMatch = cartItems.find(
+      (liveItem) => getCartItemKey(liveItem) === getCartItemKey(snapItem)
+    );
+    if (!liveMatch) return snapItem;
+    return {
+      ...snapItem,
+      variant_id: snapItem.variant_id || liveMatch.variant_id || null,
+      sku: snapItem.sku || liveMatch.sku || null,
+      unit_id: snapItem.unit_id || liveMatch.unit_id || null,
+    };
+  });
+
   useEffect(() => {
     if (!isCheckingOut) return;
     if (checkoutSnapshot.length === 0 && selectedItemsForCheckout.length > 0) {
@@ -227,8 +240,8 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
           >
             <Checkout
               selectedItems={
-                checkoutSnapshot.length > 0
-                  ? checkoutSnapshot
+                hydratedCheckoutSnapshot.length > 0
+                  ? hydratedCheckoutSnapshot
                   : selectedItemsForCheckout
               }
               onSuccess={() => {
