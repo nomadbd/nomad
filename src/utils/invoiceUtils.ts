@@ -12,6 +12,10 @@ type PrintableItem = Order['items'][number] & {
   price_at_purchase?: number;
 };
 
+type PrintableOrder = Order & {
+  order_items?: PrintableItem[] | null;
+};
+
 const escapeHtml = (value: unknown) =>
   String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -36,6 +40,16 @@ const formatItemMeta = (item: PrintableItem) => {
   if (item.color) parts.push(`COLOR: ${escapeHtml(String(item.color).toUpperCase())}`);
   parts.push(`QTY: ${getItemQty(item)} x ৳${getItemPrice(item)}`);
   return parts.join(' | ');
+};
+
+const extractOrderItems = (order: PrintableOrder): PrintableItem[] => {
+  if (Array.isArray(order.items) && order.items.length > 0) {
+    return order.items as PrintableItem[];
+  }
+  if (Array.isArray(order.order_items) && order.order_items.length > 0) {
+    return order.order_items;
+  }
+  return [];
 };
 
 export const printInvoice = (placedOrderDetails: Record<string, unknown> | null | undefined) => {
@@ -175,8 +189,8 @@ export const printInvoice = (placedOrderDetails: Record<string, unknown> | null 
   requestAnimationFrame(() => setTimeout(() => { window.print(); setTimeout(cleanup, 20000); }, 500));
 };
 
-const buildSingleInvoiceHtml = (order: Order) => {
-  const items = Array.isArray(order.items) ? (order.items as PrintableItem[]) : [];
+const buildSingleInvoiceHtml = (order: PrintableOrder) => {
+  const items = extractOrderItems(order);
   const subtotal = items.reduce((sum, item) => sum + getItemPrice(item) * getItemQty(item), 0);
   const deliveryCharge = Number(order.delivery_charge || 0);
   const vat = Number(order.vat_amount || 0);
@@ -222,7 +236,7 @@ const buildSingleInvoiceHtml = (order: Order) => {
                 `;
               })
               .join('')
-          : '<div style="margin-bottom: 15px;">No item details available.</div>'
+          : `<div style="margin-bottom: 15px;">No item details available. (items:${Array.isArray(order.items) ? order.items.length : 'na'}, order_items:${Array.isArray(order.order_items) ? order.order_items.length : 'na'})</div>`
       }
       <div class="totals-section">
         <div class="totals-table">
@@ -278,7 +292,7 @@ const openPrintWindow = (title: string, bodyHtml: string, showToast: (msg: strin
 };
 
 export const handlePrintInvoice = (order: Order, showToast: (message: string, type: 'success' | 'error') => void) => {
-  openPrintWindow(`Invoice #${order.id.slice(0, 8)}`, buildSingleInvoiceHtml(order), showToast);
+  openPrintWindow(`Invoice #${order.id.slice(0, 8)}`, buildSingleInvoiceHtml(order as PrintableOrder), showToast);
 };
 
 export const handlePrintBulkInvoices = (ordersToPrint: Order[], showToast: (message: string, type: 'success' | 'error') => void) => {
@@ -286,5 +300,9 @@ export const handlePrintBulkInvoices = (ordersToPrint: Order[], showToast: (mess
     showToast('No orders available to print.', 'error');
     return;
   }
-  openPrintWindow(`Bulk Invoices (${ordersToPrint.length})`, ordersToPrint.map(buildSingleInvoiceHtml).join(''), showToast);
+  openPrintWindow(
+    `Bulk Invoices (${ordersToPrint.length})`,
+    ordersToPrint.map((o) => buildSingleInvoiceHtml(o as PrintableOrder)).join(''),
+    showToast
+  );
 };
