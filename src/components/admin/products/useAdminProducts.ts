@@ -7,18 +7,16 @@ import {
   buildVariantMatrix,
   buildVariantSku,
   fetchVariantsByProductIds,
+  makeVariantPairKey,
   syncProductVariants,
 } from './productVariantService';
-
-const DEFAULT_SIZE_CHART: SizeChartData = {
-  unit: 'in',
-  columns: ['chest', 'length', 'shoulder'],
-  rows: [],
-  model_info: '',
-};
-
-const normalizeSearchKey = (value: string) =>
-  value.toLowerCase().replace(/[^a-z0-9]/g, '');
+import {
+  DEFAULT_SIZE_CHART,
+  buildDetailsPayload,
+  normalizeSearchKey,
+  normalizeSizeChartForSave,
+  parseCommaList,
+} from './productFormHelpers';
 
 export function useAdminProducts(
   searchQuery: string = '',
@@ -205,17 +203,6 @@ export function useAdminProducts(
     }
   };
 
-  const normalizeSizeChartForSave = (chart: SizeChartData): SizeChartData | null => {
-    const validRows = (chart.rows || []).filter(r => r.size.trim() !== '');
-    if (validRows.length === 0 && !chart.model_info?.trim()) return null;
-    return {
-      unit: chart.unit || 'in',
-      columns: chart.columns || ['chest', 'length', 'shoulder'],
-      rows: validRows,
-      model_info: chart.model_info?.trim() || '',
-    };
-  };
-
   const handleAddProduct = async (e: React.FormEvent, setShowAddPage: (val: boolean) => void) => {
     e.preventDefault();
     if (!newName || !newPrice) {
@@ -226,16 +213,17 @@ export function useAdminProducts(
     try {
       setSubmitting(true);
 
-      const detailsJson: Record<string, string> = {};
-      if (newFit) detailsJson['FIT'] = newFit;
-      if (newGsm) detailsJson['GSM'] = newGsm;
-      if (newMaterial) detailsJson['MATERIAL'] = newMaterial;
-      if (newCare) detailsJson['CARE'] = newCare;
-      if (newMadeIn) detailsJson['MADE IN'] = newMadeIn;
-      if (newDetails) detailsJson['DETAILS'] = newDetails;
+      const detailsJson = buildDetailsPayload({
+        fit: newFit,
+        gsm: newGsm,
+        material: newMaterial,
+        care: newCare,
+        madeIn: newMadeIn,
+        details: newDetails,
+      });
 
-      const sizesArray = newSizes.split(',').map(s => s.trim()).filter(Boolean);
-      const colorsArray = newColors.split(',').map(c => c.trim().toUpperCase()).filter(Boolean);
+      const sizesArray = parseCommaList(newSizes, false);
+      const colorsArray = parseCommaList(newColors, true);
       const sizeChartPayload = normalizeSizeChartForSave(newSizeChart);
       const priceNum = parseFloat(newPrice);
       const stockNum = parseInt(newStock || '0', 10);
@@ -337,7 +325,7 @@ export function useAdminProducts(
 
     const overrides: Record<string, string> = {};
     (product.variants || []).forEach((v) => {
-      overrides[`${String(v.size || 'STD').toUpperCase()}::${String(v.color || 'STD').toUpperCase()}`] = v.sku;
+      overrides[makeVariantPairKey(v.size || 'STD', v.color || 'STD')] = v.sku;
     });
     setEditVariantSkuOverrides(overrides);
 
@@ -395,16 +383,17 @@ export function useAdminProducts(
     try {
       setSubmitting(true);
 
-      const detailsJson: Record<string, string> = {};
-      if (editFit) detailsJson['FIT'] = editFit;
-      if (editGsm) detailsJson['GSM'] = editGsm;
-      if (editMaterial) detailsJson['MATERIAL'] = editMaterial;
-      if (editCare) detailsJson['CARE'] = editCare;
-      if (editMadeIn) detailsJson['MADE IN'] = editMadeIn;
-      if (editDetails) detailsJson['DETAILS'] = editDetails;
+      const detailsJson = buildDetailsPayload({
+        fit: editFit,
+        gsm: editGsm,
+        material: editMaterial,
+        care: editCare,
+        madeIn: editMadeIn,
+        details: editDetails,
+      });
 
-      const sizesArray = editSizes.split(',').map(s => s.trim()).filter(Boolean);
-      const colorsArray = editColors.split(',').map(c => c.trim().toUpperCase()).filter(Boolean);
+      const sizesArray = parseCommaList(editSizes, false);
+      const colorsArray = parseCommaList(editColors, true);
       const sizeChartPayload = normalizeSizeChartForSave(editSizeChart);
       const priceNum = parseFloat(editPrice);
       const stockNum = parseInt(editStock || '0', 10);
