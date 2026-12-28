@@ -1,4 +1,7 @@
 import { SizeChartData } from '@/components/products/productTypes';
+import { formatLuxurySku, normalizeSkuForLookup } from '@/utils/skuFormat';
+
+export { formatLuxurySku, normalizeSkuForLookup };
 
 export const DEFAULT_SIZE_CHART: SizeChartData = {
   unit: 'in',
