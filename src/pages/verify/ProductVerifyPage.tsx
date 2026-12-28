@@ -10,12 +10,15 @@ import { ReportSheet } from '@/components/reports';
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-type ProductVerifyRecordWithUnit = VerifiedProductRecord & {
+type ProductVerifyRecordWithVariant = VerifiedProductRecord & {
+  variant_id?: string | null;
+  size?: string | null;
+  color?: string | null;
   unit_id?: string | null;
   unit_status?: string | null;
   sold_at?: string | null;
   reserved_at?: string | null;
-  verification_scope?: 'unit' | 'catalog';
+  verification_scope?: 'unit' | 'variant';
 };
 
 interface ProductUnitRpcRow {
@@ -27,6 +30,14 @@ interface ProductUnitRpcRow {
   reserved_at: string | null;
   sold_at: string | null;
   created_at: string;
+}
+
+interface ProductVariantRow {
+  id: string;
+  product_id: string;
+  sku: string;
+  size?: string | null;
+  color?: string | null;
 }
 
 export const ProductVerifyPage: React.FC = () => {
@@ -53,7 +64,7 @@ export const ProductVerifyPage: React.FC = () => {
   }, [query.id]);
 
   const [loading, setLoading] = useState<boolean>(true);
-  const [record, setRecord] = useState<ProductVerifyRecordWithUnit | null>(null);
+  const [record, setRecord] = useState<ProductVerifyRecordWithVariant | null>(null);
   const [notFound, setNotFound] = useState<boolean>(false);
   const [verifiedAt, setVerifiedAt] = useState<string>('');
   const [isReportOpen, setIsReportOpen] = useState<boolean>(false);
@@ -61,13 +72,27 @@ export const ProductVerifyPage: React.FC = () => {
   useEffect(() => {
     let active = true;
 
+    const fetchProductBase = async (productId: string) => {
+      const res = await supabase
+        .from('products')
+        .select('id, name, status, details')
+        .eq('id', productId)
+        .limit(1)
+        .maybeSingle();
+
+      return !res.error && res.data
+        ? (res.data as Omit<VerifiedProductRecord, 'sku'>)
+        : null;
+    };
+
     const verifyProduct = async () => {
       const lookupSku = query.sku;
       const lookupId = query.id;
       const lookupToken = query.token;
       const lookupUnitId = unitParam;
+      const skuOrToken = lookupSku || lookupToken;
 
-      if (!lookupUnitId && !lookupSku && !lookupId && !lookupToken) {
+      if (!lookupUnitId && !skuOrToken && !lookupId) {
         if (active) {
           setRecord(null);
           setNotFound(true);
@@ -80,8 +105,9 @@ export const ProductVerifyPage: React.FC = () => {
       setNotFound(false);
 
       try {
-        let data: ProductVerifyRecordWithUnit | null = null;
+        let data: ProductVerifyRecordWithVariant | null = null;
 
+        // 1. Unit-level verification (UUID)
         if (lookupUnitId && UUID_REGEX.test(lookupUnitId)) {
           const { data: rpcRows, error: rpcError } = await supabase.rpc(
             'verify_product_unit',
@@ -94,85 +120,72 @@ export const ProductVerifyPage: React.FC = () => {
               : null;
 
           if (matchedUnit) {
-            const prodRes = await supabase
-              .from('products')
-              .select('id, name, sku, status, details')
-              .eq('id', matchedUnit.product_id)
-              .limit(1)
-              .maybeSingle();
+            const baseProduct = await fetchProductBase(matchedUnit.product_id);
+            data = {
+              id: matchedUnit.product_id,
+              name: baseProduct?.name || 'NOMAD UNIT',
+              sku: matchedUnit.sku,
+              status: baseProduct?.status || matchedUnit.status,
+              details: baseProduct?.details ?? null,
+              variant_id: matchedUnit.variant_id,
+              unit_id: matchedUnit.id,
+              unit_status: matchedUnit.status,
+              sold_at: matchedUnit.sold_at,
+              reserved_at: matchedUnit.reserved_at,
+              verification_scope: 'unit',
+            };
+          }
+        }
 
-            if (!prodRes.error && prodRes.data) {
+        // 2. Primary lookup: Variant SKU in product_variants
+        if (!data && skuOrToken) {
+          const variantRes = await supabase
+            .from('product_variants')
+            .select('id, product_id, sku, size, color')
+            .ilike('sku', skuOrToken)
+            .limit(1)
+            .maybeSingle();
+
+          if (!variantRes.error && variantRes.data) {
+            const variant = variantRes.data as ProductVariantRow;
+            const baseProduct = await fetchProductBase(variant.product_id);
+
+            if (baseProduct) {
               data = {
-                ...(prodRes.data as VerifiedProductRecord),
-                sku: matchedUnit.sku || (prodRes.data as VerifiedProductRecord).sku,
-                unit_id: matchedUnit.id,
-                unit_status: matchedUnit.status,
-                sold_at: matchedUnit.sold_at,
-                reserved_at: matchedUnit.reserved_at,
-                verification_scope: 'unit',
+                ...baseProduct,
+                sku: variant.sku,
+                variant_id: variant.id,
+                size: variant.size ?? null,
+                color: variant.color ?? null,
+                verification_scope: 'variant',
               };
-            } else {
-              data = {
-                id: matchedUnit.product_id,
-                name: 'NOMAD UNIT',
-                sku: matchedUnit.sku,
-                status: matchedUnit.status,
-                details: null,
-                unit_id: matchedUnit.id,
-                unit_status: matchedUnit.status,
-                sold_at: matchedUnit.sold_at,
-                reserved_at: matchedUnit.reserved_at,
-                verification_scope: 'unit',
-              } as ProductVerifyRecordWithUnit;
             }
           }
         }
 
-        if (!data && lookupSku) {
-          const res = await supabase
-            .from('products')
-            .select('id, name, sku, status, details')
-            .ilike('sku', lookupSku)
-            .limit(1)
-            .maybeSingle();
-
-          if (!res.error && res.data) {
-            data = {
-              ...(res.data as VerifiedProductRecord),
-              verification_scope: 'catalog',
-            };
-          }
-        }
-
-        if (!data && lookupId) {
-          const res = await supabase
-            .from('products')
-            .select('id, name, sku, status, details')
+        // 3. Variant ID lookup (if id is a variant UUID)
+        if (!data && lookupId && UUID_REGEX.test(lookupId)) {
+          const variantById = await supabase
+            .from('product_variants')
+            .select('id, product_id, sku, size, color')
             .eq('id', lookupId)
             .limit(1)
             .maybeSingle();
 
-          if (!res.error && res.data) {
-            data = {
-              ...(res.data as VerifiedProductRecord),
-              verification_scope: 'catalog',
-            };
-          }
-        }
+          if (!variantById.error && variantById.data) {
+            const variant = variantById.data as ProductVariantRow;
+            const baseProduct = await fetchProductBase(variant.product_id);
 
-        if (!data && lookupToken) {
-          const res = await supabase
-            .from('products')
-            .select('id, name, sku, status, details')
-            .or(`sku.ilike.${lookupToken},id.eq.${lookupToken}`)
-            .limit(1)
-            .maybeSingle();
-
-          if (!res.error && res.data) {
-            data = {
-              ...(res.data as VerifiedProductRecord),
-              verification_scope: 'catalog',
-            };
+            if (baseProduct) {
+              data = {
+                ...baseProduct,
+                sku: variant.sku,
+                variant_id: variant.id,
+                size: variant.size ?? null,
+                color: variant.color ?? null,
+                verification_scope: 'variant',
+              };
+            }
           }
         }
 
