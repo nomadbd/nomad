@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Product } from './products.types';
 import { SizeChartData } from '@/components/products/productTypes';
 import { buildProductShareUrl, shareProductLink } from '@/components/products/productActionHelpers';
@@ -29,9 +29,57 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
   const [, setCopiedLink] = useState(false);
   const [selectedVariantSku, setSelectedVariantSku] = useState<string>(product.sku || '');
 
+  const qrItems = useMemo(() => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const productRecord = product as Record<string, any>;
+    const categoryValue =
+      typeof productRecord.category === 'string'
+        ? productRecord.category
+        : typeof productRecord.category_name === 'string'
+        ? productRecord.category_name
+        : typeof productRecord.categories?.name === 'string'
+        ? productRecord.categories.name
+        : undefined;
+
+    const fallbackUrl = buildProductShareUrl(
+      { id: product.id, category: categoryValue },
+      origin
+    );
+
+    const buildVerifyUrl = (sku?: string | null, variantId?: string) => {
+      const params = new URLSearchParams();
+      if (sku && String(sku).trim()) params.set('sku', String(sku).trim());
+      if (product.id !== undefined && product.id !== null) params.set('id', String(product.id));
+      if (variantId) params.set('variant', variantId);
+      const query = params.toString();
+      return query ? `${origin}/verify?${query}` : fallbackUrl;
+    };
+
+    if (product.variants && product.variants.length > 0) {
+      return product.variants.map((v, idx) => ({
+        key: v.id || `${v.sku}-${idx}`,
+        label: `${v.size || 'STD'}/${v.color || 'STD'}`,
+        sku: v.sku || product.sku || '',
+        url: buildVerifyUrl(v.sku || product.sku, v.id),
+      }));
+    }
+
+    const baseSku = product.sku || '';
+    if (!baseSku) return [];
+    return [
+      {
+        key: baseSku,
+        label: 'BASE',
+        sku: baseSku,
+        url: buildVerifyUrl(baseSku),
+      },
+    ];
+  }, [product]);
+
   useEffect(() => {
-    setSelectedVariantSku(product.sku || '');
-  }, [product.id, product.sku]);
+    const firstSku = qrItems[0]?.sku || product.sku || '';
+    setSelectedVariantSku(firstSku);
+  }, [product.id, product.sku, qrItems]);
 
   const mediaList =
     product.product_media && product.product_media.length > 0
@@ -112,15 +160,17 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
     origin
   );
 
-  const activeVerifySku = selectedVariantSku || product.sku || '';
+  const activeQrItem =
+    qrItems.find(item => item.sku === selectedVariantSku) ||
+    qrItems[0] || {
+      key: product.sku || 'base',
+      label: 'BASE',
+      sku: product.sku || '',
+      url: customerShareUrl,
+    };
 
-  const verifyParams = new URLSearchParams();
-  if (activeVerifySku) verifyParams.set('sku', String(activeVerifySku).trim());
-  if (product.id !== undefined && product.id !== null) verifyParams.set('id', String(product.id));
-  const verifyQuery = verifyParams.toString();
-  const verifyUrl = verifyQuery
-    ? `${origin}/verify?${verifyQuery}`
-    : customerShareUrl;
+  const activeVerifySku = activeQrItem.sku;
+  const verifyUrl = activeQrItem.url;
 
   const handleShareVerifyLink = async () => {
     const shareProduct = {
@@ -316,33 +366,27 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
             gap: '10px',
           }}
         >
-          {activeVerifySku && (
+          {qrItems.length > 0 && (
             <div
               style={{
                 display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '10px',
+                flexDirection: 'column',
+                gap: '8px',
                 backgroundColor: '#040404',
                 border: '1px solid #1a1a1a',
                 borderRadius: '6px',
                 padding: '8px 10px',
               }}
             >
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                 <span style={{ fontSize: '10px', color: '#b8b8b8', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  Authenticity QR
-                </span>
-                <span style={{ fontSize: '11px', color: '#8a8a8a', lineHeight: '1.35', fontFamily: 'monospace' }}>
-                  {activeVerifySku}
+                  Variant QRs ({qrItems.length})
                 </span>
                 <a
                   href={verifyUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{
-                    alignSelf: 'flex-start',
-                    marginTop: '2px',
                     display: 'inline-flex',
                     alignItems: 'center',
                     background: 'transparent',
@@ -351,7 +395,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                     color: '#b8b8b8',
                     fontSize: '10px',
                     fontFamily: 'monospace',
-                    padding: '4px 8px',
+                    padding: '3px 7px',
                     textDecoration: 'none',
                   }}
                 >
@@ -360,28 +404,64 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
               </div>
 
               <div
-                role="button"
-                tabIndex={0}
-                aria-label={`Open QR preview for ${activeVerifySku}`}
-                onClick={() => setQrModalOpen(true)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setQrModalOpen(true);
-                  }
+                style={{
+                  display: 'flex',
+                  gap: '8px',
+                  overflowX: 'auto',
+                  paddingBottom: '4px',
+                  WebkitOverflowScrolling: 'touch',
                 }}
-                style={{ cursor: 'pointer', flexShrink: 0 }}
               >
-                <BrandQrCode
-                  value={verifyUrl}
-                  size={76}
-                  quietZone={4}
-                  color="#000000"
-                  backgroundColor="#ffffff"
-                  label={`QR for ${activeVerifySku}`}
-                  fileName={`${activeVerifySku.toLowerCase()}-qr.svg`}
-                  showDownload={false}
-                />
+                {qrItems.map((item) => {
+                  const isSelected = item.sku === activeVerifySku;
+                  return (
+                    <div
+                      key={item.key}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Preview QR for ${item.sku}`}
+                      onClick={() => {
+                        setSelectedVariantSku(item.sku);
+                        setQrModalOpen(true);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedVariantSku(item.sku);
+                          setQrModalOpen(true);
+                        }
+                      }}
+                      style={{
+                        flexShrink: 0,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: '4px',
+                        padding: '6px',
+                        borderRadius: '6px',
+                        backgroundColor: isSelected ? '#121212' : '#080808',
+                        border: `1px solid ${isSelected ? '#6e6e6e' : '#222'}`,
+                        cursor: 'pointer',
+                        minWidth: '92px',
+                      }}
+                    >
+                      <BrandQrCode
+                        value={item.url}
+                        size={72}
+                        quietZone={4}
+                        color="#000000"
+                        backgroundColor="#ffffff"
+                        label={`QR for ${item.sku}`}
+                        fileName={`${item.sku.toLowerCase()}-qr.svg`}
+                        showDownload={false}
+                      />
+                      <span style={{ fontSize: '9px', color: '#fff', fontFamily: 'monospace' }}>{item.label}</span>
+                      <span style={{ fontSize: '9px', color: '#8a8a8a', fontFamily: 'monospace', maxWidth: '108px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {item.sku}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
