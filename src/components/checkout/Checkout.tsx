@@ -5,20 +5,15 @@ import { printInvoice } from '@/utils/invoiceUtils';
 import { CartItem, CountryInfo, ALL_COUNTRIES } from './checkoutTypes';
 import { validateEmailAddress, validatePhoneByCountry } from './checkoutValidation';
 import { createCheckoutStyles } from './checkoutStyles';
+import { CheckoutErrorBoundary } from './CheckoutErrorBoundary';
+import { hydrateItemsWithVariants, validatePartnerItems } from './checkoutOrderService';
 import CountryPickerModal from './CountryPickerModal';
 import OrderSuccessView from './OrderSuccessView';
 import OrderSummarySection from './OrderSummarySection';
 
 const STAFF_ROLES = ['SUPER_ADMIN', 'ADMIN', 'STAFF'];
 
-interface ValidatedPartnerInfo {
-  id: string;
-  assigned_slug: string;
-  discount_percent: number;
-  visibleProductIds: Set<string>;
-}
-
-export default function Checkout({
+function CheckoutContent({
   selectedItems,
   onSuccess,
   onOrderPlaced
@@ -119,106 +114,6 @@ export default function Checkout({
     c.code.includes(countrySearch)
   );
 
-  const validatePartnerItems = async (
-    items: CartItem[]
-  ): Promise<{ valid: boolean; message?: string; partnerMap: Map<string, ValidatedPartnerInfo> }> => {
-    const partnerMap = new Map<string, ValidatedPartnerInfo>();
-
-    const slugs = Array.from(
-      new Set(
-        items
-          .map((item) => (item.partner_slug || '').trim().toLowerCase())
-          .filter(Boolean)
-      )
-    );
-
-    if (slugs.length === 0) {
-      return { valid: true, partnerMap };
-    }
-
-    const { data: partners, error: partnerError } = await supabase
-      .from('affiliate_partners')
-      .select('id, assigned_slug, discount_percent, is_registered, is_active')
-      .in('assigned_slug', slugs)
-      .eq('is_registered', true)
-      .eq('is_active', true);
-
-    if (partnerError) {
-      return {
-        valid: false,
-        message: 'UNABLE TO VERIFY PARTNER STORE STATUS. PLEASE TRY AGAIN.',
-        partnerMap,
-      };
-    }
-
-    const activeBySlug = new Map<string, { id: string; assigned_slug: string; discount_percent: number }>();
-    (partners || []).forEach((p: any) => {
-      const normalized = String(p.assigned_slug || '').trim().toLowerCase();
-      if (normalized && p.id) {
-        activeBySlug.set(normalized, {
-          id: p.id,
-          assigned_slug: normalized,
-          discount_percent: Number(p.discount_percent ?? 0),
-        });
-      }
-    });
-
-    for (const slug of slugs) {
-      if (!activeBySlug.has(slug)) {
-        return {
-          valid: false,
-          message: `PARTNER STORE "${slug.toUpperCase()}" IS INACTIVE OR UNAVAILABLE. REMOVE ITS ITEMS FROM CART TO PROCEED.`,
-          partnerMap,
-        };
-      }
-    }
-
-    const partnerIds = Array.from(activeBySlug.values()).map((p) => p.id);
-    const { data: accessRows, error: accessError } = await supabase
-      .from('affiliate_partner_products')
-      .select('partner_id, product_id, is_visible')
-      .in('partner_id', partnerIds)
-      .eq('is_visible', true);
-
-    if (accessError) {
-      return {
-        valid: false,
-        message: 'UNABLE TO VERIFY PARTNER PRODUCT ACCESS. PLEASE TRY AGAIN.',
-        partnerMap,
-      };
-    }
-
-    const visibleByPartnerId = new Map<string, Set<string>>();
-    (accessRows || []).forEach((row: any) => {
-      if (!row.partner_id || !row.product_id) return;
-      const set = visibleByPartnerId.get(row.partner_id) || new Set<string>();
-      set.add(String(row.product_id));
-      visibleByPartnerId.set(row.partner_id, set);
-    });
-
-    activeBySlug.forEach((info, slug) => {
-      partnerMap.set(slug, {
-        ...info,
-        visibleProductIds: visibleByPartnerId.get(info.id) || new Set<string>(),
-      });
-    });
-
-    for (const item of items) {
-      const slug = (item.partner_slug || '').trim().toLowerCase();
-      if (!slug) continue;
-      const info = partnerMap.get(slug);
-      if (!info || !info.visibleProductIds.has(String(item.id))) {
-        return {
-          valid: false,
-          message: `"${item.name}" IS NO LONGER AVAILABLE UNDER PARTNER "${slug.toUpperCase()}". REMOVE IT FROM CART TO PROCEED.`,
-          partnerMap,
-        };
-      }
-    }
-
-    return { valid: true, partnerMap };
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
@@ -298,6 +193,7 @@ export default function Checkout({
         return;
       }
 
+      const hydratedItems = await hydrateItemsWithVariants(selectedItems);
       const distinctPartners = Array.from(partnerValidation.partnerMap.values());
       const primaryPartner = distinctPartners.length === 1 ? distinctPartners[0] : null;
 
@@ -322,13 +218,15 @@ export default function Checkout({
 
       if (orderError) throw orderError;
 
-      const items = selectedItems.map((item: CartItem) => {
+      const items = hydratedItems.map((item) => {
         const slug = (item.partner_slug || '').trim().toLowerCase();
         const partnerInfo = slug ? partnerValidation.partnerMap.get(slug) : undefined;
 
         return {
           order_id: order.id,
           product_id: item.id,
+          variant_id: item.variant_id,
+          sku: item.sku,
           quantity: item.quantity,
           price_at_purchase: item.price,
           size: item.size || null,
@@ -351,7 +249,7 @@ export default function Checkout({
         customerEmail: cleanEmail,
         customerPhone: fullPhone,
         shippingAddress: formData.address.trim(),
-        items: [...selectedItems],
+        items: hydratedItems,
         subtotal,
         deliveryCharge,
         vatAmount,
@@ -596,5 +494,17 @@ export default function Checkout({
         </div>
       </form>
     </div>
+  );
+}
+
+export default function Checkout(props: {
+  selectedItems: CartItem[];
+  onSuccess: () => void;
+  onOrderPlaced?: (placed: boolean) => void;
+}) {
+  return (
+    <CheckoutErrorBoundary>
+      <CheckoutContent {...props} />
+    </CheckoutErrorBoundary>
   );
 }
