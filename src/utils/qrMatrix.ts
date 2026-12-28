@@ -36,7 +36,7 @@ function rsGeneratorPoly(ecLen: number): number[] {
     }
     poly = next;
   }
-  return poly;
+  return poly.slice(1);
 }
 
 function rsComputeEc(data: number[], ecLen: number): number[] {
