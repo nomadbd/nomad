@@ -51,9 +51,27 @@ export const ProductDeleteModal: React.FC<ProductDeleteModalProps> = ({
           gap: '12px'
         }}
       >
-        <h4 style={{ color: '#e5e7eb', margin: 0, fontSize: '12px', letterSpacing: '1.2px', fontWeight: 600, textTransform: 'uppercase' }}>
-          {config.type === 'soft' ? 'Hide Product' : 'Delete Permanently'}
-        </h4>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+          <h4 style={{ color: '#e5e7eb', margin: 0, fontSize: '12px', letterSpacing: '1.2px', fontWeight: 600, textTransform: 'uppercase' }}>
+            {config.type === 'soft' ? 'Hide Product' : 'Delete Permanently'}
+          </h4>
+          {config.type === 'hard' && (
+            <span
+              style={{
+                fontSize: '9px',
+                fontFamily: 'monospace',
+                fontWeight: 600,
+                color: '#fbbf24',
+                backgroundColor: 'rgba(251, 191, 36, 0.1)',
+                border: '1px solid rgba(251, 191, 36, 0.25)',
+                borderRadius: '4px',
+                padding: '2px 6px'
+              }}
+            >
+              {retentionYears}Y VAULT
+            </span>
+          )}
+        </div>
         <p style={{ color: '#9ca3af', fontSize: '11px', margin: 0, lineHeight: '1.45' }}>
           {config.type === 'soft'
             ? 'Hidden from catalog. Can be restored later.'
