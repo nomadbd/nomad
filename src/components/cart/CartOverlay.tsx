@@ -334,3 +334,4 @@ const CartOverlay: React.FC<CartOverlayProps> = (props) => {
 };
 
 export default CartOverlay;
+ 
