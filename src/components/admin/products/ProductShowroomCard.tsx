@@ -8,10 +8,12 @@ import { ProductActionToolbar } from './ProductActionToolbar';
 import { ProductZoomModal } from './ProductZoomModal';
 import { BrandQrCode } from '@/components/ui/BrandQrCode';
 import { QrPreviewModal } from '@/components/ui/QrPreviewModal';
-import { ChevronDownIcon } from '@/components/icons';
+import { CheckIcon, ChevronDownIcon } from '@/components/icons';
 
 interface ProductShowroomCardProps {
   product: Product;
+  isSelected?: boolean;
+  onSelectToggle?: (id: string | number) => void;
   onUpdateStock: (id: string | number, currentStock: number, change: number) => void;
   onEdit: (product: Product) => void;
   onUnhide: (id: string | number) => void;
@@ -19,6 +21,8 @@ interface ProductShowroomCardProps {
 
 export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
   product,
+  isSelected = false,
+  onSelectToggle,
   onUpdateStock,
   onEdit,
   onUnhide,
@@ -64,18 +68,20 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
     };
 
     if (product.variants && product.variants.length > 0) {
-      return product.variants.map((v, idx) => {
-        const sku = normalizeSkuForLookup(v.sku);
-        const key = v.id ? String(v.id) : `${sku || 'var'}-${idx}`;
-        return {
-          key,
-          label: `${v.size || 'STD'}/${v.color || 'STD'}`,
-          sku,
-          displaySku: formatLuxurySku(sku),
-          stock: typeof v.stock_quantity === 'number' ? v.stock_quantity : undefined,
-          url: buildVerifyUrl(sku, v.id),
-        };
-      });
+      return product.variants
+        .filter((v) => v.is_active !== false)
+        .map((v, idx) => {
+          const sku = normalizeSkuForLookup(v.sku);
+          const key = v.id ? String(v.id) : `${sku || 'var'}-${idx}`;
+          return {
+            key,
+            label: `${v.size || 'STD'}/${v.color || 'STD'}`,
+            sku,
+            displaySku: formatLuxurySku(sku),
+            stock: typeof v.stock_quantity === 'number' ? v.stock_quantity : undefined,
+            url: buildVerifyUrl(sku, v.id),
+          };
+        });
     }
 
     const baseSku = normalizeSkuForLookup(product.sku);
@@ -211,7 +217,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
       style={{
         width: '100%',
         backgroundColor: '#080808',
-        border: '1px solid #1a1a1a',
+        border: isSelected ? '1px solid #fff' : '1px solid #1a1a1a',
         borderRadius: '6px',
         marginBottom: '6px',
         padding: '8px 10px',
@@ -223,9 +229,45 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-        <span style={{ fontSize: '10px', color: '#9ca3af', fontFamily: 'monospace' }}>
-          {qrItems.length > 0 ? `VARIANTS (${qrItems.length})` : 'NO VARIANTS'}
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {onSelectToggle && (
+            <div
+              role="checkbox"
+              aria-checked={isSelected}
+              aria-label={`Select ${product.name}`}
+              tabIndex={0}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectToggle(product.id);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onSelectToggle(product.id);
+                }
+              }}
+              style={{
+                width: '18px',
+                height: '18px',
+                borderRadius: '3px',
+                border: isSelected ? '1px solid #fff' : '1px solid #444',
+                backgroundColor: isSelected ? '#fff' : '#000',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                flexShrink: 0,
+                transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+              }}
+            >
+              {isSelected && <CheckIcon width="11" height="11" stroke="#000" strokeWidth="3.5" />}
+            </div>
+          )}
+          <span style={{ fontSize: '10px', color: '#9ca3af', fontFamily: 'monospace' }}>
+            {qrItems.length > 0 ? `VARIANTS (${qrItems.length})` : 'NO VARIANTS'}
+          </span>
+        </div>
         <span style={{ fontSize: '10px', color: '#9ca3af', fontFamily: 'sans-serif' }}>
           {formatDate(product.created_at)}
         </span>
@@ -426,7 +468,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                 }}
               >
                 {qrItems.map((item) => {
-                  const isSelected = item.key === activeQrItem.key;
+                  const isSelectedVariant = item.key === activeQrItem.key;
                   return (
                     <div
                       key={item.key}
@@ -453,8 +495,8 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                         gap: '3px',
                         padding: '5px',
                         borderRadius: '5px',
-                        backgroundColor: isSelected ? '#141414' : '#090909',
-                        border: `1px solid ${isSelected ? '#737373' : '#222'}`,
+                        backgroundColor: isSelectedVariant ? '#141414' : '#090909',
+                        border: `1px solid ${isSelectedVariant ? '#737373' : '#222'}`,
                         cursor: item.url ? 'pointer' : 'default',
                       }}
                     >
