@@ -159,7 +159,7 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
           overflowY: 'auto',
           overflowX: 'hidden',
           WebkitOverflowScrolling: 'touch',
-          padding: '22px 20px 28px',
+          padding: '8px 20px 28px',
           boxSizing: 'border-box',
         }}
       >
@@ -231,23 +231,6 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
               showDownload={false}
             />
           </div>
-
-          {safeValue && (
-            <div
-              style={{
-                fontSize: '11px',
-                fontFamily: 'monospace',
-                color: '#475569',
-                wordBreak: 'break-all',
-                background: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: '6px',
-                padding: '8px 10px',
-              }}
-            >
-              {safeValue}
-            </div>
-          )}
         </div>
       </div>
 
