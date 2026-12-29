@@ -1,4 +1,4 @@
-import { Product, ProductVariant } from './products.types';
+import { Product, ProductVariant } from '@/components/admin/products/products.types';
 
 export interface TagCardItem {
   key: string;
