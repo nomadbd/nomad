@@ -176,7 +176,13 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
 
   if (!shouldRender) return null;
 
+  const isInspectingItem = !isCheckingOut && Boolean(inspectedCartItem);
   const showCartFooter = cartItems.length > 0 && !inspectedCartItem;
+  const horizontalPadding = isCheckingOut
+    ? CART_CONSTANTS.CHECKOUT_PADDING_HORIZONTAL
+    : isInspectingItem
+      ? 0
+      : CART_CONSTANTS.DEFAULT_PADDING_HORIZONTAL;
 
   return (
     <div
@@ -197,13 +203,9 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
         flexDirection: 'column',
         boxSizing: 'border-box',
         paddingTop: CART_CONSTANTS.OVERLAY_PADDING_TOP,
-        paddingLeft: isCheckingOut
-          ? CART_CONSTANTS.CHECKOUT_PADDING_HORIZONTAL
-          : CART_CONSTANTS.DEFAULT_PADDING_HORIZONTAL,
-        paddingRight: isCheckingOut
-          ? CART_CONSTANTS.CHECKOUT_PADDING_HORIZONTAL
-          : CART_CONSTANTS.DEFAULT_PADDING_HORIZONTAL,
-        paddingBottom: CART_CONSTANTS.OVERLAY_PADDING_BOTTOM,
+        paddingLeft: horizontalPadding,
+        paddingRight: horizontalPadding,
+        paddingBottom: isInspectingItem ? 0 : CART_CONSTANTS.OVERLAY_PADDING_BOTTOM,
         opacity: isVisible ? 1 : 0,
         pointerEvents: isVisible ? 'auto' : 'none',
         transition: 'opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1)',
@@ -212,9 +214,10 @@ const CartOverlayContent: React.FC<CartOverlayProps> = ({
       <div
         style={{
           width: '100%',
-          maxWidth: isCheckingOut
-            ? '100%'
-            : `${CART_CONSTANTS.MAX_CONTENT_WIDTH_PX}px`,
+          maxWidth:
+            isCheckingOut || isInspectingItem
+              ? '100%'
+              : `${CART_CONSTANTS.MAX_CONTENT_WIDTH_PX}px`,
           margin: '0 auto',
           height: '100%',
           display: 'flex',
@@ -334,4 +337,3 @@ const CartOverlay: React.FC<CartOverlayProps> = (props) => {
 };
 
 export default CartOverlay;
- 
