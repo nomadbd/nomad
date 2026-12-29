@@ -18,7 +18,8 @@ import {
   parseCommaList,
 } from './productFormHelpers';
 
-const DEFAULT_RETENTION_YEARS = 20 as const;
+type RetentionYears = 10 | 20 | 30;
+const DEFAULT_RETENTION_YEARS: RetentionYears = 20;
 
 export function useAdminProducts(
   searchQuery: string = '',
@@ -49,12 +50,13 @@ export function useAdminProducts(
   const [editColors, setEditColors] = useState<string>('');
   const [editDetails, setEditDetails] = useState<string>('');
   const [editSizeChart, setEditSizeChart] = useState<SizeChartData>(DEFAULT_SIZE_CHART);
+  const [editRetentionYears, setEditRetentionYears] = useState<RetentionYears>(DEFAULT_RETENTION_YEARS);
   const [editVariantSkuOverrides, setEditVariantSkuOverrides] = useState<Record<string, string>>({});
   const [editExistingMedia, setEditExistingMedia] = useState<{ id?: string | number; media_url: string; media_type: string }[]>([]);
   const [editMediaFiles, setEditMediaFiles] = useState<File[]>([]);
   const [editMediaPreviews, setEditMediaPreviews] = useState<{ url: string; type: 'image' | 'video' }[]>([]);
 
-  const [stockFilter, setStockFilter] = useState<'all' | 'in_stock' | 'low_stock' | 'sold_out' | 'hidden'>('all');
+  const [stockFilter, setStockFilter] = useState<'all' | 'in_stock' | 'low_stock' | 'sold_out' | 'hidden' | 'archive_vault'>('all');
   const [dateSort, setDateSort] = useState<'none' | 'newest' | 'oldest'>('none');
   const [priceSort, setPriceSort] = useState<'none' | 'price_low' | 'price_high'>('none');
   const [startDate, setStartDate] = useState<string>('');
@@ -77,6 +79,7 @@ export function useAdminProducts(
   const [newColors, setNewColors] = useState<string>('');
   const [newDetails, setNewDetails] = useState<string>('');
   const [newSizeChart, setNewSizeChart] = useState<SizeChartData>(DEFAULT_SIZE_CHART);
+  const [newRetentionYears, setNewRetentionYears] = useState<RetentionYears>(DEFAULT_RETENTION_YEARS);
   const [newVariantSkuOverrides, setNewVariantSkuOverrides] = useState<Record<string, string>>({});
 
   const [mediaFiles, setMediaFiles] = useState<File[]>([]);
@@ -192,6 +195,7 @@ export function useAdminProducts(
     setNewColors('');
     setNewDetails('');
     setNewSizeChart(DEFAULT_SIZE_CHART);
+    setNewRetentionYears(DEFAULT_RETENTION_YEARS);
     setNewVariantSkuOverrides({});
     setMediaFiles([]);
     setMediaPreviews([]);
@@ -258,7 +262,7 @@ export function useAdminProducts(
           newProd.sku || null,
           newVariantSkuOverrides
         );
-        await syncProductVariants(newProd.id, matrix, DEFAULT_RETENTION_YEARS);
+        await syncProductVariants(newProd.id, matrix, newRetentionYears);
       }
 
       if (mediaFiles.length > 0 && newProd) {
@@ -324,6 +328,13 @@ export function useAdminProducts(
       rows: Array.isArray(existingChart?.rows) ? existingChart.rows : [],
       model_info: existingChart?.model_info || '',
     });
+
+    const initialRetention = (product.variants?.[0] as any)?.retention_years;
+    setEditRetentionYears(
+      initialRetention === 10 || initialRetention === 20 || initialRetention === 30
+        ? initialRetention
+        : DEFAULT_RETENTION_YEARS
+    );
 
     const overrides: Record<string, string> = {};
     (product.variants || []).forEach((v) => {
@@ -427,7 +438,7 @@ export function useAdminProducts(
         editVariantSkuOverrides,
         editingProduct.variants
       );
-      await syncProductVariants(editingProduct.id, matrix, DEFAULT_RETENTION_YEARS);
+      await syncProductVariants(editingProduct.id, matrix, editRetentionYears);
 
       if (removedMediaUrls.length > 0 && typeof deleteFromCloudinary === 'function') {
         for (const url of removedMediaUrls) {
@@ -531,8 +542,9 @@ export function useAdminProducts(
         setProducts(prev => prev.filter(p => p.id !== productId));
 
         if (prodToDel?.variants && prodToDel.variants.length > 0) {
+          const retentionYears = editRetentionYears;
           const expiresAt = new Date();
-          expiresAt.setFullYear(expiresAt.getFullYear() + DEFAULT_RETENTION_YEARS);
+          expiresAt.setFullYear(expiresAt.getFullYear() + retentionYears);
           const nowIso = new Date().toISOString();
 
           const archiveRows = prodToDel.variants.map((v) => ({
@@ -544,7 +556,7 @@ export function useAdminProducts(
             stock_quantity: Number(v.stock_quantity ?? 0),
             reason: 'product_deleted_permanently',
             archived_at: nowIso,
-            retention_years: DEFAULT_RETENTION_YEARS,
+            retention_years: retentionYears,
             expires_at: expiresAt.toISOString(),
             snapshot: v,
           }));
@@ -590,6 +602,8 @@ export function useAdminProducts(
 
     if (stockFilter === 'hidden') {
       if (!isHiddenProduct) return false;
+    } else if (stockFilter === 'archive_vault') {
+      return false;
     } else {
       if (isHiddenProduct) return false;
       if (stockFilter === 'in_stock' && p.stock_quantity <= 0) return false;
@@ -714,7 +728,8 @@ export function useAdminProducts(
     editStock, setEditStock, editCategory, setEditCategory, editDescription, setEditDescription,
     editFit, setEditFit, editGsm, setEditGsm, editMadeIn, setEditMadeIn, editMaterial, setEditMaterial,
     editCare, setEditCare, editSizes, setEditSizes, editColors, setEditColors, editDetails, setEditDetails,
-    editSizeChart, setEditSizeChart, editVariantSkuOverrides, setEditVariantSkuOverrides,
+    editSizeChart, setEditSizeChart, editRetentionYears, setEditRetentionYears,
+    editVariantSkuOverrides, setEditVariantSkuOverrides,
     editExistingMedia, editMediaFiles, editMediaPreviews, handleEditMediaChange, removeExistingMedia,
     removeSelectedEditMedia, handleEditDescriptionChange, handleUpdateProduct, handleStockUpdate,
     handleUnhideProduct, handleOpenEdit, handleAddProduct, handleMediaChange, removeSelectedMedia,
@@ -722,7 +737,8 @@ export function useAdminProducts(
     newCategory, setNewCategory, newDescription, setNewDescription, newFit, setNewFit, newGsm,
     setNewGsm, newMadeIn, setNewMadeIn, newMaterial, setNewMaterial, newCare, setNewCare,
     newSizes, setNewSizes, newColors, setNewColors, newDetails, setNewDetails,
-    newSizeChart, setNewSizeChart, newVariantSkuOverrides, setNewVariantSkuOverrides,
+    newSizeChart, setNewSizeChart, newRetentionYears, setNewRetentionYears,
+    newVariantSkuOverrides, setNewVariantSkuOverrides,
     mediaPreviews, uploadingMedia,
     stockFilter, setStockFilter, dateSort, setDateSort, priceSort, setPriceSort, startDate, setStartDate,
     endDate, setEndDate, minPrice, setMinPrice, maxPrice, setMaxPrice, notification, deleteConfirmConfig,
