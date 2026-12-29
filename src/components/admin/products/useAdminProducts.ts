@@ -18,6 +18,8 @@ import {
   parseCommaList,
 } from './productFormHelpers';
 
+const DEFAULT_RETENTION_YEARS = 20 as const;
+
 export function useAdminProducts(
   searchQuery: string = '',
   onCloseAdd?: () => void,
@@ -256,7 +258,7 @@ export function useAdminProducts(
           newProd.sku || null,
           newVariantSkuOverrides
         );
-        await syncProductVariants(newProd.id, matrix);
+        await syncProductVariants(newProd.id, matrix, DEFAULT_RETENTION_YEARS);
       }
 
       if (mediaFiles.length > 0 && newProd) {
@@ -425,7 +427,7 @@ export function useAdminProducts(
         editVariantSkuOverrides,
         editingProduct.variants
       );
-      await syncProductVariants(editingProduct.id, matrix);
+      await syncProductVariants(editingProduct.id, matrix, DEFAULT_RETENTION_YEARS);
 
       if (removedMediaUrls.length > 0 && typeof deleteFromCloudinary === 'function') {
         for (const url of removedMediaUrls) {
@@ -527,6 +529,30 @@ export function useAdminProducts(
       setEditingProduct(null);
       try {
         setProducts(prev => prev.filter(p => p.id !== productId));
+
+        // Archive variant SKUs before permanent product removal
+        if (prodToDel?.variants && prodToDel.variants.length > 0) {
+          const expiresAt = new Date();
+          expiresAt.setFullYear(expiresAt.getFullYear() + DEFAULT_RETENTION_YEARS);
+          const nowIso = new Date().toISOString();
+
+          const archiveRows = prodToDel.variants.map((v) => ({
+            original_variant_id: v.id ?? null,
+            product_id: String(productId),
+            size: v.size || 'STD',
+            color: v.color || 'STD',
+            sku: String(v.sku || '').toUpperCase(),
+            stock_quantity: Number(v.stock_quantity ?? 0),
+            reason: 'product_deleted_permanently',
+            archived_at: nowIso,
+            retention_years: DEFAULT_RETENTION_YEARS,
+            expires_at: expiresAt.toISOString(),
+            snapshot: v,
+          }));
+
+          await supabase.from('product_variant_archives').insert(archiveRows);
+        }
+
         if (mediaList.length > 0 && typeof deleteFromCloudinary === 'function') {
           for (const media of mediaList) {
             if (media.media_url) {
@@ -542,7 +568,7 @@ export function useAdminProducts(
         await supabase.from('product_media').delete().eq('product_id', productId);
         const { error } = await supabase.from('products').delete().eq('id', productId);
         if (error) throw error;
-        showNotification('Product removed permanently.');
+        showNotification('Product removed & variant SKUs archived.');
       } catch (err) {
         console.error('Failed to delete product:', err);
         showNotification('Unable to delete product.', 'error');
