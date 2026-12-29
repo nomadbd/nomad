@@ -17,6 +17,12 @@ export type ProductVariantsById = Record<string, ProductVariantRecord[]>;
 
 export type RetentionYearsOption = 10 | 20 | 30;
 
+export interface PurgeArchivesResult {
+  deleted_archives: number;
+  revoked_passports: number;
+  executed_at: string;
+}
+
 const sanitizeCode = (value: string, fallback: string, maxLen = 6): string => {
   const cleaned = String(value || '')
     .toUpperCase()
@@ -44,13 +50,6 @@ export const buildVariantSku = (
   const sz = sanitizeCode(size || 'STD', 'STD', 4);
   const clr = sanitizeCode(color || 'STD', 'STD', 5);
   return `${prefix}-${idPart}-${sz}-${clr}`;
-};
-
-const computeExpiresAtIso = (retentionYears: number): string => {
-  const safeYears = [10, 20, 30].includes(retentionYears) ? retentionYears : 20;
-  const date = new Date();
-  date.setFullYear(date.getFullYear() + safeYears);
-  return date.toISOString();
 };
 
 export const fetchVariantsByProductIds = async (
@@ -178,69 +177,46 @@ export const syncProductVariants = async (
 
   const { data: existingRows, error: fetchError } = await supabase
     .from('product_variants')
-    .select('id, product_id, size, color, sku, stock_quantity, is_active, retention_years')
+    .select('id, is_active, size, color')
     .eq('product_id', productId);
 
   if (fetchError || !existingRows) return;
 
   const activeKeys = new Set(variants.map(v => makeVariantPairKey(v.size, v.color)));
-  const staleRows = existingRows.filter(
-    (row: any) =>
-      row.is_active !== false &&
-      !activeKeys.has(makeVariantPairKey(row.size, row.color))
-  );
+  const staleIds = existingRows
+    .filter(
+      (row: any) =>
+        row.is_active !== false &&
+        !activeKeys.has(makeVariantPairKey(row.size, row.color))
+    )
+    .map((row: any) => row.id)
+    .filter(Boolean);
 
-  if (staleRows.length === 0) return;
+  if (staleIds.length === 0) return;
 
   const nowIso = new Date().toISOString();
-  const archiveRows = staleRows.map((row: any) => {
-    const years = [10, 20, 30].includes(Number(row.retention_years))
-      ? Number(row.retention_years)
-      : retentionYears;
-    return {
-      original_variant_id: row.id ?? null,
-      product_id: String(productId),
-      size: row.size || 'STD',
-      color: row.color || 'STD',
-      sku: String(row.sku || '').toUpperCase(),
-      stock_quantity: Number(row.stock_quantity ?? 0),
-      reason: 'variant_removed_on_edit',
+  const { error: softArchiveError } = await supabase
+    .from('product_variants')
+    .update({
+      is_active: false,
       archived_at: nowIso,
-      retention_years: years,
-      expires_at: computeExpiresAtIso(years),
-      snapshot: row,
-    };
-  });
+      stock_quantity: 0,
+    })
+    .in('id', staleIds);
 
-  const { error: archiveError } = await supabase
-    .from('product_variant_archives')
-    .insert(archiveRows);
-
-  if (archiveError) {
-    throw new Error(archiveError.message);
-  }
-
-  const staleIds = staleRows.map((row: any) => row.id).filter(Boolean);
-  if (staleIds.length > 0) {
-    const { error: softArchiveError } = await supabase
-      .from('product_variants')
-      .update({
-        is_active: false,
-        archived_at: nowIso,
-        stock_quantity: 0,
-      })
-      .in('id', staleIds);
-
-    if (softArchiveError) {
-      throw new Error(softArchiveError.message);
-    }
+  if (softArchiveError) {
+    throw new Error(softArchiveError.message);
   }
 };
 
-export const purgeExpiredVariantArchives = async (): Promise<number> => {
+export const purgeExpiredVariantArchives = async (): Promise<PurgeArchivesResult> => {
   const { data, error } = await supabase.rpc('purge_expired_variant_archives');
   if (error) {
     throw new Error(error.message);
   }
-  return Number(data ?? 0);
+  return {
+    deleted_archives: Number(data?.deleted_archives ?? 0),
+    revoked_passports: Number(data?.revoked_passports ?? 0),
+    executed_at: String(data?.executed_at ?? new Date().toISOString()),
+  };
 };
