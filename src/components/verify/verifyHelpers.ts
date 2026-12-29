@@ -1,3 +1,31 @@
+export type PassportVerifyStatus = 'VERIFIED' | 'VERIFIED_ARCHIVED' | 'INVALID_REVOKED';
+
+export interface VerifiedProductRecord {
+  id: string | number;
+  name?: string | null;
+  sku?: string | null;
+  status?: string | null;
+  details?: Record<string, any> | null;
+  variant_id?: string | null;
+  size?: string | null;
+  color?: string | null;
+  unit_id?: string | null;
+  unit_status?: string | null;
+  sold_at?: string | null;
+  reserved_at?: string | null;
+  verification_scope?: 'unit' | 'variant' | 'passport' | 'catalog';
+  passport_status?: PassportVerifyStatus;
+  archived_at?: string | null;
+  expires_at?: string | null;
+}
+
+export interface VerifyQueryParams {
+  sku: string;
+  id: string;
+  token: string;
+  fullUrl: string;
+}
+
 export const extractSpecValue = (
   details: Record<string, any> | null | undefined,
   keys: string[]
