@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Product } from '@/components/products/productTypes';
 import { parseProductSpecs } from '@/components/products/productSpecHelpers';
-import { normalizeSkuForLookup } from '@/utils/skuFormat';
 import ProductGallery from '@/components/products/ProductGallery';
 import ProductActionRow from '@/components/products/ProductActionRow';
 import ProductDetailsSection from '@/components/products/ProductDetailsSection';
@@ -23,14 +22,9 @@ const ProductCard = ({
     product.details
   );
 
-  const variantSku =
-    product.variants
-      ?.map((variant) => normalizeSkuForLookup(variant.sku))
-      .find(Boolean) || null;
-
   const chart = product.size_chart as { rows?: unknown[] } | null | undefined;
   const hasSizeChart = Array.isArray(chart?.rows) && chart.rows.length > 0;
-  const hasContent = hasAnyDetailContent || hasSizeChart || Boolean(variantSku);
+  const hasContent = hasAnyDetailContent || hasSizeChart;
 
   return (
     <div
@@ -103,7 +97,6 @@ const ProductCard = ({
             isExpanded={isDetailsExpanded}
             rows={rows}
             extraDetails={extraDetails}
-            sku={variantSku}
             sizeChart={product.size_chart}
             onToggleExpand={setIsDetailsExpanded}
           />
