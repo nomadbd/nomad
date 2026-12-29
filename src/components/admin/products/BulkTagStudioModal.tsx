@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Product } from './products.types';
-import { BrandQrCode } from './BrandQrCode';
+import { BrandQrCode } from '@/components/ui/BrandQrCode';
 import {
   TagCardItem,
   buildTwoSidedTagSvg,
