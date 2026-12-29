@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { PlusIcon, SearchIcon, FilterIcon, MenuIcon, CloseIcon, SettingsIcon } from '../../components/icons';
+import { PlusIcon, SearchIcon, FilterIcon, MenuIcon, CloseIcon, SettingsIcon, QrTagModeIcon } from '../../components/icons';
 import type { TabType } from './AdminDashboard';
 
 interface AdminHeaderProps {
@@ -16,6 +16,8 @@ interface AdminHeaderProps {
   onToggleSearch: () => void;
   isFilterOpen: boolean;
   onToggleFilter: () => void;
+  isQrTagMode?: boolean;
+  onToggleQrTagMode?: () => void;
   isLogisticsSettingsOpen: boolean;
   onToggleLogisticsSettings: () => void;
   menuOpen: boolean;
@@ -39,6 +41,8 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
   onToggleSearch,
   isFilterOpen,
   onToggleFilter,
+  isQrTagMode = false,
+  onToggleQrTagMode,
   isLogisticsSettingsOpen,
   onToggleLogisticsSettings,
   menuOpen,
@@ -135,6 +139,17 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
                     title="Add Item"
                   >
                     <PlusIcon width={18} height={18} stroke={isAddOpen ? '#ffffff' : '#888888'} />
+                  </button>
+                )}
+
+                {activeTab === 'products' && onToggleQrTagMode && (
+                  <button
+                    type="button"
+                    className={`${styles.nomadActionBtn} ${isQrTagMode ? styles.nomadActionBtnActive : ''}`}
+                    onClick={onToggleQrTagMode}
+                    title="QR & Tag Studio"
+                  >
+                    <QrTagModeIcon width={18} height={18} stroke={isQrTagMode ? '#ffffff' : '#888888'} />
                   </button>
                 )}
 
