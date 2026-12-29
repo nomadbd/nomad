@@ -69,7 +69,7 @@ const isExplicitInboxTarget = (target: string | null): boolean => {
 const readInitialCheckoutFromUrl = (): boolean => {
   if (typeof window === 'undefined') return false;
   const params = new URLSearchParams(window.location.search);
-  return params.get('checkout') === '1' || params.get('bag') === '1';
+  return params.get('checkout') === '1';
 };
 
 const syncCheckoutUrlState = (active: boolean) => {
@@ -77,8 +77,8 @@ const syncCheckoutUrlState = (active: boolean) => {
   const url = new URL(window.location.href);
   if (active) {
     url.searchParams.set('bag', '1');
+    url.searchParams.set('checkout', '1');
   } else {
-    url.searchParams.delete('bag');
     url.searchParams.delete('checkout');
   }
   const nextRelative = `${url.pathname}${url.search}${url.hash}`;
