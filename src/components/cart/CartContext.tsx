@@ -28,7 +28,10 @@ export const getCartItemKey = (
 ): string => {
   const slug = normalizePartnerSlug(item.partner_slug);
   const price = Number(item.price ?? 0);
-  const variantPart = item.variant_id || normalizeSku(item.sku) || `${item.color || ''}::${item.size || ''}`;
+  const variantPart =
+    item.variant_id ||
+    normalizeSku(item.sku) ||
+    `${item.color || ''}::${item.size || ''}`;
   return `${item.id}::${variantPart}::${slug}::${price}`;
 };
 
