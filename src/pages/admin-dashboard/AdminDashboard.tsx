@@ -56,6 +56,7 @@ export const AdminDashboard: React.FC = () => {
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [isFilterOpen, setIsFilterOpen] = useState<boolean>(false);
   const [isAddOpen, setIsAddOpen] = useState<boolean>(false);
+  const [isQrTagMode, setIsQrTagMode] = useState<boolean>(false);
   const [isLogisticsSettingsOpen, setIsLogisticsSettingsOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isNotificationSearchVisible, setIsNotificationSearchVisible] = useState<boolean>(false);
@@ -217,6 +218,7 @@ export const AdminDashboard: React.FC = () => {
     setIsSearchOpen(false);
     setIsFilterOpen(false);
     setIsAddOpen(false);
+    setIsQrTagMode(false);
     setIsLogisticsSettingsOpen(false);
     setSearchQuery('');
     setIsNotificationSearchVisible(false);
@@ -248,6 +250,7 @@ export const AdminDashboard: React.FC = () => {
       if (next) {
         setIsSearchOpen(false);
         setIsFilterOpen(false);
+        setIsQrTagMode(false);
       }
       return next;
     });
@@ -258,6 +261,7 @@ export const AdminDashboard: React.FC = () => {
       const nextTab = getTabFromURL();
       setActiveTab(nextTab);
       setIsFilterOpen(false);
+      setIsQrTagMode(false);
       if (nextTab === 'orders') {
         markPendingOrdersAsSeen();
       } else if (nextTab === 'reports') {
@@ -433,6 +437,8 @@ export const AdminDashboard: React.FC = () => {
           onToggleSearch={() => setIsSearchOpen(!isSearchOpen)}
           isFilterOpen={isFilterOpen}
           onToggleFilter={() => setIsFilterOpen(!isFilterOpen)}
+          isQrTagMode={isQrTagMode}
+          onToggleQrTagMode={() => setIsQrTagMode((prev) => !prev)}
           isLogisticsSettingsOpen={isLogisticsSettingsOpen}
           onToggleLogisticsSettings={() => setIsLogisticsSettingsOpen(!isLogisticsSettingsOpen)}
           menuOpen={menuOpen}
@@ -490,6 +496,8 @@ export const AdminDashboard: React.FC = () => {
               onSearchChange={setSearchQuery}
               isFilterOpen={isFilterOpen}
               isSearchOpen={isSearchOpen}
+              isQrTagMode={isQrTagMode}
+              onCloseQrTagMode={() => setIsQrTagMode(false)}
               dateFormat="DD/MM/YYYY"
               isAddOpen={isAddOpen}
               onToggleAdd={() => setIsAddOpen(prev => !prev)}
