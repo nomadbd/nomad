@@ -26,3 +26,4 @@ export * from './PinIcon';
 export * from './HomeIcon';
 export * from './InboxIcon';
 export * from './QrCodeIcon';
+export * from './QrTagModeIcon';
