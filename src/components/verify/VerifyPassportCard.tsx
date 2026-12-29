@@ -2,9 +2,21 @@ import React from 'react';
 import { VerifiedProductRecord } from './types';
 import { extractSpecValue, formatUnitDate } from './verifyHelpers';
 
+type PassportVerifyStatus = 'VERIFIED' | 'VERIFIED_ARCHIVED' | 'INVALID_REVOKED';
+
+type VerifiedPassportCardRecord = VerifiedProductRecord & {
+  unit_id?: string | null;
+  unit_status?: string | null;
+  sold_at?: string | null;
+  verification_scope?: 'unit' | 'variant' | 'passport';
+  passport_status?: PassportVerifyStatus;
+  archived_at?: string | null;
+  expires_at?: string | null;
+};
+
 interface VerifyPassportCardProps {
   loading: boolean;
-  record: VerifiedProductRecord | null;
+  record: VerifiedPassportCardRecord | null;
   notFound: boolean;
   verifiedAt: string;
   resolvedSku: string;
@@ -52,9 +64,22 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
     'maintenance',
   ]);
 
+  const isArchivedPassport =
+    record?.passport_status === 'VERIFIED_ARCHIVED' ||
+    String(record?.status || '').toLowerCase() === 'archived';
   const isUnitVerified = record?.verification_scope === 'unit' && Boolean(record?.unit_id);
   const unitBadge = getUnitBadgeStyle(record?.unit_status);
   const formattedSoldAt = formatUnitDate(record?.sold_at);
+  const formattedArchivedAt = formatUnitDate(record?.archived_at);
+  const formattedExpiresAt = formatUnitDate(record?.expires_at);
+
+  const headerStatusLabel = isArchivedPassport
+    ? 'VERIFIED · ARCHIVED'
+    : isUnitVerified
+      ? `VERIFIED · ${unitBadge.text}`
+      : 'CATALOG MATCH';
+
+  const headerStatusColor = isArchivedPassport ? '#fbbf24' : '#6ee7b7';
 
   return (
     <div
@@ -109,12 +134,12 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
                 fontWeight: 600,
                 letterSpacing: '2.4px',
                 textTransform: 'uppercase',
-                color: '#6ee7b7',
+                color: headerStatusColor,
                 whiteSpace: 'nowrap',
                 lineHeight: 1.2,
               }}
             >
-              {isUnitVerified ? `VERIFIED · ${unitBadge.text}` : 'CATALOG MATCH'}
+              {headerStatusLabel}
             </span>
             {verifiedAt && (
               <span
@@ -201,6 +226,43 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
               {record.sku || resolvedSku}
             </span>
           </div>
+
+          {isArchivedPassport && (
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '3px',
+                borderTop: '1px solid #1f1f23',
+                paddingTop: '11px',
+              }}
+            >
+              <span
+                style={{
+                  fontSize: '10px',
+                  fontFamily: 'monospace',
+                  color: '#fbbf24',
+                  letterSpacing: '1.1px',
+                  textTransform: 'uppercase',
+                }}
+              >
+                ARCHIVE RECORD
+              </span>
+              <span style={{ fontSize: '12px', color: '#d4d4d8', lineHeight: 1.5 }}>
+                Authenticated under historical retention policy.
+              </span>
+              {formattedArchivedAt && (
+                <span style={{ fontSize: '11px', color: '#a1a1aa' }}>
+                  Archived: {formattedArchivedAt}
+                </span>
+              )}
+              {formattedExpiresAt && (
+                <span style={{ fontSize: '11px', color: '#a1a1aa' }}>
+                  Retention Until: {formattedExpiresAt}
+                </span>
+              )}
+            </div>
+          )}
 
           {isUnitVerified && record.unit_id && (
             <div
