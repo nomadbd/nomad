@@ -361,6 +361,7 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
         />
         <ProductDeleteModal
           config={deleteConfirmConfig}
+          retentionYears={editRetentionYears}
           isChecked={isConfirmedChecked}
           onCheckChange={setIsConfirmedChecked}
           onCancel={() => {
