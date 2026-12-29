@@ -6,6 +6,7 @@ export interface StockCounts {
   lowStock: number;
   soldOut: number;
   hidden: number;
+  archiveVault?: number;
 }
 
 interface ProductFilterPanelProps {
@@ -61,12 +62,12 @@ export const ProductFilterPanel: React.FC<ProductFilterPanelProps> = ({
 
   const categoryOptions = ['ALL', ...normalizedCategories];
 
-  // STOCK STATUS থেকে ডুপ্লিকেট ALL বাদ দেওয়া হয়েছে; সক্রিয় ফিল্টারে আবার ক্লিক করলে 'all' হবে
   const stockItems = [
     { label: 'IN STOCK', value: 'in_stock', count: stockCounts?.inStock },
     { label: 'LOW STOCK', value: 'low_stock', count: stockCounts?.lowStock },
     { label: 'SOLD OUT', value: 'sold_out', count: stockCounts?.soldOut },
     { label: 'HIDDEN', value: 'hidden', count: stockCounts?.hidden },
+    { label: 'ARCHIVE VAULT', value: 'archive_vault', count: stockCounts?.archiveVault },
   ];
 
   const hasActiveFilters =
