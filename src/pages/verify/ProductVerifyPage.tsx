@@ -10,6 +10,8 @@ import { ReportSheet } from '@/components/reports';
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+type PassportVerifyStatus = 'VERIFIED' | 'VERIFIED_ARCHIVED' | 'INVALID_REVOKED';
+
 type ProductVerifyRecordWithVariant = VerifiedProductRecord & {
   variant_id?: string | null;
   size?: string | null;
@@ -18,7 +20,10 @@ type ProductVerifyRecordWithVariant = VerifiedProductRecord & {
   unit_status?: string | null;
   sold_at?: string | null;
   reserved_at?: string | null;
-  verification_scope?: 'unit' | 'variant';
+  verification_scope?: 'unit' | 'variant' | 'passport';
+  passport_status?: PassportVerifyStatus;
+  archived_at?: string | null;
+  expires_at?: string | null;
 };
 
 interface ProductUnitRpcRow {
@@ -38,6 +43,20 @@ interface ProductVariantRow {
   sku: string;
   size?: string | null;
   color?: string | null;
+  is_active?: boolean | null;
+}
+
+interface VerifyQrPassportRpcResponse {
+  valid?: boolean;
+  status?: PassportVerifyStatus;
+  reason?: string;
+  passport_code?: string;
+  sku?: string;
+  size?: string;
+  color?: string;
+  product_name?: string;
+  archived_at?: string;
+  expires_at?: string;
 }
 
 export const ProductVerifyPage: React.FC = () => {
@@ -106,9 +125,37 @@ export const ProductVerifyPage: React.FC = () => {
 
       try {
         let data: ProductVerifyRecordWithVariant | null = null;
+        let passportInvalid = false;
 
-        // 1. Unit-level verification (UUID)
-        if (lookupUnitId && UUID_REGEX.test(lookupUnitId)) {
+        if (lookupToken) {
+          const { data: rpcData, error: rpcError } = await supabase.rpc(
+            'verify_qr_passport',
+            { p_code: lookupToken }
+          );
+
+          const res = (rpcData || null) as VerifyQrPassportRpcResponse | null;
+          if (!rpcError && res) {
+            if (res.valid && (res.status === 'VERIFIED' || res.status === 'VERIFIED_ARCHIVED')) {
+              data = {
+                id: lookupId || res.passport_code || lookupToken,
+                name: res.product_name || 'NOMAD PASSPORT',
+                sku: res.sku || lookupSku || lookupToken,
+                status: res.status === 'VERIFIED_ARCHIVED' ? 'archived' : 'active',
+                details: null,
+                size: res.size ?? null,
+                color: res.color ?? null,
+                verification_scope: 'passport',
+                passport_status: res.status,
+                archived_at: res.archived_at ?? null,
+                expires_at: res.expires_at ?? null,
+              };
+            } else {
+              passportInvalid = true;
+            }
+          }
+        }
+
+        if (!data && !passportInvalid && lookupUnitId && UUID_REGEX.test(lookupUnitId)) {
           const { data: rpcRows, error: rpcError } = await supabase.rpc(
             'verify_product_unit',
             { p_unit_id: lookupUnitId }
@@ -133,16 +180,16 @@ export const ProductVerifyPage: React.FC = () => {
               sold_at: matchedUnit.sold_at,
               reserved_at: matchedUnit.reserved_at,
               verification_scope: 'unit',
+              passport_status: 'VERIFIED',
             };
           }
         }
 
-        // 2. Primary lookup: Variant SKU in product_variants
-        if (!data && skuOrToken) {
+        if (!data && !passportInvalid && lookupSku) {
           const variantRes = await supabase
             .from('product_variants')
-            .select('id, product_id, sku, size, color')
-            .ilike('sku', skuOrToken)
+            .select('id, product_id, sku, size, color, is_active')
+            .ilike('sku', lookupSku)
             .limit(1)
             .maybeSingle();
 
@@ -158,16 +205,16 @@ export const ProductVerifyPage: React.FC = () => {
                 size: variant.size ?? null,
                 color: variant.color ?? null,
                 verification_scope: 'variant',
+                passport_status: variant.is_active === false ? 'VERIFIED_ARCHIVED' : 'VERIFIED',
               };
             }
           }
         }
 
-        // 3. Variant ID lookup (if id is a variant UUID)
-        if (!data && lookupId && UUID_REGEX.test(lookupId)) {
+        if (!data && !passportInvalid && lookupId && UUID_REGEX.test(lookupId)) {
           const variantById = await supabase
             .from('product_variants')
-            .select('id, product_id, sku, size, color')
+            .select('id, product_id, sku, size, color, is_active')
             .eq('id', lookupId)
             .limit(1)
             .maybeSingle();
@@ -184,6 +231,7 @@ export const ProductVerifyPage: React.FC = () => {
                 size: variant.size ?? null,
                 color: variant.color ?? null,
                 verification_scope: 'variant',
+                passport_status: variant.is_active === false ? 'VERIFIED_ARCHIVED' : 'VERIFIED',
               };
             }
           }
@@ -192,10 +240,9 @@ export const ProductVerifyPage: React.FC = () => {
         if (!active) return;
 
         const normalizedStatus = String(data?.status || '').toLowerCase();
-        const isArchivedOrHidden =
-          normalizedStatus === 'archived' || normalizedStatus === 'hidden';
+        const isHidden = normalizedStatus === 'hidden';
 
-        if (!data || isArchivedOrHidden) {
+        if (!data || isHidden || passportInvalid) {
           setRecord(null);
           setNotFound(true);
           setVerifiedAt('');
