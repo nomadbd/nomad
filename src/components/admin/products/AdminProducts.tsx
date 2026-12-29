@@ -14,7 +14,6 @@ import {
 interface ProductBulkBarProps {
   filteredProducts: Product[];
   selectedProductIds: Array<string | number>;
-  onToggleProduct: (id: string | number) => void;
   onToggleAllFiltered: () => void;
   onNotify: (message: string, type?: 'success' | 'error') => void;
 }
@@ -34,10 +33,10 @@ export const ProductBulkBar: React.FC<ProductBulkBarProps> = ({
 
   const isAllFilteredSelected =
     filteredProducts.length > 0 &&
-    filteredProducts.every(p => selectedSet.has(String(p.id)));
+    filteredProducts.every((p) => selectedSet.has(String(p.id)));
 
   const selectedProducts = useMemo(
-    () => filteredProducts.filter(p => selectedSet.has(String(p.id))),
+    () => filteredProducts.filter((p) => selectedSet.has(String(p.id))),
     [filteredProducts, selectedSet]
   );
 
@@ -111,7 +110,7 @@ export const ProductBulkBar: React.FC<ProductBulkBarProps> = ({
             <button
               type="button"
               onClick={() => {
-                tagItems.forEach(item => downloadSvgFile(buildTwoSidedTagSvg(item), `${item.sku}-tag.svg`));
+                tagItems.forEach((item) => downloadSvgFile(buildTwoSidedTagSvg(item), `${item.sku}-tag.svg`));
                 onNotify(`Downloaded ${tagItems.length} SVG tag(s).`);
               }}
               style={{ background: '#000', color: '#fff', border: '1px solid #444', padding: '6px 10px', fontSize: '10px', fontWeight: 700, cursor: 'pointer', borderRadius: '2px' }}
@@ -127,7 +126,9 @@ export const ProductBulkBar: React.FC<ProductBulkBarProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => shareTagItems(tagItems, msg => onNotify(msg))}
+              onClick={() => {
+                void shareTagItems(tagItems, (msg) => onNotify(msg));
+              }}
               style={{ background: '#000', color: '#fff', border: '1px solid #444', padding: '6px 10px', fontSize: '10px', fontWeight: 700, cursor: 'pointer', borderRadius: '2px' }}
             >
               SHARE
