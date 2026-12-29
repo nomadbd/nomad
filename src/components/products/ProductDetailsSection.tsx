@@ -1,12 +1,10 @@
 import { ProductSpecRow } from '@/components/products/productSpecHelpers';
 import { SizeChartData } from '@/components/products/productTypes';
-import { formatLuxurySku } from '@/utils/skuFormat';
 
 interface ProductDetailsSectionProps {
   isExpanded: boolean;
   rows: ProductSpecRow[];
   extraDetails: string | null;
-  sku?: string | null;
   sizeChart?: SizeChartData | Record<string, unknown> | null;
   onToggleExpand: (expanded: boolean) => void;
 }
@@ -15,14 +13,12 @@ export default function ProductDetailsSection({
   isExpanded,
   rows,
   extraDetails,
-  sku,
   sizeChart,
   onToggleExpand,
 }: ProductDetailsSectionProps) {
   const chart = (sizeChart || null) as SizeChartData | null;
   const chartRows = Array.isArray(chart?.rows) ? chart.rows : [];
   const chartColumns = Array.isArray(chart?.columns) ? chart.columns : [];
-  const formattedSku = formatLuxurySku(sku);
 
   return (
     <div
@@ -174,20 +170,6 @@ export default function ProductDetailsSection({
               }}
             >
               {extraDetails}
-            </div>
-          )}
-
-          {formattedSku && (
-            <div
-              style={{
-                marginTop: '4px',
-                color: '#888',
-                fontSize: '11px',
-                letterSpacing: '0.5px',
-                fontFamily: 'monospace',
-              }}
-            >
-              SKU: {formattedSku}
             </div>
           )}
 
