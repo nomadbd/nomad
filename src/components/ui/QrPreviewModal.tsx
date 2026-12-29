@@ -299,4 +299,4 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
     </>,
     document.body
   );
-};
+}; 
