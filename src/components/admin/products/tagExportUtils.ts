@@ -202,16 +202,15 @@ const extractSvgInnerAndViewBox = (
 
 export const buildTwoSidedTagSvg = (item: TagCardItem, qrSvgMarkup?: string): string => {
   const width = 620;
-  const height = 430;
-  const cardW = 276;
-  const cardH = 386;
-  const frontX = 22;
+  const height = 440;
+  const cardW = 274;
+  const cardH = 396;
+  const frontX = 24;
   const backX = 322;
   const cardY = 22;
 
   const brandUpper = (item.brandName || 'NOMAD').trim().toUpperCase();
-  const spacedBrand =
-    brandUpper === 'NOMAD' ? 'N O M A D' : brandUpper.split('').join(' ');
+  const spacedBrand = brandUpper === 'NOMAD' ? 'N O M A D' : brandUpper.split('').join(' ');
   const tagline = 'The one. Everywhere.';
   const displaySku = item.displaySku || formatLuxurySku(item.sku) || 'NO-SKU';
 
@@ -226,8 +225,8 @@ export const buildTwoSidedTagSvg = (item: TagCardItem, qrSvgMarkup?: string): st
       backgroundColor: '#ffffff',
     });
 
-  let qrBlock = `<rect x="${backX + 50}" y="${cardY + 114}" width="176" height="176" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-dasharray="5 4"/>
-    <text x="${backX + 138}" y="${cardY + 206}" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#64748b">${isTooLong ? 'URL TOO LONG' : 'NO QR'}</text>`;
+  let qrBlock = `<rect x="${backX + 49}" y="${cardY + 126}" width="176" height="176" rx="6" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="${backX + 137}" y="${cardY + 218}" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" letter-spacing="1.4" fill="#64748b">${isTooLong ? 'URL TOO LONG' : 'NO QR'}</text>`;
 
   if (resolvedQrSvg) {
     const parsed = extractSvgInnerAndViewBox(resolvedQrSvg);
@@ -239,7 +238,7 @@ export const buildTwoSidedTagSvg = (item: TagCardItem, qrSvgMarkup?: string): st
       const scaleX = targetSize / vbW;
       const scaleY = targetSize / vbH;
 
-      qrBlock = `<g transform="translate(${backX + 50}, ${cardY + 114}) scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)})">
+      qrBlock = `<g transform="translate(${backX + 49}, ${cardY + 126}) scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)})">
         ${parsed.inner}
       </g>`;
     }
@@ -248,24 +247,22 @@ export const buildTwoSidedTagSvg = (item: TagCardItem, qrSvgMarkup?: string): st
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
   <rect x="0" y="0" width="${width}" height="${height}" fill="#f8fafc"/>
-  <line x1="310" y1="14" x2="310" y2="416" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="5 5"/>
+  <line x1="310" y1="16" x2="310" y2="424" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 6"/>
 
-  <!-- FRONT: PREMIUM VERTICAL BRAND CARD -->
-  <rect x="${frontX}" y="${cardY}" width="${cardW}" height="${cardH}" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
-  <rect x="${frontX + 14}" y="${cardY + 14}" width="${cardW - 28}" height="${cardH - 28}" rx="10" fill="none" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="${frontX + cardW / 2}" y="${cardY + 148}" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" letter-spacing="6" fill="#0f172a">${escapeXml(spacedBrand)}</text>
-  <text x="${frontX + cardW / 2}" y="${cardY + 178}" text-anchor="middle" font-family="ui-serif, Georgia, serif" font-style="italic" font-size="13" fill="#475569">${escapeXml(tagline)}</text>
-  <line x1="${frontX + 76}" y1="${cardY + 206}" x2="${frontX + cardW - 76}" y2="${cardY + 206}" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="${frontX + cardW / 2}" y="${cardY + 344}" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="9.5" letter-spacing="2.4" fill="#64748b">${escapeXml(item.size)} · ${escapeXml(item.color)}</text>
+  <!-- FRONT: ULTRA-MINIMAL LUXURY VERTICAL CARD -->
+  <rect x="${frontX}" y="${cardY}" width="${cardW}" height="${cardH}" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="${frontX + cardW / 2}" y="${cardY + 186}" text-anchor="middle" font-family="'Helvetica Neue', 'Inter', Arial, sans-serif" font-size="19" font-weight="400" letter-spacing="8.5" fill="#0f172a">${escapeXml(spacedBrand)}</text>
+  <line x1="${frontX + 114}" y1="${cardY + 210}" x2="${frontX + cardW - 114}" y2="${cardY + 210}" stroke="#e2e8f0" stroke-width="0.8"/>
+  <text x="${frontX + cardW / 2}" y="${cardY + 234}" text-anchor="middle" font-family="'Helvetica Neue', 'Inter', Arial, sans-serif" font-size="10.5" font-weight="300" letter-spacing="1.6" fill="#64748b">${escapeXml(tagline)}</text>
 
-  <!-- BACK: AUTHENTICITY + SKU + REAL QR -->
-  <rect x="${backX}" y="${cardY}" width="${cardW}" height="${cardH}" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
-  <text x="${backX + cardW / 2}" y="${cardY + 46}" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10" font-weight="600" letter-spacing="2.4" fill="#64748b">${escapeXml(brandUpper)}</text>
-  <text x="${backX + cardW / 2}" y="${cardY + 74}" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13" font-weight="700" letter-spacing="2" fill="#1e293b">${escapeXml(displaySku)}</text>
-  <line x1="${backX + 20}" y1="${cardY + 94}" x2="${backX + cardW - 20}" y2="${cardY + 94}" stroke="#e2e8f0" stroke-width="1"/>
+  <!-- BACK: ATELIER AUTHENTICITY + SKU + REAL QR -->
+  <rect x="${backX}" y="${cardY}" width="${cardW}" height="${cardH}" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="${backX + cardW / 2}" y="${cardY + 54}" text-anchor="middle" font-family="'Helvetica Neue', 'Inter', Arial, sans-serif" font-size="9.5" font-weight="500" letter-spacing="3.2" fill="#64748b">${escapeXml(brandUpper)}</text>
+  <text x="${backX + cardW / 2}" y="${cardY + 80}" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12.5" font-weight="600" letter-spacing="2.4" fill="#0f172a">${escapeXml(displaySku)}</text>
+  <line x1="${backX + 28}" y1="${cardY + 102}" x2="${backX + cardW - 28}" y2="${cardY + 102}" stroke="#e2e8f0" stroke-width="0.8"/>
   ${qrBlock}
-  <text x="${backX + cardW / 2}" y="${cardY + 324}" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="9.5" font-weight="600" letter-spacing="1.8" fill="#64748b">SCAN TO VERIFY</text>
-  <text x="${backX + cardW / 2}" y="${cardY + 346}" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="8.5" fill="#94a3b8">${escapeXml(item.size)} · ${escapeXml(item.color)}</text>
+  <line x1="${backX + 28}" y1="${cardY + 328}" x2="${backX + cardW - 28}" y2="${cardY + 328}" stroke="#e2e8f0" stroke-width="0.8"/>
+  <text x="${backX + cardW / 2}" y="${cardY + 354}" text-anchor="middle" font-family="'Helvetica Neue', 'Inter', Arial, sans-serif" font-size="9" font-weight="500" letter-spacing="2.6" fill="#64748b">SCAN TO VERIFY</text>
 </svg>`;
 };
 
@@ -303,8 +300,8 @@ export const buildTagsPdfBlob = (items: TagCardItem[]): Blob => {
 
     if (safeValue && !isTooLong) {
       const qr = generateQrMatrix(safeValue);
-      const originX = 180;
-      const originY = 390;
+      const originX = 185;
+      const originY = 365;
       const cell = 10;
       for (let r = 0; r < qr.size; r++) {
         for (let c = 0; c < qr.size; c++) {
@@ -322,11 +319,10 @@ export const buildTagsPdfBlob = (items: TagCardItem[]): Blob => {
 
     const streamLines = [
       'BT',
-      '/F4 20 Tf 180 730 Td (' + escapePdfText(spacedBrand) + ') Tj',
-      '/F3 12 Tf 0 -22 Td (The one. Everywhere.) Tj',
-      '/F4 13 Tf 0 -46 Td (' + escapePdfText(displaySku) + ') Tj',
-      '/F3 10 Tf 0 -18 Td (' + escapePdfText(`${item.size} | ${item.color}`) + ') Tj',
-      '/F3 10 Tf 0 -320 Td (' + escapePdfText(safeValue ? (isTooLong ? 'URL TOO LONG' : 'SCAN TO VERIFY') : 'NO QR') + ') Tj',
+      '/F3 18 Tf 196 700 Td (' + escapePdfText(spacedBrand) + ') Tj',
+      '/F3 10 Tf 18 -24 Td (The one. Everywhere.) Tj',
+      '/F4 12 Tf -18 -88 Td (' + escapePdfText(displaySku) + ') Tj',
+      '/F3 9 Tf 10 -268 Td (' + escapePdfText(safeValue ? (isTooLong ? 'URL TOO LONG' : 'SCAN TO VERIFY') : 'NO QR') + ') Tj',
       'ET',
       '0.06 0.09 0.16 rg',
       ...qrRects,
@@ -396,7 +392,7 @@ export const printTwoSidedTags = (
     <title>Bulk 2-Sided Tags</title>
     <style>
       @page { size: A4 portrait; margin: 12mm; }
-      body { margin: 0; background: #f8fafc; font-family: ui-monospace, monospace; }
+      body { margin: 0; background: #f8fafc; font-family: 'Helvetica Neue', 'Inter', Arial, sans-serif; }
       .tag-sheet { page-break-inside: avoid; break-inside: avoid; margin-bottom: 14px; display: flex; justify-content: center; }
       svg { width: 100%; max-width: 620px; height: auto; }
       @media print {
@@ -421,7 +417,7 @@ export const shareTagItems = async (
   if (items.length === 0) return;
   const summary = items
     .slice(0, 20)
-    .map((i) => `${i.displaySku || i.sku} (${i.size}/${i.color}) -> ${i.verifyUrl}`)
+    .map((i) => `${i.displaySku || i.sku} -> ${i.verifyUrl}`)
     .join('\n');
 
   if (navigator.share) {
