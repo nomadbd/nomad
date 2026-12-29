@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { supabase } from '@/supabaseClient';
 import { AdminProductsProps } from './products.types';
 import { ProductShowroomCard } from './ProductShowroomCard';
 import { ProductCreateView } from './ProductCreateView';
@@ -8,6 +9,21 @@ import { ProductDeleteModal } from './ProductDeleteModal';
 import { ProductFilterPanel } from './ProductFilterPanel';
 import { ProductsErrorBoundary } from './ProductsErrorBoundary';
 import { useAdminProducts } from './useAdminProducts';
+import { purgeExpiredVariantArchives } from './productVariantService';
+
+interface ArchivedVariantRow {
+  id: string;
+  original_variant_id: string | null;
+  product_id: string;
+  sku: string;
+  size: string;
+  color: string;
+  stock_quantity: number;
+  reason: string;
+  archived_at: string;
+  retention_years: number;
+  expires_at: string;
+}
 
 const AdminProductsContent: React.FC<AdminProductsProps> = ({
   showAddModal: externalShowAddModal,
@@ -42,6 +58,54 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [dismissedLowSig, setDismissedLowSig] = useState<string | null>(null);
   const [dismissedSoldSig, setDismissedSoldSig] = useState<string | null>(null);
+  const [archiveRows, setArchiveRows] = useState<ArchivedVariantRow[]>([]);
+  const [archiveLoading, setArchiveLoading] = useState<boolean>(false);
+  const [purging, setPurging] = useState<boolean>(false);
+  const [vaultNotice, setVaultNotice] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+
+  const showVaultNotice = useCallback((message: string, type: 'success' | 'error' = 'success') => {
+    setVaultNotice({ message, type });
+    setTimeout(() => {
+      setVaultNotice(null);
+    }, 4000);
+  }, []);
+
+  const fetchArchives = useCallback(async () => {
+    try {
+      setArchiveLoading(true);
+      const { data, error } = await supabase
+        .from('product_variant_archives')
+        .select('id, original_variant_id, product_id, sku, size, color, stock_quantity, reason, archived_at, retention_years, expires_at')
+        .order('archived_at', { ascending: false })
+        .limit(200);
+
+      if (error) throw error;
+      setArchiveRows((data || []) as ArchivedVariantRow[]);
+    } catch {
+      setArchiveRows([]);
+    } finally {
+      setArchiveLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchArchives();
+  }, [fetchArchives, products.length]);
+
+  const handlePurgeExpired = async () => {
+    try {
+      setPurging(true);
+      const res = await purgeExpiredVariantArchives();
+      await fetchArchives();
+      showVaultNotice(
+        `Purged ${res.deleted_archives} archives · Revoked ${res.revoked_passports} passports.`
+      );
+    } catch (err: any) {
+      showVaultNotice(err?.message || 'Failed to purge expired archives.', 'error');
+    } finally {
+      setPurging(false);
+    }
+  };
 
   useEffect(() => {
     if (isAddOpen !== undefined) {
@@ -88,8 +152,9 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
       lowStock: lowStockItems.length,
       soldOut: soldOutItems.length,
       hidden: hiddenProducts.length,
+      archiveVault: archiveRows.length,
     }),
-    [activeProducts, lowStockItems, soldOutItems, hiddenProducts]
+    [activeProducts, lowStockItems, soldOutItems, hiddenProducts, archiveRows.length]
   );
 
   const mergedCategories = useMemo(() => {
@@ -130,7 +195,6 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
       if (savedLow) setDismissedLowSig(savedLow);
       if (savedSold) setDismissedSoldSig(savedSold);
     } catch {
-      // ignore storage errors
     }
   }, []);
 
@@ -139,7 +203,6 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
     try {
       sessionStorage.setItem('admin_dismissed_low_stock_sig', lowStockSig);
     } catch {
-      // ignore storage errors
     }
   };
 
@@ -148,7 +211,6 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
     try {
       sessionStorage.setItem('admin_dismissed_sold_out_sig', soldOutSig);
     } catch {
-      // ignore storage errors
     }
   };
 
@@ -165,13 +227,27 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
     return baseList.filter(p => (p.category || 'GENERAL') === categoryFilter);
   }, [stockFilter, activeProducts, filteredProducts, categoryFilter]);
 
+  const displayedArchives = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return archiveRows;
+    return archiveRows.filter(
+      r =>
+        (r.sku || '').toLowerCase().includes(q) ||
+        (r.size || '').toLowerCase().includes(q) ||
+        (r.color || '').toLowerCase().includes(q) ||
+        (r.reason || '').toLowerCase().includes(q)
+    );
+  }, [archiveRows, searchQuery]);
+
+  const activeToast = vaultNotice || notification;
+
   if (showAddPage) {
     return (
       <>
-        {notification && createPortal(
-          <div className="animate-pop" style={{ position: 'fixed', top: '20px', right: '20px', zIndex: 10001, backgroundColor: '#0d0d0d', border: `1px solid ${notification.type === 'error' ? 'rgba(239, 68, 68, 0.4)' : 'rgba(34, 197, 94, 0.4)'}`, boxShadow: notification.type === 'error' ? '0 10px 30px rgba(239, 68, 68, 0.15)' : '0 10px 30px rgba(34, 197, 94, 0.15)', color: '#ffffff', padding: '12px 18px', borderRadius: '8px', fontFamily: 'monospace', fontSize: '11px', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '20px', height: '20px', borderRadius: '50%', backgroundColor: notification.type === 'error' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(34, 197, 94, 0.15)', color: notification.type === 'error' ? '#ef4444' : '#22c55e', fontSize: '11px', fontWeight: 'bold', padding: 0, lineHeight: 1 }}>{notification.type === 'error' ? '✕' : '✓'}</span>
-            <span>{notification.message}</span>
+        {activeToast && createPortal(
+          <div className="animate-pop" style={{ position: 'fixed', top: '20px', right: '20px', zIndex: 10001, backgroundColor: '#0d0d0d', border: `1px solid ${activeToast.type === 'error' ? 'rgba(239, 68, 68, 0.4)' : 'rgba(34, 197, 94, 0.4)'}`, boxShadow: activeToast.type === 'error' ? '0 10px 30px rgba(239, 68, 68, 0.15)' : '0 10px 30px rgba(34, 197, 94, 0.15)', color: '#ffffff', padding: '12px 18px', borderRadius: '8px', fontFamily: 'monospace', fontSize: '11px', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '20px', height: '20px', borderRadius: '50%', backgroundColor: activeToast.type === 'error' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(34, 197, 94, 0.15)', color: activeToast.type === 'error' ? '#ef4444' : '#22c55e', fontSize: '11px', fontWeight: 'bold', padding: 0, lineHeight: 1 }}>{activeToast.type === 'error' ? '✕' : '✓'}</span>
+            <span>{activeToast.message}</span>
           </div>,
           document.body
         )}
@@ -221,10 +297,10 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
   if (editingProduct) {
     return (
       <>
-        {notification && createPortal(
-          <div className="animate-pop" style={{ position: 'fixed', top: '20px', right: '20px', zIndex: 10001, backgroundColor: '#0d0d0d', border: `1px solid ${notification.type === 'error' ? 'rgba(239, 68, 68, 0.4)' : 'rgba(34, 197, 94, 0.4)'}`, boxShadow: notification.type === 'error' ? '0 10px 30px rgba(239, 68, 68, 0.15)' : '0 10px 30px rgba(34, 197, 94, 0.15)', color: '#ffffff', padding: '12px 18px', borderRadius: '8px', fontFamily: 'monospace', fontSize: '11px', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '20px', height: '20px', borderRadius: '50%', backgroundColor: notification.type === 'error' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(34, 197, 94, 0.15)', color: notification.type === 'error' ? '#ef4444' : '#22c55e', fontSize: '11px', fontWeight: 'bold', padding: 0, lineHeight: 1 }}>{notification.type === 'error' ? '✕' : '✓'}</span>
-            <span>{notification.message}</span>
+        {activeToast && createPortal(
+          <div className="animate-pop" style={{ position: 'fixed', top: '20px', right: '20px', zIndex: 10001, backgroundColor: '#0d0d0d', border: `1px solid ${activeToast.type === 'error' ? 'rgba(239, 68, 68, 0.4)' : 'rgba(34, 197, 94, 0.4)'}`, boxShadow: activeToast.type === 'error' ? '0 10px 30px rgba(239, 68, 68, 0.15)' : '0 10px 30px rgba(34, 197, 94, 0.15)', color: '#ffffff', padding: '12px 18px', borderRadius: '8px', fontFamily: 'monospace', fontSize: '11px', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '20px', height: '20px', borderRadius: '50%', backgroundColor: activeToast.type === 'error' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(34, 197, 94, 0.15)', color: activeToast.type === 'error' ? '#ef4444' : '#22c55e', fontSize: '11px', fontWeight: 'bold', padding: 0, lineHeight: 1 }}>{activeToast.type === 'error' ? '✕' : '✓'}</span>
+            <span>{activeToast.message}</span>
           </div>,
           document.body
         )}
@@ -293,7 +369,7 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
 
   return (
     <div className="admin-products-container animate-fade-in" style={{ width: '100%', maxWidth: '100%', overflow: 'hidden', position: 'relative', backgroundColor: '#000', minHeight: '100vh', padding: '0 20px 20px 20px', boxSizing: 'border-box' }}>
-      {notification && createPortal(
+      {activeToast && createPortal(
         <div
           className="animate-pop"
           style={{
@@ -302,8 +378,8 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
             right: '20px',
             zIndex: 10001,
             backgroundColor: '#0d0d0d',
-            border: `1px solid ${notification.type === 'error' ? 'rgba(239, 68, 68, 0.4)' : 'rgba(34, 197, 94, 0.4)'}`,
-            boxShadow: notification.type === 'error'
+            border: `1px solid ${activeToast.type === 'error' ? 'rgba(239, 68, 68, 0.4)' : 'rgba(34, 197, 94, 0.4)'}`,
+            boxShadow: activeToast.type === 'error'
               ? '0 10px 30px rgba(239, 68, 68, 0.15)'
               : '0 10px 30px rgba(34, 197, 94, 0.15)',
             color: '#ffffff',
@@ -324,16 +400,16 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
             width: '20px',
             height: '20px',
             borderRadius: '50%',
-            backgroundColor: notification.type === 'error' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(34, 197, 94, 0.15)',
-            color: notification.type === 'error' ? '#ef4444' : '#22c55e',
+            backgroundColor: activeToast.type === 'error' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(34, 197, 94, 0.15)',
+            color: activeToast.type === 'error' ? '#ef4444' : '#22c55e',
             fontSize: '11px',
             fontWeight: 'bold',
             padding: 0,
             lineHeight: 1
           }}>
-            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%' }}>{notification.type === 'error' ? '✕' : '✓'}</span>
+            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%' }}>{activeToast.type === 'error' ? '✕' : '✓'}</span>
           </span>
-          <span>{notification.message}</span>
+          <span>{activeToast.message}</span>
         </div>,
         document.body
       )}
@@ -476,22 +552,112 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
         </div>
       )}
 
-      {!loading && (
-        <div style={{ marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {displayedProducts.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '50px 0', color: '#b8b8b8', fontSize: '11px', fontWeight: 600, fontFamily: 'monospace' }}>NO PRODUCTS FOUND</div>
+      {stockFilter === 'archive_vault' ? (
+        <div
+          style={{
+            marginTop: '6px',
+            backgroundColor: '#080808',
+            border: '1px solid #1d1d1d',
+            borderRadius: '10px',
+            padding: '14px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+              <span style={{ fontSize: '11px', fontWeight: 700, fontFamily: 'monospace', color: '#ffffff', letterSpacing: '0.8px' }}>
+                ARCHIVE VAULT
+              </span>
+              <span style={{ fontSize: '10px', fontFamily: 'monospace', color: '#8f8f8f' }}>
+                {displayedArchives.length} RECORDS
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={purging}
+              onClick={handlePurgeExpired}
+              style={{
+                backgroundColor: '#141414',
+                border: '1px solid #3f3f46',
+                borderRadius: '6px',
+                padding: '7px 12px',
+                color: '#fbbf24',
+                fontSize: '10px',
+                fontFamily: 'monospace',
+                fontWeight: 700,
+                letterSpacing: '0.6px',
+                cursor: purging ? 'not-allowed' : 'pointer',
+              }}
+            >
+              {purging ? 'PURGING...' : 'PURGE EXPIRED'}
+            </button>
+          </div>
+
+          {archiveLoading ? (
+            <div style={{ padding: '32px 0', textAlign: 'center', fontSize: '11px', fontFamily: 'monospace', color: '#8f8f8f' }}>
+              LOADING ARCHIVES...
+            </div>
+          ) : displayedArchives.length === 0 ? (
+            <div style={{ padding: '32px 0', textAlign: 'center', fontSize: '11px', fontFamily: 'monospace', color: '#8f8f8f' }}>
+              NO ARCHIVED VARIANTS
+            </div>
           ) : (
-            displayedProducts.map((product) => (
-              <ProductShowroomCard
-                key={product.id}
-                product={product}
-                onUpdateStock={handleStockUpdate}
-                onEdit={handleOpenEdit}
-                onUnhide={handleUnhideProduct}
-              />
-            ))
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'monospace', fontSize: '10px', color: '#d4d4d8' }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid #1f1f23', color: '#8f8f8f', textAlign: 'left' }}>
+                    <th style={{ padding: '8px 6px' }}>SKU</th>
+                    <th style={{ padding: '8px 6px' }}>VARIANT</th>
+                    <th style={{ padding: '8px 6px' }}>REASON</th>
+                    <th style={{ padding: '8px 6px' }}>RETENTION</th>
+                    <th style={{ padding: '8px 6px' }}>EXPIRES</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {displayedArchives.map((row) => (
+                    <tr key={row.id} style={{ borderBottom: '1px solid #141417' }}>
+                      <td style={{ padding: '8px 6px', color: '#ffffff', whiteSpace: 'nowrap' }}>{row.sku}</td>
+                      <td style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>{row.size} / {row.color}</td>
+                      <td style={{ padding: '8px 6px', color: '#a1a1aa' }}>{row.reason}</td>
+                      <td style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>{row.retention_years}Y</td>
+                      <td style={{ padding: '8px 6px', color: '#fbbf24', whiteSpace: 'nowrap' }}>
+                        {row.expires_at ? new Date(row.expires_at).toISOString().slice(0, 10) : '-'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
+      ) : (
+        !loading && (
+          <div style={{ marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {displayedProducts.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '50px 0', color: '#b8b8b8', fontSize: '11px', fontWeight: 600, fontFamily: 'monospace' }}>NO PRODUCTS FOUND</div>
+            ) : (
+              displayedProducts.map((product) => (
+                <ProductShowroomCard
+                  key={product.id}
+                  product={product}
+                  onUpdateStock={handleStockUpdate}
+                  onEdit={handleOpenEdit}
+                  onUnhide={handleUnhideProduct}
+                />
+              ))
+            )}
+          </div>
+        )
       )}
 
       <style>{`
