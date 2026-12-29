@@ -16,8 +16,10 @@ interface QrPreviewModalProps {
   onClose: () => void;
 }
 
-const HEADER_OFFSET = 70;
 const BAR_HEIGHT = 60;
+const MODAL_BACKDROP_Z = 10040;
+const MODAL_BODY_Z = 10050;
+const MODAL_BAR_Z = 10060;
 const PRINT_AREA_ID = 'qr-authenticity-print-area';
 const PRINT_STYLE_ID = 'qr-authenticity-print-style';
 
@@ -37,6 +39,17 @@ function getCurrentDateString(): string {
   return `${y}-${m}-${d}`;
 }
 
+function resolveHeaderOffset(): number {
+  if (typeof document === 'undefined') return 60;
+  const headerEl = document.querySelector('header');
+  if (!headerEl) return 60;
+  const rect = headerEl.getBoundingClientRect();
+  if (rect.height > 0 && rect.bottom >= 0) {
+    return Math.round(rect.bottom);
+  }
+  return 60;
+}
+
 export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
   open,
   value,
@@ -45,10 +58,28 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
   onClose,
 }) => {
   const qrAreaRef = useRef<HTMLDivElement | null>(null);
+  const [headerOffset, setHeaderOffset] = React.useState<number>(() => resolveHeaderOffset());
   const safeValue = (value || '').trim();
 
   useEffect(() => {
     if (!open) return;
+
+    const updateOffset = () => {
+      setHeaderOffset(resolveHeaderOffset());
+    };
+
+    updateOffset();
+    window.addEventListener('resize', updateOffset);
+    window.addEventListener('orientationchange', updateOffset);
+
+    const headerEl = document.querySelector('header');
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' && headerEl
+        ? new ResizeObserver(updateOffset)
+        : null;
+    if (resizeObserver && headerEl) {
+      resizeObserver.observe(headerEl);
+    }
 
     const prevOverflow = document.documentElement.style.overflow;
     const prevBodyOverflow = document.body.style.overflow;
@@ -93,6 +124,9 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
     document.head.appendChild(styleEl);
 
     return () => {
+      window.removeEventListener('resize', updateOffset);
+      window.removeEventListener('orientationchange', updateOffset);
+      resizeObserver?.disconnect();
       document.documentElement.style.overflow = prevOverflow;
       document.body.style.overflow = prevBodyOverflow;
       styleEl.remove();
@@ -147,13 +181,27 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
   return createPortal(
     <>
       <div
+        onClick={onClose}
         style={{
           position: 'fixed',
-          top: `${HEADER_OFFSET}px`,
+          top: `${headerOffset}px`,
           left: 0,
           right: 0,
           bottom: `${BAR_HEIGHT}px`,
-          zIndex: 10050,
+          zIndex: MODAL_BACKDROP_Z,
+          backgroundColor: 'rgba(3, 3, 3, 0.72)',
+          backdropFilter: 'blur(4px)',
+        }}
+      />
+
+      <div
+        style={{
+          position: 'fixed',
+          top: `${headerOffset}px`,
+          left: 0,
+          right: 0,
+          bottom: `${BAR_HEIGHT}px`,
+          zIndex: MODAL_BODY_Z,
           backgroundColor: '#ffffff',
           color: '#0f172a',
           overflowY: 'auto',
@@ -241,7 +289,7 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
           right: 0,
           bottom: 0,
           height: `${BAR_HEIGHT}px`,
-          zIndex: 10060,
+          zIndex: MODAL_BAR_Z,
           borderTop: '1px solid #e2e8f0',
           backgroundColor: '#ffffff',
           padding: '0 20px',
@@ -299,4 +347,4 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
     </>,
     document.body
   );
-}; 
+};
