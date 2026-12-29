@@ -40,7 +40,8 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
     editStock, setEditStock, editCategory, setEditCategory, editDescription, setEditDescription,
     editFit, setEditFit, editGsm, setEditGsm, editMadeIn, setEditMadeIn, editMaterial, setEditMaterial,
     editCare, setEditCare, editSizes, setEditSizes, editColors, setEditColors, editDetails, setEditDetails,
-    editSizeChart, setEditSizeChart, editVariantSkuOverrides, setEditVariantSkuOverrides,
+    editSizeChart, setEditSizeChart, editRetentionYears, setEditRetentionYears,
+    editVariantSkuOverrides, setEditVariantSkuOverrides,
     editExistingMedia, editMediaPreviews, handleEditMediaChange, removeExistingMedia,
     removeSelectedEditMedia, handleEditDescriptionChange, handleUpdateProduct, handleStockUpdate,
     handleUnhideProduct, handleOpenEdit, handleAddProduct, handleMediaChange, removeSelectedMedia,
@@ -48,7 +49,8 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
     newCategory, setNewCategory, newDescription, setNewDescription, newFit, setNewFit, newGsm,
     setNewGsm, newMadeIn, setNewMadeIn, newMaterial, setNewMaterial, newCare, setNewCare,
     newSizes, setNewSizes, newColors, setNewColors, newDetails, setNewDetails,
-    newSizeChart, setNewSizeChart, newVariantSkuOverrides, setNewVariantSkuOverrides,
+    newSizeChart, setNewSizeChart, newRetentionYears, setNewRetentionYears,
+    newVariantSkuOverrides, setNewVariantSkuOverrides,
     mediaPreviews, uploadingMedia,
     stockFilter, setStockFilter, dateSort, setDateSort, priceSort, setPriceSort, startDate, setStartDate,
     endDate, setEndDate, minPrice, setMinPrice, maxPrice, setMaxPrice, notification, deleteConfirmConfig,
@@ -284,6 +286,8 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
           setNewDetails={setNewDetails}
           newSizeChart={newSizeChart}
           setNewSizeChart={setNewSizeChart}
+          newRetentionYears={newRetentionYears}
+          setNewRetentionYears={setNewRetentionYears}
           newVariantSkuOverrides={newVariantSkuOverrides}
           setNewVariantSkuOverrides={setNewVariantSkuOverrides}
           mediaPreviews={mediaPreviews}
@@ -345,6 +349,8 @@ const AdminProductsContent: React.FC<AdminProductsProps> = ({
           setEditDetails={setEditDetails}
           editSizeChart={editSizeChart}
           setEditSizeChart={setEditSizeChart}
+          editRetentionYears={editRetentionYears}
+          setEditRetentionYears={setEditRetentionYears}
           editVariantSkuOverrides={editVariantSkuOverrides}
           setEditVariantSkuOverrides={setEditVariantSkuOverrides}
           editExistingMedia={editExistingMedia}
