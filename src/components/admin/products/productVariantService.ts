@@ -9,9 +9,13 @@ export interface ProductVariantRecord {
   stock_quantity: number;
   price?: number | null;
   is_active?: boolean;
+  archived_at?: string | null;
+  retention_years?: number;
 }
 
 export type ProductVariantsById = Record<string, ProductVariantRecord[]>;
+
+export type RetentionYearsOption = 10 | 20 | 30;
 
 const sanitizeCode = (value: string, fallback: string, maxLen = 6): string => {
   const cleaned = String(value || '')
@@ -42,6 +46,13 @@ export const buildVariantSku = (
   return `${prefix}-${idPart}-${sz}-${clr}`;
 };
 
+const computeExpiresAtIso = (retentionYears: number): string => {
+  const safeYears = [10, 20, 30].includes(retentionYears) ? retentionYears : 20;
+  const date = new Date();
+  date.setFullYear(date.getFullYear() + safeYears);
+  return date.toISOString();
+};
+
 export const fetchVariantsByProductIds = async (
   productIds: Array<string | number>
 ): Promise<ProductVariantsById> => {
@@ -51,8 +62,9 @@ export const fetchVariantsByProductIds = async (
 
   const { data, error } = await supabase
     .from('product_variants')
-    .select('id, product_id, size, color, sku, stock_quantity')
-    .in('product_id', ids);
+    .select('id, product_id, size, color, sku, stock_quantity, is_active, archived_at, retention_years')
+    .in('product_id', ids)
+    .or('is_active.eq.true,is_active.is.null');
 
   if (error || !data) return result;
 
@@ -66,6 +78,9 @@ export const fetchVariantsByProductIds = async (
       color: row.color || 'STD',
       sku: String(row.sku || '').toUpperCase(),
       stock_quantity: Number(row.stock_quantity ?? 0),
+      is_active: row.is_active ?? true,
+      archived_at: row.archived_at ?? null,
+      retention_years: row.retention_years ?? 20,
     });
   }
 
@@ -97,12 +112,13 @@ export const buildVariantMatrix = (
   const safeStock = Math.max(0, Number.isFinite(totalStock) ? totalStock : 0);
   const baseShare = Math.floor(safeStock / combos.length);
   let remainder = safeStock % combos.length;
-  const hasExisting = Array.isArray(existingVariants) && existingVariants.length > 0;
+  const activeExisting = (existingVariants || []).filter(v => v.is_active !== false);
+  const hasExisting = activeExisting.length > 0;
   const usedSkus = new Set<string>();
 
   return combos.map((combo, idx) => {
     const pairKey = makeVariantPairKey(combo.size, combo.color);
-    const existing = existingVariants?.find(
+    const existing = activeExisting.find(
       (v) => makeVariantPairKey(v.size || 'STD', v.color || 'STD') === pairKey
     );
 
@@ -127,13 +143,16 @@ export const buildVariantMatrix = (
       stock_quantity: allocatedStock,
       price,
       is_active: true,
+      archived_at: null,
+      retention_years: existing?.retention_years ?? 20,
     };
   });
 };
 
 export const syncProductVariants = async (
   productId: string | number,
-  variants: ProductVariantRecord[]
+  variants: ProductVariantRecord[],
+  retentionYears: RetentionYearsOption = 20
 ): Promise<void> => {
   if (!productId || variants.length === 0) return;
 
@@ -144,6 +163,9 @@ export const syncProductVariants = async (
     color: v.color,
     sku: v.sku.toUpperCase(),
     stock_quantity: Math.max(0, Number(v.stock_quantity ?? 0)),
+    is_active: true,
+    archived_at: null,
+    retention_years: v.retention_years ?? retentionYears,
   }));
 
   const { error: upsertError } = await supabase
@@ -156,25 +178,69 @@ export const syncProductVariants = async (
 
   const { data: existingRows, error: fetchError } = await supabase
     .from('product_variants')
-    .select('id, size, color')
+    .select('id, product_id, size, color, sku, stock_quantity, is_active, retention_years')
     .eq('product_id', productId);
 
   if (fetchError || !existingRows) return;
 
   const activeKeys = new Set(variants.map(v => makeVariantPairKey(v.size, v.color)));
-  const staleIds = existingRows
-    .filter((row: any) => !activeKeys.has(makeVariantPairKey(row.size, row.color)))
-    .map((row: any) => row.id)
-    .filter(Boolean);
+  const staleRows = existingRows.filter(
+    (row: any) =>
+      row.is_active !== false &&
+      !activeKeys.has(makeVariantPairKey(row.size, row.color))
+  );
 
+  if (staleRows.length === 0) return;
+
+  const nowIso = new Date().toISOString();
+  const archiveRows = staleRows.map((row: any) => {
+    const years = [10, 20, 30].includes(Number(row.retention_years))
+      ? Number(row.retention_years)
+      : retentionYears;
+    return {
+      original_variant_id: row.id ?? null,
+      product_id: String(productId),
+      size: row.size || 'STD',
+      color: row.color || 'STD',
+      sku: String(row.sku || '').toUpperCase(),
+      stock_quantity: Number(row.stock_quantity ?? 0),
+      reason: 'variant_removed_on_edit',
+      archived_at: nowIso,
+      retention_years: years,
+      expires_at: computeExpiresAtIso(years),
+      snapshot: row,
+    };
+  });
+
+  const { error: archiveError } = await supabase
+    .from('product_variant_archives')
+    .insert(archiveRows);
+
+  if (archiveError) {
+    throw new Error(archiveError.message);
+  }
+
+  const staleIds = staleRows.map((row: any) => row.id).filter(Boolean);
   if (staleIds.length > 0) {
-    const { error: deleteError } = await supabase
+    const { error: softArchiveError } = await supabase
       .from('product_variants')
-      .delete()
+      .update({
+        is_active: false,
+        archived_at: nowIso,
+        stock_quantity: 0,
+      })
       .in('id', staleIds);
 
-    if (deleteError) {
-      throw new Error(deleteError.message);
+    if (softArchiveError) {
+      throw new Error(softArchiveError.message);
     }
   }
+};
+
+export const purgeExpiredVariantArchives = async (): Promise<number> => {
+  const { data, error } = await supabase.rpc('purge_expired_variant_archives');
+  if (error) {
+    throw new Error(error.message);
+  }
+  return Number(data ?? 0);
 };
