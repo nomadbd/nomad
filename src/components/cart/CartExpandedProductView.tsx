@@ -62,68 +62,59 @@ const CartExpandedProductView: React.FC<CartExpandedProductViewProps> = ({
     product.details
   );
 
-  const variantLine = [item.color, item.size].filter(Boolean).join(' • ');
-
   return (
     <div
       className="cart-items-scroll-area"
       style={{
         flex: 1,
         minHeight: 0,
+        width: '100%',
         overflowY: 'auto',
         overflowX: 'hidden',
-        paddingBottom: '20px',
+        paddingBottom: '32px',
         boxSizing: 'border-box',
       }}
     >
-      <ProductGallery
-        media={product.product_media || []}
-        productName={product.name}
-      />
+      <div
+        style={{
+          width: '100%',
+          margin: 0,
+          padding: 0,
+        }}
+      >
+        <ProductGallery
+          media={product.product_media || []}
+          productName={product.name}
+        />
+      </div>
 
       <div
         style={{
-          marginTop: '15px',
-          padding: '0 5px',
+          marginTop: '18px',
+          padding: '0 18px',
           display: 'flex',
           flexDirection: 'column',
         }}
       >
         <h3
           style={{
-            fontSize: '14px',
+            fontSize: '15px',
             color: '#fff',
-            margin: '0 0 6px 0',
+            margin: '0 0 8px 0',
             fontWeight: '600',
+            letterSpacing: '0.2px',
           }}
         >
           {product.name}
         </h3>
 
-        {(variantLine || item.sku) && (
-          <div
-            style={{
-              fontSize: '10px',
-              color: '#b5b5b5',
-              fontFamily: 'monospace',
-              textTransform: 'uppercase',
-              letterSpacing: '0.8px',
-              marginBottom: '8px',
-            }}
-          >
-            {variantLine}
-            {variantLine && item.sku ? ' • ' : ''}
-            {item.sku ? `SKU: ${item.sku}` : ''}
-          </div>
-        )}
-
         {product.description && (
           <p
             style={{
               fontSize: '13px',
-              color: '#fff',
+              color: '#e5e5e5',
               margin: 0,
-              lineHeight: '1.4',
+              lineHeight: '1.55',
             }}
           >
             {product.description}
