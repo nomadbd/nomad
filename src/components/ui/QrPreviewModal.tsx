@@ -31,14 +31,6 @@ function escapeHtml(input: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function getCurrentDateString(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
 function resolveHeaderOffset(): number {
   if (typeof document === 'undefined') return 60;
   const headerEl = document.querySelector('header');
@@ -54,6 +46,7 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
   open,
   value,
   sku,
+  brandName,
   fileName = 'authenticity-qr.svg',
   onClose,
 }) => {
@@ -98,7 +91,7 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
           margin: 0 !important;
           padding: 0 !important;
           background: #ffffff !important;
-          color: #0f172a !important;
+          color: #1e293b !important;
           overflow: visible !important;
           height: auto !important;
         }
@@ -106,13 +99,15 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
           display: none !important;
         }
         #${PRINT_AREA_ID} {
-          display: block !important;
-          position: static !important;
+          display: flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          min-height: 100vh !important;
           width: 100% !important;
-          padding: 18mm 16mm !important;
+          padding: 16mm !important;
           box-sizing: border-box !important;
           background: #ffffff !important;
-          color: #0f172a !important;
+          color: #1e293b !important;
         }
       }
       @media screen {
@@ -136,8 +131,8 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
 
   if (!open || typeof document === 'undefined') return null;
 
-  const printDate = getCurrentDateString();
   const displaySku = formatLuxurySku(sku) || 'NO-SKU';
+  const cardLabel = (brandName || 'AUTHENTICITY').trim().toUpperCase();
 
   const handlePrint = () => {
     const svgEl = qrAreaRef.current?.querySelector('svg');
@@ -150,14 +145,13 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
     const printArea = document.createElement('div');
     printArea.id = PRINT_AREA_ID;
     printArea.innerHTML = `
-      <div style="font-family:'Inter','Noto Sans Bengali',sans-serif;color:#0f172a;background:#ffffff;max-width:680px;margin:0 auto;">
-        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:16px;border-bottom:1.5px solid #0f172a;padding-bottom:10px;">
-          <div style="font-size:13px;font-family:monospace;font-weight:700;letter-spacing:1.4px;color:#0f172a;overflow-wrap:anywhere;">${escapeHtml(displaySku)}</div>
-          <div style="font-size:12px;font-family:monospace;color:#0f172a;white-space:nowrap;flex-shrink:0;">${escapeHtml(printDate)}</div>
-        </div>
-        <div style="margin-top:32px;display:flex;justify-content:center;align-items:center;">
+      <div style="width:74mm;max-width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:18px 16px;box-sizing:border-box;background:#ffffff;color:#1e293b;text-align:center;font-family:'Inter','Noto Sans Bengali',sans-serif;">
+        <div style="font-size:10px;letter-spacing:2.4px;text-transform:uppercase;color:#64748b;margin-bottom:6px;">${escapeHtml(cardLabel)}</div>
+        <div style="font-size:13px;font-family:monospace;font-weight:700;letter-spacing:2px;color:#1e293b;padding-bottom:12px;border-bottom:1px solid #e2e8f0;overflow-wrap:anywhere;">${escapeHtml(displaySku)}</div>
+        <div style="margin-top:16px;display:flex;justify-content:center;align-items:center;">
           ${svgMarkup}
         </div>
+        <div style="margin-top:12px;font-size:9px;letter-spacing:1.8px;text-transform:uppercase;color:#64748b;">SCAN TO VERIFY</div>
       </div>
     `;
     document.body.appendChild(printArea);
@@ -202,59 +196,68 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
           right: 0,
           bottom: `${BAR_HEIGHT}px`,
           zIndex: MODAL_BODY_Z,
-          backgroundColor: '#ffffff',
-          color: '#0f172a',
+          backgroundColor: '#f8fafc',
+          color: '#1e293b',
           overflowY: 'auto',
           overflowX: 'hidden',
           WebkitOverflowScrolling: 'touch',
-          padding: '8px 20px 28px',
+          padding: '20px',
           boxSizing: 'border-box',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
         }}
       >
         <div
           style={{
             width: '100%',
-            maxWidth: '460px',
-            margin: '0 auto',
+            maxWidth: '340px',
+            margin: 'auto',
+            backgroundColor: '#ffffff',
+            border: '1px solid #cbd5e1',
+            borderRadius: '14px',
+            padding: '24px 20px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '24px',
+            alignItems: 'center',
+            gap: '16px',
             boxSizing: 'border-box',
+            boxShadow: '0 10px 30px rgba(15, 23, 42, 0.06)',
           }}
         >
           <div
             style={{
+              width: '100%',
+              textAlign: 'center',
+              borderBottom: '1px solid #e2e8f0',
+              paddingBottom: '12px',
               display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'baseline',
-              gap: '12px',
-              borderBottom: '1.5px solid #0f172a',
-              paddingBottom: '10px',
+              flexDirection: 'column',
+              gap: '4px',
             }}
           >
             <span
               style={{
-                fontSize: '13px',
+                fontSize: '10px',
+                fontWeight: 600,
+                letterSpacing: '2.4px',
+                textTransform: 'uppercase',
+                color: '#64748b',
+              }}
+            >
+              {cardLabel}
+            </span>
+            <span
+              style={{
+                fontSize: '14px',
                 fontFamily: 'monospace',
                 fontWeight: 700,
-                letterSpacing: '1.4px',
-                color: '#0f172a',
-                minWidth: 0,
+                letterSpacing: '2px',
+                color: '#1e293b',
                 overflowWrap: 'anywhere',
               }}
             >
               {displaySku}
-            </span>
-            <span
-              style={{
-                fontSize: '12px',
-                fontFamily: 'monospace',
-                color: '#0f172a',
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-              }}
-            >
-              {printDate}
             </span>
           </div>
 
@@ -265,20 +268,31 @@ export const QrPreviewModal: React.FC<QrPreviewModalProps> = ({
               justifyContent: 'center',
               alignItems: 'center',
               width: '100%',
-              paddingTop: '4px',
+              padding: '4px 0',
             }}
           >
             <BrandQrCode
               value={safeValue}
-              size={256}
+              size={224}
               quietZone={4}
-              color="#000000"
+              color="#0f172a"
               backgroundColor="#ffffff"
               label={`QR for ${displaySku}`}
               fileName={fileName}
               showDownload={false}
             />
           </div>
+
+          <span
+            style={{
+              fontSize: '10px',
+              letterSpacing: '1.8px',
+              textTransform: 'uppercase',
+              color: '#64748b',
+            }}
+          >
+            Scan to Verify
+          </span>
         </div>
       </div>
 
