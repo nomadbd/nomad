@@ -22,7 +22,6 @@ const CartItemRow: React.FC<CartItemRowProps> = ({
 
   const variantMeta = [item.color, item.size].filter(Boolean).join(' • ');
   const partnerSlug = item.partner_slug?.trim();
-  const skuLabel = item.sku?.trim();
 
   return (
     <div
@@ -101,20 +100,6 @@ const CartItemRow: React.FC<CartItemRowProps> = ({
                 }}
               >
                 {variantMeta}
-              </div>
-            )}
-            {skuLabel && (
-              <div
-                style={{
-                  fontSize: '9px',
-                  color: '#8e8e8e',
-                  fontFamily: 'monospace',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.8px',
-                  fontWeight: '500',
-                }}
-              >
-                SKU: {skuLabel}
               </div>
             )}
             {partnerSlug && (
