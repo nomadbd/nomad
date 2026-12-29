@@ -530,7 +530,6 @@ export function useAdminProducts(
       try {
         setProducts(prev => prev.filter(p => p.id !== productId));
 
-        // Archive variant SKUs before permanent product removal
         if (prodToDel?.variants && prodToDel.variants.length > 0) {
           const expiresAt = new Date();
           expiresAt.setFullYear(expiresAt.getFullYear() + DEFAULT_RETENTION_YEARS);
@@ -550,7 +549,11 @@ export function useAdminProducts(
             snapshot: v,
           }));
 
-          await supabase.from('product_variant_archives').insert(archiveRows);
+          const { error: archiveError } = await supabase
+            .from('product_variant_archives')
+            .insert(archiveRows);
+
+          if (archiveError) throw archiveError;
         }
 
         if (mediaList.length > 0 && typeof deleteFromCloudinary === 'function') {
@@ -564,7 +567,8 @@ export function useAdminProducts(
             }
           }
         }
-        await supabase.from('product_variants').delete().eq('product_id', productId);
+        const { error: delVarError } = await supabase.from('product_variants').delete().eq('product_id', productId);
+        if (delVarError) throw delVarError;
         await supabase.from('product_media').delete().eq('product_id', productId);
         const { error } = await supabase.from('products').delete().eq('id', productId);
         if (error) throw error;
