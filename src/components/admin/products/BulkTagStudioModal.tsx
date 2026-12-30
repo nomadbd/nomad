@@ -9,6 +9,7 @@ import {
   downloadTagsCsv,
   downloadTagsJson,
   flattenProductTagItems,
+  printTagSheets,
 } from './tagExportUtils';
 
 interface BulkTagStudioModalProps {
@@ -26,7 +27,7 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
 }) => {
   const allItems = useMemo(() => flattenProductTagItems(products), [products]);
   const [selectedKeys, setSelectedKeys] = useState<string[]>(() => allItems.map(i => i.key));
-  const [activeSide, setActiveSide] = useState<'front' | 'back' | 'both'>('both');
+  const [activeSide, setActiveSide] = useState<'back' | 'front' | 'both'>('back');
   const [search, setSearch] = useState('');
 
   React.useEffect(() => {
@@ -49,7 +50,7 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
   const selectedSet = new Set(selectedKeys);
   const activeItems: TagCardItem[] = allItems.filter(i => selectedSet.has(i.key));
   const exportMode: TagExportMode =
-    activeSide === 'front' ? 'front-only' : activeSide === 'back' ? 'back-only' : 'two-sided';
+    activeSide === 'front' ? 'front-only' : activeSide === 'both' ? 'two-sided' : 'back-only';
 
   const toggleKey = (key: string) => {
     setSelectedKeys(prev => (prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]));
@@ -65,15 +66,28 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
     }
   };
 
+  const handlePrint = () => {
+    if (activeItems.length === 0) {
+      onNotify('Select at least one variant tag.', 'error');
+      return;
+    }
+    printTagSheets(activeItems, {
+      mode: exportMode,
+      sheetPaper: 'A4',
+      tagsPerPage: 1,
+      showCutGuides: true,
+    });
+  };
+
   const handleDownloadZip = () => {
     if (activeItems.length === 0) {
       onNotify('Select at least one variant tag.', 'error');
       return;
     }
-    const suffix = exportMode === 'front-only' ? 'front' : exportMode === 'back-only' ? 'back' : '2sided';
+    const suffix = exportMode === 'front-only' ? 'front' : exportMode === 'two-sided' ? '2sided' : 'back';
     downloadSvgZip(activeItems, `nomad-tags-${suffix}-${activeItems.length}.zip`, {
       mode: exportMode,
-      showCutGuides: false,
+      showCutGuides: true,
     });
     onNotify(`Downloaded ZIP with ${activeItems.length} SVG tag(s) + CSV/JSON.`);
   };
@@ -137,7 +151,7 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
               TAG STUDIO ({activeItems.length}/{allItems.length})
             </div>
             <div style={{ fontSize: '10px', color: '#888', marginTop: '2px' }}>
-              SVG ZIP · CSV · JSON
+              PRINT · SVG ZIP · CSV · JSON
             </div>
           </div>
           <button
@@ -168,7 +182,7 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
             <button type="button" onClick={toggleVisible} style={{ background: '#111', border: '1px solid #444', color: '#fff', padding: '6px 10px', fontSize: '10px', cursor: 'pointer' }}>
               {allVisibleSelected ? 'UNSELECT' : 'SELECT'}
             </button>
-            {(['both', 'front', 'back'] as const).map(side => (
+            {(['back', 'front', 'both'] as const).map(side => (
               <button
                 key={side}
                 type="button"
@@ -189,8 +203,11 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
           </div>
 
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-            <button type="button" onClick={handleDownloadZip} style={{ background: '#fff', border: '1px solid #fff', color: '#000', padding: '6px 10px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}>
-              SVG ZIP ({activeItems.length})
+            <button type="button" onClick={handlePrint} style={{ background: '#fff', border: '1px solid #fff', color: '#000', padding: '6px 10px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}>
+              PRINT ({activeItems.length})
+            </button>
+            <button type="button" onClick={handleDownloadZip} style={{ background: '#111', border: '1px solid #555', color: '#fff', padding: '6px 10px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}>
+              SVG ZIP
             </button>
             <button type="button" onClick={handleDownloadCsv} style={{ background: '#111', border: '1px solid #555', color: '#fff', padding: '6px 10px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}>
               CSV
