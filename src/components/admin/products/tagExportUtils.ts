@@ -140,6 +140,14 @@ const escapeXml = (str: string): string =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&apos;');
 
+const escapeCsvCell = (value: string | number): string => {
+  const str = String(value ?? '');
+  if (/[",\n\r]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+};
+
 const getUtf8ByteLength = (value: string): number =>
   typeof TextEncoder !== 'undefined'
     ? new TextEncoder().encode(value).length
@@ -465,6 +473,112 @@ export const buildZipBlob = (
   return new Blob(blobParts, { type: 'application/zip' });
 };
 
+export const buildTagsCsvContent = (
+  items: TagCardItem[],
+  pricing?: TagPricingOptions
+): string => {
+  const headers = [
+    'brand',
+    'front_design_mode',
+    'product_id',
+    'variant_key',
+    'product_name',
+    'category',
+    'sku',
+    'display_sku',
+    'size',
+    'color',
+    'price',
+    'price_vat_display',
+    'stock_quantity',
+    'verify_url',
+  ];
+
+  const rows = items.map((item) => [
+    item.brandName,
+    'fixed-brand-front',
+    item.productId,
+    item.key,
+    item.productName,
+    item.category,
+    item.sku,
+    item.displaySku,
+    item.size,
+    item.color,
+    item.price,
+    formatPriceAndVat(item.price, pricing),
+    item.stockQuantity,
+    item.verifyUrl,
+  ]);
+
+  return [headers, ...rows]
+    .map((row) => row.map((cell) => escapeCsvCell(cell)).join(','))
+    .join('\n');
+};
+
+export const buildTagsJsonContent = (
+  items: TagCardItem[],
+  pricing?: TagPricingOptions
+): string => {
+  const payload = {
+    front_side: {
+      mode: 'fixed-brand-asset',
+      tagline: 'The one. Everywhere.',
+      card_width_px: CARD_W,
+      card_height_px: CARD_H,
+    },
+    total_items: items.length,
+    items: items.map((item) => ({
+      key: item.key,
+      product_id: item.productId,
+      product_name: item.productName,
+      category: item.category,
+      brand_name: item.brandName,
+      sku: item.sku,
+      display_sku: item.displaySku,
+      size: item.size,
+      color: item.color,
+      price: item.price,
+      price_vat_display: formatPriceAndVat(item.price, pricing),
+      stock_quantity: item.stockQuantity,
+      verify_url: item.verifyUrl,
+    })),
+  };
+
+  return JSON.stringify(payload, null, 2);
+};
+
+const triggerBlobDownload = (blob: Blob, fileName: string): void => {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  URL.revokeObjectURL(url);
+};
+
+export const downloadTagsCsv = (
+  items: TagCardItem[],
+  fileName = 'nomad-tags-back-data.csv',
+  pricing?: TagPricingOptions
+): void => {
+  if (items.length === 0) return;
+  const csv = buildTagsCsvContent(items, pricing);
+  const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' });
+  triggerBlobDownload(blob, fileName.endsWith('.csv') ? fileName : `${fileName}.csv`);
+};
+
+export const downloadTagsJson = (
+  items: TagCardItem[],
+  fileName = 'nomad-tags-manifest.json',
+  pricing?: TagPricingOptions
+): void => {
+  if (items.length === 0) return;
+  const json = buildTagsJsonContent(items, pricing);
+  const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+  triggerBlobDownload(blob, fileName.endsWith('.json') ? fileName : `${fileName}.json`);
+};
+
 export const downloadSvgZip = (
   items: TagCardItem[],
   fileName = 'nomad-tags-svg.zip',
@@ -478,7 +592,7 @@ export const downloadSvgZip = (
   const mode: TagExportMode = options?.mode ?? 'two-sided';
   const suffix = mode === 'front-only' ? 'front' : mode === 'back-only' ? 'back' : '2sided';
 
-  const entries = items.map((item, idx) => {
+  const entries: Array<{ name: string; content: string | Uint8Array }> = items.map((item, idx) => {
     const safeSku = (item.sku || 'tag').replace(/[^a-zA-Z0-9_-]/g, '');
     const svg = buildTagCardSvg(item, {
       mode,
@@ -491,13 +605,18 @@ export const downloadSvgZip = (
     };
   });
 
+  entries.push({
+    name: 'tags-manifest.json',
+    content: buildTagsJsonContent(items, options?.pricing),
+  });
+
+  entries.push({
+    name: 'tags-back-data.csv',
+    content: `\uFEFF${buildTagsCsvContent(items, options?.pricing)}`,
+  });
+
   const blob = buildZipBlob(entries);
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName.endsWith('.zip') ? fileName : `${fileName}.zip`;
-  link.click();
-  URL.revokeObjectURL(url);
+  triggerBlobDownload(blob, fileName.endsWith('.zip') ? fileName : `${fileName}.zip`);
 };
 
 export const printTagSheets = (
