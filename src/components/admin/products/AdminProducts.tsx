@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AdminProductsProps } from './products.types';
+import { AdminProductsProps, Product } from './products.types';
 import { useAdminProducts } from './useAdminProducts';
 import { ProductShowroomCard } from './ProductShowroomCard';
 import { BulkTagStudioModal } from './BulkTagStudioModal';
@@ -10,6 +10,24 @@ import {
   flattenProductTagItems,
   printTagSheets,
 } from './tagExportUtils';
+
+type QuickStockFilter = 'all' | 'in_stock' | 'low_stock' | 'sold_out' | 'hidden';
+
+const LOW_STOCK_THRESHOLD = 5;
+
+const getProductTotalStock = (product: Product): number => {
+  if (product.variants && product.variants.length > 0) {
+    return product.variants
+      .filter((v) => v.is_active !== false)
+      .reduce((sum, v) => sum + Number(v.stock_quantity ?? 0), 0);
+  }
+  return Number(product.stock_quantity ?? 0);
+};
+
+const isProductHidden = (product: Product): boolean => {
+  const rec = product as Record<string, unknown>;
+  return Boolean(product.is_hidden ?? rec.isHidden ?? rec.hidden ?? false);
+};
 
 const AdminProducts: React.FC<AdminProductsProps> = ({
   showAddModal,
@@ -31,18 +49,6 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
     handleOpenEdit,
     stockFilter,
     setStockFilter,
-    dateSort,
-    setDateSort,
-    priceSort,
-    setPriceSort,
-    startDate,
-    setStartDate,
-    endDate,
-    setEndDate,
-    minPrice,
-    setMinPrice,
-    maxPrice,
-    setMaxPrice,
     notification,
     deleteConfirmConfig,
     setDeleteConfirmConfig,
@@ -51,6 +57,7 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
     handleConfirmDeleteAction,
   } = useAdminProducts(searchQuery, onCloseAdd, showAddModal, setShowAddModal);
 
+  const [quickFilter, setQuickFilter] = useState<QuickStockFilter>('all');
   const [selectedProductIds, setSelectedProductIds] = useState<Array<string | number>>([]);
   const [studioOpen, setStudioOpen] = useState(false);
   const [sheetPaper, setSheetPaper] = useState<SheetPaperSize>('A4');
@@ -70,14 +77,70 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
     }
   }, [showAddModal, isAddOpen, setShowAddPage]);
 
+  useEffect(() => {
+    if (stockFilter === 'all' || stockFilter === 'in_stock' || stockFilter === 'sold_out' || stockFilter === 'hidden') {
+      setQuickFilter(stockFilter);
+    }
+  }, [stockFilter]);
+
+  const counts = useMemo(() => {
+    let all = 0;
+    let inStock = 0;
+    let lowStock = 0;
+    let soldOut = 0;
+    let hidden = 0;
+
+    for (const product of filteredProducts) {
+      all += 1;
+      const isHidden = isProductHidden(product);
+      const stock = getProductTotalStock(product);
+
+      if (isHidden) {
+        hidden += 1;
+        continue;
+      }
+      if (stock <= 0) {
+        soldOut += 1;
+      } else {
+        inStock += 1;
+        if (stock <= LOW_STOCK_THRESHOLD) {
+          lowStock += 1;
+        }
+      }
+    }
+
+    return { all, inStock, lowStock, soldOut, hidden };
+  }, [filteredProducts]);
+
+  const visibleProducts = useMemo(() => {
+    return filteredProducts.filter((product) => {
+      const isHidden = isProductHidden(product);
+      const stock = getProductTotalStock(product);
+
+      switch (quickFilter) {
+        case 'hidden':
+          return isHidden;
+        case 'sold_out':
+          return !isHidden && stock <= 0;
+        case 'low_stock':
+          return !isHidden && stock > 0 && stock <= LOW_STOCK_THRESHOLD;
+        case 'in_stock':
+          return !isHidden && stock > 0;
+        case 'all':
+        default:
+          return true;
+      }
+    });
+  }, [filteredProducts, quickFilter]);
+
   const selectedSet = useMemo(
     () => new Set(selectedProductIds.map(String)),
     [selectedProductIds]
   );
 
   const selectedProducts = useMemo(
-    () => filteredProducts.filter((p) => selectedSet.has(String(p.id))),
-    [filteredProducts, selectedSet]
+    () => visibleProducts.filter((p) => selectedSet.has(String(p.id))),
+    [visibleProducts, selectedSet]
   );
 
   const tagItems = useMemo(
@@ -108,16 +171,65 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
     cursor: 'pointer',
   };
 
-  const pillInputStyle: React.CSSProperties = {
-    background: '#111',
-    color: '#e5e7eb',
-    border: '1px solid #2d2d2d',
-    borderRadius: '9999px',
-    padding: '5px 10px',
-    fontSize: '10px',
-    fontFamily: 'monospace',
-    width: '78px',
-    flexShrink: 0,
+  const filterPills: Array<{
+    key: QuickStockFilter;
+    label: string;
+    count: number;
+    alert?: 'low' | 'sold';
+  }> = [
+    { key: 'all', label: 'ALL', count: counts.all },
+    { key: 'in_stock', label: 'IN STOCK', count: counts.inStock },
+    { key: 'low_stock', label: 'LOW STOCK', count: counts.lowStock, alert: 'low' },
+    { key: 'sold_out', label: 'SOLD OUT', count: counts.soldOut, alert: 'sold' },
+    { key: 'hidden', label: 'HIDDEN', count: counts.hidden },
+  ];
+
+  const getPillStyle = (pill: (typeof filterPills)[number]): React.CSSProperties => {
+    const isActive = quickFilter === pill.key;
+    const hasAlert = pill.count > 0 && pill.alert;
+
+    if (pill.alert === 'sold' && hasAlert) {
+      return {
+        background: isActive ? '#dc2626' : '#2a0d10',
+        color: isActive ? '#fff' : '#fca5a5',
+        border: '1px solid #ef4444',
+        borderRadius: '9999px',
+        padding: '5px 12px',
+        fontSize: '10px',
+        fontWeight: 700,
+        fontFamily: 'monospace',
+        flexShrink: 0,
+        cursor: 'pointer',
+      };
+    }
+
+    if (pill.alert === 'low' && hasAlert) {
+      return {
+        background: isActive ? '#d97706' : '#291c08',
+        color: isActive ? '#000' : '#fcd34d',
+        border: '1px solid #f59e0b',
+        borderRadius: '9999px',
+        padding: '5px 12px',
+        fontSize: '10px',
+        fontWeight: 700,
+        fontFamily: 'monospace',
+        flexShrink: 0,
+        cursor: 'pointer',
+      };
+    }
+
+    return {
+      background: isActive ? '#fff' : '#111',
+      color: isActive ? '#000' : '#e5e7eb',
+      border: isActive ? '1px solid #fff' : '1px solid #2d2d2d',
+      borderRadius: '9999px',
+      padding: '5px 12px',
+      fontSize: '10px',
+      fontWeight: isActive ? 700 : 500,
+      fontFamily: 'monospace',
+      flexShrink: 0,
+      cursor: 'pointer',
+    };
   };
 
   return (
@@ -149,67 +261,27 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
             flexWrap: 'nowrap',
             overflowX: 'auto',
             gap: '6px',
-            padding: '6px 4px',
+            padding: '4px 2px',
             scrollbarWidth: 'none',
           }}
         >
-          <select
-            value={stockFilter}
-            onChange={(e) => setStockFilter(e.target.value as typeof stockFilter)}
-            style={pillSelectStyle}
-          >
-            <option value="all">ALL</option>
-            <option value="in_stock">IN STOCK</option>
-            <option value="sold_out">SOLD OUT</option>
-            <option value="hidden">HIDDEN</option>
-          </select>
-
-          <select
-            value={priceSort}
-            onChange={(e) => setPriceSort(e.target.value as typeof priceSort)}
-            style={pillSelectStyle}
-          >
-            <option value="none">PRICE</option>
-            <option value="price_low">LOW→HIGH</option>
-            <option value="price_high">HIGH→LOW</option>
-          </select>
-
-          <select
-            value={dateSort}
-            onChange={(e) => setDateSort(e.target.value as typeof dateSort)}
-            style={pillSelectStyle}
-          >
-            <option value="none">DATE</option>
-            <option value="newest">NEWEST</option>
-            <option value="oldest">OLDEST</option>
-          </select>
-
-          <input
-            type="number"
-            placeholder="MIN ৳"
-            value={minPrice}
-            onChange={(e) => setMinPrice(e.target.value)}
-            style={pillInputStyle}
-          />
-          <input
-            type="number"
-            placeholder="MAX ৳"
-            value={maxPrice}
-            onChange={(e) => setMaxPrice(e.target.value)}
-            style={pillInputStyle}
-          />
-          <input
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            style={{ ...pillInputStyle, width: '112px' }}
-          />
-          <input
-            type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            style={{ ...pillInputStyle, width: '112px' }}
-          />
+          {filterPills.map((pill) => (
+            <button
+              key={pill.key}
+              type="button"
+              onClick={() => {
+                setQuickFilter(pill.key);
+                if (pill.key === 'low_stock') {
+                  setStockFilter('in_stock');
+                } else {
+                  setStockFilter(pill.key);
+                }
+              }}
+              style={getPillStyle(pill)}
+            >
+              {pill.label} ({pill.count})
+            </button>
+          ))}
         </div>
       )}
 
@@ -336,12 +408,12 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
         <div style={{ padding: '24px', textAlign: 'center', color: '#9ca3af', fontFamily: 'monospace', fontSize: '12px' }}>
           LOADING PRODUCTS...
         </div>
-      ) : filteredProducts.length === 0 ? (
+      ) : visibleProducts.length === 0 ? (
         <div style={{ padding: '24px', textAlign: 'center', color: '#9ca3af', fontFamily: 'monospace', fontSize: '12px' }}>
           NO PRODUCTS FOUND.
         </div>
       ) : (
-        filteredProducts.map((product) => (
+        visibleProducts.map((product) => (
           <ProductShowroomCard
             key={product.id}
             product={product}
