@@ -11,69 +11,12 @@ import {
   printTagSheets,
 } from './tagExportUtils';
 
-type QuickStockFilter = 'all' | 'low_stock' | 'sold_out' | 'hidden' | 'archives';
+type QuickStockFilter = 'all' | 'low_stock' | 'sold_out' | 'hidden' | 'archive_vault';
 
-const DEFAULT_LOW_STOCK_THRESHOLD = 5;
+const LOW_STOCK_THRESHOLD = 5;
 
-const getLowStockThreshold = (product: Product): number => {
-  const rec = product as Record<string, unknown>;
-  const raw =
-    rec.low_stock_threshold ??
-    rec.lowStockThreshold ??
-    rec.reorder_level ??
-    rec.reorderLevel ??
-    DEFAULT_LOW_STOCK_THRESHOLD;
-  const num = Number(raw);
-  return Number.isFinite(num) && num > 0 ? num : DEFAULT_LOW_STOCK_THRESHOLD;
-};
-
-const isProductArchived = (product: Product): boolean => {
-  const rec = product as Record<string, unknown>;
-  const status = String(rec.status ?? '').toLowerCase();
-  return Boolean(
-    rec.deleted_at ??
-      rec.deletedAt ??
-      rec.archived_at ??
-      rec.archivedAt ??
-      rec.is_deleted ??
-      rec.isDeleted ??
-      rec.is_archived ??
-      rec.isArchived ??
-      status === 'archived' ??
-      status === 'deleted'
-  );
-};
-
-const isProductHidden = (product: Product): boolean => {
-  const rec = product as Record<string, unknown>;
-  return Boolean(product.is_hidden ?? rec.isHidden ?? rec.hidden ?? false);
-};
-
-const getProductTotalStock = (product: Product): number => {
-  if (product.variants && product.variants.length > 0) {
-    const activeVariants = product.variants.filter((v) => v.is_active !== false);
-    const pool = activeVariants.length > 0 ? activeVariants : product.variants;
-    return pool.reduce((sum, v) => sum + Math.max(0, Number(v.stock_quantity ?? 0)), 0);
-  }
-  return Math.max(0, Number(product.stock_quantity ?? 0));
-};
-
-const isProductLowStock = (product: Product): boolean => {
-  const threshold = getLowStockThreshold(product);
-
-  if (product.variants && product.variants.length > 0) {
-    const activeVariants = product.variants.filter((v) => v.is_active !== false);
-    const pool = activeVariants.length > 0 ? activeVariants : product.variants;
-    const hasLowVariant = pool.some((v) => {
-      const qty = Number(v.stock_quantity ?? 0);
-      return qty > 0 && qty <= threshold;
-    });
-    if (hasLowVariant) return true;
-  }
-
-  const totalStock = getProductTotalStock(product);
-  return totalStock > 0 && totalStock <= threshold;
-};
+const isHiddenStatus = (p: Product): boolean =>
+  p.status === 'archived' || p.status === 'hidden';
 
 const AdminProducts: React.FC<AdminProductsProps> = ({
   showAddModal,
@@ -84,6 +27,8 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
   onCloseAdd,
 }) => {
   const {
+    products,
+    archivedVariants,
     filteredProducts,
     loading,
     showAddPage,
@@ -103,7 +48,6 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
     handleConfirmDeleteAction,
   } = useAdminProducts(searchQuery, onCloseAdd, showAddModal, setShowAddModal);
 
-  const [quickFilter, setQuickFilter] = useState<QuickStockFilter>('all');
   const [selectedProductIds, setSelectedProductIds] = useState<Array<string | number>>([]);
   const [studioOpen, setStudioOpen] = useState(false);
   const [sheetPaper, setSheetPaper] = useState<SheetPaperSize>('A4');
@@ -123,65 +67,34 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
     }
   }, [showAddModal, isAddOpen, setShowAddPage]);
 
-  useEffect(() => {
-    if (stockFilter === 'all' || stockFilter === 'sold_out' || stockFilter === 'hidden') {
-      setQuickFilter(stockFilter);
-    }
-  }, [stockFilter]);
-
   const counts = useMemo(() => {
     let all = 0;
     let lowStock = 0;
     let soldOut = 0;
     let hidden = 0;
-    let archives = 0;
 
-    for (const product of filteredProducts) {
-      if (isProductArchived(product)) {
-        archives += 1;
-        continue;
-      }
-
-      all += 1;
-      const hiddenFlag = isProductHidden(product);
-      const stock = getProductTotalStock(product);
-
-      if (hiddenFlag) {
+    for (const p of products) {
+      const qty = Number(p.stock_quantity ?? 0);
+      if (isHiddenStatus(p)) {
         hidden += 1;
         continue;
       }
-      if (stock <= 0) {
+      all += 1;
+      if (qty <= 0) {
         soldOut += 1;
-      } else if (isProductLowStock(product)) {
+      } else if (qty <= LOW_STOCK_THRESHOLD) {
         lowStock += 1;
       }
     }
 
-    return { all, lowStock, soldOut, hidden, archives };
-  }, [filteredProducts]);
-
-  const visibleProducts = useMemo(() => {
-    return filteredProducts.filter((product) => {
-      const archived = isProductArchived(product);
-      if (quickFilter === 'archives') return archived;
-      if (archived) return false;
-
-      const hiddenFlag = isProductHidden(product);
-      const stock = getProductTotalStock(product);
-
-      switch (quickFilter) {
-        case 'hidden':
-          return hiddenFlag;
-        case 'sold_out':
-          return !hiddenFlag && stock <= 0;
-        case 'low_stock':
-          return !hiddenFlag && stock > 0 && isProductLowStock(product);
-        case 'all':
-        default:
-          return true;
-      }
-    });
-  }, [filteredProducts, quickFilter]);
+    return {
+      all,
+      lowStock,
+      soldOut,
+      hidden,
+      archives: archivedVariants.length,
+    };
+  }, [products, archivedVariants]);
 
   const selectedSet = useMemo(
     () => new Set(selectedProductIds.map(String)),
@@ -189,8 +102,8 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
   );
 
   const selectedProducts = useMemo(
-    () => visibleProducts.filter((p) => selectedSet.has(String(p.id))),
-    [visibleProducts, selectedSet]
+    () => filteredProducts.filter((p) => selectedSet.has(String(p.id))),
+    [filteredProducts, selectedSet]
   );
 
   const tagItems = useMemo(
@@ -231,11 +144,11 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
     { key: 'low_stock', label: 'LOW STOCK', count: counts.lowStock, alert: 'low' },
     { key: 'sold_out', label: 'SOLD OUT', count: counts.soldOut, alert: 'sold' },
     { key: 'hidden', label: 'HIDDEN', count: counts.hidden },
-    { key: 'archives', label: 'ARCHIVES', count: counts.archives },
+    { key: 'archive_vault', label: 'ARCHIVES', count: counts.archives },
   ];
 
   const getPillStyle = (pill: (typeof filterPills)[number]): React.CSSProperties => {
-    const isActive = quickFilter === pill.key;
+    const isActive = stockFilter === pill.key;
     const hasAlert = pill.count > 0 && pill.alert;
 
     if (pill.alert === 'sold' && hasAlert) {
@@ -319,14 +232,7 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
             <button
               key={pill.key}
               type="button"
-              onClick={() => {
-                setQuickFilter(pill.key);
-                if (pill.key === 'all' || pill.key === 'sold_out' || pill.key === 'hidden') {
-                  setStockFilter(pill.key);
-                } else {
-                  setStockFilter('all');
-                }
-              }}
+              onClick={() => setStockFilter(pill.key)}
               style={getPillStyle(pill)}
             >
               {pill.label} ({pill.count})
@@ -335,7 +241,7 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
         </div>
       )}
 
-      {selectedProductIds.length > 0 && (
+      {stockFilter !== 'archive_vault' && selectedProductIds.length > 0 && (
         <div
           style={{
             display: 'flex',
@@ -458,12 +364,48 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
         <div style={{ padding: '24px', textAlign: 'center', color: '#9ca3af', fontFamily: 'monospace', fontSize: '12px' }}>
           LOADING PRODUCTS...
         </div>
-      ) : visibleProducts.length === 0 ? (
+      ) : stockFilter === 'archive_vault' ? (
+        archivedVariants.length === 0 ? (
+          <div style={{ padding: '24px', textAlign: 'center', color: '#9ca3af', fontFamily: 'monospace', fontSize: '12px' }}>
+            NO ARCHIVED SKUS FOUND.
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            {archivedVariants.map((row, idx) => (
+              <div
+                key={row.id ?? `${row.sku}-${idx}`}
+                style={{
+                  backgroundColor: '#080808',
+                  border: '1px solid #1f1f1f',
+                  borderRadius: '6px',
+                  padding: '8px 10px',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  fontFamily: 'monospace',
+                  fontSize: '11px',
+                  color: '#e5e7eb',
+                }}
+              >
+                <div>
+                  <div style={{ fontWeight: 700, color: '#fff' }}>{row.sku || 'NO-SKU'}</div>
+                  <div style={{ fontSize: '10px', color: '#9ca3af' }}>
+                    {row.size || 'STD'} / {row.color || 'STD'} · STK {row.stock_quantity ?? 0}
+                  </div>
+                </div>
+                <div style={{ fontSize: '10px', color: '#6b7280' }}>
+                  {row.archived_at ? new Date(row.archived_at).toISOString().slice(0, 10) : ''}
+                </div>
+              </div>
+            ))}
+          </div>
+        )
+      ) : filteredProducts.length === 0 ? (
         <div style={{ padding: '24px', textAlign: 'center', color: '#9ca3af', fontFamily: 'monospace', fontSize: '12px' }}>
           NO PRODUCTS FOUND.
         </div>
       ) : (
-        visibleProducts.map((product) => (
+        filteredProducts.map((product) => (
           <ProductShowroomCard
             key={product.id}
             product={product}
