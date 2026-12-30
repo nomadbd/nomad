@@ -11,22 +11,68 @@ import {
   printTagSheets,
 } from './tagExportUtils';
 
-type QuickStockFilter = 'all' | 'in_stock' | 'low_stock' | 'sold_out' | 'hidden';
+type QuickStockFilter = 'all' | 'low_stock' | 'sold_out' | 'hidden' | 'archives';
 
-const LOW_STOCK_THRESHOLD = 5;
+const DEFAULT_LOW_STOCK_THRESHOLD = 5;
 
-const getProductTotalStock = (product: Product): number => {
-  if (product.variants && product.variants.length > 0) {
-    return product.variants
-      .filter((v) => v.is_active !== false)
-      .reduce((sum, v) => sum + Number(v.stock_quantity ?? 0), 0);
-  }
-  return Number(product.stock_quantity ?? 0);
+const getLowStockThreshold = (product: Product): number => {
+  const rec = product as Record<string, unknown>;
+  const raw =
+    rec.low_stock_threshold ??
+    rec.lowStockThreshold ??
+    rec.reorder_level ??
+    rec.reorderLevel ??
+    DEFAULT_LOW_STOCK_THRESHOLD;
+  const num = Number(raw);
+  return Number.isFinite(num) && num > 0 ? num : DEFAULT_LOW_STOCK_THRESHOLD;
+};
+
+const isProductArchived = (product: Product): boolean => {
+  const rec = product as Record<string, unknown>;
+  const status = String(rec.status ?? '').toLowerCase();
+  return Boolean(
+    rec.deleted_at ??
+      rec.deletedAt ??
+      rec.archived_at ??
+      rec.archivedAt ??
+      rec.is_deleted ??
+      rec.isDeleted ??
+      rec.is_archived ??
+      rec.isArchived ??
+      status === 'archived' ??
+      status === 'deleted'
+  );
 };
 
 const isProductHidden = (product: Product): boolean => {
   const rec = product as Record<string, unknown>;
   return Boolean(product.is_hidden ?? rec.isHidden ?? rec.hidden ?? false);
+};
+
+const getProductTotalStock = (product: Product): number => {
+  if (product.variants && product.variants.length > 0) {
+    const activeVariants = product.variants.filter((v) => v.is_active !== false);
+    const pool = activeVariants.length > 0 ? activeVariants : product.variants;
+    return pool.reduce((sum, v) => sum + Math.max(0, Number(v.stock_quantity ?? 0)), 0);
+  }
+  return Math.max(0, Number(product.stock_quantity ?? 0));
+};
+
+const isProductLowStock = (product: Product): boolean => {
+  const threshold = getLowStockThreshold(product);
+
+  if (product.variants && product.variants.length > 0) {
+    const activeVariants = product.variants.filter((v) => v.is_active !== false);
+    const pool = activeVariants.length > 0 ? activeVariants : product.variants;
+    const hasLowVariant = pool.some((v) => {
+      const qty = Number(v.stock_quantity ?? 0);
+      return qty > 0 && qty <= threshold;
+    });
+    if (hasLowVariant) return true;
+  }
+
+  const totalStock = getProductTotalStock(product);
+  return totalStock > 0 && totalStock <= threshold;
 };
 
 const AdminProducts: React.FC<AdminProductsProps> = ({
@@ -78,54 +124,58 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
   }, [showAddModal, isAddOpen, setShowAddPage]);
 
   useEffect(() => {
-    if (stockFilter === 'all' || stockFilter === 'in_stock' || stockFilter === 'sold_out' || stockFilter === 'hidden') {
+    if (stockFilter === 'all' || stockFilter === 'sold_out' || stockFilter === 'hidden') {
       setQuickFilter(stockFilter);
     }
   }, [stockFilter]);
 
   const counts = useMemo(() => {
     let all = 0;
-    let inStock = 0;
     let lowStock = 0;
     let soldOut = 0;
     let hidden = 0;
+    let archives = 0;
 
     for (const product of filteredProducts) {
+      if (isProductArchived(product)) {
+        archives += 1;
+        continue;
+      }
+
       all += 1;
-      const isHidden = isProductHidden(product);
+      const hiddenFlag = isProductHidden(product);
       const stock = getProductTotalStock(product);
 
-      if (isHidden) {
+      if (hiddenFlag) {
         hidden += 1;
         continue;
       }
       if (stock <= 0) {
         soldOut += 1;
-      } else {
-        inStock += 1;
-        if (stock <= LOW_STOCK_THRESHOLD) {
-          lowStock += 1;
-        }
+      } else if (isProductLowStock(product)) {
+        lowStock += 1;
       }
     }
 
-    return { all, inStock, lowStock, soldOut, hidden };
+    return { all, lowStock, soldOut, hidden, archives };
   }, [filteredProducts]);
 
   const visibleProducts = useMemo(() => {
     return filteredProducts.filter((product) => {
-      const isHidden = isProductHidden(product);
+      const archived = isProductArchived(product);
+      if (quickFilter === 'archives') return archived;
+      if (archived) return false;
+
+      const hiddenFlag = isProductHidden(product);
       const stock = getProductTotalStock(product);
 
       switch (quickFilter) {
         case 'hidden':
-          return isHidden;
+          return hiddenFlag;
         case 'sold_out':
-          return !isHidden && stock <= 0;
+          return !hiddenFlag && stock <= 0;
         case 'low_stock':
-          return !isHidden && stock > 0 && stock <= LOW_STOCK_THRESHOLD;
-        case 'in_stock':
-          return !isHidden && stock > 0;
+          return !hiddenFlag && stock > 0 && isProductLowStock(product);
         case 'all':
         default:
           return true;
@@ -178,10 +228,10 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
     alert?: 'low' | 'sold';
   }> = [
     { key: 'all', label: 'ALL', count: counts.all },
-    { key: 'in_stock', label: 'IN STOCK', count: counts.inStock },
     { key: 'low_stock', label: 'LOW STOCK', count: counts.lowStock, alert: 'low' },
     { key: 'sold_out', label: 'SOLD OUT', count: counts.soldOut, alert: 'sold' },
     { key: 'hidden', label: 'HIDDEN', count: counts.hidden },
+    { key: 'archives', label: 'ARCHIVES', count: counts.archives },
   ];
 
   const getPillStyle = (pill: (typeof filterPills)[number]): React.CSSProperties => {
@@ -271,10 +321,10 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
               type="button"
               onClick={() => {
                 setQuickFilter(pill.key);
-                if (pill.key === 'low_stock') {
-                  setStockFilter('in_stock');
-                } else {
+                if (pill.key === 'all' || pill.key === 'sold_out' || pill.key === 'hidden') {
                   setStockFilter(pill.key);
+                } else {
+                  setStockFilter('all');
                 }
               }}
               style={getPillStyle(pill)}
