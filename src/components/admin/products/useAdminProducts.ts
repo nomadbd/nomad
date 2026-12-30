@@ -734,7 +734,7 @@ export function useAdminProducts(
   const filteredCategories = Array.from(new Set(filteredProducts.map(p => p.category))) as string[];
 
   return {
-    products, archivedVariants, filteredProducts, filteredCategories, loading, showAddPage, setShowAddPage,
+    products, setProducts, archivedVariants, filteredProducts, filteredCategories, loading, showAddPage, setShowAddPage,
     submitting, expandedCategories, setExpandedCategories, editingProduct, setEditingProduct,
     removedMediaUrls, setRemovedMediaUrls, editName, setEditName, editPrice, setEditPrice,
     editStock, setEditStock, editCategory, setEditCategory, editDescription, setEditDescription,
