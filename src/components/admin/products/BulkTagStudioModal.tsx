@@ -2,11 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Product } from './products.types';
 import {
+  SheetPaperSize,
   TagCardItem,
   TagExportMode,
   TagPricingOptions,
+  TagsPerPage,
   buildTagCardSvg,
-  downloadSvgFile,
+  downloadSvgZip,
   flattenProductTagItems,
   printTagSheets,
 } from './tagExportUtils';
@@ -32,7 +34,8 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
   const [vatMode, setVatMode] = useState<'inclusive' | 'exclusive'>('inclusive');
   const [currencySymbol, setCurrencySymbol] = useState<string>('৳');
   const [showCutGuides, setShowCutGuides] = useState<boolean>(true);
-  const [sheetPaper, setSheetPaper] = useState<'A4' | 'Letter'>('A4');
+  const [sheetPaper, setSheetPaper] = useState<SheetPaperSize>('A4');
+  const [tagsPerPage, setTagsPerPage] = useState<TagsPerPage>(2);
 
   React.useEffect(() => {
     setSelectedKeys(allItems.map(i => i.key));
@@ -76,18 +79,18 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
     }
   };
 
-  const handleDownloadSvgs = () => {
+  const handleDownloadZip = () => {
     if (activeItems.length === 0) {
       onNotify('Select at least one variant tag.', 'error');
       return;
     }
     const suffix = exportMode === 'front-only' ? 'front' : exportMode === 'back-only' ? 'back' : '2sided';
-    activeItems.forEach((item, idx) => {
-      const svg = buildTagCardSvg(item, { mode: exportMode, pricing, showCutGuides });
-      const safeSku = (item.sku || 'tag').replace(/[^a-zA-Z0-9_-]/g, '');
-      downloadSvgFile(svg, `${safeSku}-${idx + 1}-${suffix}-tag.svg`);
+    downloadSvgZip(activeItems, `nomad-tags-${suffix}-${activeItems.length}.zip`, {
+      mode: exportMode,
+      pricing,
+      showCutGuides,
     });
-    onNotify(`Downloaded ${activeItems.length} SVG tag(s).`);
+    onNotify(`Downloaded ZIP with ${activeItems.length} SVG tag(s).`);
   };
 
   const handlePrintOrPdf = () => {
@@ -100,6 +103,7 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
       pricing,
       showCutGuides,
       sheetPaper,
+      tagsPerPage,
     });
   };
 
@@ -124,7 +128,7 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
         onClick={e => e.stopPropagation()}
         style={{
           width: '100%',
-          maxWidth: '900px',
+          maxWidth: '920px',
           maxHeight: '90vh',
           overflowY: 'auto',
           backgroundColor: '#070707',
@@ -144,7 +148,7 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
               TAG STUDIO ({activeItems.length}/{allItems.length})
             </div>
             <div style={{ fontSize: '10px', color: '#888', marginTop: '2px' }}>
-              PRINT / SAVE AS PDF · VECTOR SVG
+              PAGE SETUP · PRINT / PDF · SVG ZIP
             </div>
           </div>
           <button
@@ -196,8 +200,8 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
           </div>
 
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-            <button type="button" onClick={handleDownloadSvgs} style={{ background: '#111', border: '1px solid #555', color: '#fff', padding: '6px 10px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}>
-              SVG ({activeItems.length})
+            <button type="button" onClick={handleDownloadZip} style={{ background: '#111', border: '1px solid #555', color: '#fff', padding: '6px 10px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}>
+              SVG ZIP ({activeItems.length})
             </button>
             <button type="button" onClick={handlePrintOrPdf} style={{ background: '#fff', border: '1px solid #fff', color: '#000', padding: '6px 12px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}>
               PRINT / PDF
@@ -206,6 +210,30 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', fontSize: '10px', color: '#bbb', background: '#0c0c0c', padding: '8px 10px', border: '1px solid #1e1e1e', borderRadius: '4px' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            PAPER
+            <select
+              value={sheetPaper}
+              onChange={e => setSheetPaper(e.target.value as SheetPaperSize)}
+              style={{ background: '#141414', border: '1px solid #333', color: '#fff', padding: '3px 6px' }}
+            >
+              <option value="A4">A4</option>
+              <option value="Letter">Letter</option>
+            </select>
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            PER PAGE
+            <select
+              value={tagsPerPage}
+              onChange={e => setTagsPerPage(Number(e.target.value) as TagsPerPage)}
+              style={{ background: '#141414', border: '1px solid #333', color: '#fff', padding: '3px 6px' }}
+            >
+              <option value={1}>1</option>
+              <option value={2}>2</option>
+              <option value={4}>4</option>
+              <option value={6}>6</option>
+            </select>
+          </label>
           <label style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
             CUR
             <input
@@ -233,14 +261,6 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
           >
             <option value="inclusive">VAT Incl.</option>
             <option value="exclusive">VAT Excl.</option>
-          </select>
-          <select
-            value={sheetPaper}
-            onChange={e => setSheetPaper(e.target.value as 'A4' | 'Letter')}
-            style={{ background: '#141414', border: '1px solid #333', color: '#fff', padding: '3px 6px' }}
-          >
-            <option value="A4">A4</option>
-            <option value="Letter">Letter</option>
           </select>
           <label style={{ display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}>
             <input
