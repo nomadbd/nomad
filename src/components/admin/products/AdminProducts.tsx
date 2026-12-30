@@ -2,12 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AdminProductsProps, Product } from './products.types';
 import { useAdminProducts } from './useAdminProducts';
 import { ProductShowroomCard } from './ProductShowroomCard';
-import { BulkTagStudioModal } from './BulkTagStudioModal';
 import {
   downloadSvgZip,
   downloadTagsCsv,
   downloadTagsJson,
   flattenProductTagItems,
+  printTagSheets,
 } from './tagExportUtils';
 
 type QuickStockFilter = 'all' | 'low_stock' | 'sold_out' | 'hidden' | 'archive_vault';
@@ -39,6 +39,10 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
     handleOpenEdit,
     stockFilter,
     setStockFilter,
+    startDate,
+    setStartDate,
+    endDate,
+    setEndDate,
     notification,
     deleteConfirmConfig,
     setDeleteConfirmConfig,
@@ -48,7 +52,6 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
   } = useAdminProducts(searchQuery, onCloseAdd, showAddModal, setShowAddModal);
 
   const [selectedProductIds, setSelectedProductIds] = useState<Array<string | number>>([]);
-  const [studioOpen, setStudioOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
@@ -108,6 +111,13 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
     [selectedProducts]
   );
 
+  const allFilteredSelected = useMemo(
+    () =>
+      filteredProducts.length > 0 &&
+      filteredProducts.every((p) => selectedSet.has(String(p.id))),
+    [filteredProducts, selectedSet]
+  );
+
   const toggleProductSelection = (id: string | number) => {
     const target = String(id);
     setSelectedProductIds((prev) =>
@@ -115,6 +125,18 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
         ? prev.filter((item) => String(item) !== target)
         : [...prev, id]
     );
+  };
+
+  const toggleSelectAllFiltered = () => {
+    if (allFilteredSelected) {
+      const filteredIds = new Set(filteredProducts.map((p) => String(p.id)));
+      setSelectedProductIds((prev) => prev.filter((id) => !filteredIds.has(String(id))));
+    } else {
+      const merged = new Map<string, string | number>();
+      selectedProductIds.forEach((id) => merged.set(String(id), id));
+      filteredProducts.forEach((p) => merged.set(String(p.id), p.id));
+      setSelectedProductIds(Array.from(merged.values()));
+    }
   };
 
   const activeToast = toastMessage || (notification ? { text: notification.message, type: notification.type } : null);
@@ -215,26 +237,99 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
       )}
 
       {isFilterOpen && (
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'nowrap',
-            overflowX: 'auto',
-            gap: '6px',
-            padding: '4px 2px',
-            scrollbarWidth: 'none',
-          }}
-        >
-          {filterPills.map((pill) => (
-            <button
-              key={pill.key}
-              type="button"
-              onClick={() => setStockFilter(pill.key)}
-              style={getPillStyle(pill)}
-            >
-              {pill.label} ({pill.count})
-            </button>
-          ))}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'nowrap',
+              overflowX: 'auto',
+              gap: '6px',
+              padding: '4px 2px',
+              scrollbarWidth: 'none',
+            }}
+          >
+            {filterPills.map((pill) => (
+              <button
+                key={pill.key}
+                type="button"
+                onClick={() => setStockFilter(pill.key)}
+                style={getPillStyle(pill)}
+              >
+                {pill.label} ({pill.count})
+              </button>
+            ))}
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '6px',
+              alignItems: 'center',
+              backgroundColor: '#0b0b0b',
+              border: '1px solid #1f1f1f',
+              borderRadius: '6px',
+              padding: '6px 8px',
+              fontFamily: 'monospace',
+              fontSize: '10px',
+              color: '#d1d5db',
+            }}
+          >
+            <label style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <span>FROM</span>
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                style={{
+                  background: '#111',
+                  color: '#fff',
+                  border: '1px solid #2d2d2d',
+                  borderRadius: '4px',
+                  padding: '3px 6px',
+                  fontSize: '10px',
+                  fontFamily: 'monospace',
+                }}
+              />
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <span>TO</span>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                style={{
+                  background: '#111',
+                  color: '#fff',
+                  border: '1px solid #2d2d2d',
+                  borderRadius: '4px',
+                  padding: '3px 6px',
+                  fontSize: '10px',
+                  fontFamily: 'monospace',
+                }}
+              />
+            </label>
+            {(startDate || endDate) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStartDate('');
+                  setEndDate('');
+                }}
+                style={{
+                  background: '#18181b',
+                  color: '#f3f4f6',
+                  border: '1px solid #3f3f46',
+                  borderRadius: '4px',
+                  padding: '3px 8px',
+                  fontSize: '10px',
+                  cursor: 'pointer',
+                }}
+              >
+                CLEAR DATE
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -255,7 +350,36 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
         >
           <button
             type="button"
-            onClick={() => setStudioOpen(true)}
+            onClick={toggleSelectAllFiltered}
+            style={{
+              background: allFilteredSelected ? '#fff' : '#18181b',
+              color: allFilteredSelected ? '#000' : '#fff',
+              border: '1px solid #3f3f46',
+              borderRadius: '9999px',
+              padding: '5px 11px',
+              fontSize: '10px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            {allFilteredSelected ? `UNSELECT (${filteredProducts.length})` : `SELECT ALL (${filteredProducts.length})`}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (tagItems.length === 0) {
+                showToast('No variant tags found.', 'error');
+                return;
+              }
+              printTagSheets(tagItems, {
+                mode: 'two-sided',
+                sheetPaper: 'A4',
+                tagsPerPage: 2,
+                showCutGuides: true,
+              });
+            }}
             style={{
               background: '#fff',
               color: '#000',
@@ -268,7 +392,7 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
               flexShrink: 0,
             }}
           >
-            STUDIO ({tagItems.length})
+            PRINT ({tagItems.length})
           </button>
 
           <button
@@ -397,13 +521,6 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
           />
         ))
       )}
-
-      <BulkTagStudioModal
-        isOpen={studioOpen}
-        products={selectedProducts}
-        onClose={() => setStudioOpen(false)}
-        onNotify={showToast}
-      />
 
       {showAddPage && (
         <div
