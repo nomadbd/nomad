@@ -1,231 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckIcon } from '@/components/icons';
-import { AdminProductsProps, Product } from './products.types';
+import { AdminProductsProps } from './products.types';
 import { useAdminProducts } from './useAdminProducts';
 import { ProductShowroomCard } from './ProductShowroomCard';
 import { BulkTagStudioModal } from './BulkTagStudioModal';
 import {
-  buildTwoSidedTagSvg,
-  downloadSvgFile,
-  downloadTagsPdf,
+  SheetPaperSize,
+  TagsPerPage,
+  downloadSvgZip,
   flattenProductTagItems,
-  printTwoSidedTags,
-  shareTagItems,
+  printTagSheets,
 } from './tagExportUtils';
-
-interface ProductBulkBarProps {
-  filteredProducts: Product[];
-  selectedProductIds: Array<string | number>;
-  onToggleAllFiltered: () => void;
-  onClearSelection: () => void;
-  onNotify: (message: string, type?: 'success' | 'error') => void;
-}
-
-const ProductBulkBar: React.FC<ProductBulkBarProps> = ({
-  filteredProducts,
-  selectedProductIds,
-  onToggleAllFiltered,
-  onClearSelection,
-  onNotify,
-}) => {
-  const [studioOpen, setStudioOpen] = useState(false);
-
-  const selectedSet = useMemo(
-    () => new Set(selectedProductIds.map(String)),
-    [selectedProductIds]
-  );
-
-  const isAllFilteredSelected =
-    filteredProducts.length > 0 &&
-    filteredProducts.every((p) => selectedSet.has(String(p.id)));
-
-  const selectedProducts = useMemo(
-    () => filteredProducts.filter((p) => selectedSet.has(String(p.id))),
-    [filteredProducts, selectedSet]
-  );
-
-  const tagItems = useMemo(
-    () => flattenProductTagItems(selectedProducts),
-    [selectedProducts]
-  );
-
-  if (filteredProducts.length === 0 && selectedProductIds.length === 0) return null;
-
-  return (
-    <>
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '10px',
-          backgroundColor: selectedProductIds.length > 0 ? '#111' : '#0a0a0a',
-          border: '1px solid #222',
-          borderRadius: '4px',
-          padding: '10px 14px',
-          marginBottom: '10px',
-          fontFamily: 'monospace',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div
-              role="checkbox"
-              aria-checked={isAllFilteredSelected}
-              tabIndex={0}
-              onClick={onToggleAllFiltered}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onToggleAllFiltered();
-                }
-              }}
-              style={{
-                width: '18px',
-                height: '18px',
-                borderRadius: '3px',
-                border: isAllFilteredSelected ? '1px solid #fff' : '1px solid #444',
-                backgroundColor: isAllFilteredSelected ? '#fff' : '#000',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                flexShrink: 0,
-              }}
-            >
-              {isAllFilteredSelected && <CheckIcon width="11" height="11" stroke="#000" strokeWidth="3.5" />}
-            </div>
-            <span
-              onClick={onToggleAllFiltered}
-              style={{ fontSize: '11px', color: '#fff', cursor: 'pointer', fontWeight: 700 }}
-            >
-              SELECT ALL FILTERED ({filteredProducts.length})
-            </span>
-          </div>
-
-          {selectedProductIds.length > 0 && (
-            <button
-              type="button"
-              onClick={onClearSelection}
-              style={{
-                background: 'transparent',
-                border: '1px solid #333',
-                color: '#a1a1aa',
-                padding: '3px 8px',
-                fontSize: '10px',
-                cursor: 'pointer',
-                borderRadius: '2px',
-              }}
-            >
-              CLEAR ({selectedProductIds.length})
-            </button>
-          )}
-        </div>
-
-        {selectedProductIds.length > 0 && (
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              onClick={() => setStudioOpen(true)}
-              style={{
-                background: '#fff',
-                color: '#000',
-                border: '1px solid #fff',
-                padding: '6px 10px',
-                fontSize: '10px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                borderRadius: '2px',
-              }}
-            >
-              2-SIDED TAGS ({tagItems.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                downloadTagsPdf(tagItems, `nomad-tags-${tagItems.length}.pdf`);
-                onNotify(`Exported PDF for ${tagItems.length} variant tag(s).`);
-              }}
-              style={{
-                background: '#000',
-                color: '#fff',
-                border: '1px solid #444',
-                padding: '6px 10px',
-                fontSize: '10px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                borderRadius: '2px',
-              }}
-            >
-              PDF
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                tagItems.forEach((item) =>
-                  downloadSvgFile(buildTwoSidedTagSvg(item), `${item.sku}-tag.svg`)
-                );
-                onNotify(`Downloaded ${tagItems.length} SVG tag(s).`);
-              }}
-              style={{
-                background: '#000',
-                color: '#fff',
-                border: '1px solid #444',
-                padding: '6px 10px',
-                fontSize: '10px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                borderRadius: '2px',
-              }}
-            >
-              SVG
-            </button>
-            <button
-              type="button"
-              onClick={() => printTwoSidedTags(tagItems)}
-              style={{
-                background: '#000',
-                color: '#fff',
-                border: '1px solid #444',
-                padding: '6px 10px',
-                fontSize: '10px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                borderRadius: '2px',
-              }}
-            >
-              PRINT
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                void shareTagItems(tagItems, (msg) => onNotify(msg));
-              }}
-              style={{
-                background: '#000',
-                color: '#fff',
-                border: '1px solid #444',
-                padding: '6px 10px',
-                fontSize: '10px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                borderRadius: '2px',
-              }}
-            >
-              SHARE
-            </button>
-          </div>
-        )}
-      </div>
-
-      <BulkTagStudioModal
-        isOpen={studioOpen}
-        products={selectedProducts}
-        onClose={() => setStudioOpen(false)}
-        onNotify={onNotify}
-      />
-    </>
-  );
-};
 
 const AdminProducts: React.FC<AdminProductsProps> = ({
   showAddModal,
@@ -237,12 +21,9 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
 }) => {
   const {
     filteredProducts,
-    filteredCategories,
     loading,
     showAddPage,
     setShowAddPage,
-    expandedCategories,
-    setExpandedCategories,
     editingProduct,
     setEditingProduct,
     handleStockUpdate,
@@ -271,6 +52,9 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
   } = useAdminProducts(searchQuery, onCloseAdd, showAddModal, setShowAddModal);
 
   const [selectedProductIds, setSelectedProductIds] = useState<Array<string | number>>([]);
+  const [studioOpen, setStudioOpen] = useState(false);
+  const [sheetPaper, setSheetPaper] = useState<SheetPaperSize>('A4');
+  const [tagsPerPage, setTagsPerPage] = useState<TagsPerPage>(2);
   const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
@@ -291,6 +75,16 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
     [selectedProductIds]
   );
 
+  const selectedProducts = useMemo(
+    () => filteredProducts.filter((p) => selectedSet.has(String(p.id))),
+    [filteredProducts, selectedSet]
+  );
+
+  const tagItems = useMemo(
+    () => flattenProductTagItems(selectedProducts),
+    [selectedProducts]
+  );
+
   const toggleProductSelection = (id: string | number) => {
     const target = String(id);
     setSelectedProductIds((prev) =>
@@ -300,30 +94,34 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
     );
   };
 
-  const toggleAllFiltered = () => {
-    const filteredIds = filteredProducts.map((p) => p.id);
-    const allSelected =
-      filteredIds.length > 0 &&
-      filteredIds.every((id) => selectedSet.has(String(id)));
-
-    if (allSelected) {
-      setSelectedProductIds((prev) =>
-        prev.filter((id) => !filteredIds.some((fid) => String(fid) === String(id)))
-      );
-    } else {
-      setSelectedProductIds((prev) => {
-        const merged = new Map<string, string | number>();
-        prev.forEach((id) => merged.set(String(id), id));
-        filteredIds.forEach((id) => merged.set(String(id), id));
-        return Array.from(merged.values());
-      });
-    }
-  };
-
   const activeToast = toastMessage || (notification ? { text: notification.message, type: notification.type } : null);
 
+  const pillSelectStyle: React.CSSProperties = {
+    background: '#111',
+    color: '#e5e7eb',
+    border: '1px solid #2d2d2d',
+    borderRadius: '9999px',
+    padding: '5px 11px',
+    fontSize: '10px',
+    fontFamily: 'monospace',
+    flexShrink: 0,
+    cursor: 'pointer',
+  };
+
+  const pillInputStyle: React.CSSProperties = {
+    background: '#111',
+    color: '#e5e7eb',
+    border: '1px solid #2d2d2d',
+    borderRadius: '9999px',
+    padding: '5px 10px',
+    fontSize: '10px',
+    fontFamily: 'monospace',
+    width: '78px',
+    flexShrink: 0,
+  };
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
       {activeToast && (
         <div
           style={{
@@ -348,20 +146,17 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
         <div
           style={{
             display: 'flex',
-            flexWrap: 'wrap',
-            gap: '8px',
-            padding: '10px',
-            backgroundColor: '#090909',
-            border: '1px solid #1e1e1e',
-            borderRadius: '6px',
-            fontFamily: 'monospace',
-            fontSize: '11px',
+            flexWrap: 'nowrap',
+            overflowX: 'auto',
+            gap: '6px',
+            padding: '6px 4px',
+            scrollbarWidth: 'none',
           }}
         >
           <select
             value={stockFilter}
             onChange={(e) => setStockFilter(e.target.value as typeof stockFilter)}
-            style={{ background: '#000', color: '#fff', border: '1px solid #333', padding: '5px 8px' }}
+            style={pillSelectStyle}
           >
             <option value="all">ALL</option>
             <option value="in_stock">IN STOCK</option>
@@ -372,59 +167,170 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
           <select
             value={priceSort}
             onChange={(e) => setPriceSort(e.target.value as typeof priceSort)}
-            style={{ background: '#000', color: '#fff', border: '1px solid #333', padding: '5px 8px' }}
+            style={pillSelectStyle}
           >
-            <option value="none">PRICE SORT</option>
-            <option value="price_low">LOW → HIGH</option>
-            <option value="price_high">HIGH → LOW</option>
+            <option value="none">PRICE</option>
+            <option value="price_low">LOW→HIGH</option>
+            <option value="price_high">HIGH→LOW</option>
           </select>
 
           <select
             value={dateSort}
             onChange={(e) => setDateSort(e.target.value as typeof dateSort)}
-            style={{ background: '#000', color: '#fff', border: '1px solid #333', padding: '5px 8px' }}
+            style={pillSelectStyle}
           >
-            <option value="none">DATE SORT</option>
+            <option value="none">DATE</option>
             <option value="newest">NEWEST</option>
             <option value="oldest">OLDEST</option>
           </select>
 
           <input
             type="number"
-            placeholder="Min ৳"
+            placeholder="MIN ৳"
             value={minPrice}
             onChange={(e) => setMinPrice(e.target.value)}
-            style={{ width: '80px', background: '#000', color: '#fff', border: '1px solid #333', padding: '5px 8px' }}
+            style={pillInputStyle}
           />
           <input
             type="number"
-            placeholder="Max ৳"
+            placeholder="MAX ৳"
             value={maxPrice}
             onChange={(e) => setMaxPrice(e.target.value)}
-            style={{ width: '80px', background: '#000', color: '#fff', border: '1px solid #333', padding: '5px 8px' }}
+            style={pillInputStyle}
           />
           <input
             type="date"
             value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
-            style={{ background: '#000', color: '#fff', border: '1px solid #333', padding: '5px 8px' }}
+            style={{ ...pillInputStyle, width: '112px' }}
           />
           <input
             type="date"
             value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
-            style={{ background: '#000', color: '#fff', border: '1px solid #333', padding: '5px 8px' }}
+            style={{ ...pillInputStyle, width: '112px' }}
           />
         </div>
       )}
 
-      <ProductBulkBar
-        filteredProducts={filteredProducts}
-        selectedProductIds={selectedProductIds}
-        onToggleAllFiltered={toggleAllFiltered}
-        onClearSelection={() => setSelectedProductIds([])}
-        onNotify={showToast}
-      />
+      {selectedProductIds.length > 0 && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'nowrap',
+            overflowX: 'auto',
+            gap: '6px',
+            alignItems: 'center',
+            backgroundColor: '#111',
+            border: '1px solid #262626',
+            borderRadius: '9999px',
+            padding: '5px 8px',
+            fontFamily: 'monospace',
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setStudioOpen(true)}
+            style={{
+              background: '#fff',
+              color: '#000',
+              border: 'none',
+              borderRadius: '9999px',
+              padding: '5px 11px',
+              fontSize: '10px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            STUDIO ({tagItems.length})
+          </button>
+
+          <select
+            value={sheetPaper}
+            onChange={(e) => setSheetPaper(e.target.value as SheetPaperSize)}
+            style={pillSelectStyle}
+          >
+            <option value="A4">A4</option>
+            <option value="Letter">Letter</option>
+          </select>
+
+          <select
+            value={tagsPerPage}
+            onChange={(e) => setTagsPerPage(Number(e.target.value) as TagsPerPage)}
+            style={pillSelectStyle}
+          >
+            <option value={1}>1/PG</option>
+            <option value={2}>2/PG</option>
+            <option value={4}>4/PG</option>
+            <option value={6}>6/PG</option>
+          </select>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (tagItems.length === 0) {
+                showToast('No variant tags found.', 'error');
+                return;
+              }
+              downloadSvgZip(tagItems, `nomad-tags-${tagItems.length}.zip`, {
+                mode: 'two-sided',
+                showCutGuides: true,
+              });
+              showToast(`Downloaded ZIP (${tagItems.length}).`);
+            }}
+            style={pillSelectStyle}
+          >
+            SVG ZIP
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (tagItems.length === 0) {
+                showToast('No variant tags found.', 'error');
+                return;
+              }
+              printTagSheets(tagItems, {
+                mode: 'two-sided',
+                sheetPaper,
+                tagsPerPage,
+                showCutGuides: true,
+              });
+            }}
+            style={{
+              background: '#1f2937',
+              color: '#fff',
+              border: '1px solid #4b5563',
+              borderRadius: '9999px',
+              padding: '5px 12px',
+              fontSize: '10px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            PRINT
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSelectedProductIds([])}
+            style={{
+              background: 'transparent',
+              color: '#a1a1aa',
+              border: '1px solid #333',
+              borderRadius: '9999px',
+              padding: '5px 10px',
+              fontSize: '10px',
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            CLEAR ({selectedProductIds.length})
+          </button>
+        </div>
+      )}
 
       {loading ? (
         <div style={{ padding: '24px', textAlign: 'center', color: '#9ca3af', fontFamily: 'monospace', fontSize: '12px' }}>
@@ -435,56 +341,25 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
           NO PRODUCTS FOUND.
         </div>
       ) : (
-        filteredCategories.map((category) => {
-          const categoryProducts = filteredProducts.filter((p) => p.category === category);
-          const isOpen = expandedCategories[category] ?? true;
-
-          return (
-            <div key={category} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <button
-                type="button"
-                onClick={() =>
-                  setExpandedCategories((prev) => ({
-                    ...prev,
-                    [category]: !(prev[category] ?? true),
-                  }))
-                }
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  width: '100%',
-                  background: '#0d0d0d',
-                  border: '1px solid #1f1f1f',
-                  borderRadius: '4px',
-                  color: '#e5e7eb',
-                  padding: '7px 10px',
-                  fontSize: '11px',
-                  fontFamily: 'monospace',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                <span>{category} ({categoryProducts.length})</span>
-                <span>{isOpen ? '−' : '+'}</span>
-              </button>
-
-              {isOpen &&
-                categoryProducts.map((product) => (
-                  <ProductShowroomCard
-                    key={product.id}
-                    product={product}
-                    isSelected={selectedSet.has(String(product.id))}
-                    onSelectToggle={toggleProductSelection}
-                    onUpdateStock={handleStockUpdate}
-                    onEdit={handleOpenEdit}
-                    onUnhide={handleUnhideProduct}
-                  />
-                ))}
-            </div>
-          );
-        })
+        filteredProducts.map((product) => (
+          <ProductShowroomCard
+            key={product.id}
+            product={product}
+            isSelected={selectedSet.has(String(product.id))}
+            onSelectToggle={toggleProductSelection}
+            onUpdateStock={handleStockUpdate}
+            onEdit={handleOpenEdit}
+            onUnhide={handleUnhideProduct}
+          />
+        ))
       )}
+
+      <BulkTagStudioModal
+        isOpen={studioOpen}
+        products={selectedProducts}
+        onClose={() => setStudioOpen(false)}
+        onNotify={showToast}
+      />
 
       {showAddPage && (
         <div
