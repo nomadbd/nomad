@@ -4,11 +4,10 @@ import { useAdminProducts } from './useAdminProducts';
 import { ProductShowroomCard } from './ProductShowroomCard';
 import { BulkTagStudioModal } from './BulkTagStudioModal';
 import {
-  SheetPaperSize,
-  TagsPerPage,
   downloadSvgZip,
+  downloadTagsCsv,
+  downloadTagsJson,
   flattenProductTagItems,
-  printTagSheets,
 } from './tagExportUtils';
 
 type QuickStockFilter = 'all' | 'low_stock' | 'sold_out' | 'hidden' | 'archive_vault';
@@ -50,8 +49,6 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
 
   const [selectedProductIds, setSelectedProductIds] = useState<Array<string | number>>([]);
   const [studioOpen, setStudioOpen] = useState(false);
-  const [sheetPaper, setSheetPaper] = useState<SheetPaperSize>('A4');
-  const [tagsPerPage, setTagsPerPage] = useState<TagsPerPage>(2);
   const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
@@ -274,26 +271,6 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
             STUDIO ({tagItems.length})
           </button>
 
-          <select
-            value={sheetPaper}
-            onChange={(e) => setSheetPaper(e.target.value as SheetPaperSize)}
-            style={pillSelectStyle}
-          >
-            <option value="A4">A4</option>
-            <option value="Letter">Letter</option>
-          </select>
-
-          <select
-            value={tagsPerPage}
-            onChange={(e) => setTagsPerPage(Number(e.target.value) as TagsPerPage)}
-            style={pillSelectStyle}
-          >
-            <option value={1}>1/PG</option>
-            <option value={2}>2/PG</option>
-            <option value={4}>4/PG</option>
-            <option value={6}>6/PG</option>
-          </select>
-
           <button
             type="button"
             onClick={() => {
@@ -319,31 +296,34 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
                 showToast('No variant tags found.', 'error');
                 return;
               }
-              printTagSheets(tagItems, {
-                mode: 'two-sided',
-                sheetPaper,
-                tagsPerPage,
-                showCutGuides: true,
-              });
+              downloadTagsCsv(tagItems, `nomad-tags-back-${tagItems.length}.csv`);
+              showToast(`Downloaded CSV (${tagItems.length}).`);
             }}
-            style={{
-              background: '#1f2937',
-              color: '#fff',
-              border: '1px solid #4b5563',
-              borderRadius: '9999px',
-              padding: '5px 12px',
-              fontSize: '10px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              flexShrink: 0,
-            }}
+            style={pillSelectStyle}
           >
-            PRINT
+            CSV
           </button>
 
           <button
             type="button"
-            onClick={() => setSelectedProductIds([])}
+            onClick={() => {
+              if (tagItems.length === 0) {
+                showToast('No variant tags found.', 'error');
+                return;
+              }
+              downloadTagsJson(tagItems, `nomad-tags-manifest-${tagItems.length}.json`);
+              showToast(`Downloaded JSON (${tagItems.length}).`);
+            }}
+            style={pillSelectStyle}
+          >
+            JSON
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedProductIds([]);
+            }}
             style={{
               background: 'transparent',
               color: '#a1a1aa',
