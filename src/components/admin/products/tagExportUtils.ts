@@ -605,6 +605,17 @@ export const downloadSvgZip = (
     };
   });
 
+  if (mode === 'back-only') {
+    entries.unshift({
+      name: 'front-master.svg',
+      content: buildTagCardSvg(items[0], {
+        mode: 'front-only',
+        pricing: options?.pricing,
+        showCutGuides: options?.showCutGuides,
+      }),
+    });
+  }
+
   entries.push({
     name: 'tags-manifest.json',
     content: buildTagsJsonContent(items, options?.pricing),
