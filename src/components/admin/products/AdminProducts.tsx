@@ -52,6 +52,7 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
   } = useAdminProducts(searchQuery, onCloseAdd, showAddModal, setShowAddModal);
 
   const [selectedProductIds, setSelectedProductIds] = useState<Array<string | number>>([]);
+  const [activeFilterPill, setActiveFilterPill] = useState<QuickStockFilter | null>(null);
   const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
@@ -96,6 +97,22 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
     };
   }, [products, archivedVariants]);
 
+  const getProductsForFilter = (key: QuickStockFilter): Product[] => {
+    if (key === 'archive_vault') return [];
+    if (key === 'hidden') return products.filter((p) => isHiddenStatus(p));
+    if (key === 'low_stock') {
+      return products.filter((p) => {
+        if (isHiddenStatus(p)) return false;
+        const qty = Number(p.stock_quantity ?? 0);
+        return qty > 0 && qty <= LOW_STOCK_THRESHOLD;
+      });
+    }
+    if (key === 'sold_out') {
+      return products.filter((p) => !isHiddenStatus(p) && Number(p.stock_quantity ?? 0) <= 0);
+    }
+    return products.filter((p) => !isHiddenStatus(p));
+  };
+
   const selectedSet = useMemo(
     () => new Set(selectedProductIds.map(String)),
     [selectedProductIds]
@@ -111,13 +128,6 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
     [selectedProducts]
   );
 
-  const allFilteredSelected = useMemo(
-    () =>
-      filteredProducts.length > 0 &&
-      filteredProducts.every((p) => selectedSet.has(String(p.id))),
-    [filteredProducts, selectedSet]
-  );
-
   const toggleProductSelection = (id: string | number) => {
     const target = String(id);
     setSelectedProductIds((prev) =>
@@ -127,15 +137,36 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
     );
   };
 
-  const toggleSelectAllFiltered = () => {
-    if (allFilteredSelected) {
-      const filteredIds = new Set(filteredProducts.map((p) => String(p.id)));
-      setSelectedProductIds((prev) => prev.filter((id) => !filteredIds.has(String(id))));
+  const handleFilterPillClick = (key: QuickStockFilter) => {
+    const targetList = getProductsForFilter(key);
+    const targetIds = targetList.map((p) => p.id);
+    const isSameActive = activeFilterPill === key;
+    const allTargetSelected =
+      targetIds.length > 0 && targetIds.every((id) => selectedSet.has(String(id)));
+
+    if (key === 'archive_vault') {
+      if (isSameActive && stockFilter === 'archive_vault') {
+        setActiveFilterPill(null);
+        setStockFilter('all');
+      } else {
+        setActiveFilterPill('archive_vault');
+        setStockFilter('archive_vault');
+      }
+      return;
+    }
+
+    setStockFilter(key);
+
+    if (isSameActive && allTargetSelected) {
+      const targetIdSet = new Set(targetIds.map(String));
+      setSelectedProductIds((prev) => prev.filter((id) => !targetIdSet.has(String(id))));
+      setActiveFilterPill(null);
     } else {
       const merged = new Map<string, string | number>();
       selectedProductIds.forEach((id) => merged.set(String(id), id));
-      filteredProducts.forEach((p) => merged.set(String(p.id), p.id));
+      targetIds.forEach((id) => merged.set(String(id), id));
       setSelectedProductIds(Array.from(merged.values()));
+      setActiveFilterPill(key);
     }
   };
 
@@ -167,7 +198,7 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
   ];
 
   const getPillStyle = (pill: (typeof filterPills)[number]): React.CSSProperties => {
-    const isActive = stockFilter === pill.key;
+    const isActive = activeFilterPill === pill.key;
     const hasAlert = pill.count > 0 && pill.alert;
 
     if (pill.alert === 'sold' && hasAlert) {
@@ -252,7 +283,7 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
               <button
                 key={pill.key}
                 type="button"
-                onClick={() => setStockFilter(pill.key)}
+                onClick={() => handleFilterPillClick(pill.key)}
                 style={getPillStyle(pill)}
               >
                 {pill.label} ({pill.count})
@@ -350,24 +381,6 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
         >
           <button
             type="button"
-            onClick={toggleSelectAllFiltered}
-            style={{
-              background: allFilteredSelected ? '#fff' : '#18181b',
-              color: allFilteredSelected ? '#000' : '#fff',
-              border: '1px solid #3f3f46',
-              borderRadius: '9999px',
-              padding: '5px 11px',
-              fontSize: '10px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              flexShrink: 0,
-            }}
-          >
-            {allFilteredSelected ? `UNSELECT (${filteredProducts.length})` : `SELECT ALL (${filteredProducts.length})`}
-          </button>
-
-          <button
-            type="button"
             onClick={() => {
               if (tagItems.length === 0) {
                 showToast('No variant tags found.', 'error');
@@ -441,25 +454,6 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
             style={pillSelectStyle}
           >
             JSON
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedProductIds([]);
-            }}
-            style={{
-              background: 'transparent',
-              color: '#a1a1aa',
-              border: '1px solid #333',
-              borderRadius: '9999px',
-              padding: '5px 10px',
-              fontSize: '10px',
-              cursor: 'pointer',
-              flexShrink: 0,
-            }}
-          >
-            CLEAR ({selectedProductIds.length})
           </button>
         </div>
       )}
