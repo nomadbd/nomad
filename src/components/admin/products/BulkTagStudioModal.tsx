@@ -4,7 +4,10 @@ import { Product } from './products.types';
 import { BrandQrCode } from '@/components/ui/BrandQrCode';
 import {
   TagCardItem,
-  buildTwoSidedTagSvg,
+  TagExportMode,
+  TagPricingOptions,
+  buildTagCardSvg,
+  collectQrSvgMapFromContainer,
   downloadSvgFile,
   downloadTagsPdf,
   flattenProductTagItems,
@@ -17,6 +20,7 @@ interface BulkTagStudioModalProps {
   products: Product[];
   onClose: () => void;
   onNotify: (message: string, type?: 'success' | 'error') => void;
+  pricing?: TagPricingOptions;
 }
 
 export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
@@ -24,6 +28,7 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
   products,
   onClose,
   onNotify,
+  pricing,
 }) => {
   const allItems = useMemo(() => flattenProductTagItems(products), [products]);
   const [selectedKeys, setSelectedKeys] = useState<string[]>(() => allItems.map(i => i.key));
@@ -37,6 +42,8 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
 
   const selectedSet = new Set(selectedKeys);
   const activeItems: TagCardItem[] = allItems.filter(i => selectedSet.has(i.key));
+  const exportMode: TagExportMode =
+    activeSide === 'front' ? 'front-only' : activeSide === 'back' ? 'back-only' : 'two-sided';
 
   const toggleKey = (key: string) => {
     setSelectedKeys(prev => (prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]));
@@ -51,17 +58,8 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
   };
 
   const collectQrSvgMap = (): Record<string, string> => {
-    const map: Record<string, string> = {};
     const container = document.getElementById('bulk-tag-qr-render-pool');
-    if (!container) return map;
-
-    for (const item of activeItems) {
-      const svg = container.querySelector(`[data-tag-key="${CSS.escape(item.key)}"] svg`);
-      if (svg) {
-        map[item.key] = new XMLSerializer().serializeToString(svg);
-      }
-    }
-    return map;
+    return collectQrSvgMapFromContainer(container, activeItems.map(i => i.key));
   };
 
   const handleDownloadSvgs = () => {
@@ -71,8 +69,13 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
     }
     const qrMap = collectQrSvgMap();
     activeItems.forEach(item => {
-      const svg = buildTwoSidedTagSvg(item, qrMap[item.key]);
-      downloadSvgFile(svg, `${item.sku}-2sided-tag.svg`);
+      const svg = buildTagCardSvg(item, {
+        mode: exportMode,
+        qrSvgMarkup: qrMap[item.key],
+        pricing,
+      });
+      const suffix = exportMode === 'front-only' ? 'front' : exportMode === 'back-only' ? 'back' : '2sided';
+      downloadSvgFile(svg, `${item.sku}-${suffix}-tag.svg`);
     });
     onNotify(`Downloaded ${activeItems.length} SVG tag card(s).`);
   };
@@ -82,7 +85,10 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
       onNotify('Select at least one variant tag.', 'error');
       return;
     }
-    downloadTagsPdf(activeItems, `nomad-tags-${activeItems.length}.pdf`);
+    downloadTagsPdf(activeItems, `nomad-tags-${activeItems.length}.pdf`, {
+      mode: exportMode,
+      pricing,
+    });
     onNotify(`Exported PDF for ${activeItems.length} tag(s).`);
   };
 
@@ -92,7 +98,10 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
       return;
     }
     const qrMap = collectQrSvgMap();
-    printTwoSidedTags(activeItems, qrMap);
+    printTwoSidedTags(activeItems, qrMap, {
+      mode: exportMode,
+      pricing,
+    });
   };
 
   const handleShare = async () => {
@@ -197,6 +206,7 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '12px' }}>
           {allItems.map(item => {
             const checked = selectedSet.has(item.key);
+            const cardSvg = buildTagCardSvg(item, { mode: exportMode, pricing });
             return (
               <div
                 key={item.key}
@@ -217,26 +227,23 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
                   <span style={{ color: '#888' }}>{item.size} / {item.color}</span>
                 </div>
 
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  {(activeSide === 'both' || activeSide === 'front') && (
-                    <div style={{ flex: 1, background: '#050505', border: '1px solid #1e1e1e', borderRadius: '4px', padding: '12px 8px', textAlign: 'center' }}>
-                      <div style={{ fontSize: '13px', fontWeight: 800, letterSpacing: '3px' }}>{item.brandName}</div>
-                      <div style={{ fontSize: '9px', color: '#888', marginTop: '4px' }}>{item.productName}</div>
-                    </div>
-                  )}
-                  {(activeSide === 'both' || activeSide === 'back') && (
-                    <div style={{ flex: 1, background: '#050505', border: '1px solid #1e1e1e', borderRadius: '4px', padding: '8px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
-                      <BrandQrCode value={item.verifyUrl} size={64} quietZone={2} />
-                      <div style={{ fontSize: '8px', color: '#a1a1aa' }}>{item.sku}</div>
-                    </div>
-                  )}
-                </div>
+                <div
+                  style={{
+                    background: '#e9e7e2',
+                    borderRadius: '4px',
+                    padding: '8px',
+                    display: 'flex',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    overflow: 'hidden',
+                  }}
+                  dangerouslySetInnerHTML={{ __html: cardSvg }}
+                />
               </div>
             );
           })}
         </div>
 
-        {/* Hidden pool for accurate SVG QR serialization */}
         <div id="bulk-tag-qr-render-pool" style={{ position: 'fixed', left: '-9999px', top: 0, pointerEvents: 'none' }}>
           {activeItems.map(item => (
             <div key={item.key} data-tag-key={item.key}>
