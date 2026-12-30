@@ -387,9 +387,9 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
                 return;
               }
               printTagSheets(tagItems, {
-                mode: 'two-sided',
+                mode: 'back-only',
                 sheetPaper: 'A4',
-                tagsPerPage: 2,
+                tagsPerPage: 1,
                 showCutGuides: true,
               });
             }}
@@ -415,8 +415,8 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
                 showToast('No variant tags found.', 'error');
                 return;
               }
-              downloadSvgZip(tagItems, `nomad-tags-${tagItems.length}.zip`, {
-                mode: 'two-sided',
+              downloadSvgZip(tagItems, `nomad-tags-back-${tagItems.length}.zip`, {
+                mode: 'back-only',
                 showCutGuides: true,
               });
               showToast(`Downloaded ZIP (${tagItems.length}).`);
