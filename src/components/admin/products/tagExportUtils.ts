@@ -18,6 +18,7 @@ export interface TagPrintOptions {
   showCutGuides?: boolean;
   sheetPaper?: SheetPaperSize;
   tagsPerPage?: TagsPerPage;
+  includeFrontCoverPage?: boolean;
 }
 
 export interface TagCardItem {
@@ -639,6 +640,7 @@ export const printTagSheets = (
   const showCutGuides = options?.showCutGuides ?? true;
   const paper: SheetPaperSize = options?.sheetPaper ?? 'A4';
   const perPage: TagsPerPage = options?.tagsPerPage ?? 2;
+  const includeFrontCoverPage = options?.includeFrontCoverPage ?? true;
 
   const win = window.open('', '_blank', 'width=960,height=740');
   if (!win) return;
@@ -650,6 +652,15 @@ export const printTagSheets = (
 
   const cols = perPage === 1 ? 1 : mode === 'two-sided' ? 1 : 2;
   const rows = Math.max(1, Math.ceil(perPage / cols));
+
+  const frontCoverHtml =
+    mode === 'back-only' && includeFrontCoverPage
+      ? `<section class="sheet-page"><div class="tag-cell">${buildTagCardSvg(items[0], {
+          mode: 'front-only',
+          pricing: options?.pricing,
+          showCutGuides,
+        })}</div></section>`
+      : '';
 
   const pagesHtml = pages
     .map((pageItems) => {
@@ -694,7 +705,7 @@ export const printTagSheets = (
       svg { max-width: 100%; max-height: 100%; width: auto; height: auto; display: block; }
     </style>
   </head>
-  <body>${pagesHtml}</body>
+  <body>${frontCoverHtml}${pagesHtml}</body>
 </html>`);
   win.document.close();
   win.focus();
