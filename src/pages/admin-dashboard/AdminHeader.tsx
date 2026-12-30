@@ -24,6 +24,8 @@ interface AdminHeaderProps {
   unreadMessagesCount?: number;
   pendingOrdersCount?: number;
   unreadReportsCount?: number;
+  soldOutProductsCount?: number;
+  lowStockProductsCount?: number;
   showSearch?: boolean;
 }
 
@@ -47,6 +49,8 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
   unreadMessagesCount = 0,
   pendingOrdersCount = 0,
   unreadReportsCount = 0,
+  soldOutProductsCount = 0,
+  lowStockProductsCount = 0,
   showSearch = true,
 }) => {
   const hasMenuIndicator =
@@ -54,6 +58,17 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
     (Math.max(0, Number(unreadMessagesCount) || 0) +
       Math.max(0, Number(pendingOrdersCount) || 0) +
       Math.max(0, Number(unreadReportsCount) || 0)) > 0;
+
+  const soldOutCount = Math.max(0, Number(soldOutProductsCount) || 0);
+  const lowStockCount = Math.max(0, Number(lowStockProductsCount) || 0);
+  const filterAlertColor =
+    activeTab === 'products' && !menuOpen
+      ? soldOutCount > 0
+        ? '#ef4444'
+        : lowStockCount > 0
+        ? '#f59e0b'
+        : null
+      : null;
 
   const getHeaderTitle = () => {
     if (subPage === 'history') return 'ACTIVITY LOGS';
@@ -155,8 +170,25 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
                     className={`${styles.nomadActionBtn} ${isFilterOpen ? styles.nomadActionBtnActive : ''}`}
                     onClick={onToggleFilter}
                     title="Filter Panel"
+                    style={{ position: 'relative' }}
                   >
                     <FilterIcon width={18} height={18} stroke={isFilterOpen ? '#ffffff' : '#888888'} />
+                    {filterAlertColor && (
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          position: 'absolute',
+                          top: '6px',
+                          right: '6px',
+                          width: '7px',
+                          height: '7px',
+                          borderRadius: '999px',
+                          backgroundColor: filterAlertColor,
+                          boxShadow: '0 0 0 2px #09090b',
+                          pointerEvents: 'none',
+                        }}
+                      />
+                    )}
                   </button>
                 )}
 
