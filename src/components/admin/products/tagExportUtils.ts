@@ -3,6 +3,8 @@ import { generateQrMatrix } from '@/utils/qrMatrix';
 import { formatLuxurySku, normalizeSkuForLookup } from '@/utils/skuFormat';
 
 export type TagExportMode = 'two-sided' | 'front-only' | 'back-only';
+export type SheetPaperSize = 'A4' | 'Letter';
+export type TagsPerPage = 1 | 2 | 4 | 6;
 
 export interface TagPricingOptions {
   vatRatePercent?: number;
@@ -14,7 +16,8 @@ export interface TagPrintOptions {
   mode?: TagExportMode;
   pricing?: TagPricingOptions;
   showCutGuides?: boolean;
-  sheetPaper?: 'A4' | 'Letter';
+  sheetPaper?: SheetPaperSize;
+  tagsPerPage?: TagsPerPage;
 }
 
 export interface TagCardItem {
@@ -350,12 +353,149 @@ export const buildTagCardSvg = (
 </svg>`;
 };
 
+export const buildTwoSidedTagSvg = (
+  item: TagCardItem,
+  qrSvgMarkup?: string
+): string => buildTagCardSvg(item, { mode: 'two-sided', qrSvgMarkup });
+
 export const downloadSvgFile = (svgContent: string, fileName: string): void => {
   const blob = new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = fileName.endsWith('.svg') ? fileName : `${fileName}.svg`;
+  link.click();
+  URL.revokeObjectURL(url);
+};
+
+const crcTable: Uint32Array = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) {
+      c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+
+const computeCrc32 = (bytes: Uint8Array): number => {
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) {
+    crc = crcTable[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+};
+
+export const buildZipBlob = (
+  entries: Array<{ name: string; content: string | Uint8Array }>
+): Blob => {
+  const encoder = new TextEncoder();
+  const localParts: Uint8Array[] = [];
+  const centralParts: Uint8Array[] = [];
+  let offset = 0;
+
+  for (const entry of entries) {
+    const nameBytes = encoder.encode(entry.name);
+    const dataBytes =
+      typeof entry.content === 'string' ? encoder.encode(entry.content) : entry.content;
+    const crc = computeCrc32(dataBytes);
+    const size = dataBytes.length;
+
+    const localHeader = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(localHeader.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint16(10, 0, true);
+    lv.setUint16(12, 0, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, size, true);
+    lv.setUint32(22, size, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    localHeader.set(nameBytes, 30);
+
+    localParts.push(localHeader, dataBytes);
+
+    const centralHeader = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(centralHeader.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, 0, true);
+    cv.setUint16(14, 0, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, size, true);
+    cv.setUint32(24, size, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    centralHeader.set(nameBytes, 46);
+
+    centralParts.push(centralHeader);
+    offset += localHeader.length + dataBytes.length;
+  }
+
+  const centralSize = centralParts.reduce((acc, p) => acc + p.length, 0);
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+  ev.setUint16(20, 0, true);
+
+  const blobParts: BlobPart[] = [
+    ...localParts.map((u) => u.buffer as ArrayBuffer),
+    ...centralParts.map((u) => u.buffer as ArrayBuffer),
+    eocd.buffer as ArrayBuffer,
+  ];
+  return new Blob(blobParts, { type: 'application/zip' });
+};
+
+export const downloadSvgZip = (
+  items: TagCardItem[],
+  fileName = 'nomad-tags-svg.zip',
+  options?: {
+    mode?: TagExportMode;
+    pricing?: TagPricingOptions;
+    showCutGuides?: boolean;
+  }
+): void => {
+  if (items.length === 0) return;
+  const mode: TagExportMode = options?.mode ?? 'two-sided';
+  const suffix = mode === 'front-only' ? 'front' : mode === 'back-only' ? 'back' : '2sided';
+
+  const entries = items.map((item, idx) => {
+    const safeSku = (item.sku || 'tag').replace(/[^a-zA-Z0-9_-]/g, '');
+    const svg = buildTagCardSvg(item, {
+      mode,
+      pricing: options?.pricing,
+      showCutGuides: options?.showCutGuides,
+    });
+    return {
+      name: `${safeSku}-${idx + 1}-${suffix}-tag.svg`,
+      content: svg,
+    };
+  });
+
+  const blob = buildZipBlob(entries);
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName.endsWith('.zip') ? fileName : `${fileName}.zip`;
   link.click();
   URL.revokeObjectURL(url);
 };
@@ -367,23 +507,35 @@ export const printTagSheets = (
   if (items.length === 0) return;
   const mode: TagExportMode = options?.mode ?? 'two-sided';
   const showCutGuides = options?.showCutGuides ?? true;
-  const paper = options?.sheetPaper ?? 'A4';
+  const paper: SheetPaperSize = options?.sheetPaper ?? 'A4';
+  const perPage: TagsPerPage = options?.tagsPerPage ?? 2;
 
   const win = window.open('', '_blank', 'width=960,height=740');
   if (!win) return;
 
-  const cardsHtml = items
-    .map((item) => {
-      const svgMarkup = buildTagCardSvg(item, {
-        mode,
-        pricing: options?.pricing,
-        showCutGuides,
-      });
-      return `<section class="tag-sheet">${svgMarkup}</section>`;
+  const pages: TagCardItem[][] = [];
+  for (let i = 0; i < items.length; i += perPage) {
+    pages.push(items.slice(i, i + perPage));
+  }
+
+  const cols = perPage === 1 ? 1 : mode === 'two-sided' ? 1 : 2;
+  const rows = Math.max(1, Math.ceil(perPage / cols));
+
+  const pagesHtml = pages
+    .map((pageItems) => {
+      const cells = pageItems
+        .map((item) => {
+          const svgMarkup = buildTagCardSvg(item, {
+            mode,
+            pricing: options?.pricing,
+            showCutGuides,
+          });
+          return `<div class="tag-cell">${svgMarkup}</div>`;
+        })
+        .join('');
+      return `<section class="sheet-page">${cells}</section>`;
     })
     .join('');
-
-  const maxSvgWidth = mode === 'two-sided' ? '640px' : '316px';
 
   win.document.write(`<!doctype html>
 <html>
@@ -393,15 +545,75 @@ export const printTagSheets = (
     <style>
       @page { size: ${paper} portrait; margin: 0; }
       html, body { margin: 0; padding: 0; background: #ffffff; font-family: 'Helvetica Neue', 'Inter', Arial, sans-serif; }
-      .tag-sheet { page-break-inside: avoid; break-inside: avoid; padding: 10mm 12mm; display: flex; justify-content: center; box-sizing: border-box; }
-      svg { width: 100%; max-width: ${maxSvgWidth}; height: auto; display: block; }
+      .sheet-page {
+        width: 100%;
+        height: 100vh;
+        padding: 10mm;
+        box-sizing: border-box;
+        display: grid;
+        grid-template-columns: repeat(${cols}, minmax(0, 1fr));
+        grid-template-rows: repeat(${rows}, minmax(0, 1fr));
+        gap: 6mm;
+        align-items: center;
+        justify-items: center;
+        page-break-after: always;
+        break-after: page;
+      }
+      .sheet-page:last-child { page-break-after: auto; break-after: auto; }
+      .tag-cell { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+      svg { max-width: 100%; max-height: 100%; width: auto; height: auto; display: block; }
     </style>
   </head>
-  <body>${cardsHtml}</body>
+  <body>${pagesHtml}</body>
 </html>`);
   win.document.close();
   win.focus();
   setTimeout(() => {
     win.print();
   }, 250);
+};
+
+export const printTwoSidedTags = (
+  items: TagCardItem[],
+  qrSvgMap?: Record<string, string>,
+  options?: TagPrintOptions
+): void => {
+  void qrSvgMap;
+  printTagSheets(items, options);
+};
+
+export const downloadTagsPdf = (
+  items: TagCardItem[],
+  fileName?: string,
+  options?: TagPrintOptions
+): void => {
+  void fileName;
+  printTagSheets(items, options);
+};
+
+export const shareTagItems = async (
+  items: TagCardItem[],
+  onFallbackCopy?: (msg: string) => void
+): Promise<void> => {
+  if (items.length === 0) return;
+  const summary = items
+    .slice(0, 20)
+    .map((i) => `${i.displaySku || i.sku} -> ${i.verifyUrl}`)
+    .join('\n');
+
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: `Tag Verification Links (${items.length})`,
+        text: summary,
+      });
+      return;
+    } catch {
+    }
+  }
+
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(summary);
+    onFallbackCopy?.('Tag links copied to clipboard.');
+  }
 };
