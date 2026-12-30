@@ -20,6 +20,7 @@ import {
 
 type RetentionYears = 10 | 20 | 30;
 const DEFAULT_RETENTION_YEARS: RetentionYears = 20;
+const LOW_STOCK_THRESHOLD = 5;
 
 export function useAdminProducts(
   searchQuery: string = '',
@@ -28,6 +29,7 @@ export function useAdminProducts(
   setShowAddModalExternal?: (val: boolean) => void
 ) {
   const [products, setProducts] = useState<Product[]>([]);
+  const [archivedVariants, setArchivedVariants] = useState<any[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [showAddPage, setShowAddPage] = useState<boolean>(false);
@@ -132,7 +134,7 @@ export function useAdminProducts(
             colors: p.colors || [],
             variants: prodVariants,
             price: p.price,
-            stock_quantity: p.stock_quantity ?? 0,
+            stock_quantity: Number(p.stock_quantity ?? 0),
             status: p.status || 'active',
             category: p.category || 'GENERAL',
             created_at: p.created_at,
@@ -145,6 +147,13 @@ export function useAdminProducts(
         const uniqueCategories = Array.from(new Set(formatted.map((p: Product) => p.category))) as string[];
         setCategories(uniqueCategories);
       }
+
+      const { data: archivesData } = await supabase
+        .from('product_variant_archives')
+        .select('*')
+        .order('archived_at', { ascending: false });
+
+      setArchivedVariants(Array.isArray(archivesData) ? archivesData : []);
     } catch (err) {
       console.error('Error fetching admin products:', err);
     } finally {
@@ -209,7 +218,7 @@ export function useAdminProducts(
     }
   };
 
-  const handleAddProduct = async (e: React.FormEvent, setShowAddPage: (val: boolean) => void) => {
+  const handleAddProduct = async (e: React.FormEvent, setShowAddPageFn: (val: boolean) => void) => {
     e.preventDefault();
     if (!newName || !newPrice) {
       showNotification('Name and price are required.', 'error');
@@ -282,7 +291,7 @@ export function useAdminProducts(
         setUploadingMedia(false);
       }
 
-      setShowAddPage(false);
+      setShowAddPageFn(false);
       if (setShowAddModalExternal) setShowAddModalExternal(false);
       if (onCloseAdd) onCloseAdd();
       resetForm();
@@ -585,6 +594,7 @@ export function useAdminProducts(
         const { error } = await supabase.from('products').delete().eq('id', productId);
         if (error) throw error;
         showNotification('Product removed & variant SKUs archived.');
+        fetchProducts();
       } catch (err) {
         console.error('Failed to delete product:', err);
         showNotification('Unable to delete product.', 'error');
@@ -599,6 +609,7 @@ export function useAdminProducts(
 
   let filteredProducts = products.filter(p => {
     const isHiddenProduct = p.status === 'archived' || p.status === 'hidden';
+    const qty = Number(p.stock_quantity ?? 0);
 
     if (stockFilter === 'hidden') {
       if (!isHiddenProduct) return false;
@@ -606,8 +617,9 @@ export function useAdminProducts(
       return false;
     } else {
       if (isHiddenProduct) return false;
-      if (stockFilter === 'in_stock' && p.stock_quantity <= 0) return false;
-      if (stockFilter === 'sold_out' && p.stock_quantity > 0) return false;
+      if (stockFilter === 'in_stock' && qty <= 0) return false;
+      if (stockFilter === 'low_stock' && (qty <= 0 || qty > LOW_STOCK_THRESHOLD)) return false;
+      if (stockFilter === 'sold_out' && qty > 0) return false;
     }
 
     if (searchTokens.length > 0) {
@@ -722,7 +734,7 @@ export function useAdminProducts(
   const filteredCategories = Array.from(new Set(filteredProducts.map(p => p.category))) as string[];
 
   return {
-    products, filteredProducts, filteredCategories, loading, showAddPage, setShowAddPage,
+    products, archivedVariants, filteredProducts, filteredCategories, loading, showAddPage, setShowAddPage,
     submitting, expandedCategories, setExpandedCategories, editingProduct, setEditingProduct,
     removedMediaUrls, setRemovedMediaUrls, editName, setEditName, editPrice, setEditPrice,
     editStock, setEditStock, editCategory, setEditCategory, editDescription, setEditDescription,
