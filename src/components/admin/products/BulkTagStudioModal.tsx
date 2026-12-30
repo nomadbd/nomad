@@ -9,6 +9,8 @@ import {
   TagsPerPage,
   buildTagCardSvg,
   downloadSvgZip,
+  downloadTagsCsv,
+  downloadTagsJson,
   flattenProductTagItems,
   printTagSheets,
 } from './tagExportUtils';
@@ -90,7 +92,25 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
       pricing,
       showCutGuides,
     });
-    onNotify(`Downloaded ZIP with ${activeItems.length} SVG tag(s).`);
+    onNotify(`Downloaded ZIP with ${activeItems.length} SVG tag(s) + CSV/JSON.`);
+  };
+
+  const handleDownloadCsv = () => {
+    if (activeItems.length === 0) {
+      onNotify('Select at least one variant tag.', 'error');
+      return;
+    }
+    downloadTagsCsv(activeItems, `nomad-tags-back-${activeItems.length}.csv`, pricing);
+    onNotify(`Downloaded CSV (${activeItems.length}).`);
+  };
+
+  const handleDownloadJson = () => {
+    if (activeItems.length === 0) {
+      onNotify('Select at least one variant tag.', 'error');
+      return;
+    }
+    downloadTagsJson(activeItems, `nomad-tags-manifest-${activeItems.length}.json`, pricing);
+    onNotify(`Downloaded JSON (${activeItems.length}).`);
   };
 
   const handlePrintOrPdf = () => {
@@ -148,7 +168,7 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
               TAG STUDIO ({activeItems.length}/{allItems.length})
             </div>
             <div style={{ fontSize: '10px', color: '#888', marginTop: '2px' }}>
-              PAGE SETUP · PRINT / PDF · SVG ZIP
+              SVG ZIP · CSV · JSON · PRINT / PDF
             </div>
           </div>
           <button
@@ -202,6 +222,12 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             <button type="button" onClick={handleDownloadZip} style={{ background: '#111', border: '1px solid #555', color: '#fff', padding: '6px 10px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}>
               SVG ZIP ({activeItems.length})
+            </button>
+            <button type="button" onClick={handleDownloadCsv} style={{ background: '#111', border: '1px solid #555', color: '#fff', padding: '6px 10px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}>
+              CSV
+            </button>
+            <button type="button" onClick={handleDownloadJson} style={{ background: '#111', border: '1px solid #555', color: '#fff', padding: '6px 10px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}>
+              JSON
             </button>
             <button type="button" onClick={handlePrintOrPdf} style={{ background: '#fff', border: '1px solid #fff', color: '#000', padding: '6px 12px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}>
               PRINT / PDF
