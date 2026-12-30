@@ -37,6 +37,8 @@ export type TabType =
   | 'history'
   | 'footer';
 
+const LOW_STOCK_THRESHOLD = 5;
+
 export const AdminDashboard: React.FC = () => {
   const navigate = useNavigate();
 
@@ -78,6 +80,8 @@ export const AdminDashboard: React.FC = () => {
   const [unreadMessagesCount, setUnreadMessagesCount] = useState<number>(0);
   const [pendingOrdersCount, setPendingOrdersCount] = useState<number>(0);
   const [unreadReportsCount, setUnreadReportsCount] = useState<number>(0);
+  const [soldOutProductsCount, setSoldOutProductsCount] = useState<number>(0);
+  const [lowStockProductsCount, setLowStockProductsCount] = useState<number>(0);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [isProfileOpen, setIsProfileOpen] = useState<boolean>(false);
@@ -95,6 +99,36 @@ export const AdminDashboard: React.FC = () => {
   useEffect(() => {
     activeTabRef.current = activeTab;
   }, [activeTab]);
+
+  const syncProductStockAlerts = useCallback(async () => {
+    try {
+      const { data, error } = await supabase
+        .from('products')
+        .select('stock_quantity, status');
+
+      if (error || !data) return;
+
+      let soldOut = 0;
+      let lowStock = 0;
+
+      data.forEach((row: any) => {
+        const status = String(row.status ?? 'active').toLowerCase();
+        if (status === 'archived' || status === 'hidden') return;
+
+        const qty = Number(row.stock_quantity ?? 0);
+        if (qty <= 0) {
+          soldOut += 1;
+        } else if (qty <= LOW_STOCK_THRESHOLD) {
+          lowStock += 1;
+        }
+      });
+
+      setSoldOutProductsCount(soldOut);
+      setLowStockProductsCount(lowStock);
+    } catch (err) {
+      console.error('Failed to sync product stock alerts:', err);
+    }
+  }, []);
 
   const syncUnreadReportsCount = useCallback(async (markSeenIfOpen = false) => {
     try {
@@ -229,6 +263,8 @@ export const AdminDashboard: React.FC = () => {
     } else if (tab === 'reports') {
       setUnreadReportsCount(0);
       syncUnreadReportsCount(true);
+    } else if (tab === 'products') {
+      syncProductStockAlerts();
     }
 
     if (mainScrollRef.current) {
@@ -263,12 +299,14 @@ export const AdminDashboard: React.FC = () => {
       } else if (nextTab === 'reports') {
         setUnreadReportsCount(0);
         syncUnreadReportsCount(true);
+      } else if (nextTab === 'products') {
+        syncProductStockAlerts();
       }
     };
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [markPendingOrdersAsSeen, syncUnreadReportsCount]);
+  }, [markPendingOrdersAsSeen, syncUnreadReportsCount, syncProductStockAlerts]);
 
   const fetchCurrentUserAndRole = async (): Promise<boolean> => {
     try {
@@ -297,6 +335,7 @@ export const AdminDashboard: React.FC = () => {
         fetchUnreadMessagesCount(email);
         syncPendingOrdersCount();
         syncUnreadReportsCount(false);
+        syncProductStockAlerts();
         return true;
       } else {
         navigate('/', { replace: true });
@@ -391,6 +430,27 @@ export const AdminDashboard: React.FC = () => {
     };
   }, [userEmail, syncUnreadReportsCount]);
 
+  useEffect(() => {
+    if (!userEmail) return;
+
+    syncProductStockAlerts();
+
+    const channel = supabase
+      .channel('dashboard-product-stock-alerts')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'products' },
+        () => {
+          syncProductStockAlerts();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [userEmail, syncProductStockAlerts]);
+
   const normalizedRole = userRole.toUpperCase().trim();
   const hasAdminAccess = ['SUPER_ADMIN', 'ADMIN', 'STAFF'].includes(normalizedRole);
 
@@ -440,6 +500,8 @@ export const AdminDashboard: React.FC = () => {
           unreadMessagesCount={unreadMessagesCount}
           pendingOrdersCount={pendingOrdersCount}
           unreadReportsCount={unreadReportsCount}
+          soldOutProductsCount={soldOutProductsCount}
+          lowStockProductsCount={lowStockProductsCount}
         />
       )}
 
