@@ -2,6 +2,14 @@ import { Product, ProductVariant } from './products.types';
 import { generateQrMatrix } from '@/utils/qrMatrix';
 import { formatLuxurySku, normalizeSkuForLookup } from '@/utils/skuFormat';
 
+export type TagExportMode = 'two-sided' | 'back-only';
+
+export interface TagPricingOptions {
+  vatRatePercent?: number; // যেমন বাংলাদেশে 15 বা 7.5; না দিলে 0
+  vatMode?: 'inclusive' | 'exclusive'; // inclusive = দামের ভেতরে ভ্যাট, exclusive = দামের ওপর ভ্যাট
+  currencySymbol?: string; // যেমন '৳'
+}
+
 export interface TagCardItem {
   key: string;
   productId: string | number;
@@ -132,6 +140,40 @@ const getUtf8ByteLength = (value: string): number =>
     ? new TextEncoder().encode(value).length
     : value.length;
 
+const formatPriceAndVat = (
+  basePrice: number,
+  options?: TagPricingOptions
+): { displayLine: string; pdfLine: string } => {
+  const rate = Math.max(0, Number(options?.vatRatePercent ?? 0));
+  const mode = options?.vatMode ?? 'inclusive';
+  const symbol = options?.currencySymbol ?? '৳';
+  const price = Math.max(0, Number(basePrice || 0));
+
+  const fmt = (n: number) =>
+    Number.isInteger(n) ? `${symbol}${n}` : `${symbol}${n.toFixed(2)}`;
+
+  if (rate <= 0) {
+    return {
+      displayLine: `${fmt(price)} · VAT EXEMPT`,
+      pdfLine: `Price: ${fmt(price)} (VAT Exempt)`,
+    };
+  }
+
+  if (mode === 'exclusive') {
+    const vatAmount = (price * rate) / 100;
+    const total = price + vatAmount;
+    return {
+      displayLine: `${fmt(total)} (incl. ${rate}% VAT)`,
+      pdfLine: `Total: ${fmt(total)} (incl. ${rate}% VAT)`,
+    };
+  }
+
+  return {
+    displayLine: `${fmt(price)} (incl. ${rate}% VAT)`,
+    pdfLine: `Price: ${fmt(price)} (incl. ${rate}% VAT)`,
+  };
+};
+
 export const buildRealQrSvgMarkup = (
   payload: string,
   options?: {
@@ -200,24 +242,35 @@ const extractSvgInnerAndViewBox = (
   return { inner, viewBox };
 };
 
-export const buildTwoSidedTagSvg = (item: TagCardItem, qrSvgMarkup?: string): string => {
-  const width = 620;
-  const height = 440;
+export const buildTagCardSvg = (
+  item: TagCardItem,
+  options?: {
+    mode?: TagExportMode;
+    qrSvgMarkup?: string;
+    pricing?: TagPricingOptions;
+  }
+): string => {
+  const mode: TagExportMode = options?.mode ?? 'two-sided';
+  const isBackOnly = mode === 'back-only';
+
   const cardW = 274;
   const cardH = 396;
-  const frontX = 24;
-  const backX = 322;
   const cardY = 22;
+  const frontX = 24;
+  const backX = isBackOnly ? 24 : 322;
+  const width = isBackOnly ? 322 : 620;
+  const height = 440;
 
   const brandUpper = (item.brandName || 'NOMAD').trim().toUpperCase();
   const spacedBrand = brandUpper === 'NOMAD' ? 'N O M A D' : brandUpper.split('').join(' ');
   const tagline = 'The one. Everywhere.';
   const displaySku = item.displaySku || formatLuxurySku(item.sku) || 'NO-SKU';
+  const { displayLine: priceVatLine } = formatPriceAndVat(item.price, options?.pricing);
 
   const safeValue = (item.verifyUrl || '').trim();
   const isTooLong = safeValue ? getUtf8ByteLength(safeValue) > MAX_QR_M_BYTES : false;
   const resolvedQrSvg =
-    qrSvgMarkup ||
+    options?.qrSvgMarkup ||
     buildRealQrSvgMarkup(safeValue, {
       size: 176,
       quietZone: 4,
@@ -225,8 +278,8 @@ export const buildTwoSidedTagSvg = (item: TagCardItem, qrSvgMarkup?: string): st
       backgroundColor: '#ffffff',
     });
 
-  let qrBlock = `<rect x="${backX + 49}" y="${cardY + 126}" width="176" height="176" rx="6" fill="#ffffff" stroke="#e2e8f0"/>
-    <text x="${backX + 137}" y="${cardY + 218}" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" letter-spacing="1.4" fill="#64748b">${isTooLong ? 'URL TOO LONG' : 'NO QR'}</text>`;
+  let qrBlock = `<rect x="${backX + 49}" y="${cardY + 122}" width="176" height="176" rx="6" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="${backX + 137}" y="${cardY + 214}" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" letter-spacing="1.4" fill="#64748b">${isTooLong ? 'URL TOO LONG' : 'NO QR'}</text>`;
 
   if (resolvedQrSvg) {
     const parsed = extractSvgInnerAndViewBox(resolvedQrSvg);
@@ -238,33 +291,41 @@ export const buildTwoSidedTagSvg = (item: TagCardItem, qrSvgMarkup?: string): st
       const scaleX = targetSize / vbW;
       const scaleY = targetSize / vbH;
 
-      qrBlock = `<g transform="translate(${backX + 49}, ${cardY + 126}) scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)})">
+      qrBlock = `<g transform="translate(${backX + 49}, ${cardY + 122}) scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)})">
         ${parsed.inner}
       </g>`;
     }
   }
 
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-  <rect x="0" y="0" width="${width}" height="${height}" fill="#f8fafc"/>
+  const frontBlock = isBackOnly
+    ? ''
+    : `
   <line x1="310" y1="16" x2="310" y2="424" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 6"/>
-
   <!-- FRONT: ULTRA-MINIMAL LUXURY VERTICAL CARD -->
   <rect x="${frontX}" y="${cardY}" width="${cardW}" height="${cardH}" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
   <text x="${frontX + cardW / 2}" y="${cardY + 186}" text-anchor="middle" font-family="'Helvetica Neue', 'Inter', Arial, sans-serif" font-size="19" font-weight="400" letter-spacing="8.5" fill="#0f172a">${escapeXml(spacedBrand)}</text>
   <line x1="${frontX + 114}" y1="${cardY + 210}" x2="${frontX + cardW - 114}" y2="${cardY + 210}" stroke="#e2e8f0" stroke-width="0.8"/>
-  <text x="${frontX + cardW / 2}" y="${cardY + 234}" text-anchor="middle" font-family="'Helvetica Neue', 'Inter', Arial, sans-serif" font-size="10.5" font-weight="300" letter-spacing="1.6" fill="#64748b">${escapeXml(tagline)}</text>
+  <text x="${frontX + cardW / 2}" y="${cardY + 234}" text-anchor="middle" font-family="'Helvetica Neue', 'Inter', Arial, sans-serif" font-size="10.5" font-weight="300" letter-spacing="1.6" fill="#64748b">${escapeXml(tagline)}</text>`;
 
-  <!-- BACK: ATELIER AUTHENTICITY + SKU + REAL QR -->
-  <rect x="${backX}" y="${cardY}" width="${cardW}" height="${cardH}" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
-  <text x="${backX + cardW / 2}" y="${cardY + 54}" text-anchor="middle" font-family="'Helvetica Neue', 'Inter', Arial, sans-serif" font-size="9.5" font-weight="500" letter-spacing="3.2" fill="#64748b">${escapeXml(brandUpper)}</text>
-  <text x="${backX + cardW / 2}" y="${cardY + 80}" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12.5" font-weight="600" letter-spacing="2.4" fill="#0f172a">${escapeXml(displaySku)}</text>
-  <line x1="${backX + 28}" y1="${cardY + 102}" x2="${backX + cardW - 28}" y2="${cardY + 102}" stroke="#e2e8f0" stroke-width="0.8"/>
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+  <rect x="0" y="0" width="${width}" height="${height}" fill="#f8fafc"/>
+  ${frontBlock}
+
+  <!-- BACK: ATELIER AUTHENTICITY + SKU + REAL QR + PRICE & VAT -->
+  <rect x="${backX}" y="${cardY}" width="${cardW}" height="${cardH}" rx="12" fill="#ffffff" stroke="${isBackOnly ? 'none' : '#cbd5e1'}" stroke-width="${isBackOnly ? '0' : '1'}"/>
+  <text x="${backX + cardW / 2}" y="${cardY + 50}" text-anchor="middle" font-family="'Helvetica Neue', 'Inter', Arial, sans-serif" font-size="9.5" font-weight="500" letter-spacing="3.2" fill="#64748b">${escapeXml(brandUpper)}</text>
+  <text x="${backX + cardW / 2}" y="${cardY + 76}" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12.5" font-weight="600" letter-spacing="2.4" fill="#0f172a">${escapeXml(displaySku)}</text>
+  <line x1="${backX + 28}" y1="${cardY + 98}" x2="${backX + cardW - 28}" y2="${cardY + 98}" stroke="#e2e8f0" stroke-width="0.8"/>
   ${qrBlock}
-  <line x1="${backX + 28}" y1="${cardY + 328}" x2="${backX + cardW - 28}" y2="${cardY + 328}" stroke="#e2e8f0" stroke-width="0.8"/>
-  <text x="${backX + cardW / 2}" y="${cardY + 354}" text-anchor="middle" font-family="'Helvetica Neue', 'Inter', Arial, sans-serif" font-size="9" font-weight="500" letter-spacing="2.6" fill="#64748b">SCAN TO VERIFY</text>
+  <line x1="${backX + 28}" y1="${cardY + 322}" x2="${backX + cardW - 28}" y2="${cardY + 322}" stroke="#e2e8f0" stroke-width="0.8"/>
+  <text x="${backX + cardW / 2}" y="${cardY + 344}" text-anchor="middle" font-family="'Helvetica Neue', 'Inter', Arial, sans-serif" font-size="8.8" font-weight="500" letter-spacing="2.4" fill="#64748b">SCAN TO VERIFY</text>
+  <text x="${backX + cardW / 2}" y="${cardY + 368}" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" font-weight="600" letter-spacing="0.8" fill="#0f172a">${escapeXml(priceVatLine)}</text>
 </svg>`;
 };
+
+export const buildTwoSidedTagSvg = (item: TagCardItem, qrSvgMarkup?: string): string =>
+  buildTagCardSvg(item, { mode: 'two-sided', qrSvgMarkup });
 
 export const downloadSvgFile = (svgContent: string, fileName: string): void => {
   const blob = new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' });
@@ -276,7 +337,16 @@ export const downloadSvgFile = (svgContent: string, fileName: string): void => {
   URL.revokeObjectURL(url);
 };
 
-export const buildTagsPdfBlob = (items: TagCardItem[]): Blob => {
+export const buildTagsPdfBlob = (
+  items: TagCardItem[],
+  options?: {
+    mode?: TagExportMode;
+    pricing?: TagPricingOptions;
+  }
+): Blob => {
+  const mode: TagExportMode = options?.mode ?? 'two-sided';
+  const isBackOnly = mode === 'back-only';
+
   const pageWidth = 595;
   const pageHeight = 842;
   const objects: string[] = [];
@@ -316,13 +386,21 @@ export const buildTagsPdfBlob = (items: TagCardItem[]): Blob => {
     const brandUpper = (item.brandName || 'NOMAD').trim().toUpperCase();
     const spacedBrand = brandUpper === 'NOMAD' ? 'N O M A D' : brandUpper.split('').join(' ');
     const displaySku = item.displaySku || formatLuxurySku(item.sku) || 'NO-SKU';
+    const { pdfLine: priceVatPdf } = formatPriceAndVat(item.price, options?.pricing);
+
+    const frontPdfLines = isBackOnly
+      ? []
+      : [
+          '/F3 18 Tf 196 735 Td (' + escapePdfText(spacedBrand) + ') Tj',
+          '/F3 10 Tf 18 -24 Td (The one. Everywhere.) Tj',
+        ];
 
     const streamLines = [
       'BT',
-      '/F3 18 Tf 196 700 Td (' + escapePdfText(spacedBrand) + ') Tj',
-      '/F3 10 Tf 18 -24 Td (The one. Everywhere.) Tj',
-      '/F4 12 Tf -18 -88 Td (' + escapePdfText(displaySku) + ') Tj',
-      '/F3 9 Tf 10 -268 Td (' + escapePdfText(safeValue ? (isTooLong ? 'URL TOO LONG' : 'SCAN TO VERIFY') : 'NO QR') + ') Tj',
+      ...frontPdfLines,
+      '/F4 12 Tf 185 630 Td (' + escapePdfText(displaySku) + ') Tj',
+      '/F3 9 Tf 0 -305 Td (' + escapePdfText(safeValue ? (isTooLong ? 'URL TOO LONG' : 'SCAN TO VERIFY') : 'NO QR') + ') Tj',
+      '/F4 10 Tf 0 -22 Td (' + escapePdfText(priceVatPdf) + ') Tj',
       'ET',
       '0.06 0.09 0.16 rg',
       ...qrRects,
@@ -359,9 +437,16 @@ export const buildTagsPdfBlob = (items: TagCardItem[]): Blob => {
   return new Blob([pdf], { type: 'application/pdf' });
 };
 
-export const downloadTagsPdf = (items: TagCardItem[], fileName = 'nomad-tags.pdf'): void => {
+export const downloadTagsPdf = (
+  items: TagCardItem[],
+  fileName = 'nomad-tags.pdf',
+  options?: {
+    mode?: TagExportMode;
+    pricing?: TagPricingOptions;
+  }
+): void => {
   if (items.length === 0) return;
-  const blob = buildTagsPdfBlob(items);
+  const blob = buildTagsPdfBlob(items, options);
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -372,29 +457,40 @@ export const downloadTagsPdf = (items: TagCardItem[], fileName = 'nomad-tags.pdf
 
 export const printTwoSidedTags = (
   items: TagCardItem[],
-  qrSvgMap?: Record<string, string>
+  qrSvgMap?: Record<string, string>,
+  options?: {
+    mode?: TagExportMode;
+    pricing?: TagPricingOptions;
+  }
 ): void => {
   if (items.length === 0) return;
+  const mode = options?.mode ?? 'two-sided';
   const win = window.open('', '_blank', 'width=960,height=740');
   if (!win) return;
 
   const cardsHtml = items
     .map((item) => {
-      const svgMarkup = buildTwoSidedTagSvg(item, qrSvgMap?.[item.key]);
+      const svgMarkup = buildTagCardSvg(item, {
+        mode,
+        qrSvgMarkup: qrSvgMap?.[item.key],
+        pricing: options?.pricing,
+      });
       return `<section class="tag-sheet">${svgMarkup}</section>`;
     })
     .join('');
+
+  const maxSvgWidth = mode === 'back-only' ? '322px' : '620px';
 
   win.document.write(`<!doctype html>
 <html>
   <head>
     <meta charset="utf-8" />
-    <title>Bulk 2-Sided Tags</title>
+    <title>${mode === 'back-only' ? 'Back-Only Overprint Tags' : 'Bulk 2-Sided Tags'}</title>
     <style>
       @page { size: A4 portrait; margin: 12mm; }
       body { margin: 0; background: #f8fafc; font-family: 'Helvetica Neue', 'Inter', Arial, sans-serif; }
       .tag-sheet { page-break-inside: avoid; break-inside: avoid; margin-bottom: 14px; display: flex; justify-content: center; }
-      svg { width: 100%; max-width: 620px; height: auto; }
+      svg { width: 100%; max-width: ${maxSvgWidth}; height: auto; }
       @media print {
         body { background: #ffffff; }
         .tag-sheet { margin-bottom: 10px; }
