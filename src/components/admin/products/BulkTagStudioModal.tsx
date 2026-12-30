@@ -2,17 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Product } from './products.types';
 import {
-  SheetPaperSize,
   TagCardItem,
   TagExportMode,
-  TagPricingOptions,
-  TagsPerPage,
   buildTagCardSvg,
   downloadSvgZip,
   downloadTagsCsv,
   downloadTagsJson,
   flattenProductTagItems,
-  printTagSheets,
 } from './tagExportUtils';
 
 interface BulkTagStudioModalProps {
@@ -32,12 +28,6 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
   const [selectedKeys, setSelectedKeys] = useState<string[]>(() => allItems.map(i => i.key));
   const [activeSide, setActiveSide] = useState<'front' | 'back' | 'both'>('both');
   const [search, setSearch] = useState('');
-  const [vatRate, setVatRate] = useState<number>(0);
-  const [vatMode, setVatMode] = useState<'inclusive' | 'exclusive'>('inclusive');
-  const [currencySymbol, setCurrencySymbol] = useState<string>('৳');
-  const [showCutGuides, setShowCutGuides] = useState<boolean>(true);
-  const [sheetPaper, setSheetPaper] = useState<SheetPaperSize>('A4');
-  const [tagsPerPage, setTagsPerPage] = useState<TagsPerPage>(2);
 
   React.useEffect(() => {
     setSelectedKeys(allItems.map(i => i.key));
@@ -61,12 +51,6 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
   const exportMode: TagExportMode =
     activeSide === 'front' ? 'front-only' : activeSide === 'back' ? 'back-only' : 'two-sided';
 
-  const pricing: TagPricingOptions = {
-    vatRatePercent: vatRate,
-    vatMode,
-    currencySymbol,
-  };
-
   const toggleKey = (key: string) => {
     setSelectedKeys(prev => (prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]));
   };
@@ -89,8 +73,7 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
     const suffix = exportMode === 'front-only' ? 'front' : exportMode === 'back-only' ? 'back' : '2sided';
     downloadSvgZip(activeItems, `nomad-tags-${suffix}-${activeItems.length}.zip`, {
       mode: exportMode,
-      pricing,
-      showCutGuides,
+      showCutGuides: false,
     });
     onNotify(`Downloaded ZIP with ${activeItems.length} SVG tag(s) + CSV/JSON.`);
   };
@@ -100,7 +83,7 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
       onNotify('Select at least one variant tag.', 'error');
       return;
     }
-    downloadTagsCsv(activeItems, `nomad-tags-back-${activeItems.length}.csv`, pricing);
+    downloadTagsCsv(activeItems, `nomad-tags-back-${activeItems.length}.csv`);
     onNotify(`Downloaded CSV (${activeItems.length}).`);
   };
 
@@ -109,22 +92,8 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
       onNotify('Select at least one variant tag.', 'error');
       return;
     }
-    downloadTagsJson(activeItems, `nomad-tags-manifest-${activeItems.length}.json`, pricing);
+    downloadTagsJson(activeItems, `nomad-tags-manifest-${activeItems.length}.json`);
     onNotify(`Downloaded JSON (${activeItems.length}).`);
-  };
-
-  const handlePrintOrPdf = () => {
-    if (activeItems.length === 0) {
-      onNotify('Select at least one variant tag.', 'error');
-      return;
-    }
-    printTagSheets(activeItems, {
-      mode: exportMode,
-      pricing,
-      showCutGuides,
-      sheetPaper,
-      tagsPerPage,
-    });
   };
 
   const allVisibleSelected =
@@ -168,7 +137,7 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
               TAG STUDIO ({activeItems.length}/{allItems.length})
             </div>
             <div style={{ fontSize: '10px', color: '#888', marginTop: '2px' }}>
-              SVG ZIP · CSV · JSON · PRINT / PDF
+              SVG ZIP · CSV · JSON
             </div>
           </div>
           <button
@@ -220,7 +189,7 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
           </div>
 
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-            <button type="button" onClick={handleDownloadZip} style={{ background: '#111', border: '1px solid #555', color: '#fff', padding: '6px 10px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}>
+            <button type="button" onClick={handleDownloadZip} style={{ background: '#fff', border: '1px solid #fff', color: '#000', padding: '6px 10px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}>
               SVG ZIP ({activeItems.length})
             </button>
             <button type="button" onClick={handleDownloadCsv} style={{ background: '#111', border: '1px solid #555', color: '#fff', padding: '6px 10px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}>
@@ -229,73 +198,7 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
             <button type="button" onClick={handleDownloadJson} style={{ background: '#111', border: '1px solid #555', color: '#fff', padding: '6px 10px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}>
               JSON
             </button>
-            <button type="button" onClick={handlePrintOrPdf} style={{ background: '#fff', border: '1px solid #fff', color: '#000', padding: '6px 12px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}>
-              PRINT / PDF
-            </button>
           </div>
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', fontSize: '10px', color: '#bbb', background: '#0c0c0c', padding: '8px 10px', border: '1px solid #1e1e1e', borderRadius: '4px' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-            PAPER
-            <select
-              value={sheetPaper}
-              onChange={e => setSheetPaper(e.target.value as SheetPaperSize)}
-              style={{ background: '#141414', border: '1px solid #333', color: '#fff', padding: '3px 6px' }}
-            >
-              <option value="A4">A4</option>
-              <option value="Letter">Letter</option>
-            </select>
-          </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-            PER PAGE
-            <select
-              value={tagsPerPage}
-              onChange={e => setTagsPerPage(Number(e.target.value) as TagsPerPage)}
-              style={{ background: '#141414', border: '1px solid #333', color: '#fff', padding: '3px 6px' }}
-            >
-              <option value={1}>1</option>
-              <option value={2}>2</option>
-              <option value={4}>4</option>
-              <option value={6}>6</option>
-            </select>
-          </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-            CUR
-            <input
-              type="text"
-              value={currencySymbol}
-              onChange={e => setCurrencySymbol(e.target.value || '৳')}
-              style={{ width: '36px', background: '#141414', border: '1px solid #333', color: '#fff', padding: '3px 5px' }}
-            />
-          </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-            VAT %
-            <input
-              type="number"
-              min={0}
-              step={0.5}
-              value={vatRate}
-              onChange={e => setVatRate(Math.max(0, Number(e.target.value) || 0))}
-              style={{ width: '54px', background: '#141414', border: '1px solid #333', color: '#fff', padding: '3px 5px' }}
-            />
-          </label>
-          <select
-            value={vatMode}
-            onChange={e => setVatMode(e.target.value as 'inclusive' | 'exclusive')}
-            style={{ background: '#141414', border: '1px solid #333', color: '#fff', padding: '3px 6px' }}
-          >
-            <option value="inclusive">VAT Incl.</option>
-            <option value="exclusive">VAT Excl.</option>
-          </select>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={showCutGuides}
-              onChange={e => setShowCutGuides(e.target.checked)}
-            />
-            CUT MARKS
-          </label>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '12px' }}>
@@ -303,8 +206,7 @@ export const BulkTagStudioModal: React.FC<BulkTagStudioModalProps> = ({
             const checked = selectedSet.has(item.key);
             const cardSvg = buildTagCardSvg(item, {
               mode: exportMode,
-              pricing,
-              showCutGuides,
+              showCutGuides: false,
             });
             return (
               <div
