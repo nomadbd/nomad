@@ -11,6 +11,7 @@ import {
 } from './tagExportUtils';
 
 type QuickStockFilter = 'all' | 'low_stock' | 'sold_out' | 'hidden' | 'archive_vault';
+type ExportActionKey = 'print' | 'zip' | 'csv' | 'json';
 
 const LOW_STOCK_THRESHOLD = 5;
 
@@ -53,6 +54,7 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
 
   const [selectedProductIds, setSelectedProductIds] = useState<Array<string | number>>([]);
   const [activeFilterPill, setActiveFilterPill] = useState<QuickStockFilter | null>(null);
+  const [activeExportAction, setActiveExportAction] = useState<ExportActionKey | null>(null);
   const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
@@ -60,6 +62,13 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
     setTimeout(() => {
       setToastMessage(null);
     }, 3500);
+  };
+
+  const triggerExportFeedback = (key: ExportActionKey) => {
+    setActiveExportAction(key);
+    setTimeout(() => {
+      setActiveExportAction((prev) => (prev === key ? null : prev));
+    }, 550);
   };
 
   useEffect(() => {
@@ -172,16 +181,24 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
 
   const activeToast = toastMessage || (notification ? { text: notification.message, type: notification.type } : null);
 
-  const pillSelectStyle: React.CSSProperties = {
-    background: '#111',
-    color: '#e5e7eb',
-    border: '1px solid #2d2d2d',
-    borderRadius: '9999px',
-    padding: '5px 11px',
-    fontSize: '10px',
-    fontFamily: 'monospace',
-    flexShrink: 0,
-    cursor: 'pointer',
+  const getExportPillStyle = (key: ExportActionKey): React.CSSProperties => {
+    const isPulsing = activeExportAction === key;
+    return {
+      background: '#111',
+      color: isPulsing ? '#fff' : '#e5e7eb',
+      border: isPulsing ? '1px solid #fff' : '1px solid #2d2d2d',
+      boxShadow: isPulsing
+        ? '0 0 0 2px rgba(255,255,255,0.55), 0 0 18px 6px rgba(255,255,255,0.28)'
+        : 'none',
+      borderRadius: '9999px',
+      padding: '5px 11px',
+      fontSize: '10px',
+      fontFamily: 'monospace',
+      fontWeight: key === 'print' ? 700 : 500,
+      flexShrink: 0,
+      cursor: 'pointer',
+      transition: 'border-color 140ms ease, box-shadow 450ms ease-out, color 140ms ease',
+    };
   };
 
   const filterPills: Array<{
@@ -382,6 +399,7 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
           <button
             type="button"
             onClick={() => {
+              triggerExportFeedback('print');
               if (tagItems.length === 0) {
                 showToast('No variant tags found.', 'error');
                 return;
@@ -393,17 +411,7 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
                 showCutGuides: true,
               });
             }}
-            style={{
-              background: '#fff',
-              color: '#000',
-              border: 'none',
-              borderRadius: '9999px',
-              padding: '5px 11px',
-              fontSize: '10px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              flexShrink: 0,
-            }}
+            style={getExportPillStyle('print')}
           >
             PRINT ({tagItems.length})
           </button>
@@ -411,6 +419,7 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
           <button
             type="button"
             onClick={() => {
+              triggerExportFeedback('zip');
               if (tagItems.length === 0) {
                 showToast('No variant tags found.', 'error');
                 return;
@@ -421,7 +430,7 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
               });
               showToast(`Downloaded ZIP (${tagItems.length}).`);
             }}
-            style={pillSelectStyle}
+            style={getExportPillStyle('zip')}
           >
             SVG ZIP
           </button>
@@ -429,6 +438,7 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
           <button
             type="button"
             onClick={() => {
+              triggerExportFeedback('csv');
               if (tagItems.length === 0) {
                 showToast('No variant tags found.', 'error');
                 return;
@@ -436,7 +446,7 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
               downloadTagsCsv(tagItems, `nomad-tags-back-${tagItems.length}.csv`);
               showToast(`Downloaded CSV (${tagItems.length}).`);
             }}
-            style={pillSelectStyle}
+            style={getExportPillStyle('csv')}
           >
             CSV
           </button>
@@ -444,6 +454,7 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
           <button
             type="button"
             onClick={() => {
+              triggerExportFeedback('json');
               if (tagItems.length === 0) {
                 showToast('No variant tags found.', 'error');
                 return;
@@ -451,7 +462,7 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
               downloadTagsJson(tagItems, `nomad-tags-manifest-${tagItems.length}.json`);
               showToast(`Downloaded JSON (${tagItems.length}).`);
             }}
-            style={pillSelectStyle}
+            style={getExportPillStyle('json')}
           >
             JSON
           </button>
