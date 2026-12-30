@@ -26,6 +26,8 @@ export interface TagCardItem {
 }
 
 const MAX_QR_M_BYTES = 213;
+const CARD_W = 280;
+const CARD_H = 420;
 
 export const buildVerifyUrl = (
   sku?: string | null,
@@ -186,7 +188,7 @@ export const buildRealQrSvgMarkup = (
   if (!safeValue) return null;
   if (getUtf8ByteLength(safeValue) > MAX_QR_M_BYTES) return null;
 
-  const size = options?.size ?? 176;
+  const size = options?.size ?? 162;
   const quietZone = options?.quietZone ?? 4;
   const color = options?.color ?? '#1f2937';
   const backgroundColor = options?.backgroundColor ?? '#f6f4ef';
@@ -247,28 +249,32 @@ const renderEyelet = (cx: number, cy: number): string => `
   <circle cx="${cx}" cy="${cy}" r="6.2" fill="#e7e4dc" stroke="#7d6438" stroke-width="1"/>
 `;
 
-export const buildTagCardSvg = (
-  item: TagCardItem,
-  options?: {
-    mode?: TagExportMode;
-    qrSvgMarkup?: string;
-    pricing?: TagPricingOptions;
-  }
-): string => {
-  const mode: TagExportMode = options?.mode ?? 'two-sided';
-  const isSingle = mode === 'front-only' || mode === 'back-only';
-
-  const cardW = 280;
-  const cardH = 420;
-  const cardY = 24;
-  const frontX = 28;
-  const backX = mode === 'back-only' ? 28 : 348;
-  const width = isSingle ? 336 : 656;
-  const height = 468;
-
+const renderFrontCardLayer = (item: TagCardItem, x = 0, y = 0): string => {
   const brandUpper = (item.brandName || 'NOMAD').trim().toUpperCase();
   const spacedBrand = brandUpper === 'NOMAD' ? 'N O M A D' : brandUpper.split('').join(' ');
   const tagline = 'The one. Everywhere.';
+
+  return `
+    <g transform="translate(${x}, ${y})">
+      <rect x="0" y="0" width="${CARD_W}" height="${CARD_H}" rx="18" fill="#f6f4ef" stroke="#dedbd3" stroke-width="1.2"/>
+      ${renderEyelet(CARD_W / 2, 38)}
+      <text x="${CARD_W / 2}" y="196" text-anchor="middle" font-family="'Helvetica Neue', 'Inter', Arial, sans-serif" font-size="19" font-weight="400" letter-spacing="8" fill="#1f2937">${escapeXml(spacedBrand)}</text>
+      <line x1="86" y1="224" x2="${CARD_W - 86}" y2="224" stroke="#d6d3cb" stroke-width="1"/>
+      <text x="${CARD_W / 2}" y="252" text-anchor="middle" font-family="'Helvetica Neue', 'Inter', Arial, sans-serif" font-size="11.5" font-weight="300" letter-spacing="0.8" fill="#4b5563">${escapeXml(tagline)}</text>
+    </g>
+  `;
+};
+
+const renderBackCardLayer = (
+  item: TagCardItem,
+  options?: {
+    qrSvgMarkup?: string;
+    pricing?: TagPricingOptions;
+  },
+  x = 0,
+  y = 0
+): string => {
+  const brandUpper = (item.brandName || 'NOMAD').trim().toUpperCase();
   const displaySku = item.displaySku || formatLuxurySku(item.sku) || 'NO-SKU';
   const { displayLine: priceVatLine } = formatPriceAndVat(item.price, options?.pricing);
 
@@ -284,8 +290,8 @@ export const buildTagCardSvg = (
     });
 
   let qrBlock = `
-    <rect x="${backX + 59}" y="${cardY + 132}" width="162" height="162" rx="4" fill="#f6f4ef" stroke="#d6d3cb" stroke-dasharray="4 4"/>
-    <text x="${backX + 140}" y="${cardY + 217}" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" letter-spacing="1.4" fill="#6b7280">${isTooLong ? 'URL TOO LONG' : 'NO QR'}</text>
+    <rect x="59" y="132" width="162" height="162" rx="4" fill="#f6f4ef" stroke="#d6d3cb" stroke-dasharray="4 4"/>
+    <text x="140" y="217" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" letter-spacing="1.4" fill="#6b7280">${isTooLong ? 'URL TOO LONG' : 'NO QR'}</text>
   `;
 
   if (resolvedQrSvg) {
@@ -298,44 +304,61 @@ export const buildTagCardSvg = (
       const scaleX = targetSize / vbW;
       const scaleY = targetSize / vbH;
 
-      qrBlock = `<g transform="translate(${backX + 59}, ${cardY + 132}) scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)})">
+      qrBlock = `<g transform="translate(59, 132) scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)})">
         ${parsed.inner}
       </g>`;
     }
   }
 
-  const frontCard = `
-    <rect x="${frontX}" y="${cardY}" width="${cardW}" height="${cardH}" rx="18" fill="#f6f4ef" stroke="#dedbd3" stroke-width="1.2"/>
-    ${renderEyelet(frontX + cardW / 2, cardY + 38)}
-    <text x="${frontX + cardW / 2}" y="${cardY + 196}" text-anchor="middle" font-family="'Helvetica Neue', 'Inter', Arial, sans-serif" font-size="19" font-weight="400" letter-spacing="8" fill="#1f2937">${escapeXml(spacedBrand)}</text>
-    <line x1="${frontX + 86}" y1="${cardY + 224}" x2="${frontX + cardW - 86}" y2="${cardY + 224}" stroke="#d6d3cb" stroke-width="1"/>
-    <text x="${frontX + cardW / 2}" y="${cardY + 252}" text-anchor="middle" font-family="'Helvetica Neue', 'Inter', Arial, sans-serif" font-size="11.5" font-weight="300" letter-spacing="0.8" fill="#4b5563">${escapeXml(tagline)}</text>
+  return `
+    <g transform="translate(${x}, ${y})">
+      <rect x="0" y="0" width="${CARD_W}" height="${CARD_H}" rx="18" fill="#f6f4ef" stroke="#dedbd3" stroke-width="1.2"/>
+      ${renderEyelet(CARD_W / 2, 38)}
+      <text x="${CARD_W / 2}" y="82" text-anchor="middle" font-family="'Helvetica Neue', 'Inter', Arial, sans-serif" font-size="10.5" font-weight="500" letter-spacing="3.2" fill="#4b5563">${escapeXml(brandUpper)}</text>
+      <text x="${CARD_W / 2}" y="106" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13.5" font-weight="600" letter-spacing="2.4" fill="#111827">${escapeXml(displaySku)}</text>
+      <line x1="34" y1="120" x2="${CARD_W - 34}" y2="120" stroke="#d6d3cb" stroke-width="1"/>
+      ${qrBlock}
+      <line x1="34" y1="312" x2="${CARD_W - 34}" y2="312" stroke="#d6d3cb" stroke-width="1"/>
+      <text x="${CARD_W / 2}" y="339" text-anchor="middle" font-family="'Helvetica Neue', 'Inter', Arial, sans-serif" font-size="10" font-weight="500" letter-spacing="2.6" fill="#4b5563">SCAN TO VERIFY</text>
+      <line x1="18" y1="365" x2="${CARD_W - 18}" y2="365" stroke="#c9c5bc" stroke-width="1" stroke-dasharray="4 4"/>
+      <text x="${CARD_W / 2}" y="394" text-anchor="middle" font-family="'Helvetica Neue', 'Inter', Arial, sans-serif" font-size="13" font-weight="400" letter-spacing="0.8" fill="#374151">${escapeXml(priceVatLine)}</text>
+    </g>
   `;
+};
 
-  const backCard = `
-    <rect x="${backX}" y="${cardY}" width="${cardW}" height="${cardH}" rx="18" fill="#f6f4ef" stroke="#dedbd3" stroke-width="1.2"/>
-    ${renderEyelet(backX + cardW / 2, cardY + 38)}
-    <text x="${backX + cardW / 2}" y="${cardY + 82}" text-anchor="middle" font-family="'Helvetica Neue', 'Inter', Arial, sans-serif" font-size="10.5" font-weight="500" letter-spacing="3.2" fill="#4b5563">${escapeXml(brandUpper)}</text>
-    <text x="${backX + cardW / 2}" y="${cardY + 106}" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13.5" font-weight="600" letter-spacing="2.4" fill="#111827">${escapeXml(displaySku)}</text>
-    <line x1="${backX + 34}" y1="${cardY + 120}" x2="${backX + cardW - 34}" y2="${cardY + 120}" stroke="#d6d3cb" stroke-width="1"/>
-    ${qrBlock}
-    <line x1="${backX + 34}" y1="${cardY + 312}" x2="${backX + cardW - 34}" y2="${cardY + 312}" stroke="#d6d3cb" stroke-width="1"/>
-    <text x="${backX + cardW / 2}" y="${cardY + 339}" text-anchor="middle" font-family="'Helvetica Neue', 'Inter', Arial, sans-serif" font-size="10" font-weight="500" letter-spacing="2.6" fill="#4b5563">SCAN TO VERIFY</text>
-    <line x1="${backX + 18}" y1="${cardY + 365}" x2="${backX + cardW - 18}" y2="${cardY + 365}" stroke="#c9c5bc" stroke-width="1" stroke-dasharray="4 4"/>
-    <text x="${backX + cardW / 2}" y="${cardY + 394}" text-anchor="middle" font-family="'Helvetica Neue', 'Inter', Arial, sans-serif" font-size="13" font-weight="400" letter-spacing="0.8" fill="#374151">${escapeXml(priceVatLine)}</text>
-  `;
+export const buildTagCardSvg = (
+  item: TagCardItem,
+  options?: {
+    mode?: TagExportMode;
+    qrSvgMarkup?: string;
+    pricing?: TagPricingOptions;
+  }
+): string => {
+  const mode: TagExportMode = options?.mode ?? 'two-sided';
 
-  const centerFold =
-    mode === 'two-sided'
-      ? `<line x1="328" y1="12" x2="328" y2="456" stroke="#c9c5bc" stroke-width="1.2" stroke-dasharray="5 5"/>`
-      : '';
+  if (mode === 'front-only') {
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}" viewBox="0 0 ${CARD_W} ${CARD_H}">
+  ${renderFrontCardLayer(item, 0, 0)}
+</svg>`;
+  }
+
+  if (mode === 'back-only') {
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}" viewBox="0 0 ${CARD_W} ${CARD_H}">
+  ${renderBackCardLayer(item, options, 0, 0)}
+</svg>`;
+  }
+
+  const gap = 48;
+  const totalW = CARD_W * 2 + gap;
+  const foldX = CARD_W + gap / 2;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-  <rect x="0" y="0" width="${width}" height="${height}" fill="#e9e7e2"/>
-  ${mode === 'front-only' ? frontCard : ''}
-  ${mode === 'back-only' ? backCard : ''}
-  ${mode === 'two-sided' ? `${frontCard}${centerFold}${backCard}` : ''}
+<svg xmlns="http://www.w3.org/2000/svg" width="${totalW}" height="${CARD_H}" viewBox="0 0 ${totalW} ${CARD_H}">
+  ${renderFrontCardLayer(item, 0, 0)}
+  <line x1="${foldX}" y1="8" x2="${foldX}" y2="${CARD_H - 8}" stroke="#c9c5bc" stroke-width="1.2" stroke-dasharray="5 5"/>
+  ${renderBackCardLayer(item, options, CARD_W + gap, 0)}
 </svg>`;
 };
 
@@ -493,7 +516,7 @@ export const printTwoSidedTags = (
     })
     .join('');
 
-  const maxSvgWidth = mode === 'two-sided' ? '656px' : '336px';
+  const maxSvgWidth = mode === 'two-sided' ? '608px' : '280px';
 
   win.document.write(`<!doctype html>
 <html>
