@@ -10,6 +10,13 @@ export interface TagPricingOptions {
   currencySymbol?: string;
 }
 
+export interface TagPrintOptions {
+  mode?: TagExportMode;
+  pricing?: TagPricingOptions;
+  showCutGuides?: boolean;
+  sheetPaper?: 'A4' | 'Letter';
+}
+
 export interface TagCardItem {
   key: string;
   productId: string | number;
@@ -130,22 +137,12 @@ const escapeXml = (str: string): string =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&apos;');
 
-const escapePdfText = (str: string): string =>
-  String(str || '')
-    .replace(/[^\x20-\x7E]/g, '-')
-    .replace(/\\/g, '\\\\')
-    .replace(/\(/g, '\\(')
-    .replace(/\)/g, '\\)');
-
 const getUtf8ByteLength = (value: string): number =>
   typeof TextEncoder !== 'undefined'
     ? new TextEncoder().encode(value).length
     : value.length;
 
-const formatPriceAndVat = (
-  basePrice: number,
-  options?: TagPricingOptions
-): { displayLine: string; pdfLine: string } => {
+const formatPriceAndVat = (basePrice: number, options?: TagPricingOptions): string => {
   const rate = Math.max(0, Number(options?.vatRatePercent ?? 0));
   const mode = options?.vatMode ?? 'inclusive';
   const symbol = options?.currencySymbol ?? '৳';
@@ -154,25 +151,9 @@ const formatPriceAndVat = (
   const fmt = (n: number) =>
     Number.isInteger(n) ? `${symbol}${n.toLocaleString('en-US')}` : `${symbol}${n.toFixed(2)}`;
 
-  if (rate <= 0) {
-    return {
-      displayLine: `${fmt(price)}`,
-      pdfLine: `Price: ${fmt(price)}`,
-    };
-  }
-
-  if (mode === 'exclusive') {
-    const total = price + (price * rate) / 100;
-    return {
-      displayLine: `${fmt(total)} · ${rate}% VAT`,
-      pdfLine: `Total: ${fmt(total)} (${rate}% VAT)`,
-    };
-  }
-
-  return {
-    displayLine: `${fmt(price)} · ${rate}% VAT`,
-    pdfLine: `Price: ${fmt(price)} (${rate}% VAT)`,
-  };
+  if (rate <= 0) return fmt(price);
+  const total = mode === 'exclusive' ? price + (price * rate) / 100 : price;
+  return `${fmt(total)} · ${rate}% VAT`;
 };
 
 export const buildRealQrSvgMarkup = (
@@ -207,23 +188,6 @@ export const buildRealQrSvgMarkup = (
   }
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges"><rect width="${total}" height="${total}" fill="${escapeXml(backgroundColor)}"/>${rects.join('')}</svg>`;
-};
-
-export const collectQrSvgMapFromContainer = (
-  container: HTMLElement | null,
-  keys: string[]
-): Record<string, string> => {
-  const map: Record<string, string> = {};
-  if (!container) return map;
-
-  const serializer = new XMLSerializer();
-  for (const key of keys) {
-    const el = container.querySelector(`[data-tag-key="${CSS.escape(key)}"] svg`);
-    if (el instanceof SVGElement) {
-      map[key] = serializer.serializeToString(el);
-    }
-  }
-  return map;
 };
 
 const extractSvgInnerAndViewBox = (
@@ -276,7 +240,7 @@ const renderBackCardLayer = (
 ): string => {
   const brandUpper = (item.brandName || 'NOMAD').trim().toUpperCase();
   const displaySku = item.displaySku || formatLuxurySku(item.sku) || 'NO-SKU';
-  const { displayLine: priceVatLine } = formatPriceAndVat(item.price, options?.pricing);
+  const priceVatLine = formatPriceAndVat(item.price, options?.pricing);
 
   const safeValue = (item.verifyUrl || '').trim();
   const isTooLong = safeValue ? getUtf8ByteLength(safeValue) > MAX_QR_M_BYTES : false;
@@ -326,44 +290,65 @@ const renderBackCardLayer = (
   `;
 };
 
+const renderCropMarks = (x: number, y: number, w: number, h: number): string => {
+  const len = 10;
+  return `
+    <path d="M ${x} ${y - 4} V ${y - 4 - len} M ${x - 4} ${y} H ${x - 4 - len}
+             M ${x + w} ${y - 4} V ${y - 4 - len} M ${x + w + 4} ${y} H ${x + w + 4 + len}
+             M ${x} ${y + h + 4} V ${y + h + 4 + len} M ${x - 4} ${y + h} H ${x - 4 - len}
+             M ${x + w} ${y + h + 4} V ${y + h + 4 + len} M ${x + w + 4} ${y + h} H ${x + w + 4 + len}"
+          stroke="#9ca3af" stroke-width="0.9" fill="none"/>
+  `;
+};
+
 export const buildTagCardSvg = (
   item: TagCardItem,
   options?: {
     mode?: TagExportMode;
     qrSvgMarkup?: string;
     pricing?: TagPricingOptions;
+    showCutGuides?: boolean;
   }
 ): string => {
   const mode: TagExportMode = options?.mode ?? 'two-sided';
+  const showCutGuides = options?.showCutGuides ?? false;
+  const pad = showCutGuides ? 18 : 0;
 
   if (mode === 'front-only') {
+    const w = CARD_W + pad * 2;
+    const h = CARD_H + pad * 2;
     return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}" viewBox="0 0 ${CARD_W} ${CARD_H}">
-  ${renderFrontCardLayer(item, 0, 0)}
+<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+  ${showCutGuides ? renderCropMarks(pad, pad, CARD_W, CARD_H) : ''}
+  ${renderFrontCardLayer(item, pad, pad)}
 </svg>`;
   }
 
   if (mode === 'back-only') {
+    const w = CARD_W + pad * 2;
+    const h = CARD_H + pad * 2;
     return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}" viewBox="0 0 ${CARD_W} ${CARD_H}">
-  ${renderBackCardLayer(item, options, 0, 0)}
+<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+  ${showCutGuides ? renderCropMarks(pad, pad, CARD_W, CARD_H) : ''}
+  ${renderBackCardLayer(item, options, pad, pad)}
 </svg>`;
   }
 
   const gap = 48;
-  const totalW = CARD_W * 2 + gap;
-  const foldX = CARD_W + gap / 2;
+  const innerW = CARD_W * 2 + gap;
+  const totalW = innerW + pad * 2;
+  const totalH = CARD_H + pad * 2;
+  const foldX = pad + CARD_W + gap / 2;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${totalW}" height="${CARD_H}" viewBox="0 0 ${totalW} ${CARD_H}">
-  ${renderFrontCardLayer(item, 0, 0)}
-  <line x1="${foldX}" y1="8" x2="${foldX}" y2="${CARD_H - 8}" stroke="#c9c5bc" stroke-width="1.2" stroke-dasharray="5 5"/>
-  ${renderBackCardLayer(item, options, CARD_W + gap, 0)}
+<svg xmlns="http://www.w3.org/2000/svg" width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}">
+  ${showCutGuides ? renderCropMarks(pad, pad, CARD_W, CARD_H) : ''}
+  ${showCutGuides ? renderCropMarks(pad + CARD_W + gap, pad, CARD_W, CARD_H) : ''}
+  ${renderFrontCardLayer(item, pad, pad)}
+  <line x1="${foldX}" y1="${pad + 8}" x2="${foldX}" y2="${pad + CARD_H - 8}" stroke="#c9c5bc" stroke-width="1.2" stroke-dasharray="5 5"/>
+  ${renderBackCardLayer(item, options, pad + CARD_W + gap, pad)}
 </svg>`;
 };
-
-export const buildTwoSidedTagSvg = (item: TagCardItem, qrSvgMarkup?: string): string =>
-  buildTagCardSvg(item, { mode: 'two-sided', qrSvgMarkup });
 
 export const downloadSvgFile = (svgContent: string, fileName: string): void => {
   const blob = new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' });
@@ -375,133 +360,15 @@ export const downloadSvgFile = (svgContent: string, fileName: string): void => {
   URL.revokeObjectURL(url);
 };
 
-export const buildTagsPdfBlob = (
+export const printTagSheets = (
   items: TagCardItem[],
-  options?: {
-    mode?: TagExportMode;
-    pricing?: TagPricingOptions;
-  }
-): Blob => {
-  const mode: TagExportMode = options?.mode ?? 'two-sided';
-  const pageWidth = 595;
-  const pageHeight = 842;
-  const objects: string[] = [];
-  const pageObjectIds: number[] = [];
-
-  objects.push('1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj');
-  objects.push('__PAGES_PLACEHOLDER__');
-  objects.push('3 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj');
-  objects.push('4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold >> endobj');
-
-  let nextObjId = 5;
-
-  for (const item of items) {
-    const contentId = nextObjId++;
-    const pageId = nextObjId++;
-    pageObjectIds.push(pageId);
-
-    const safeValue = (item.verifyUrl || '').trim();
-    const isTooLong = safeValue ? getUtf8ByteLength(safeValue) > MAX_QR_M_BYTES : false;
-    const qrRects: string[] = [];
-
-    if (mode !== 'front-only' && safeValue && !isTooLong) {
-      const qr = generateQrMatrix(safeValue);
-      const originX = 195;
-      const originY = 355;
-      const cell = 8.5;
-      for (let r = 0; r < qr.size; r++) {
-        for (let c = 0; c < qr.size; c++) {
-          if (!qr.modules[r][c]) continue;
-          const x = (originX + c * cell).toFixed(1);
-          const y = (originY + (qr.size - 1 - r) * cell).toFixed(1);
-          qrRects.push(`${x} ${y} ${cell} ${cell} re f`);
-        }
-      }
-    }
-
-    const brandUpper = (item.brandName || 'NOMAD').trim().toUpperCase();
-    const spacedBrand = brandUpper === 'NOMAD' ? 'N O M A D' : brandUpper.split('').join(' ');
-    const displaySku = item.displaySku || formatLuxurySku(item.sku) || 'NO-SKU';
-    const { pdfLine: priceVatPdf } = formatPriceAndVat(item.price, options?.pricing);
-
-    const frontLines =
-      mode === 'back-only'
-        ? []
-        : [
-            '/F3 18 Tf 218 710 Td (' + escapePdfText(spacedBrand) + ') Tj',
-            '/F3 11 Tf 16 -26 Td (The one. Everywhere.) Tj',
-          ];
-
-    const backLines =
-      mode === 'front-only'
-        ? []
-        : [
-            '/F3 10 Tf 255 620 Td (' + escapePdfText(brandUpper) + ') Tj',
-            '/F4 13 Tf -28 -22 Td (' + escapePdfText(displaySku) + ') Tj',
-            '/F3 9 Tf 10 -295 Td (' + escapePdfText(safeValue ? (isTooLong ? 'URL TOO LONG' : 'SCAN TO VERIFY') : 'NO QR') + ') Tj',
-            '/F3 11 Tf -14 -28 Td (' + escapePdfText(priceVatPdf) + ') Tj',
-          ];
-
-    const streamLines = ['BT', ...frontLines, ...backLines, 'ET', '0.12 0.16 0.22 rg', ...qrRects].join('\n');
-    const streamBytes = new TextEncoder().encode(streamLines);
-    objects.push(
-      `${contentId} 0 obj << /Length ${streamBytes.length} >>\nstream\n${streamLines}\nendstream\nendobj`
-    );
-    objects.push(
-      `${pageId} 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /Font << /F3 3 0 R /F4 4 0 R >> >> /Contents ${contentId} 0 R >> endobj`
-    );
-  }
-
-  const kidsStr = pageObjectIds.map((id) => `${id} 0 R`).join(' ');
-  objects[1] = `2 0 obj << /Type /Pages /Kids [${kidsStr}] /Count ${pageObjectIds.length} >> endobj`;
-
-  let pdf = '%PDF-1.4\n';
-  const offsets: number[] = [0];
-
-  for (const obj of objects) {
-    offsets.push(new TextEncoder().encode(pdf).length);
-    pdf += `${obj}\n`;
-  }
-
-  const xrefStart = new TextEncoder().encode(pdf).length;
-  pdf += `xref\n0 ${objects.length + 1}\n`;
-  pdf += '0000000000 65535 f \n';
-  for (let i = 1; i <= objects.length; i++) {
-    pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
-  }
-  pdf += `trailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
-
-  return new Blob([pdf], { type: 'application/pdf' });
-};
-
-export const downloadTagsPdf = (
-  items: TagCardItem[],
-  fileName = 'nomad-tags.pdf',
-  options?: {
-    mode?: TagExportMode;
-    pricing?: TagPricingOptions;
-  }
-): void => {
-  if (items.length === 0) return;
-  const blob = buildTagsPdfBlob(items, options);
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  link.click();
-  URL.revokeObjectURL(url);
-};
-
-export const printTwoSidedTags = (
-  items: TagCardItem[],
-  qrSvgMap?: Record<string, string>,
-  options?: {
-    mode?: TagExportMode;
-    pricing?: TagPricingOptions;
-  }
+  options?: TagPrintOptions
 ): void => {
   if (items.length === 0) return;
   const mode: TagExportMode = options?.mode ?? 'two-sided';
+  const showCutGuides = options?.showCutGuides ?? true;
+  const paper = options?.sheetPaper ?? 'A4';
+
   const win = window.open('', '_blank', 'width=960,height=740');
   if (!win) return;
 
@@ -509,14 +376,14 @@ export const printTwoSidedTags = (
     .map((item) => {
       const svgMarkup = buildTagCardSvg(item, {
         mode,
-        qrSvgMarkup: qrSvgMap?.[item.key],
         pricing: options?.pricing,
+        showCutGuides,
       });
       return `<section class="tag-sheet">${svgMarkup}</section>`;
     })
     .join('');
 
-  const maxSvgWidth = mode === 'two-sided' ? '608px' : '280px';
+  const maxSvgWidth = mode === 'two-sided' ? '640px' : '316px';
 
   win.document.write(`<!doctype html>
 <html>
@@ -524,9 +391,9 @@ export const printTwoSidedTags = (
     <meta charset="utf-8" />
     <title></title>
     <style>
-      @page { size: A4 portrait; margin: 0; }
+      @page { size: ${paper} portrait; margin: 0; }
       html, body { margin: 0; padding: 0; background: #ffffff; font-family: 'Helvetica Neue', 'Inter', Arial, sans-serif; }
-      .tag-sheet { page-break-inside: avoid; break-inside: avoid; padding: 8mm 12mm; display: flex; justify-content: center; box-sizing: border-box; }
+      .tag-sheet { page-break-inside: avoid; break-inside: avoid; padding: 10mm 12mm; display: flex; justify-content: center; box-sizing: border-box; }
       svg { width: 100%; max-width: ${maxSvgWidth}; height: auto; display: block; }
     </style>
   </head>
@@ -537,31 +404,4 @@ export const printTwoSidedTags = (
   setTimeout(() => {
     win.print();
   }, 250);
-};
-
-export const shareTagItems = async (
-  items: TagCardItem[],
-  onFallbackCopy?: (msg: string) => void
-): Promise<void> => {
-  if (items.length === 0) return;
-  const summary = items
-    .slice(0, 20)
-    .map((i) => `${i.displaySku || i.sku} -> ${i.verifyUrl}`)
-    .join('\n');
-
-  if (navigator.share) {
-    try {
-      await navigator.share({
-        title: `Tag Verification Links (${items.length})`,
-        text: summary,
-      });
-      return;
-    } catch {
-    }
-  }
-
-  if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(summary);
-    onFallbackCopy?.('Tag links copied to clipboard.');
-  }
 };
