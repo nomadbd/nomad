@@ -154,6 +154,7 @@ const ProductCard = ({
             rows={rows}
             extraDetails={extraDetails}
             sizeChart={product.size_chart}
+            hideKeys={['MATERIAL', 'GSM']}
             onToggleExpand={setIsDetailsExpanded}
           />
         )}
