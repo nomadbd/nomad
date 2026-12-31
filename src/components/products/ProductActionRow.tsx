@@ -14,15 +14,15 @@ interface ProductActionRowProps {
 }
 
 const labelStyle: React.CSSProperties = {
-  fontSize: '11px',
-  fontWeight: '600',
-  letterSpacing: '0.08em',
-  color: '#9a9a9a',
+  fontSize: '10px',
+  fontWeight: 500,
+  letterSpacing: '0.18em',
+  color: '#a1a1aa',
   textTransform: 'uppercase',
   flexShrink: 0,
   marginRight: '14px',
   display: 'inline-block',
-  lineHeight: '1.2',
+  lineHeight: 1.2,
   userSelect: 'none',
 };
 
@@ -39,19 +39,33 @@ const stageStyle: React.CSSProperties = {
 const optionButtonStyle: React.CSSProperties = {
   background: 'transparent',
   border: 'none',
-  outline: 'none',
-  color: '#ffffff',
+  color: '#f4f4f5',
   cursor: 'pointer',
-  fontSize: '12px',
-  fontWeight: '600',
-  letterSpacing: '0.06em',
+  fontSize: '11.5px',
+  fontWeight: 500,
+  letterSpacing: '0.12em',
   flexShrink: 0,
-  padding: '6px 6px',
-  borderRadius: '4px',
+  padding: '6px 4px',
+  borderRadius: '2px',
   textTransform: 'uppercase',
-  lineHeight: '1.2',
+  lineHeight: 1.2,
   transition:
-    'color 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)',
+    'color 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease',
+};
+
+const backButtonStyle: React.CSSProperties = {
+  background: 'none',
+  border: 'none',
+  borderBottom: '1px solid rgba(255, 255, 255, 0.24)',
+  padding: '0 0 1px 0',
+  marginLeft: '10px',
+  color: '#a1a1aa',
+  fontSize: '10px',
+  fontWeight: 400,
+  letterSpacing: '0.14em',
+  textTransform: 'lowercase',
+  cursor: 'pointer',
+  flexShrink: 0,
 };
 
 const ProductActionRow = ({
@@ -157,10 +171,10 @@ const ProductActionRow = ({
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
-        minHeight: '38px',
-        marginTop: '14px',
-        paddingTop: '12px',
-        borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+        minHeight: '42px',
+        marginTop: '12px',
+        paddingTop: '16px',
+        borderTop: '1px solid rgba(255, 255, 255, 0.12)',
         boxSizing: 'border-box',
         width: '100%',
         position: 'relative',
@@ -187,7 +201,7 @@ const ProductActionRow = ({
             justifyContent: 'space-between',
             alignItems: 'center',
             width: '100%',
-            gap: '12px',
+            gap: '14px',
             animation: 'actionStageSmoothIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both',
             willChange: 'opacity, transform',
           }}
@@ -196,16 +210,16 @@ const ProductActionRow = ({
             style={{
               display: 'flex',
               alignItems: 'baseline',
-              gap: '7px',
+              gap: '8px',
             }}
           >
             <span
               style={{
-                fontSize: '15px',
-                color: isSoldOut ? '#666666' : '#ffffff',
-                fontWeight: 700,
-                letterSpacing: '0.01em',
-                lineHeight: '1.2',
+                fontSize: '14.5px',
+                color: isSoldOut ? '#71717a' : '#f4f4f5',
+                fontWeight: 500,
+                letterSpacing: '0.04em',
+                lineHeight: 1.2,
                 transition: 'color 0.25s ease',
               }}
             >
@@ -216,10 +230,10 @@ const ProductActionRow = ({
               <span
                 style={{
                   fontSize: '12px',
-                  color: '#7a7a7a',
-                  fontWeight: 500,
+                  color: '#71717a',
+                  fontWeight: 400,
                   textDecoration: 'line-through',
-                  lineHeight: '1.2',
+                  lineHeight: 1.2,
                 }}
               >
                 ৳{regularPrice}
@@ -231,7 +245,7 @@ const ProductActionRow = ({
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '10px',
+              gap: '14px',
             }}
           >
             <button
@@ -242,23 +256,23 @@ const ProductActionRow = ({
                 background: 'transparent',
                 border: 'none',
                 cursor: 'pointer',
-                padding: '5px',
+                padding: '6px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                outline: 'none',
-                borderRadius: '6px',
-                transition: 'opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)',
+                borderRadius: '2px',
+                opacity: 0.82,
+                transition: 'opacity 0.22s ease',
               }}
               title="Share"
             >
               <svg
-                width="17"
-                height="17"
+                width="16"
+                height="16"
                 viewBox="0 0 24 24"
                 fill="none"
-                stroke="#dcdcdc"
-                strokeWidth="1.75"
+                stroke="#e4e4e7"
+                strokeWidth="1.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
@@ -275,62 +289,58 @@ const ProductActionRow = ({
                 type="button"
                 disabled
                 style={{
-                  height: '32px',
-                  minWidth: '84px',
-                  padding: '0 12px',
-                  borderRadius: '6px',
+                  height: '34px',
+                  minWidth: '92px',
+                  padding: '0 16px',
+                  borderRadius: '2px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   boxSizing: 'border-box',
-                  lineHeight: '1',
+                  lineHeight: 1,
                   background: 'transparent',
                   border: '1px solid rgba(255, 255, 255, 0.14)',
-                  color: '#666666',
-                  fontSize: '11px',
-                  letterSpacing: '0.08em',
+                  color: '#71717a',
+                  fontSize: '10.5px',
+                  letterSpacing: '0.18em',
                   cursor: 'not-allowed',
                   textTransform: 'uppercase',
-                  fontWeight: '700',
+                  fontWeight: 500,
                 }}
               >
-                SOLD OUT
+                Sold Out
               </button>
             ) : (
               <button
                 type="button"
                 onClick={handleActionClick}
                 style={{
-                  height: '32px',
-                  minWidth: '84px',
-                  padding: '0 12px',
-                  borderRadius: '6px',
+                  height: '34px',
+                  minWidth: '92px',
+                  padding: '0 18px',
+                  borderRadius: '2px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   boxSizing: 'border-box',
-                  lineHeight: '1',
+                  lineHeight: 1,
                   background: isAdded
                     ? 'rgba(255, 255, 255, 0.08)'
                     : 'transparent',
                   border: isAdded
-                    ? '1px solid rgba(255, 255, 255, 0.85)'
-                    : '1px solid rgba(255, 255, 255, 0.28)',
-                  boxShadow: isAdded
-                    ? '0 0 12px 2px rgba(255, 255, 255, 0.28), 0 0 24px 6px rgba(255, 255, 255, 0.1)'
-                    : 'none',
-                  color: '#ffffff',
-                  fontSize: '11px',
-                  letterSpacing: '0.08em',
+                    ? '1px solid rgba(255, 255, 255, 0.7)'
+                    : '1px solid rgba(255, 255, 255, 0.34)',
+                  color: '#f4f4f5',
+                  fontSize: '10.5px',
+                  letterSpacing: '0.2em',
                   cursor: 'pointer',
                   textTransform: 'uppercase',
-                  fontWeight: '700',
-                  transform: isAdded ? 'scale(1.02)' : 'scale(1)',
+                  fontWeight: 500,
                   transition:
-                    'background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
+                    'background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease',
                 }}
               >
-                {isAdded ? 'ADDED' : 'BAG'}
+                {isAdded ? 'Added' : 'Bag'}
               </button>
             )}
           </div>
@@ -339,14 +349,14 @@ const ProductActionRow = ({
 
       {step === 'size' && (
         <div key="stage-size" style={stageStyle}>
-          <span style={labelStyle}>SIZE:</span>
+          <span style={labelStyle}>Size</span>
           <div
             ref={sizeScrollRef}
             className="variant-scroll-container"
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '12px',
+              gap: '14px',
               overflowX: 'auto',
               flex: 1,
               scrollBehavior: 'smooth',
@@ -378,19 +388,26 @@ const ProductActionRow = ({
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            onClick={() => setStep('idle')}
+            style={backButtonStyle}
+          >
+            cancel
+          </button>
         </div>
       )}
 
       {step === 'color' && (
         <div key="stage-color" style={stageStyle}>
-          <span style={labelStyle}>COLOR:</span>
+          <span style={labelStyle}>Color</span>
           <div
             ref={colorScrollRef}
             className="variant-scroll-container"
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '12px',
+              gap: '14px',
               overflowX: 'auto',
               flex: 1,
               scrollBehavior: 'smooth',
@@ -417,6 +434,19 @@ const ProductActionRow = ({
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (availableSizes.length > 0) {
+                setStep('size');
+              } else {
+                setStep('idle');
+              }
+            }}
+            style={backButtonStyle}
+          >
+            back
+          </button>
         </div>
       )}
     </div>
