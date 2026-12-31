@@ -1,8 +1,5 @@
 import { useState } from 'react';
-import {
-  formatEditorialSpecLine,
-  ProductSpecRow,
-} from '@/components/products/productSpecHelpers';
+import { ProductSpecRow } from '@/components/products/productSpecHelpers';
 import { SizeChartData } from '@/components/products/productTypes';
 
 interface ProductDetailsSectionProps {
@@ -10,6 +7,7 @@ interface ProductDetailsSectionProps {
   rows: ProductSpecRow[];
   extraDetails: string | null;
   sizeChart?: SizeChartData | Record<string, unknown> | null;
+  hideKeys?: string[];
   onToggleExpand: (expanded: boolean) => void;
 }
 
@@ -18,6 +16,7 @@ export default function ProductDetailsSection({
   rows,
   extraDetails,
   sizeChart,
+  hideKeys = ['MATERIAL', 'GSM'],
   onToggleExpand,
 }: ProductDetailsSectionProps) {
   const [isSizeGuideOpen, setIsSizeGuideOpen] = useState(false);
@@ -27,8 +26,9 @@ export default function ProductDetailsSection({
   const chartColumns = Array.isArray(chart?.columns) ? chart.columns : [];
   const hasSizeGuide = chartRows.length > 0 && chartColumns.length > 0;
 
-  const editorialRows = rows.filter(
-    (row) => row.key.trim().toUpperCase() !== 'MATERIAL'
+  const hiddenSet = new Set(hideKeys.map((k) => k.trim().toUpperCase()));
+  const detailItems = rows.filter(
+    (row) => !hiddenSet.has(row.key.trim().toUpperCase())
   );
 
   return (
@@ -49,12 +49,12 @@ export default function ProductDetailsSection({
             paddingTop: '22px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '22px',
+            gap: '24px',
             fontFamily:
               'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
           }}
         >
-          {(editorialRows.length > 0 || extraDetails) && (
+          {(detailItems.length > 0 || extraDetails) && (
             <ul
               style={{
                 listStyle: 'none',
@@ -62,19 +62,21 @@ export default function ProductDetailsSection({
                 padding: 0,
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '10px',
+                gap: '12px',
               }}
             >
-              {editorialRows.map((row) => (
+              {detailItems.map((row) => (
                 <li
                   key={row.key}
                   style={{
                     color: '#d4d4d8',
                     fontSize: '12.5px',
                     lineHeight: 1.65,
-                    letterSpacing: '0.015em',
+                    letterSpacing: '0.02em',
                     paddingLeft: '14px',
                     position: 'relative',
+                    overflowWrap: 'break-word',
+                    wordBreak: 'break-word',
                   }}
                 >
                   <span
@@ -88,7 +90,7 @@ export default function ProductDetailsSection({
                       backgroundColor: 'rgba(255, 255, 255, 0.42)',
                     }}
                   />
-                  {formatEditorialSpecLine(row)}
+                  {row.value}
                 </li>
               ))}
 
@@ -98,7 +100,7 @@ export default function ProductDetailsSection({
                     color: '#a1a1aa',
                     fontSize: '12px',
                     lineHeight: 1.68,
-                    letterSpacing: '0.01em',
+                    letterSpacing: '0.015em',
                     paddingLeft: '14px',
                     position: 'relative',
                     overflowWrap: 'break-word',
