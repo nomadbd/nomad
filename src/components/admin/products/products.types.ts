@@ -44,4 +44,6 @@ export interface AdminProductsProps {
   isAddOpen?: boolean;
   onToggleAdd?: () => void;
   onCloseAdd?: () => void;
+  onEditingStateChange?: (isEditing: boolean) => void;
+  closeEditSignal?: number;
 }
