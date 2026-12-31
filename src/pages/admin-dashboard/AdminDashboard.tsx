@@ -58,6 +58,8 @@ export const AdminDashboard: React.FC = () => {
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [isFilterOpen, setIsFilterOpen] = useState<boolean>(false);
   const [isAddOpen, setIsAddOpen] = useState<boolean>(false);
+  const [isProductEditOpen, setIsProductEditOpen] = useState<boolean>(false);
+  const [closeProductEditSignal, setCloseProductEditSignal] = useState<number>(0);
   const [isLogisticsSettingsOpen, setIsLogisticsSettingsOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isNotificationSearchVisible, setIsNotificationSearchVisible] = useState<boolean>(false);
@@ -251,6 +253,7 @@ export const AdminDashboard: React.FC = () => {
     setIsSearchOpen(false);
     setIsFilterOpen(false);
     setIsAddOpen(false);
+    setIsProductEditOpen(false);
     setIsLogisticsSettingsOpen(false);
     setSearchQuery('');
     setIsNotificationSearchVisible(false);
@@ -294,6 +297,7 @@ export const AdminDashboard: React.FC = () => {
       const nextTab = getTabFromURL();
       setActiveTab(nextTab);
       setIsFilterOpen(false);
+      setIsProductEditOpen(false);
       if (nextTab === 'orders') {
         markPendingOrdersAsSeen();
       } else if (nextTab === 'reports') {
@@ -490,6 +494,8 @@ export const AdminDashboard: React.FC = () => {
           showSearch={activeTab !== 'notifications' || isNotificationSearchVisible}
           isAddOpen={isAddOpen}
           onToggleAdd={() => setIsAddOpen(!isAddOpen)}
+          isProductEditOpen={isProductEditOpen}
+          onCloseProductEdit={() => setCloseProductEditSignal((n) => n + 1)}
           onToggleSearch={() => setIsSearchOpen(!isSearchOpen)}
           isFilterOpen={isFilterOpen}
           onToggleFilter={() => setIsFilterOpen(!isFilterOpen)}
@@ -556,6 +562,8 @@ export const AdminDashboard: React.FC = () => {
               isAddOpen={isAddOpen}
               onToggleAdd={() => setIsAddOpen(prev => !prev)}
               onCloseAdd={() => setIsAddOpen(false)}
+              onEditingStateChange={setIsProductEditOpen}
+              closeEditSignal={closeProductEditSignal}
             />
           )}
           {activeTab === 'reports' && (
