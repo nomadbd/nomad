@@ -43,14 +43,10 @@ export function useAdminProducts(
   const [editStock, setEditStock] = useState<string>('');
   const [editCategory, setEditCategory] = useState<string>('');
   const [editDescription, setEditDescription] = useState<string>('');
-  const [editFit, setEditFit] = useState<string>('');
-  const [editGsm, setEditGsm] = useState<string>('');
-  const [editMadeIn, setEditMadeIn] = useState<string>('');
   const [editMaterial, setEditMaterial] = useState<string>('');
   const [editCare, setEditCare] = useState<string>('');
   const [editSizes, setEditSizes] = useState<string>('');
   const [editColors, setEditColors] = useState<string>('');
-  const [editDetails, setEditDetails] = useState<string>('');
   const [editSizeChart, setEditSizeChart] = useState<SizeChartData>(DEFAULT_SIZE_CHART);
   const [editRetentionYears, setEditRetentionYears] = useState<RetentionYears>(DEFAULT_RETENTION_YEARS);
   const [editVariantSkuOverrides, setEditVariantSkuOverrides] = useState<Record<string, string>>({});
@@ -72,14 +68,10 @@ export function useAdminProducts(
   const [newCategory, setNewCategory] = useState<string>('');
   const [newDescription, setNewDescription] = useState<string>('');
 
-  const [newFit, setNewFit] = useState<string>('');
-  const [newGsm, setNewGsm] = useState<string>('');
-  const [newMadeIn, setNewMadeIn] = useState<string>('');
   const [newMaterial, setNewMaterial] = useState<string>('');
   const [newCare, setNewCare] = useState<string>('');
   const [newSizes, setNewSizes] = useState<string>('');
   const [newColors, setNewColors] = useState<string>('');
-  const [newDetails, setNewDetails] = useState<string>('');
   const [newSizeChart, setNewSizeChart] = useState<SizeChartData>(DEFAULT_SIZE_CHART);
   const [newRetentionYears, setNewRetentionYears] = useState<RetentionYears>(DEFAULT_RETENTION_YEARS);
   const [newVariantSkuOverrides, setNewVariantSkuOverrides] = useState<Record<string, string>>({});
@@ -169,26 +161,26 @@ export function useAdminProducts(
   const handleMediaChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length > 0) {
-      setMediaFiles(prev => [...prev, ...files]);
-      const newPreviews = files.map(file => ({
+      setMediaFiles((prev) => [...prev, ...files]);
+      const newPreviews = files.map((file) => ({
         url: URL.createObjectURL(file),
         type: file.type.startsWith('video') ? ('video' as const) : ('image' as const),
       }));
-      setMediaPreviews(prev => [...prev, ...newPreviews]);
+      setMediaPreviews((prev) => [...prev, ...newPreviews]);
     }
     e.target.value = '';
   };
 
   const removeSelectedMedia = (index: number) => {
-    setMediaPreviews(prev => {
+    setMediaPreviews((prev) => {
       if (prev[index]?.url) URL.revokeObjectURL(prev[index].url);
       return prev.filter((_, i) => i !== index);
     });
-    setMediaFiles(prev => prev.filter((_, i) => i !== index));
+    setMediaFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
   const resetForm = () => {
-    mediaPreviews.forEach(m => {
+    mediaPreviews.forEach((m) => {
       if (m.url) URL.revokeObjectURL(m.url);
     });
     setNewName('');
@@ -196,14 +188,10 @@ export function useAdminProducts(
     setNewStock('');
     setNewDescription('');
     setNewCategory('');
-    setNewFit('');
-    setNewGsm('');
-    setNewMadeIn('');
     setNewMaterial('');
     setNewCare('');
     setNewSizes('');
     setNewColors('');
-    setNewDetails('');
     setNewSizeChart(DEFAULT_SIZE_CHART);
     setNewRetentionYears(DEFAULT_RETENTION_YEARS);
     setNewVariantSkuOverrides({});
@@ -230,12 +218,8 @@ export function useAdminProducts(
       setSubmitting(true);
 
       const detailsJson = buildDetailsPayload({
-        fit: newFit,
-        gsm: newGsm,
         material: newMaterial,
         care: newCare,
-        madeIn: newMadeIn,
-        details: newDetails,
       });
 
       const sizesArray = parseCommaList(newSizes, false);
@@ -246,17 +230,19 @@ export function useAdminProducts(
 
       const { data: newProd, error: prodError } = await supabase
         .from('products')
-        .insert([{
-          name: newName,
-          price: priceNum,
-          stock_quantity: stockNum,
-          category: newCategory || 'GENERAL',
-          description: newDescription,
-          details: detailsJson,
-          size_chart: sizeChartPayload,
-          sizes: sizesArray,
-          colors: colorsArray,
-        }])
+        .insert([
+          {
+            name: newName,
+            price: priceNum,
+            stock_quantity: stockNum,
+            category: newCategory || 'GENERAL',
+            description: newDescription,
+            details: detailsJson,
+            size_chart: sizeChartPayload,
+            sizes: sizesArray,
+            colors: colorsArray,
+          },
+        ])
         .select()
         .single();
 
@@ -282,12 +268,14 @@ export function useAdminProducts(
           const mediaUrl = await uploadToCloudinary(file, 'products');
           const mediaType = file.type.startsWith('video') ? 'video' : 'image';
 
-          await supabase.from('product_media').insert([{
-            product_id: newProd.id,
-            media_url: mediaUrl,
-            media_type: mediaType,
-            sort_order: i,
-          }]);
+          await supabase.from('product_media').insert([
+            {
+              product_id: newProd.id,
+              media_url: mediaUrl,
+              media_type: mediaType,
+              sort_order: i,
+            },
+          ]);
         }
         setUploadingMedia(false);
       }
@@ -319,17 +307,13 @@ export function useAdminProducts(
     const details = product.details || {};
     const getDetail = (key: string) => {
       const foundKey = Object.keys(details).find(
-        k => k.trim().toUpperCase() === key || k.trim().toUpperCase().replace(/\s+/g, '') === key.replace(/\s+/g, '')
+        (k) => k.trim().toUpperCase() === key || k.trim().toUpperCase().replace(/\s+/g, '') === key.replace(/\s+/g, '')
       );
       return foundKey ? details[foundKey] : '';
     };
 
-    setEditFit(getDetail('FIT'));
-    setEditGsm(getDetail('GSM'));
-    setEditMadeIn(getDetail('MADE IN'));
     setEditMaterial(getDetail('MATERIAL'));
     setEditCare(getDetail('CARE'));
-    setEditDetails(getDetail('DETAILS'));
 
     const existingChart = product.size_chart as SizeChartData | null | undefined;
     setEditSizeChart({
@@ -362,30 +346,30 @@ export function useAdminProducts(
   const handleEditMediaChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length > 0) {
-      setEditMediaFiles(prev => [...prev, ...files]);
-      const newPreviews = files.map(file => ({
+      setEditMediaFiles((prev) => [...prev, ...files]);
+      const newPreviews = files.map((file) => ({
         url: URL.createObjectURL(file),
         type: file.type.startsWith('video') ? ('video' as const) : ('image' as const),
       }));
-      setEditMediaPreviews(prev => [...prev, ...newPreviews]);
+      setEditMediaPreviews((prev) => [...prev, ...newPreviews]);
     }
     e.target.value = '';
   };
 
   const removeSelectedEditMedia = (index: number) => {
-    setEditMediaPreviews(prev => {
+    setEditMediaPreviews((prev) => {
       if (prev[index]?.url) URL.revokeObjectURL(prev[index].url);
       return prev.filter((_, i) => i !== index);
     });
-    setEditMediaFiles(prev => prev.filter((_, i) => i !== index));
+    setEditMediaFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
   const removeExistingMedia = (index: number) => {
     const mediaToRemove = editExistingMedia[index];
     if (mediaToRemove?.media_url) {
-      setRemovedMediaUrls(prev => [...prev, mediaToRemove.media_url]);
+      setRemovedMediaUrls((prev) => [...prev, mediaToRemove.media_url]);
     }
-    setEditExistingMedia(prev => prev.filter((_, i) => i !== index));
+    setEditExistingMedia((prev) => prev.filter((_, i) => i !== index));
   };
 
   const handleEditDescriptionChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -407,12 +391,8 @@ export function useAdminProducts(
       setSubmitting(true);
 
       const detailsJson = buildDetailsPayload({
-        fit: editFit,
-        gsm: editGsm,
         material: editMaterial,
         care: editCare,
-        madeIn: editMadeIn,
-        details: editDetails,
       });
 
       const sizesArray = parseCommaList(editSizes, false);
@@ -463,12 +443,14 @@ export function useAdminProducts(
       await supabase.from('product_media').delete().eq('product_id', editingProduct.id);
 
       for (let i = 0; i < editExistingMedia.length; i++) {
-        await supabase.from('product_media').insert([{
-          product_id: editingProduct.id,
-          media_url: editExistingMedia[i].media_url,
-          media_type: editExistingMedia[i].media_type,
-          sort_order: i,
-        }]);
+        await supabase.from('product_media').insert([
+          {
+            product_id: editingProduct.id,
+            media_url: editExistingMedia[i].media_url,
+            media_type: editExistingMedia[i].media_type,
+            sort_order: i,
+          },
+        ]);
       }
 
       if (editMediaFiles.length > 0) {
@@ -479,12 +461,14 @@ export function useAdminProducts(
           const mediaUrl = await uploadToCloudinary(file, 'products');
           const mediaType = file.type.startsWith('video') ? 'video' : 'image';
 
-          await supabase.from('product_media').insert([{
-            product_id: editingProduct.id,
-            media_url: mediaUrl,
-            media_type: mediaType,
-            sort_order: startOrder + i,
-          }]);
+          await supabase.from('product_media').insert([
+            {
+              product_id: editingProduct.id,
+              media_url: mediaUrl,
+              media_type: mediaType,
+              sort_order: startOrder + i,
+            },
+          ]);
         }
         setUploadingMedia(false);
       }
@@ -510,22 +494,20 @@ export function useAdminProducts(
     const delta = Number.isFinite(Number(change)) ? Number(change) : 0;
     const updated = Math.max(0, baseStock + delta);
 
-    const targetProduct = products.find(p => String(p.id) === key);
+    const targetProduct = products.find((p) => String(p.id) === key);
     const prevStock = targetProduct ? Number(targetProduct.stock_quantity ?? 0) : baseStock;
     const prevVariants = targetProduct?.variants;
     const primaryVariant = prevVariants?.[0];
 
-    setUpdatingStockIds(prev => ({ ...prev, [key]: true }));
-    setProducts(prev =>
-      prev.map(p =>
+    setUpdatingStockIds((prev) => ({ ...prev, [key]: true }));
+    setProducts((prev) =>
+      prev.map((p) =>
         String(p.id) === key
           ? {
               ...p,
               stock_quantity: updated,
               variants: Array.isArray(p.variants)
-                ? p.variants.map((v, index) =>
-                    index === 0 ? { ...v, stock_quantity: updated } : v
-                  )
+                ? p.variants.map((v, index) => (index === 0 ? { ...v, stock_quantity: updated } : v))
                 : p.variants,
             }
           : p
@@ -555,8 +537,8 @@ export function useAdminProducts(
 
         if (variantError) throw variantError;
         if (updatedVariant) {
-          setProducts(prev =>
-            prev.map(p =>
+          setProducts((prev) =>
+            prev.map((p) =>
               String(p.id) === key
                 ? {
                     ...p,
@@ -575,8 +557,8 @@ export function useAdminProducts(
       showNotification('Stock updated.');
     } catch (err: any) {
       console.error('Failed to update stock:', err);
-      setProducts(prev =>
-        prev.map(p =>
+      setProducts((prev) =>
+        prev.map((p) =>
           String(p.id) === key
             ? {
                 ...p,
@@ -588,7 +570,7 @@ export function useAdminProducts(
       );
       showNotification(err?.message || 'Failed to update stock.', 'error');
     } finally {
-      setUpdatingStockIds(prev => {
+      setUpdatingStockIds((prev) => {
         const next = { ...prev };
         delete next[key];
         return next;
@@ -599,7 +581,7 @@ export function useAdminProducts(
   const handleUnhideProduct = async (productId: string | number) => {
     const previousProducts = products;
     try {
-      setProducts(prev => prev.map(p => p.id === productId ? { ...p, status: 'active' } : p));
+      setProducts((prev) => prev.map((p) => (p.id === productId ? { ...p, status: 'active' } : p)));
       const { error } = await supabase.from('products').update({ status: 'active' }).eq('id', productId);
       if (error) throw error;
       showNotification('Product restored to catalog.');
@@ -619,7 +601,7 @@ export function useAdminProducts(
       const previousProducts = products;
       setEditingProduct(null);
       try {
-        setProducts(prev => prev.map(p => p.id === productId ? { ...p, status: 'archived' } : p));
+        setProducts((prev) => prev.map((p) => (p.id === productId ? { ...p, status: 'archived' } : p)));
         const { error } = await supabase.from('products').update({ status: 'archived' }).eq('id', productId);
         if (error) throw error;
         showNotification('Product hidden from catalog.');
@@ -629,12 +611,12 @@ export function useAdminProducts(
         showNotification('Unable to hide product.', 'error');
       }
     } else {
-      const prodToDel = products.find(p => p.id === productId);
+      const prodToDel = products.find((p) => p.id === productId);
       const mediaList = prodToDel?.product_media || [];
       const previousProducts = products;
       setEditingProduct(null);
       try {
-        setProducts(prev => prev.filter(p => p.id !== productId));
+        setProducts((prev) => prev.filter((p) => p.id !== productId));
 
         if (prodToDel?.variants && prodToDel.variants.length > 0) {
           const retentionYears = editRetentionYears;
@@ -692,7 +674,7 @@ export function useAdminProducts(
   const searchTokens = activeSearch ? activeSearch.split(/\s+/).filter(Boolean) : [];
   const searchScoreMap = new Map<string | number, number>();
 
-  let filteredProducts = products.filter(p => {
+  let filteredProducts = products.filter((p) => {
     const isHiddenProduct = p.status === 'archived' || p.status === 'hidden';
     const qty = Number(p.stock_quantity ?? 0);
 
@@ -710,7 +692,7 @@ export function useAdminProducts(
     if (searchTokens.length > 0) {
       const idStr = String(p.id).toLowerCase();
       const skuRaw = (p.sku || '').toLowerCase();
-      const variantSkus = (p.variants || []).map(v => (v.sku || '').toLowerCase()).join(' ');
+      const variantSkus = (p.variants || []).map((v) => (v.sku || '').toLowerCase()).join(' ');
       const skuCompact = normalizeSearchKey(`${skuRaw} ${variantSkus}`);
       const queryCompact = normalizeSearchKey(activeSearch);
       const nameStr = (p.name || '').toLowerCase();
@@ -738,7 +720,7 @@ export function useAdminProducts(
       const combinedText = `${idStr} ${skuRaw} ${variantSkus} ${nameStr} ${descStr} ${catStr} ${priceStr} ${colorsStr} ${sizesStr} ${detailsStr} ${dateStr}`;
       const combinedCompact = `${skuCompact} ${nameCompact} ${normalizeSearchKey(catStr)}`;
 
-      const matchesAllTokens = searchTokens.every(token => {
+      const matchesAllTokens = searchTokens.every((token) => {
         const tokenCompact = normalizeSearchKey(token);
         return (
           combinedText.includes(token) ||
@@ -816,30 +798,109 @@ export function useAdminProducts(
     return 0;
   });
 
-  const filteredCategories = Array.from(new Set(filteredProducts.map(p => p.category))) as string[];
+  const filteredCategories = Array.from(new Set(filteredProducts.map((p) => p.category))) as string[];
 
   return {
-    products, setProducts, archivedVariants, filteredProducts, filteredCategories, loading, showAddPage, setShowAddPage,
-    submitting, expandedCategories, setExpandedCategories, editingProduct, setEditingProduct,
-    removedMediaUrls, setRemovedMediaUrls, editName, setEditName, editPrice, setEditPrice,
-    editStock, setEditStock, editCategory, setEditCategory, editDescription, setEditDescription,
-    editFit, setEditFit, editGsm, setEditGsm, editMadeIn, setEditMadeIn, editMaterial, setEditMaterial,
-    editCare, setEditCare, editSizes, setEditSizes, editColors, setEditColors, editDetails, setEditDetails,
-    editSizeChart, setEditSizeChart, editRetentionYears, setEditRetentionYears,
-    editVariantSkuOverrides, setEditVariantSkuOverrides,
-    editExistingMedia, editMediaFiles, editMediaPreviews, handleEditMediaChange, removeExistingMedia,
-    removeSelectedEditMedia, handleEditDescriptionChange, handleUpdateProduct, handleStockUpdate,
+    products,
+    setProducts,
+    archivedVariants,
+    filteredProducts,
+    filteredCategories,
+    loading,
+    showAddPage,
+    setShowAddPage,
+    submitting,
+    expandedCategories,
+    setExpandedCategories,
+    editingProduct,
+    setEditingProduct,
+    removedMediaUrls,
+    setRemovedMediaUrls,
+    editName,
+    setEditName,
+    editPrice,
+    setEditPrice,
+    editStock,
+    setEditStock,
+    editCategory,
+    setEditCategory,
+    editDescription,
+    setEditDescription,
+    editMaterial,
+    setEditMaterial,
+    editCare,
+    setEditCare,
+    editSizes,
+    setEditSizes,
+    editColors,
+    setEditColors,
+    editSizeChart,
+    setEditSizeChart,
+    editRetentionYears,
+    setEditRetentionYears,
+    editVariantSkuOverrides,
+    setEditVariantSkuOverrides,
+    editExistingMedia,
+    editMediaFiles,
+    editMediaPreviews,
+    handleEditMediaChange,
+    removeExistingMedia,
+    removeSelectedEditMedia,
+    handleEditDescriptionChange,
+    handleUpdateProduct,
+    handleStockUpdate,
     updatingStockIds,
-    handleUnhideProduct, handleOpenEdit, handleAddProduct, handleMediaChange, removeSelectedMedia,
-    handleDescriptionChange, newName, setNewName, newPrice, setNewPrice, newStock, setNewStock,
-    newCategory, setNewCategory, newDescription, setNewDescription, newFit, setNewFit, newGsm,
-    setNewGsm, newMadeIn, setNewMadeIn, newMaterial, setNewMaterial, newCare, setNewCare,
-    newSizes, setNewSizes, newColors, setNewColors, newDetails, setNewDetails,
-    newSizeChart, setNewSizeChart, newRetentionYears, setNewRetentionYears,
-    newVariantSkuOverrides, setNewVariantSkuOverrides,
-    mediaPreviews, uploadingMedia,
-    stockFilter, setStockFilter, dateSort, setDateSort, priceSort, setPriceSort, startDate, setStartDate,
-    endDate, setEndDate, minPrice, setMinPrice, maxPrice, setMaxPrice, notification, deleteConfirmConfig,
-    setDeleteConfirmConfig, isConfirmedChecked, setIsConfirmedChecked, handleConfirmDeleteAction,
+    handleUnhideProduct,
+    handleOpenEdit,
+    handleAddProduct,
+    handleMediaChange,
+    removeSelectedMedia,
+    handleDescriptionChange,
+    newName,
+    setNewName,
+    newPrice,
+    setNewPrice,
+    newStock,
+    setNewStock,
+    newCategory,
+    setNewCategory,
+    newDescription,
+    setNewDescription,
+    newMaterial,
+    setNewMaterial,
+    newCare,
+    setNewCare,
+    newSizes,
+    setNewSizes,
+    newColors,
+    setNewColors,
+    newSizeChart,
+    setNewSizeChart,
+    newRetentionYears,
+    setNewRetentionYears,
+    newVariantSkuOverrides,
+    setNewVariantSkuOverrides,
+    mediaPreviews,
+    uploadingMedia,
+    stockFilter,
+    setStockFilter,
+    dateSort,
+    setDateSort,
+    priceSort,
+    setPriceSort,
+    startDate,
+    setStartDate,
+    endDate,
+    setEndDate,
+    minPrice,
+    setMinPrice,
+    maxPrice,
+    setMaxPrice,
+    notification,
+    deleteConfirmConfig,
+    setDeleteConfirmConfig,
+    isConfirmedChecked,
+    setIsConfirmedChecked,
+    handleConfirmDeleteAction,
   };
 }
