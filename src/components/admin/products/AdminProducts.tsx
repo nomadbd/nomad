@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AdminProductsProps, Product } from './products.types';
 import { useAdminProducts } from './useAdminProducts';
 import { ProductShowroomCard } from './ProductShowroomCard';
+import { ProductCreateView } from './ProductCreateView';
+import { ProductEditView } from './ProductEditView';
 import {
   downloadSvgZip,
   downloadTagsCsv,
@@ -33,11 +35,71 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
     loading,
     showAddPage,
     setShowAddPage,
+    submitting,
+    uploadingMedia,
     editingProduct,
     setEditingProduct,
+    handleAddProduct,
+    handleUpdateProduct,
     handleStockUpdate,
     handleUnhideProduct,
     handleOpenEdit,
+    handleMediaChange,
+    removeSelectedMedia,
+    handleDescriptionChange,
+    handleEditMediaChange,
+    removeExistingMedia,
+    removeSelectedEditMedia,
+    handleEditDescriptionChange,
+    newCategory,
+    setNewCategory,
+    newName,
+    setNewName,
+    newDescription,
+    newPrice,
+    setNewPrice,
+    newStock,
+    setNewStock,
+    newSizes,
+    setNewSizes,
+    newColors,
+    setNewColors,
+    newMaterial,
+    setNewMaterial,
+    newCare,
+    setNewCare,
+    newSizeChart,
+    setNewSizeChart,
+    newRetentionYears,
+    setNewRetentionYears,
+    newVariantSkuOverrides,
+    setNewVariantSkuOverrides,
+    mediaPreviews,
+    editCategory,
+    setEditCategory,
+    editName,
+    setEditName,
+    editDescription,
+    editPrice,
+    setEditPrice,
+    editStock,
+    setEditStock,
+    editSizes,
+    setEditSizes,
+    editColors,
+    setEditColors,
+    editMaterial,
+    setEditMaterial,
+    editCare,
+    setEditCare,
+    editSizeChart,
+    setEditSizeChart,
+    editRetentionYears,
+    setEditRetentionYears,
+    editVariantSkuOverrides,
+    setEditVariantSkuOverrides,
+    editExistingMedia,
+    editMediaPreviews,
     stockFilter,
     setStockFilter,
     startDate,
@@ -261,6 +323,95 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
       cursor: 'pointer',
     };
   };
+
+  if (showAddPage) {
+    return (
+      <ProductCreateView
+        onClose={() => {
+          setShowAddPage(false);
+          setShowAddModal?.(false);
+          onCloseAdd?.();
+        }}
+        onSubmit={(e) => {
+          void handleAddProduct(e, setShowAddPage);
+        }}
+        submitting={submitting}
+        uploadingMedia={uploadingMedia}
+        newCategory={newCategory}
+        setNewCategory={setNewCategory}
+        newName={newName}
+        setNewName={setNewName}
+        newDescription={newDescription}
+        handleDescriptionChange={handleDescriptionChange}
+        newPrice={newPrice}
+        setNewPrice={setNewPrice}
+        newStock={newStock}
+        setNewStock={setNewStock}
+        newSizes={newSizes}
+        setNewSizes={setNewSizes}
+        newColors={newColors}
+        setNewColors={setNewColors}
+        newMaterial={newMaterial}
+        setNewMaterial={setNewMaterial}
+        newCare={newCare}
+        setNewCare={setNewCare}
+        newSizeChart={newSizeChart}
+        setNewSizeChart={setNewSizeChart}
+        newRetentionYears={newRetentionYears}
+        setNewRetentionYears={setNewRetentionYears}
+        newVariantSkuOverrides={newVariantSkuOverrides}
+        setNewVariantSkuOverrides={setNewVariantSkuOverrides}
+        mediaPreviews={mediaPreviews}
+        handleMediaChange={handleMediaChange}
+        removeSelectedMedia={removeSelectedMedia}
+      />
+    );
+  }
+
+  if (editingProduct) {
+    return (
+      <ProductEditView
+        editingProduct={editingProduct}
+        onClose={() => setEditingProduct(null)}
+        onSubmit={handleUpdateProduct}
+        onOpenDeleteConfirm={(type, id) => {
+          setIsConfirmedChecked(false);
+          setDeleteConfirmConfig({ type, productId: id });
+        }}
+        submitting={submitting}
+        uploadingMedia={uploadingMedia}
+        editCategory={editCategory}
+        setEditCategory={setEditCategory}
+        editName={editName}
+        setEditName={setEditName}
+        editDescription={editDescription}
+        handleEditDescriptionChange={handleEditDescriptionChange}
+        editPrice={editPrice}
+        setEditPrice={setEditPrice}
+        editStock={editStock}
+        setEditStock={setEditStock}
+        editSizes={editSizes}
+        setEditSizes={setEditSizes}
+        editColors={editColors}
+        setEditColors={setEditColors}
+        editMaterial={editMaterial}
+        setEditMaterial={setEditMaterial}
+        editCare={editCare}
+        setEditCare={setEditCare}
+        editSizeChart={editSizeChart}
+        setEditSizeChart={setEditSizeChart}
+        editRetentionYears={editRetentionYears}
+        setEditRetentionYears={setEditRetentionYears}
+        editVariantSkuOverrides={editVariantSkuOverrides}
+        setEditVariantSkuOverrides={setEditVariantSkuOverrides}
+        editExistingMedia={editExistingMedia}
+        editMediaPreviews={editMediaPreviews}
+        handleEditMediaChange={handleEditMediaChange}
+        removeExistingMedia={removeExistingMedia}
+        removeSelectedEditMedia={removeSelectedEditMedia}
+      />
+    );
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
@@ -525,89 +676,6 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
             onUnhide={handleUnhideProduct}
           />
         ))
-      )}
-
-      {showAddPage && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(0,0,0,0.8)',
-            zIndex: 99999,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px',
-          }}
-        >
-          <div
-            style={{
-              backgroundColor: '#0b0b0b',
-              border: '1px solid #2a2a2a',
-              borderRadius: '6px',
-              padding: '16px',
-              color: '#fff',
-              fontFamily: 'monospace',
-              fontSize: '12px',
-              maxWidth: '420px',
-              width: '100%',
-            }}
-          >
-            <div style={{ marginBottom: '10px', fontWeight: 700 }}>ADD PRODUCT</div>
-            <div style={{ color: '#a1a1aa', marginBottom: '12px' }}>
-              Close or connect your existing product create/edit form modal here.
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setShowAddPage(false);
-                setShowAddModal?.(false);
-                onCloseAdd?.();
-              }}
-              style={{ background: '#fff', color: '#000', border: 'none', padding: '6px 12px', cursor: 'pointer', fontWeight: 700 }}
-            >
-              CLOSE
-            </button>
-          </div>
-        </div>
-      )}
-
-      {editingProduct && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(0,0,0,0.8)',
-            zIndex: 99999,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px',
-          }}
-        >
-          <div
-            style={{
-              backgroundColor: '#0b0b0b',
-              border: '1px solid #2a2a2a',
-              borderRadius: '6px',
-              padding: '16px',
-              color: '#fff',
-              fontFamily: 'monospace',
-              fontSize: '12px',
-              maxWidth: '420px',
-              width: '100%',
-            }}
-          >
-            <div style={{ marginBottom: '10px', fontWeight: 700 }}>EDIT: {editingProduct.name}</div>
-            <button
-              type="button"
-              onClick={() => setEditingProduct(null)}
-              style={{ background: '#fff', color: '#000', border: 'none', padding: '6px 12px', cursor: 'pointer', fontWeight: 700 }}
-            >
-              CLOSE
-            </button>
-          </div>
-        </div>
       )}
 
       {deleteConfirmConfig && (
