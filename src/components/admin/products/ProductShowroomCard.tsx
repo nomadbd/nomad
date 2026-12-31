@@ -33,23 +33,8 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [, setCopiedLink] = useState(false);
 
-  const productRecord = product as Record<string, any>;
-  const categoryValue =
-    typeof productRecord.category === 'string'
-      ? productRecord.category
-      : typeof productRecord.category_name === 'string'
-      ? productRecord.category_name
-      : typeof productRecord.categories?.name === 'string'
-      ? productRecord.categories.name
-      : undefined;
-
-  const brandNameValue =
-    typeof productRecord.brand_name === 'string' && productRecord.brand_name.trim()
-      ? productRecord.brand_name
-      : typeof productRecord.brand === 'string' && productRecord.brand.trim()
-      ? productRecord.brand
-      : 'NOMAD';
-
+  const categoryValue = product.category || undefined;
+  const brandNameValue = 'NOMAD';
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const customerShareUrl = buildProductShareUrl(
     { id: product.id, category: categoryValue },
@@ -57,46 +42,25 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
   );
 
   const qrItems = useMemo(() => {
-    const buildVerifyUrl = (sku?: string | null, variantId?: string) => {
-      const cleanSku = normalizeSkuForLookup(sku);
-      const cleanVariantId = (variantId || '').trim();
+    const activeVariants = (product.variants || []).filter((v) => v.is_active !== false);
+    return activeVariants.map((v, idx) => {
+      const sku = normalizeSkuForLookup(v.sku);
+      const key = v.id ? String(v.id) : `${sku || 'var'}-${idx}`;
       const params = new URLSearchParams();
-      if (cleanSku) params.set('sku', cleanSku);
-      if (cleanVariantId) params.set('variant', cleanVariantId);
+      if (sku) params.set('sku', sku);
+      if (v.id) params.set('variant', String(v.id));
       const query = params.toString();
-      return query ? `${origin}/verify?${query}` : '';
-    };
 
-    if (product.variants && product.variants.length > 0) {
-      return product.variants
-        .filter((v) => v.is_active !== false)
-        .map((v, idx) => {
-          const sku = normalizeSkuForLookup(v.sku);
-          const key = v.id ? String(v.id) : `${sku || 'var'}-${idx}`;
-          return {
-            key,
-            label: `${v.size || 'STD'}/${v.color || 'STD'}`,
-            sku,
-            displaySku: formatLuxurySku(sku),
-            stock: typeof v.stock_quantity === 'number' ? v.stock_quantity : undefined,
-            url: buildVerifyUrl(sku, v.id),
-          };
-        });
-    }
-
-    const baseSku = normalizeSkuForLookup(product.sku);
-    if (!baseSku) return [];
-    return [
-      {
-        key: `base-${baseSku}`,
-        label: 'BASE',
-        sku: baseSku,
-        displaySku: formatLuxurySku(baseSku),
-        stock: typeof product.stock_quantity === 'number' ? product.stock_quantity : undefined,
-        url: buildVerifyUrl(baseSku),
-      },
-    ];
-  }, [product, origin]);
+      return {
+        key,
+        label: `${v.size || 'STD'}/${v.color || 'STD'}`,
+        sku,
+        displaySku: formatLuxurySku(sku),
+        stock: typeof v.stock_quantity === 'number' ? v.stock_quantity : undefined,
+        url: query ? `${origin}/verify?${query}` : '',
+      };
+    });
+  }, [product.variants, origin]);
 
   const [selectedKey, setSelectedKey] = useState<string>(qrItems[0]?.key || '');
 
@@ -115,12 +79,8 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
       url: '',
     };
 
-  const activeVerifySku = activeQrItem.sku;
-  const activeDisplaySku = activeQrItem.displaySku || formatLuxurySku(activeVerifySku);
-  const verifyUrl = activeQrItem.url;
-
   const mediaList =
-    product.product_media && product.product_media.length > 0
+    product.product_media?.length
       ? product.product_media.map((m) => ({ media_url: m.media_url, media_type: m.media_type }))
       : product.image_url
       ? [{ media_url: product.image_url, media_type: 'image' }]
@@ -130,54 +90,34 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
     if (!dateStr) return '';
     const d = new Date(dateStr);
     if (isNaN(d.getTime())) return '';
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
+    return d.toISOString().slice(0, 10);
   };
 
   const isHidden = product.status === 'archived' || product.status === 'hidden';
-
   const rawDetails = (product.details || {}) as Record<string, any>;
-  const hasValidValue = (val: any) => {
-    if (val === null || val === undefined) return false;
-    if (typeof val === 'string' && val.trim() === '') return false;
-    if (Array.isArray(val) && val.length === 0) return false;
-    return true;
+
+  const getDetail = (key: 'MATERIAL' | 'CARE') => {
+    const found = Object.keys(rawDetails).find((dk) => dk.trim().toUpperCase() === key);
+    const val = found ? rawDetails[found] : '';
+    if (!val) return '';
+    return Array.isArray(val) ? val.join(', ') : String(val);
   };
 
-  const getDetailValue = (keys: string[]) => {
-    for (const k of keys) {
-      const found = Object.keys(rawDetails).find((dk) => dk.trim().toUpperCase() === k);
-      if (found && hasValidValue(rawDetails[found])) {
-        const v = rawDetails[found];
-        return Array.isArray(v) ? v.join(', ') : String(v);
-      }
-    }
-    return '';
-  };
-
-  const materialText = getDetailValue(['MATERIAL']);
-  const careText = getDetailValue(['CARE']);
-
-  const sizesText = Array.isArray(product.sizes) && product.sizes.length > 0 ? product.sizes.join(', ') : '';
-  const colorsText = Array.isArray(product.colors) && product.colors.length > 0 ? product.colors.join(', ') : '';
+  const materialText = getDetail('MATERIAL');
+  const careText = getDetail('CARE');
+  const sizesText = product.sizes?.length ? product.sizes.join(', ') : '';
+  const colorsText = product.colors?.length ? product.colors.join(', ') : '';
 
   const chart = (product.size_chart || null) as SizeChartData | null;
   const chartColumns = Array.isArray(chart?.columns) ? chart.columns : [];
   const chartRows = Array.isArray(chart?.rows) ? chart.rows : [];
 
   const handleShareVerifyLink = async () => {
-    const shareProduct = {
-      ...(product as unknown as Product),
-      category: categoryValue ?? product.category,
-    };
-
+    const shareProduct = { ...product, category: categoryValue ?? product.category };
     if (typeof navigator !== 'undefined' && navigator.share) {
       await shareProductLink(shareProduct);
       return;
     }
-
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       try {
         await navigator.clipboard.writeText(customerShareUrl);
@@ -236,7 +176,6 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                 justifyContent: 'center',
                 cursor: 'pointer',
                 flexShrink: 0,
-                transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
               }}
             >
               {isSelected && <CheckIcon width="11" height="11" stroke="#000" strokeWidth="3.5" />}
@@ -246,9 +185,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
             {qrItems.length > 0 ? `VARIANTS (${qrItems.length})` : 'NO VARIANTS'}
           </span>
         </div>
-        <span style={{ fontSize: '10px', color: '#9ca3af', fontFamily: 'sans-serif' }}>
-          {formatDate(product.created_at)}
-        </span>
+        <span style={{ fontSize: '10px', color: '#9ca3af' }}>{formatDate(product.created_at)}</span>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', width: '100%' }}>
@@ -291,7 +228,6 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                 whiteSpace: 'nowrap',
                 flex: 1,
                 minWidth: 0,
-                fontFamily: 'sans-serif',
               }}
               title={product.name}
             >
@@ -306,7 +242,6 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                   padding: '2px 5px',
                   borderRadius: '4px',
                   flexShrink: 0,
-                  fontFamily: 'sans-serif',
                 }}
               >
                 HIDDEN
@@ -346,9 +281,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', width: '100%' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span style={{ fontSize: '12px', color: '#fff', fontWeight: 700, fontFamily: 'sans-serif' }}>
-            ৳{product.price}
-          </span>
+          <span style={{ fontSize: '12px', color: '#fff', fontWeight: 700 }}>৳{product.price}</span>
           {!isStockEditing && (
             <span
               style={{
@@ -387,7 +320,6 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
             paddingTop: '8px',
             fontSize: '12px',
             color: '#eee',
-            fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
             display: 'flex',
             flexDirection: 'column',
             gap: '8px',
@@ -406,17 +338,15 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                <span style={{ fontSize: '10px', color: '#9ca3af', fontWeight: 600, letterSpacing: '0.4px' }}>
-                  {activeQrItem.label} · {activeDisplaySku || 'NO-SKU'}
+                <span style={{ fontSize: '10px', color: '#9ca3af', fontWeight: 600 }}>
+                  {activeQrItem.label} · {activeQrItem.displaySku || 'NO-SKU'}
                 </span>
-                {verifyUrl ? (
+                {activeQrItem.url ? (
                   <a
-                    href={verifyUrl}
+                    href={activeQrItem.url}
                     target="_blank"
                     rel="noopener noreferrer"
                     style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
                       background: '#111',
                       border: '1px solid #2e2e2e',
                       borderRadius: '4px',
@@ -430,21 +360,11 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                     OPEN VERIFY
                   </a>
                 ) : (
-                  <span style={{ fontSize: '10px', color: '#6b7280', fontFamily: 'monospace' }}>
-                    NO LINK
-                  </span>
+                  <span style={{ fontSize: '10px', color: '#6b7280', fontFamily: 'monospace' }}>NO LINK</span>
                 )}
               </div>
 
-              <div
-                style={{
-                  display: 'flex',
-                  gap: '6px',
-                  overflowX: 'auto',
-                  paddingBottom: '2px',
-                  WebkitOverflowScrolling: 'touch',
-                }}
-              >
+              <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '2px' }}>
                 {qrItems.map((item) => {
                   const isSelectedVariant = item.key === activeQrItem.key;
                   return (
@@ -533,21 +453,21 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
               }}
             >
               {materialText && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
-                  <span style={{ color: '#9ca3af', fontSize: '9px', textTransform: 'uppercase' }}>MATERIAL</span>
-                  <span style={{ color: '#fff', fontSize: '11px' }}>{materialText}</span>
+                <div>
+                  <div style={{ color: '#9ca3af', fontSize: '9px' }}>MATERIAL</div>
+                  <div style={{ color: '#fff', fontSize: '11px' }}>{materialText}</div>
                 </div>
               )}
               {sizesText && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
-                  <span style={{ color: '#9ca3af', fontSize: '9px', textTransform: 'uppercase' }}>SIZES</span>
-                  <span style={{ color: '#fff', fontSize: '11px' }}>{sizesText}</span>
+                <div>
+                  <div style={{ color: '#9ca3af', fontSize: '9px' }}>SIZES</div>
+                  <div style={{ color: '#fff', fontSize: '11px' }}>{sizesText}</div>
                 </div>
               )}
               {colorsText && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
-                  <span style={{ color: '#9ca3af', fontSize: '9px', textTransform: 'uppercase' }}>COLORS</span>
-                  <span style={{ color: '#fff', fontSize: '11px' }}>{colorsText}</span>
+                <div>
+                  <div style={{ color: '#9ca3af', fontSize: '9px' }}>COLORS</div>
+                  <div style={{ color: '#fff', fontSize: '11px' }}>{colorsText}</div>
                 </div>
               )}
             </div>
@@ -575,8 +495,8 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                 </tr>
               </thead>
               <tbody>
-                {chartRows.map((r) => (
-                  <tr key={r.size}>
+                {chartRows.map((r, idx) => (
+                  <tr key={`${r.size}-${idx}`}>
                     <td style={{ padding: '4px 6px', borderBottom: '1px solid #151515' }}>{r.size}</td>
                     {chartColumns.map((col) => (
                       <td key={col} style={{ padding: '4px 6px', borderBottom: '1px solid #151515' }}>
@@ -600,9 +520,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                 color: '#d4d4d8',
               }}
             >
-              <span style={{ color: '#9ca3af', fontSize: '9px', textTransform: 'uppercase', marginRight: '6px' }}>
-                CARE
-              </span>
+              <span style={{ color: '#9ca3af', fontSize: '9px', marginRight: '6px' }}>CARE</span>
               {careText}
             </div>
           )}
@@ -619,13 +537,13 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
 
       <QrPreviewModal
         open={qrModalOpen}
-        value={verifyUrl}
+        value={activeQrItem.url}
         title={product.name}
-        sku={activeVerifySku}
+        sku={activeQrItem.sku}
         brandName={brandNameValue}
         price={product.price}
         category={categoryValue}
-        fileName={`${(activeVerifySku || 'product').toLowerCase()}-qr.svg`}
+        fileName={`${(activeQrItem.sku || 'product').toLowerCase()}-qr.svg`}
         onClose={() => setQrModalOpen(false)}
       />
     </div>
