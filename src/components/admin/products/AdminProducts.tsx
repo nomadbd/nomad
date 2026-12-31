@@ -27,6 +27,8 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
   isFilterOpen = false,
   isAddOpen = false,
   onCloseAdd,
+  onEditingStateChange,
+  closeEditSignal = 0,
 }) => {
   const {
     products,
@@ -136,6 +138,16 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
       setEditingProduct(null);
     }
   }, [showAddModal, isAddOpen, setShowAddPage, setEditingProduct]);
+
+  useEffect(() => {
+    onEditingStateChange?.(Boolean(editingProduct));
+  }, [editingProduct, onEditingStateChange]);
+
+  useEffect(() => {
+    if (closeEditSignal > 0) {
+      setEditingProduct(null);
+    }
+  }, [closeEditSignal, setEditingProduct]);
 
   const counts = useMemo(() => {
     let all = 0;
