@@ -505,6 +505,7 @@ export function useAdminProducts(
     const baseStock = Number.isFinite(Number(currentStock)) ? Number(currentStock) : 0;
     const delta = Number.isFinite(Number(change)) ? Number(change) : 0;
     const updated = Math.max(0, baseStock + delta);
+    const previousProducts = products;
     try {
       setProducts(prev =>
         prev.map(p =>
@@ -534,7 +535,7 @@ export function useAdminProducts(
         throw new Error('Stock update did not match any product row.');
       }
 
-      const targetProduct = products.find(p => p.id === productId);
+      const targetProduct = previousProducts.find(p => p.id === productId);
       const primaryVariant = targetProduct?.variants?.[0];
       if (primaryVariant?.id !== undefined && primaryVariant?.id !== null) {
         const { error: variantError } = await supabase
@@ -548,12 +549,13 @@ export function useAdminProducts(
       showNotification('Stock updated.');
     } catch (err: any) {
       console.error('Failed to update stock:', err);
+      setProducts(previousProducts);
       showNotification(err?.message || 'Failed to update stock.', 'error');
-      fetchProducts();
     }
   };
 
   const handleUnhideProduct = async (productId: string | number) => {
+    const previousProducts = products;
     try {
       setProducts(prev => prev.map(p => p.id === productId ? { ...p, status: 'active' } : p));
       const { error } = await supabase.from('products').update({ status: 'active' }).eq('id', productId);
@@ -561,8 +563,8 @@ export function useAdminProducts(
       showNotification('Product restored to catalog.');
     } catch (err) {
       console.error('Failed to unhide product:', err);
+      setProducts(previousProducts);
       showNotification('Unable to restore product.', 'error');
-      fetchProducts();
     }
   };
 
@@ -572,6 +574,7 @@ export function useAdminProducts(
     setDeleteConfirmConfig(null);
     setIsConfirmedChecked(false);
     if (type === 'soft') {
+      const previousProducts = products;
       setEditingProduct(null);
       try {
         setProducts(prev => prev.map(p => p.id === productId ? { ...p, status: 'archived' } : p));
@@ -580,12 +583,13 @@ export function useAdminProducts(
         showNotification('Product hidden from catalog.');
       } catch (err) {
         console.error('Failed to hide product:', err);
+        setProducts(previousProducts);
         showNotification('Unable to hide product.', 'error');
-        fetchProducts();
       }
     } else {
       const prodToDel = products.find(p => p.id === productId);
       const mediaList = prodToDel?.product_media || [];
+      const previousProducts = products;
       setEditingProduct(null);
       try {
         setProducts(prev => prev.filter(p => p.id !== productId));
@@ -634,11 +638,10 @@ export function useAdminProducts(
         const { error } = await supabase.from('products').delete().eq('id', productId);
         if (error) throw error;
         showNotification('Product removed & variant SKUs archived.');
-        fetchProducts();
       } catch (err) {
         console.error('Failed to delete product:', err);
+        setProducts(previousProducts);
         showNotification('Unable to delete product.', 'error');
-        fetchProducts();
       }
     }
   };
