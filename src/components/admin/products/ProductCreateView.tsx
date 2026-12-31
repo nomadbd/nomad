@@ -18,22 +18,14 @@ interface ProductCreateViewProps {
   setNewPrice: (val: string) => void;
   newStock: string;
   setNewStock: (val: string) => void;
-  newFit: string;
-  setNewFit: (val: string) => void;
-  newGsm: string;
-  setNewGsm: (val: string) => void;
   newSizes: string;
   setNewSizes: (val: string) => void;
   newColors: string;
   setNewColors: (val: string) => void;
   newMaterial: string;
   setNewMaterial: (val: string) => void;
-  newCare: string;
-  setNewCare: (val: string) => void;
-  newMadeIn: string;
-  setNewMadeIn: (val: string) => void;
-  newDetails: string;
-  setNewDetails: (val: string) => void;
+  newCare?: string;
+  setNewCare?: (val: string) => void;
   newSizeChart: SizeChartData;
   setNewSizeChart: (val: SizeChartData) => void;
   newRetentionYears?: RetentionYearsOption;
@@ -60,22 +52,14 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
   setNewPrice,
   newStock,
   setNewStock,
-  newFit,
-  setNewFit,
-  newGsm,
-  setNewGsm,
   newSizes,
   setNewSizes,
   newColors,
   setNewColors,
   newMaterial,
   setNewMaterial,
-  newCare,
+  newCare = '',
   setNewCare,
-  newMadeIn,
-  setNewMadeIn,
-  newDetails,
-  setNewDetails,
   newSizeChart,
   setNewSizeChart,
   newRetentionYears = 20,
@@ -84,15 +68,15 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
   setNewVariantSkuOverrides,
   mediaPreviews,
   handleMediaChange,
-  removeSelectedMedia
+  removeSelectedMedia,
 }) => {
   const columns = newSizeChart.columns || ['chest', 'length', 'shoulder'];
   const rows = newSizeChart.rows || [];
 
-  const parsedSizes = (newSizes || '').split(',').map(s => s.trim()).filter(Boolean);
-  const parsedColors = (newColors || '').split(',').map(c => c.trim().toUpperCase()).filter(Boolean);
-  const previewPairs = (parsedSizes.length ? parsedSizes : ['STD']).flatMap(sz =>
-    (parsedColors.length ? parsedColors : ['STD']).map(clr => ({
+  const parsedSizes = (newSizes || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const parsedColors = (newColors || '').split(',').map((c) => c.trim().toUpperCase()).filter(Boolean);
+  const previewPairs = (parsedSizes.length ? parsedSizes : ['STD']).flatMap((sz) =>
+    (parsedColors.length ? parsedColors : ['STD']).map((clr) => ({
       key: `${sz.toUpperCase()}::${clr.toUpperCase()}`,
       label: `${sz} / ${clr}`,
     }))
@@ -116,7 +100,7 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
     setNewSizeChart({
       ...newSizeChart,
       columns,
-      rows: [...rows, { size: '', measurements: {} }]
+      rows: [...rows, { size: '', measurements: {} }],
     });
   };
 
@@ -124,15 +108,36 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
     setNewSizeChart({
       ...newSizeChart,
       columns,
-      rows: rows.filter((_, i) => i !== rowIdx)
+      rows: rows.filter((_, i) => i !== rowIdx),
     });
   };
 
   return (
-    <div className="admin-products-container animate-fade-in" style={{ width: '100%', maxWidth: '100%', minHeight: '100vh', backgroundColor: '#000', padding: '12px', boxSizing: 'border-box' }}>
-      <div style={{ maxWidth: '720px', margin: '0 auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', borderBottom: '1px solid #1b1d21', paddingBottom: '8px' }}>
-          <h2 style={{ color: '#e5e7eb', fontSize: '13px', letterSpacing: '1.8px', margin: 0, fontWeight: 600 }}>NEW PRODUCT</h2>
+    <div
+      className="admin-products-container animate-fade-in"
+      style={{
+        width: '100%',
+        maxWidth: '100%',
+        minHeight: '100vh',
+        backgroundColor: '#000',
+        padding: '12px',
+        boxSizing: 'border-box',
+      }}
+    >
+      <div style={{ maxWidth: '680px', margin: '0 auto' }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: '12px',
+            borderBottom: '1px solid #1b1d21',
+            paddingBottom: '8px',
+          }}
+        >
+          <h2 style={{ color: '#e5e7eb', fontSize: '12px', letterSpacing: '2px', margin: 0, fontWeight: 600 }}>
+            NEW PRODUCT
+          </h2>
           <button
             type="button"
             onClick={onClose}
@@ -150,7 +155,7 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
               justifyContent: 'center',
               padding: 0,
               lineHeight: 1,
-              fontSize: '12px'
+              fontSize: '12px',
             }}
           >
             ✕
@@ -159,10 +164,26 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
 
         <form onSubmit={onSubmit} className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-            <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px', height: '34px', padding: '0 11px', border: '1px dashed #32363f', borderRadius: '6px', cursor: 'pointer', backgroundColor: '#090a0c', flexShrink: 0 }}>
-              <span style={{ fontSize: '10px', color: '#cbd5e1', fontWeight: 600, letterSpacing: '0.6px', fontFamily: 'monospace' }}>+ MEDIA</span>
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                height: '32px',
+                padding: '0 11px',
+                border: '1px dashed #32363f',
+                borderRadius: '6px',
+                cursor: 'pointer',
+                backgroundColor: '#090a0c',
+                flexShrink: 0,
+              }}
+            >
+              <span style={{ fontSize: '10px', color: '#cbd5e1', fontWeight: 600, letterSpacing: '0.7px', fontFamily: 'monospace' }}>
+                + MEDIA
+              </span>
               <input type="file" multiple accept="image/*,video/*" onChange={handleMediaChange} style={{ display: 'none' }} />
             </label>
+
             <div style={{ flex: '1 1 180px' }}>
               <input
                 type="text"
@@ -172,13 +193,34 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
                 className="minimal-input"
               />
             </div>
+
             {setNewRetentionYears && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#090a0c', border: '1px solid #22252b', borderRadius: '6px', padding: '0 8px', height: '32px' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  backgroundColor: '#090a0c',
+                  border: '1px solid #22252b',
+                  borderRadius: '6px',
+                  padding: '0 8px',
+                  height: '32px',
+                }}
+              >
                 <span style={{ fontSize: '9px', color: '#9ca3af', fontFamily: 'monospace', fontWeight: 600 }}>RETENTION</span>
                 <select
                   value={newRetentionYears}
                   onChange={(e) => setNewRetentionYears(Number(e.target.value) as RetentionYearsOption)}
-                  style={{ background: 'transparent', color: '#e5e7eb', border: 'none', fontSize: '10px', fontFamily: 'monospace', fontWeight: 600, outline: 'none', cursor: 'pointer' }}
+                  style={{
+                    background: 'transparent',
+                    color: '#e5e7eb',
+                    border: 'none',
+                    fontSize: '10px',
+                    fontFamily: 'monospace',
+                    fontWeight: 600,
+                    outline: 'none',
+                    cursor: 'pointer',
+                  }}
                 >
                   <option value={10} style={{ background: '#0b0c0e' }}>10Y</option>
                   <option value={20} style={{ background: '#0b0c0e' }}>20Y</option>
@@ -191,11 +233,32 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
           {mediaPreviews.length > 0 && (
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
               {mediaPreviews.map((media, idx) => (
-                <div key={idx} style={{ position: 'relative', width: '48px', height: '48px', border: '1px solid #2b2e36', borderRadius: '5px', backgroundColor: '#000' }}>
+                <div
+                  key={idx}
+                  style={{
+                    position: 'relative',
+                    width: '48px',
+                    height: '48px',
+                    border: '1px solid #2b2e36',
+                    borderRadius: '5px',
+                    backgroundColor: '#000',
+                  }}
+                >
                   {media.type === 'video' ? (
-                    <video src={media.url} autoPlay muted loop playsInline style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '4px' }} />
+                    <video
+                      src={media.url}
+                      autoPlay
+                      muted
+                      loop
+                      playsInline
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '4px' }}
+                    />
                   ) : (
-                    <img src={media.url} alt="preview" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '4px' }} />
+                    <img
+                      src={media.url}
+                      alt="preview"
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '4px' }}
+                    />
                   )}
                   <button
                     type="button"
@@ -216,7 +279,7 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
                       alignItems: 'center',
                       justifyContent: 'center',
                       padding: 0,
-                      fontWeight: 700
+                      fontWeight: 700,
                     }}
                   >
                     ✕
@@ -226,7 +289,7 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
             </div>
           )}
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '10px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
             <input type="text" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="NAME *" className="minimal-input" />
             <input type="number" value={newPrice} onChange={(e) => setNewPrice(e.target.value)} placeholder="PRICE *" className="minimal-input" />
             <input type="number" value={newStock} onChange={(e) => setNewStock(e.target.value)} placeholder="STOCK" className="minimal-input" />
@@ -235,28 +298,33 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
           <textarea
             value={newDescription}
             onChange={handleDescriptionChange}
-            placeholder="DESCRIPTION"
+            placeholder="SHORT DESCRIPTION"
             rows={2}
             className="minimal-input"
             style={{ resize: 'none' }}
           />
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px 12px' }}>
-            <input type="text" value={newFit} onChange={(e) => setNewFit(e.target.value)} placeholder="FIT" className="minimal-input" />
-            <input type="text" value={newGsm} onChange={(e) => setNewGsm(e.target.value)} placeholder="GSM" className="minimal-input" />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '8px 12px' }}>
+            <input type="text" value={newMaterial} onChange={(e) => setNewMaterial(e.target.value)} placeholder="MATERIAL" className="minimal-input" />
             <input type="text" value={newSizes} onChange={(e) => setNewSizes(e.target.value)} placeholder="SIZES (S, M, L)" className="minimal-input" />
             <input type="text" value={newColors} onChange={(e) => setNewColors(e.target.value)} placeholder="COLORS (BLK, WHT)" className="minimal-input" />
-            <input type="text" value={newMaterial} onChange={(e) => setNewMaterial(e.target.value)} placeholder="MATERIAL" className="minimal-input" />
-            <input type="text" value={newCare} onChange={(e) => setNewCare(e.target.value)} placeholder="CARE" className="minimal-input" />
-            <input type="text" value={newMadeIn} onChange={(e) => setNewMadeIn(e.target.value)} placeholder="ORIGIN" className="minimal-input" />
           </div>
 
           {setNewVariantSkuOverrides && previewPairs.length > 0 && (
             <div style={{ border: '1px solid #1b1d21', borderRadius: '6px', padding: '9px 10px', backgroundColor: '#07080a' }}>
-              <div style={{ fontSize: '9px', color: '#9ca3af', letterSpacing: '1px', fontFamily: 'monospace', fontWeight: 600, marginBottom: '6px' }}>
+              <div
+                style={{
+                  fontSize: '9px',
+                  color: '#9ca3af',
+                  letterSpacing: '1px',
+                  fontFamily: 'monospace',
+                  fontWeight: 600,
+                  marginBottom: '6px',
+                }}
+              >
                 SKU MATRIX · {previewPairs.length}
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '6px 10px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '6px 10px' }}>
                 {previewPairs.map((pair) => (
                   <div key={pair.key} style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
                     <span style={{ fontSize: '9px', color: '#7c8492', fontFamily: 'monospace' }}>{pair.label}</span>
@@ -279,13 +347,31 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
           )}
 
           <div style={{ border: '1px solid #1b1d21', borderRadius: '6px', padding: '9px 10px', backgroundColor: '#07080a' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '8px' }}>
-              <span style={{ fontSize: '9px', color: '#9ca3af', letterSpacing: '1px', fontFamily: 'monospace', fontWeight: 600 }}>SIZE CHART</span>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: '6px',
+                gap: '8px',
+              }}
+            >
+              <span style={{ fontSize: '9px', color: '#9ca3af', letterSpacing: '1px', fontFamily: 'monospace', fontWeight: 600 }}>
+                SIZE CHART
+              </span>
               <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                 <select
                   value={newSizeChart.unit || 'in'}
                   onChange={(e) => setNewSizeChart({ ...newSizeChart, unit: e.target.value })}
-                  style={{ background: '#0e1014', color: '#d1d5db', border: '1px solid #262930', borderRadius: '4px', padding: '2px 6px', fontSize: '10px', fontFamily: 'monospace' }}
+                  style={{
+                    background: '#0e1014',
+                    color: '#d1d5db',
+                    border: '1px solid #262930',
+                    borderRadius: '4px',
+                    padding: '2px 6px',
+                    fontSize: '10px',
+                    fontFamily: 'monospace',
+                  }}
                 >
                   <option value="in">in</option>
                   <option value="cm">cm</option>
@@ -293,7 +379,16 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
                 <button
                   type="button"
                   onClick={addSizeRow}
-                  style={{ background: 'rgba(255,255,255,0.05)', color: '#e5e7eb', border: '1px solid #282c34', borderRadius: '4px', padding: '2px 8px', fontSize: '9px', fontFamily: 'monospace', cursor: 'pointer' }}
+                  style={{
+                    background: 'rgba(255,255,255,0.05)',
+                    color: '#e5e7eb',
+                    border: '1px solid #282c34',
+                    borderRadius: '4px',
+                    padding: '2px 8px',
+                    fontSize: '9px',
+                    fontFamily: 'monospace',
+                    cursor: 'pointer',
+                  }}
                 >
                   + ROW
                 </button>
@@ -310,8 +405,23 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
             />
 
             {rows.map((r, rIdx) => (
-              <div key={rIdx} style={{ display: 'grid', gridTemplateColumns: '64px repeat(3, 1fr) 24px', gap: '6px', marginBottom: '5px', alignItems: 'center' }}>
-                <input type="text" value={r.size} onChange={(e) => updateRowSize(rIdx, e.target.value)} placeholder="SIZE" className="minimal-input" />
+              <div
+                key={rIdx}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '64px repeat(3, 1fr) 24px',
+                  gap: '6px',
+                  marginBottom: '5px',
+                  alignItems: 'center',
+                }}
+              >
+                <input
+                  type="text"
+                  value={r.size}
+                  onChange={(e) => updateRowSize(rIdx, e.target.value)}
+                  placeholder="SIZE"
+                  className="minimal-input"
+                />
                 {columns.map((col) => (
                   <input
                     key={col}
@@ -325,7 +435,15 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
                 <button
                   type="button"
                   onClick={() => removeSizeRow(rIdx)}
-                  style={{ background: 'transparent', color: '#9ca3af', border: '1px solid #262930', borderRadius: '4px', height: '24px', cursor: 'pointer', fontSize: '9px' }}
+                  style={{
+                    background: 'transparent',
+                    color: '#9ca3af',
+                    border: '1px solid #262930',
+                    borderRadius: '4px',
+                    height: '24px',
+                    cursor: 'pointer',
+                    fontSize: '9px',
+                  }}
                 >
                   ✕
                 </button>
@@ -333,14 +451,15 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
             ))}
           </div>
 
-          <textarea
-            value={newDetails}
-            onChange={(e) => setNewDetails(e.target.value)}
-            placeholder="SPECS / NOTES"
-            rows={2}
-            className="minimal-input"
-            style={{ resize: 'none' }}
-          />
+          {setNewCare && (
+            <input
+              type="text"
+              value={newCare}
+              onChange={(e) => setNewCare(e.target.value)}
+              placeholder="CARE (OPTIONAL)"
+              className="minimal-input"
+            />
+          )}
 
           <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
             <button
@@ -356,7 +475,7 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
                 fontSize: '10px',
                 letterSpacing: '1px',
                 cursor: 'pointer',
-                fontWeight: 600
+                fontWeight: 600,
               }}
             >
               CANCEL
@@ -374,7 +493,7 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
                 fontSize: '10px',
                 letterSpacing: '1px',
                 fontWeight: 600,
-                cursor: 'pointer'
+                cursor: 'pointer',
               }}
             >
               {uploadingMedia ? 'UPLOADING...' : submitting ? 'SAVING...' : 'PUBLISH'}
