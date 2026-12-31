@@ -1,7 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { SizeChartData } from '@/components/products/productTypes';
-
-type RetentionYearsOption = 10 | 20 | 30;
+import { RetentionYearsOption } from './productVariantService';
 
 interface ProductCreateViewProps {
   onSubmit: (e: React.FormEvent) => void;
@@ -64,9 +63,34 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
   handleMediaChange,
   removeSelectedMedia,
 }) => {
-  const columns = newSizeChart.columns || ['chest', 'length', 'shoulder'];
+  const [newColName, setNewColName] = useState('');
+  const columns = newSizeChart.columns?.length
+    ? newSizeChart.columns
+    : ['chest', 'length', 'shoulder'];
   const rows = newSizeChart.rows || [];
   const isBusy = submitting || uploadingMedia;
+
+  const addMeasurementColumn = () => {
+    const cleaned = newColName.trim().toLowerCase().replace(/[^a-z0-9 _-]/g, '');
+    if (!cleaned || columns.includes(cleaned)) return;
+    setNewSizeChart({
+      ...newSizeChart,
+      columns: [...columns, cleaned],
+      rows,
+    });
+    setNewColName('');
+  };
+
+  const removeMeasurementColumn = (col: string) => {
+    if (columns.length <= 1) return;
+    const nextCols = columns.filter((c) => c !== col);
+    const nextRows = rows.map((r) => {
+      const nextMeas = { ...(r.measurements || {}) };
+      delete nextMeas[col];
+      return { ...r, measurements: nextMeas };
+    });
+    setNewSizeChart({ ...newSizeChart, columns: nextCols, rows: nextRows });
+  };
 
   const updateRowMeasurement = (rowIdx: number, col: string, value: string) => {
     const nextRows = rows.map((r, i) =>
@@ -99,9 +123,9 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
   };
 
   return (
-    <div className="luxury-form-shell animate-fade-in">
-      <form onSubmit={onSubmit} className="luxury-form">
-        <div className="media-center-stage">
+    <div className="atelier-shell animate-fade-in">
+      <form onSubmit={onSubmit} className="atelier-form">
+        <div className="media-stage">
           <label className="media-pill">
             <span>MEDIA</span>
             <input type="file" multiple accept="image/*,video/*" onChange={handleMediaChange} style={{ display: 'none' }} />
@@ -125,50 +149,36 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
           </div>
         )}
 
-        <div className="meta-row">
-          <input
-            type="text"
-            value={newCategory}
-            onChange={(e) => setNewCategory(e.target.value)}
-            placeholder="CATEGORY"
-            className="quiet-field"
-          />
-          {setNewRetentionYears && (
-            <select
-              value={newRetentionYears}
-              onChange={(e) => setNewRetentionYears(Number(e.target.value) as RetentionYearsOption)}
-              className="quiet-select"
-              aria-label="Retention"
-            >
-              <option value={10}>10Y</option>
-              <option value={20}>20Y</option>
-              <option value={30}>30Y</option>
-            </select>
-          )}
-        </div>
+        <input
+          type="text"
+          value={newCategory}
+          onChange={(e) => setNewCategory(e.target.value)}
+          placeholder="CATEGORY"
+          className="atelier-input"
+        />
 
         <input
           type="text"
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
           placeholder="NAME"
-          className="quiet-field"
+          className="atelier-input"
         />
 
-        <div className="two-col">
+        <div className="pair-grid">
           <input
             type="number"
             value={newPrice}
             onChange={(e) => setNewPrice(e.target.value)}
             placeholder="PRICE"
-            className="quiet-field"
+            className="atelier-input"
           />
           <input
             type="number"
             value={newStock}
             onChange={(e) => setNewStock(e.target.value)}
             placeholder="STOCK"
-            className="quiet-field"
+            className="atelier-input"
           />
         </div>
 
@@ -177,7 +187,7 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
           onChange={handleDescriptionChange}
           placeholder="DESCRIPTION"
           rows={4}
-          className="quiet-textarea"
+          className="atelier-textarea"
         />
 
         <input
@@ -185,23 +195,23 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
           value={newMaterial}
           onChange={(e) => setNewMaterial(e.target.value)}
           placeholder="MATERIAL"
-          className="quiet-field"
+          className="atelier-input"
         />
 
-        <div className="two-col">
+        <div className="pair-grid">
           <input
             type="text"
             value={newSizes}
             onChange={(e) => setNewSizes(e.target.value)}
             placeholder="SIZES"
-            className="quiet-field"
+            className="atelier-input"
           />
           <input
             type="text"
             value={newColors}
             onChange={(e) => setNewColors(e.target.value)}
             placeholder="COLORS"
-            className="quiet-field"
+            className="atelier-input"
           />
         </div>
 
@@ -211,23 +221,23 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
             value={newCare}
             onChange={(e) => setNewCare(e.target.value)}
             placeholder="CARE"
-            className="quiet-field"
+            className="atelier-input"
           />
         )}
 
-        <div className="chart-panel">
-          <div className="chart-head">
-            <span>SIZE CHART</span>
-            <div className="chart-actions">
+        <div className="chart-card">
+          <div className="chart-topbar">
+            <span className="chart-title">SIZE CHART</span>
+            <div className="chart-controls">
               <select
                 value={newSizeChart.unit || 'in'}
                 onChange={(e) => setNewSizeChart({ ...newSizeChart, unit: e.target.value })}
-                className="quiet-select"
+                className="chart-unit"
               >
                 <option value="in">IN</option>
                 <option value="cm">CM</option>
               </select>
-              <button type="button" onClick={addSizeRow} className="chart-add">
+              <button type="button" onClick={addSizeRow} className="chart-btn">
                 + ROW
               </button>
             </div>
@@ -238,38 +248,99 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
             value={newSizeChart.model_info || ''}
             onChange={(e) => setNewSizeChart({ ...newSizeChart, model_info: e.target.value })}
             placeholder="MODEL INFO"
-            className="quiet-field"
+            className="atelier-input"
           />
 
-          {rows.map((r, rIdx) => (
-            <div key={rIdx} className="chart-grid">
-              <input
-                type="text"
-                value={r.size}
-                onChange={(e) => updateRowSize(rIdx, e.target.value)}
-                placeholder="SIZE"
-                className="chart-cell"
-              />
-              {columns.map((col) => (
-                <input
-                  key={col}
-                  type="text"
-                  value={r.measurements?.[col] ?? ''}
-                  onChange={(e) => updateRowMeasurement(rIdx, col, e.target.value)}
-                  placeholder={col.toUpperCase()}
-                  className="chart-cell"
-                />
+          <div className="col-adder">
+            <input
+              type="text"
+              value={newColName}
+              onChange={(e) => setNewColName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addMeasurementColumn();
+                }
+              }}
+              placeholder="NEW MEASUREMENT (E.G. SLEEVE, WAIST)"
+              className="atelier-input"
+            />
+            <button type="button" onClick={addMeasurementColumn} className="chart-btn">
+              + ADD
+            </button>
+          </div>
+
+          <div className="chart-scroll">
+            <div className="chart-table" style={{ minWidth: `${110 + columns.length * 98 + 38}px` }}>
+              <div className="chart-row head" style={{ gridTemplateColumns: `96px repeat(${columns.length}, minmax(92px, 1fr)) 32px` }}>
+                <span>SIZE</span>
+                {columns.map((col) => (
+                  <div key={col} className="col-head">
+                    <span>{col.toUpperCase()}</span>
+                    {columns.length > 1 && (
+                      <button type="button" onClick={() => removeMeasurementColumn(col)} aria-label={`Remove ${col}`}>
+                        ×
+                      </button>
+                    )}
+                  </div>
+                ))}
+                <span />
+              </div>
+
+              {rows.map((r, rIdx) => (
+                <div
+                  key={rIdx}
+                  className="chart-row"
+                  style={{ gridTemplateColumns: `96px repeat(${columns.length}, minmax(92px, 1fr)) 32px` }}
+                >
+                  <input
+                    type="text"
+                    value={r.size}
+                    onChange={(e) => updateRowSize(rIdx, e.target.value)}
+                    placeholder="SIZE"
+                    className="chart-cell"
+                  />
+                  {columns.map((col) => (
+                    <input
+                      key={col}
+                      type="text"
+                      value={r.measurements?.[col] ?? ''}
+                      onChange={(e) => updateRowMeasurement(rIdx, col, e.target.value)}
+                      placeholder="0.0"
+                      className="chart-cell"
+                    />
+                  ))}
+                  <button type="button" onClick={() => removeSizeRow(rIdx)} className="row-del" aria-label="Remove row">
+                    ×
+                  </button>
+                </div>
               ))}
-              <button type="button" onClick={() => removeSizeRow(rIdx)} className="chart-del" aria-label="Remove row">
-                ×
-              </button>
             </div>
-          ))}
+          </div>
         </div>
 
-        <button type="submit" disabled={isBusy} className="pill-submit">
+        {setNewRetentionYears && (
+          <div className="retention-strip" role="group" aria-label="Retention years">
+            <span className="retention-label">RETENTION</span>
+            {([10, 20, 30] as RetentionYearsOption[]).map((yr) => {
+              const active = newRetentionYears === yr;
+              return (
+                <button
+                  key={yr}
+                  type="button"
+                  onClick={() => setNewRetentionYears(yr)}
+                  className={`retention-pill ${active ? 'active' : ''}`}
+                >
+                  {yr}Y
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <button type="submit" disabled={isBusy} className="publish-pill">
           {isBusy ? (
-            <span className="dot-loader" aria-label="Saving">
+            <span className="dot-pulse" aria-label="Publishing">
               <span />
               <span />
               <span />
@@ -281,35 +352,35 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
       </form>
 
       <style>{`
-        .luxury-form-shell {
+        .atelier-shell {
           width: 100%;
           min-height: 100vh;
-          background: #000;
-          padding: 14px 12px 32px;
+          background: #060607;
+          padding: 18px 14px 40px;
           box-sizing: border-box;
         }
-        .luxury-form {
-          max-width: 640px;
+        .atelier-form {
+          max-width: 620px;
           margin: 0 auto;
           display: flex;
           flex-direction: column;
-          gap: 12px;
+          gap: 13px;
         }
-        .media-center-stage {
+        .media-stage {
           display: flex;
           justify-content: center;
-          padding: 6px 0 2px;
+          padding: 4px 0;
         }
         .media-pill {
           height: 36px;
-          padding: 0 22px;
+          padding: 0 24px;
           border-radius: 9999px;
-          border: 1px solid #262930;
-          background: #090a0d;
-          color: #e5e7eb;
+          border: 1px solid #2b2927;
+          background: #11100f;
+          color: #e7e2da;
           font-size: 10px;
-          font-family: monospace;
-          letter-spacing: 1.6px;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          letter-spacing: 2px;
           display: inline-flex;
           align-items: center;
           justify-content: center;
@@ -317,8 +388,8 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
           transition: border-color 0.2s ease, background 0.2s ease;
         }
         .media-pill:hover {
-          border-color: #6b7280;
-          background: #111318;
+          border-color: #5b554e;
+          background: #181614;
         }
         .media-strip {
           display: flex;
@@ -328,192 +399,249 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
         }
         .media-thumb {
           position: relative;
-          width: 54px;
-          height: 54px;
-          border-radius: 8px;
-          background: #090a0d;
+          width: 56px;
+          height: 56px;
+          border-radius: 10px;
+          background: #11100f;
         }
         .media-thumb img,
         .media-thumb video {
           width: 100%;
           height: 100%;
           object-fit: cover;
-          border-radius: 8px;
+          border-radius: 10px;
           display: block;
         }
         .media-remove {
           position: absolute;
           top: -5px;
           right: -5px;
-          width: 17px;
-          height: 17px;
+          width: 18px;
+          height: 18px;
           border-radius: 9999px;
           border: none;
-          background: #ef4444;
+          background: #b91c1c;
           color: #fff;
           font-size: 11px;
           line-height: 1;
-          display: flex;
-          align-items: center;
-          justify-content: center;
           cursor: pointer;
           padding: 0;
         }
-        .meta-row,
-        .two-col {
+        .pair-grid {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 10px;
-          align-items: center;
         }
-        .quiet-field,
-        .quiet-textarea {
+        .atelier-input,
+        .atelier-textarea {
           width: 100%;
           box-sizing: border-box;
-          background: #08090c;
-          border: 1px solid #191c22;
-          border-radius: 8px;
-          color: #f3f4f6;
+          background: #0d0c0b;
+          border: 1px solid #1e1c1a;
+          border-radius: 10px;
+          color: #efeae2;
           font-size: 12px;
-          padding: 10px 12px;
+          padding: 11px 13px;
           outline: none;
           font-family: inherit;
-          transition: border-color 0.18s ease;
+          transition: border-color 0.18s ease, background 0.18s ease;
         }
-        .quiet-textarea {
-          min-height: 96px;
-          line-height: 1.5;
+        .atelier-textarea {
+          min-height: 104px;
+          line-height: 1.55;
           resize: vertical;
         }
-        .quiet-field:focus,
-        .quiet-textarea:focus {
-          border-color: #4b5563;
+        .atelier-input:focus,
+        .atelier-textarea:focus {
+          border-color: #544e47;
+          background: #11100e;
         }
-        .quiet-field::placeholder,
-        .quiet-textarea::placeholder {
-          color: #7c8492;
+        .atelier-input::placeholder,
+        .atelier-textarea::placeholder {
+          color: #7c756c;
           font-size: 10px;
-          letter-spacing: 1.2px;
+          letter-spacing: 1.3px;
         }
-        .quiet-select {
-          height: 36px;
-          background: #08090c;
-          border: 1px solid #191c22;
-          border-radius: 8px;
-          color: #d1d5db;
-          font-size: 10px;
-          font-family: monospace;
-          padding: 0 10px;
-          outline: none;
-          cursor: pointer;
-        }
-        .chart-panel {
-          background: #07080b;
-          border: 1px solid #171a20;
-          border-radius: 10px;
-          padding: 10px;
+        .chart-card {
+          background: #0b0a09;
+          border: 1px solid #1c1a18;
+          border-radius: 12px;
+          padding: 12px;
           display: flex;
           flex-direction: column;
-          gap: 8px;
+          gap: 9px;
         }
-        .chart-head {
+        .chart-topbar {
           display: flex;
           justify-content: space-between;
           align-items: center;
-          font-size: 10px;
-          letter-spacing: 1.2px;
-          color: #9ca3af;
-          font-family: monospace;
+          gap: 8px;
         }
-        .chart-actions {
+        .chart-title {
+          font-size: 10px;
+          letter-spacing: 1.5px;
+          color: #a8a095;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        }
+        .chart-controls,
+        .col-adder {
           display: flex;
-          gap: 6px;
+          gap: 7px;
           align-items: center;
         }
-        .chart-add {
+        .chart-unit {
           height: 30px;
-          padding: 0 10px;
+          background: #12110f;
+          border: 1px solid #262320;
           border-radius: 9999px;
-          border: 1px solid #262930;
-          background: #101217;
-          color: #e5e7eb;
+          color: #e7e2da;
           font-size: 10px;
-          font-family: monospace;
-          cursor: pointer;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          padding: 0 10px;
+          outline: none;
         }
-        .chart-grid {
+        .chart-btn {
+          height: 30px;
+          padding: 0 12px;
+          border-radius: 9999px;
+          border: 1px solid #2c2926;
+          background: #141311;
+          color: #e7e2da;
+          font-size: 10px;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          letter-spacing: 0.8px;
+          cursor: pointer;
+          flex-shrink: 0;
+        }
+        .chart-scroll {
+          width: 100%;
+          overflow-x: auto;
+          padding-bottom: 4px;
+          scrollbar-width: thin;
+          scrollbar-color: #322f2b transparent;
+        }
+        .chart-table {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+        }
+        .chart-row {
           display: grid;
-          grid-template-columns: 62px repeat(3, minmax(0, 1fr)) 26px;
           gap: 6px;
           align-items: center;
+        }
+        .chart-row.head {
+          font-size: 9px;
+          color: #8c847a;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          letter-spacing: 0.8px;
+        }
+        .col-head {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 4px;
+          padding: 0 4px;
+        }
+        .col-head button {
+          background: transparent;
+          border: none;
+          color: #8c847a;
+          cursor: pointer;
+          font-size: 12px;
+          padding: 0;
+          line-height: 1;
         }
         .chart-cell {
           width: 100%;
           box-sizing: border-box;
-          background: #0b0d11;
-          border: 1px solid #1d2027;
-          border-radius: 6px;
-          color: #f3f4f6;
+          background: #100f0e;
+          border: 1px solid #22201d;
+          border-radius: 7px;
+          color: #efeae2;
           font-size: 11px;
-          padding: 7px 8px;
+          padding: 8px;
           outline: none;
         }
-        .chart-del {
-          height: 26px;
+        .row-del {
+          height: 28px;
           border-radius: 9999px;
-          border: 1px solid #23262e;
+          border: 1px solid #262320;
           background: transparent;
-          color: #9ca3af;
+          color: #9e968c;
           font-size: 12px;
-          line-height: 1;
-          display: flex;
-          align-items: center;
-          justify-content: center;
           cursor: pointer;
           padding: 0;
         }
-        .pill-submit {
-          margin-top: 6px;
-          width: 100%;
-          height: 46px;
+        .retention-strip {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          overflow-x: auto;
+          padding: 2px 0;
+          scrollbar-width: none;
+        }
+        .retention-label {
+          font-size: 9px;
+          letter-spacing: 1.5px;
+          color: #7c756c;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          flex-shrink: 0;
+        }
+        .retention-pill {
+          height: 28px;
+          padding: 0 13px;
           border-radius: 9999px;
-          border: 1px solid rgba(255, 255, 255, 0.25);
-          background: #f5f5f5;
-          color: #050505;
+          border: 1px solid #25221f;
+          background: #0d0c0b;
+          color: #a8a095;
+          font-size: 10px;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          flex-shrink: 0;
+          cursor: pointer;
+        }
+        .retention-pill.active {
+          background: #e7e2da;
+          color: #0b0a09;
+          border-color: #e7e2da;
+          font-weight: 700;
+        }
+        .publish-pill {
+          width: 100%;
+          height: 48px;
+          border-radius: 9999px;
+          border: 1px solid rgba(231, 226, 218, 0.28);
+          background: #e7e2da;
+          color: #090807;
           font-size: 11px;
           font-weight: 700;
-          letter-spacing: 2px;
+          letter-spacing: 2.2px;
           cursor: pointer;
           display: flex;
           align-items: center;
           justify-content: center;
-          transition: opacity 0.2s ease, transform 0.15s ease;
         }
-        .pill-submit:disabled {
+        .publish-pill:disabled {
           opacity: 0.85;
           cursor: not-allowed;
         }
-        .dot-loader {
+        .dot-pulse {
           display: inline-flex;
           align-items: center;
-          gap: 5px;
+          gap: 6px;
         }
-        .dot-loader span {
+        .dot-pulse span {
           width: 5px;
           height: 5px;
           border-radius: 9999px;
-          background: #050505;
-          animation: dotPulse 1s infinite ease-in-out;
+          background: #090807;
+          animation: atelierPulse 1s infinite ease-in-out;
         }
-        .dot-loader span:nth-child(2) {
-          animation-delay: 0.18s;
-        }
-        .dot-loader span:nth-child(3) {
-          animation-delay: 0.36s;
-        }
-        @keyframes dotPulse {
+        .dot-pulse span:nth-child(2) { animation-delay: 0.18s; }
+        .dot-pulse span:nth-child(3) { animation-delay: 0.36s; }
+        @keyframes atelierPulse {
           0%, 80%, 100% { transform: scale(0.55); opacity: 0.35; }
-          40% { transform: scale(1.1); opacity: 1; }
+          40% { transform: scale(1.15); opacity: 1; }
         }
       `}</style>
     </div>
