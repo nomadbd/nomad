@@ -1,4 +1,8 @@
-import { ProductSpecRow } from '@/components/products/productSpecHelpers';
+import { useState } from 'react';
+import {
+  formatEditorialSpecLine,
+  ProductSpecRow,
+} from '@/components/products/productSpecHelpers';
 import { SizeChartData } from '@/components/products/productTypes';
 
 interface ProductDetailsSectionProps {
@@ -16,9 +20,16 @@ export default function ProductDetailsSection({
   sizeChart,
   onToggleExpand,
 }: ProductDetailsSectionProps) {
+  const [isSizeGuideOpen, setIsSizeGuideOpen] = useState(false);
+
   const chart = (sizeChart || null) as SizeChartData | null;
   const chartRows = Array.isArray(chart?.rows) ? chart.rows : [];
   const chartColumns = Array.isArray(chart?.columns) ? chart.columns : [];
+  const hasSizeGuide = chartRows.length > 0 && chartColumns.length > 0;
+
+  const editorialRows = rows.filter(
+    (row) => row.key.trim().toUpperCase() !== 'MATERIAL'
+  );
 
   return (
     <div
@@ -27,167 +38,239 @@ export default function ProductDetailsSection({
         gridTemplateRows: isExpanded ? '1fr' : '0fr',
         opacity: isExpanded ? 1 : 0,
         transition:
-          'grid-template-rows 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease',
+          'grid-template-rows 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease',
       }}
     >
       <div style={{ overflow: 'hidden' }}>
         <div
           style={{
-            borderTop: '1px solid #1a1a1a',
-            marginTop: '12px',
-            paddingTop: '12px',
+            borderTop: '1px solid rgba(255, 255, 255, 0.12)',
+            marginTop: '22px',
+            paddingTop: '22px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '8px',
+            gap: '22px',
             fontFamily:
               'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-            fontSize: '12px',
           }}
         >
-          {rows.map((row) => (
-            <div
-              key={row.key}
+          {(editorialRows.length > 0 || extraDetails) && (
+            <ul
               style={{
+                listStyle: 'none',
+                margin: 0,
+                padding: 0,
                 display: 'flex',
-                justifyContent: 'flex-start',
-                alignItems: 'flex-start',
+                flexDirection: 'column',
+                gap: '10px',
               }}
             >
-              <span
-                style={{
-                  color: '#fff',
-                  fontWeight: '600',
-                  width: '95px',
-                  flexShrink: 0,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.5px',
-                  lineHeight: '1.45',
-                }}
-              >
-                {row.key}
-              </span>
-              <span
-                style={{
-                  color: '#555',
-                  marginRight: '10px',
-                  flexShrink: 0,
-                  lineHeight: '1.45',
-                }}
-              >
-                :
-              </span>
-              <span
-                style={{
-                  color: '#fff',
-                  fontWeight: '400',
-                  flex: 1,
-                  overflowWrap: 'break-word',
-                  wordBreak: 'break-word',
-                  lineHeight: '1.45',
-                }}
-              >
-                {row.value}
-              </span>
-            </div>
-          ))}
+              {editorialRows.map((row) => (
+                <li
+                  key={row.key}
+                  style={{
+                    color: '#d4d4d8',
+                    fontSize: '12.5px',
+                    lineHeight: 1.65,
+                    letterSpacing: '0.015em',
+                    paddingLeft: '14px',
+                    position: 'relative',
+                  }}
+                >
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      left: 0,
+                      top: '0.72em',
+                      width: '5px',
+                      height: '1px',
+                      backgroundColor: 'rgba(255, 255, 255, 0.42)',
+                    }}
+                  />
+                  {formatEditorialSpecLine(row)}
+                </li>
+              ))}
 
-          {chartRows.length > 0 && chartColumns.length > 0 && (
-            <div style={{ marginTop: '6px' }}>
-              <div
-                style={{
-                  color: '#aaa',
-                  fontSize: '11px',
-                  letterSpacing: '0.5px',
-                  textTransform: 'uppercase',
-                  marginBottom: '6px',
-                }}
-              >
-                Size Guide{chart?.unit ? ` (${chart.unit})` : ''}
-              </div>
-              <table
-                style={{
-                  width: '100%',
-                  borderCollapse: 'collapse',
-                  fontSize: '11px',
-                  color: '#fff',
-                }}
-              >
-                <thead>
-                  <tr>
-                    <th style={{ textAlign: 'left', padding: '4px 6px', borderBottom: '1px solid #222' }}>
-                      Size
-                    </th>
-                    {chartColumns.map((col) => (
-                      <th
-                        key={col}
-                        style={{
-                          textAlign: 'left',
-                          padding: '4px 6px',
-                          borderBottom: '1px solid #222',
-                          textTransform: 'uppercase',
-                        }}
-                      >
-                        {col}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {chartRows.map((r) => (
-                    <tr key={r.size}>
-                      <td style={{ padding: '4px 6px', borderBottom: '1px solid #161616' }}>
-                        {r.size}
-                      </td>
-                      {chartColumns.map((col) => (
-                        <td
-                          key={col}
-                          style={{ padding: '4px 6px', borderBottom: '1px solid #161616' }}
-                        >
-                          {r.measurements?.[col] ?? '-'}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {chart?.model_info && (
-                <div style={{ color: '#aaa', fontSize: '11px', marginTop: '6px' }}>
-                  {chart.model_info}
-                </div>
+              {extraDetails && (
+                <li
+                  style={{
+                    color: '#a1a1aa',
+                    fontSize: '12px',
+                    lineHeight: 1.68,
+                    letterSpacing: '0.01em',
+                    paddingLeft: '14px',
+                    position: 'relative',
+                    overflowWrap: 'break-word',
+                    wordBreak: 'break-word',
+                  }}
+                >
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      left: 0,
+                      top: '0.72em',
+                      width: '5px',
+                      height: '1px',
+                      backgroundColor: 'rgba(255, 255, 255, 0.28)',
+                    }}
+                  />
+                  {extraDetails}
+                </li>
               )}
-            </div>
+            </ul>
           )}
 
-          {extraDetails && (
-            <div
-              style={{
-                marginTop: '4px',
-                color: '#fff',
-                fontWeight: '400',
-                overflowWrap: 'break-word',
-                wordBreak: 'break-word',
-                lineHeight: '1.45',
-              }}
-            >
-              {extraDetails}
+          {hasSizeGuide && (
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <button
+                type="button"
+                aria-expanded={isSizeGuideOpen}
+                onClick={() => setIsSizeGuideOpen((prev) => !prev)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: '2px 0',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  width: '100%',
+                  color: '#e4e4e7',
+                  fontSize: '10.5px',
+                  fontWeight: 500,
+                  letterSpacing: '0.18em',
+                  textTransform: 'uppercase',
+                  cursor: 'pointer',
+                }}
+              >
+                <span>
+                  Size Guide{chart?.unit ? ` · ${chart.unit}` : ''}
+                </span>
+                <span style={{ color: '#a1a1aa', fontSize: '13px' }}>
+                  {isSizeGuideOpen ? '−' : '+'}
+                </span>
+              </button>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateRows: isSizeGuideOpen ? '1fr' : '0fr',
+                  opacity: isSizeGuideOpen ? 1 : 0,
+                  transition:
+                    'grid-template-rows 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease',
+                }}
+              >
+                <div style={{ overflow: 'hidden' }}>
+                  <div style={{ paddingTop: '14px' }}>
+                    <table
+                      style={{
+                        width: '100%',
+                        borderCollapse: 'collapse',
+                        fontSize: '11.5px',
+                        color: '#d4d4d8',
+                      }}
+                    >
+                      <thead>
+                        <tr>
+                          <th
+                            style={{
+                              textAlign: 'left',
+                              padding: '0 8px 10px 0',
+                              borderBottom: '1px solid rgba(255,255,255,0.12)',
+                              color: '#a1a1aa',
+                              fontWeight: 500,
+                              fontSize: '10px',
+                              letterSpacing: '0.14em',
+                              textTransform: 'uppercase',
+                            }}
+                          >
+                            Size
+                          </th>
+                          {chartColumns.map((col) => (
+                            <th
+                              key={col}
+                              style={{
+                                textAlign: 'left',
+                                padding: '0 8px 10px 8px',
+                                borderBottom: '1px solid rgba(255,255,255,0.12)',
+                                color: '#a1a1aa',
+                                fontWeight: 500,
+                                fontSize: '10px',
+                                letterSpacing: '0.14em',
+                                textTransform: 'uppercase',
+                              }}
+                            >
+                              {col}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {chartRows.map((r) => (
+                          <tr key={r.size}>
+                            <td
+                              style={{
+                                padding: '9px 8px 9px 0',
+                                borderBottom: '1px solid rgba(255,255,255,0.06)',
+                                color: '#f4f4f5',
+                              }}
+                            >
+                              {r.size}
+                            </td>
+                            {chartColumns.map((col) => (
+                              <td
+                                key={col}
+                                style={{
+                                  padding: '9px 8px',
+                                  borderBottom: '1px solid rgba(255,255,255,0.06)',
+                                  color: '#d4d4d8',
+                                }}
+                              >
+                                {r.measurements?.[col] ?? '—'}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+
+                    {chart?.model_info && (
+                      <div
+                        style={{
+                          color: '#a1a1aa',
+                          fontSize: '11.5px',
+                          marginTop: '12px',
+                          lineHeight: 1.6,
+                        }}
+                      >
+                        {chart.model_info}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 
           <button
             type="button"
-            onClick={() => onToggleExpand(false)}
+            onClick={() => {
+              setIsSizeGuideOpen(false);
+              onToggleExpand(false);
+            }}
             style={{
               background: 'none',
               border: 'none',
-              padding: 0,
+              borderBottom: '1px solid rgba(255, 255, 255, 0.25)',
+              padding: '0 0 2px 0',
               fontSize: '11px',
-              color: '#aaa',
-              fontWeight: '500',
+              color: '#a1a1aa',
+              fontWeight: 400,
               cursor: 'pointer',
-              marginTop: '4px',
-              textAlign: 'left',
-              letterSpacing: '0.5px',
-              lineHeight: '1.4',
+              alignSelf: 'flex-start',
+              letterSpacing: '0.12em',
+              textTransform: 'lowercase',
             }}
           >
             see less
