@@ -22,6 +22,8 @@ interface ProductCreateViewProps {
   setNewColors: (val: string) => void;
   newMaterial: string;
   setNewMaterial: (val: string) => void;
+  newGsm?: string;
+  setNewGsm?: (val: string) => void;
   newCare?: string;
   setNewCare?: (val: string) => void;
   newSizeChart: SizeChartData;
@@ -53,6 +55,8 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
   setNewColors,
   newMaterial,
   setNewMaterial,
+  newGsm = '',
+  setNewGsm,
   newCare = '',
   setNewCare,
   newSizeChart,
@@ -190,13 +194,24 @@ export const ProductCreateView: React.FC<ProductCreateViewProps> = ({
           className="atelier-textarea"
         />
 
-        <input
-          type="text"
-          value={newMaterial}
-          onChange={(e) => setNewMaterial(e.target.value)}
-          placeholder="MATERIAL"
-          className="atelier-input"
-        />
+        <div className={setNewGsm ? 'pair-grid' : ''}>
+          <input
+            type="text"
+            value={newMaterial}
+            onChange={(e) => setNewMaterial(e.target.value)}
+            placeholder="MATERIAL"
+            className="atelier-input"
+          />
+          {setNewGsm && (
+            <input
+              type="text"
+              value={newGsm}
+              onChange={(e) => setNewGsm(e.target.value)}
+              placeholder="GSM (E.G. 220)"
+              className="atelier-input"
+            />
+          )}
+        </div>
 
         <div className="pair-grid">
           <input
