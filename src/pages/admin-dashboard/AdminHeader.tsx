@@ -13,6 +13,8 @@ interface AdminHeaderProps {
   activeTab: TabType;
   isAddOpen: boolean;
   onToggleAdd: () => void;
+  isProductEditOpen?: boolean;
+  onCloseProductEdit?: () => void;
   onToggleSearch: () => void;
   isFilterOpen: boolean;
   onToggleFilter: () => void;
@@ -38,6 +40,8 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
   activeTab,
   isAddOpen,
   onToggleAdd,
+  isProductEditOpen = false,
+  onCloseProductEdit,
   onToggleSearch,
   isFilterOpen,
   onToggleFilter,
@@ -128,7 +132,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
             className={`${styles.nomadActionBtn} ${styles.closeSearchBtn}`}
             onClick={onCloseSearch}
           >
-            <CloseIcon width={14} height={14} stroke="#ffffff" />
+            <CloseIcon color="#ffffff" size={14} />
           </button>
         </div>
       ) : (
@@ -142,16 +146,29 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
           <div className={styles.headerActions}>
             {!menuOpen && (
               <>
-                {(activeTab === 'products' || activeTab === 'banners' || activeTab === 'partners' || activeTab === 'messages' || activeTab === 'staff') && (
-                  <button
-                    type="button"
-                    className={`${styles.nomadActionBtn} ${isAddOpen ? styles.nomadActionBtnActive : ''}`}
-                    onClick={onToggleAdd}
-                    title="Add Item"
-                  >
-                    <PlusIcon width={18} height={18} stroke={isAddOpen ? '#ffffff' : '#888888'} />
-                  </button>
-                )}
+                {(activeTab === 'products' || activeTab === 'banners' || activeTab === 'partners' || activeTab === 'messages' || activeTab === 'staff') && (() => {
+                  const isProductsCreateOrEdit = activeTab === 'products' && (isAddOpen || isProductEditOpen);
+                  return (
+                    <button
+                      type="button"
+                      className={`${styles.nomadActionBtn} ${(isAddOpen || isProductsCreateOrEdit) ? styles.nomadActionBtnActive : ''}`}
+                      onClick={() => {
+                        if (activeTab === 'products' && isProductEditOpen && onCloseProductEdit) {
+                          onCloseProductEdit();
+                        } else {
+                          onToggleAdd();
+                        }
+                      }}
+                      title={isProductsCreateOrEdit ? 'Close' : 'Add Item'}
+                    >
+                      {isProductsCreateOrEdit ? (
+                        <CloseIcon color="#ffffff" size={18} />
+                      ) : (
+                        <PlusIcon width={18} height={18} stroke={isAddOpen ? '#ffffff' : '#888888'} />
+                      )}
+                    </button>
+                  );
+                })()}
 
                 {canShowSearch && (
                   <button
@@ -213,7 +230,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
               style={{ position: 'relative' }}
             >
               {menuOpen ? (
-                <CloseIcon width={18} height={18} stroke="#ffffff" />
+                <CloseIcon color="#ffffff" size={18} />
               ) : (
                 <MenuIcon width={20} height={18} stroke="#888888" />
               )}
