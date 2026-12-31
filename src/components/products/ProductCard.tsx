@@ -156,6 +156,7 @@ const ProductCard = ({
 
         {hasContent && (
           <ProductDetailsSection
+            product={product}
             isExpanded={isDetailsExpanded}
             rows={rows}
             extraDetails={extraDetails}
