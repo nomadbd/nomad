@@ -99,7 +99,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
   const isHidden = product.status === 'archived' || product.status === 'hidden';
   const rawDetails = (product.details || {}) as Record<string, any>;
 
-  const getDetail = (key: 'MATERIAL' | 'CARE') => {
+  const getDetail = (key: 'MATERIAL' | 'GSM' | 'CARE') => {
     const found = Object.keys(rawDetails).find((dk) => dk.trim().toUpperCase() === key);
     const val = found ? rawDetails[found] : '';
     if (!val) return '';
@@ -107,6 +107,12 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
   };
 
   const materialText = getDetail('MATERIAL');
+  const rawGsmText = getDetail('GSM');
+  const gsmText = rawGsmText
+    ? /gsm/i.test(rawGsmText)
+      ? rawGsmText
+      : `${rawGsmText} gsm`
+    : '';
   const careText = getDetail('CARE');
   const sizesText = product.sizes?.length ? product.sizes.join(', ') : '';
   const colorsText = product.colors?.length ? product.colors.join(', ') : '';
@@ -433,7 +439,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
             </p>
           )}
 
-          {(materialText || careText || sizesText || colorsText) && (
+          {(materialText || gsmText || careText || sizesText || colorsText) && (
             <div
               style={{
                 display: 'grid',
@@ -449,6 +455,12 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                 <div>
                   <div style={{ color: '#8e8e93', fontSize: '11px', marginBottom: '2px' }}>Material</div>
                   <div style={{ color: '#f4f4f5', fontSize: '13px' }}>{materialText}</div>
+                </div>
+              )}
+              {gsmText && (
+                <div>
+                  <div style={{ color: '#8e8e93', fontSize: '11px', marginBottom: '2px' }}>GSM</div>
+                  <div style={{ color: '#f4f4f5', fontSize: '13px', fontFamily: FONT_MONO }}>{gsmText}</div>
                 </div>
               )}
               {careText && (
