@@ -68,6 +68,8 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
     setNewColors,
     newMaterial,
     setNewMaterial,
+    newGsm,
+    setNewGsm,
     newCare,
     setNewCare,
     newSizeChart,
@@ -90,6 +92,8 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
     setEditColors,
     editMaterial,
     setEditMaterial,
+    editGsm,
+    setEditGsm,
     editCare,
     setEditCare,
     editSizeChart,
@@ -358,6 +362,8 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
         setNewColors={setNewColors}
         newMaterial={newMaterial}
         setNewMaterial={setNewMaterial}
+        newGsm={newGsm}
+        setNewGsm={setNewGsm}
         newCare={newCare}
         setNewCare={setNewCare}
         newSizeChart={newSizeChart}
@@ -398,6 +404,8 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
         setEditColors={setEditColors}
         editMaterial={editMaterial}
         setEditMaterial={setEditMaterial}
+        editGsm={editGsm}
+        setEditGsm={setEditGsm}
         editCare={editCare}
         setEditCare={setEditCare}
         editSizeChart={editSizeChart}
