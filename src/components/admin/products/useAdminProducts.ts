@@ -13,6 +13,7 @@ import {
 import {
   DEFAULT_SIZE_CHART,
   buildDetailsPayload,
+  extractDetailValue,
   normalizeSearchKey,
   normalizeSizeChartForSave,
   parseCommaList,
@@ -44,6 +45,7 @@ export function useAdminProducts(
   const [editCategory, setEditCategory] = useState<string>('');
   const [editDescription, setEditDescription] = useState<string>('');
   const [editMaterial, setEditMaterial] = useState<string>('');
+  const [editGsm, setEditGsm] = useState<string>('');
   const [editCare, setEditCare] = useState<string>('');
   const [editSizes, setEditSizes] = useState<string>('');
   const [editColors, setEditColors] = useState<string>('');
@@ -69,6 +71,7 @@ export function useAdminProducts(
   const [newDescription, setNewDescription] = useState<string>('');
 
   const [newMaterial, setNewMaterial] = useState<string>('');
+  const [newGsm, setNewGsm] = useState<string>('');
   const [newCare, setNewCare] = useState<string>('');
   const [newSizes, setNewSizes] = useState<string>('');
   const [newColors, setNewColors] = useState<string>('');
@@ -198,6 +201,7 @@ export function useAdminProducts(
     setNewDescription('');
     setNewCategory('');
     setNewMaterial('');
+    setNewGsm('');
     setNewCare('');
     setNewSizes('');
     setNewColors('');
@@ -228,6 +232,7 @@ export function useAdminProducts(
 
       const detailsJson = buildDetailsPayload({
         material: newMaterial,
+        gsm: newGsm,
         care: newCare,
       });
 
@@ -316,6 +321,7 @@ export function useAdminProducts(
     setEditCategory('');
     setEditDescription('');
     setEditMaterial('');
+    setEditGsm('');
     setEditCare('');
     setEditSizes('');
     setEditColors('');
@@ -403,13 +409,19 @@ export function useAdminProducts(
     try {
       setSubmitting(true);
 
-      const existingDetails = (editingProduct.details || {}) as Record<string, string>;
-      const finalMaterial = editMaterial.trim() || existingDetails.MATERIAL || existingDetails.material || '';
-      const finalCare = editCare.trim() || existingDetails.CARE || existingDetails.care || '';
+      const existingDetails = (editingProduct.details || {}) as Record<string, unknown>;
+      const finalMaterial = editMaterial.trim() || extractDetailValue(existingDetails, ['MATERIAL', 'material']);
+      const finalGsm = editGsm.trim() || extractDetailValue(existingDetails, ['GSM', 'gsm']);
+      const finalCare = editCare.trim() || extractDetailValue(existingDetails, ['CARE', 'care']);
+      const finalMadeIn = extractDetailValue(existingDetails, ['MADE IN', 'made in', 'ORIGIN', 'origin']);
+      const finalFit = extractDetailValue(existingDetails, ['FIT', 'fit']);
 
       const detailsJson = buildDetailsPayload({
         material: finalMaterial,
+        gsm: finalGsm,
         care: finalCare,
+        madeIn: finalMadeIn,
+        fit: finalFit,
       });
 
       const sizesArray = editSizes.trim()
@@ -855,6 +867,8 @@ export function useAdminProducts(
     setEditDescription,
     editMaterial,
     setEditMaterial,
+    editGsm,
+    setEditGsm,
     editCare,
     setEditCare,
     editSizes,
@@ -895,6 +909,8 @@ export function useAdminProducts(
     setNewDescription,
     newMaterial,
     setNewMaterial,
+    newGsm,
+    setNewGsm,
     newCare,
     setNewCare,
     newSizes,
