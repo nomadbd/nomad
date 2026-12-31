@@ -19,6 +19,9 @@ interface ProductShowroomCardProps {
   onUnhide: (id: string | number) => void;
 }
 
+const FONT_SANS = 'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+const FONT_MONO = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+
 export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
   product,
   isSelected = false,
@@ -53,7 +56,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
 
       return {
         key,
-        label: `${v.size || 'STD'}/${v.color || 'STD'}`,
+        label: `${v.size || 'STD'} / ${v.color || 'STD'}`,
         sku,
         displaySku: formatLuxurySku(sku),
         stock: typeof v.stock_quantity === 'number' ? v.stock_quantity : undefined,
@@ -62,7 +65,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
     });
   }, [product.variants, origin]);
 
-  const [selectedKey, setSelectedKey] = useState<string>(qrItems[0]?.key || '');
+  const [selectedKey, setSelectedKey] = useState<string>('');
 
   useEffect(() => {
     setSelectedKey(qrItems[0]?.key || '');
@@ -134,20 +137,21 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
       className="admin-product-row smooth-transition"
       style={{
         width: '100%',
-        backgroundColor: '#080808',
-        border: isSelected ? '1px solid #fff' : '1px solid #1a1a1a',
-        borderRadius: '6px',
-        marginBottom: '6px',
-        padding: '8px 10px',
+        backgroundColor: '#0b0b0c',
+        border: isSelected ? '1px solid #e7e2da' : '1px solid #1e1e22',
+        borderRadius: '10px',
+        marginBottom: '10px',
+        padding: '12px 14px',
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
-        gap: '6px',
-        opacity: isHidden ? 0.6 : 1,
+        gap: '10px',
+        opacity: isHidden ? 0.65 : 1,
+        fontFamily: FONT_SANS,
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
           {onSelectToggle && (
             <div
               role="checkbox"
@@ -168,9 +172,9 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
               style={{
                 width: '18px',
                 height: '18px',
-                borderRadius: '3px',
-                border: isSelected ? '1px solid #fff' : '1px solid #444',
-                backgroundColor: isSelected ? '#fff' : '#000',
+                borderRadius: '5px',
+                border: isSelected ? '1px solid #e7e2da' : '1px solid #3f3f46',
+                backgroundColor: isSelected ? '#e7e2da' : '#111113',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -178,18 +182,18 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                 flexShrink: 0,
               }}
             >
-              {isSelected && <CheckIcon width="11" height="11" stroke="#000" strokeWidth="3.5" />}
+              {isSelected && <CheckIcon width="11" height="11" stroke="#0b0b0c" strokeWidth="3.5" />}
             </div>
           )}
-          <span style={{ fontSize: '10px', color: '#9ca3af', fontFamily: 'monospace' }}>
-            {qrItems.length > 0 ? `VARIANTS (${qrItems.length})` : 'NO VARIANTS'}
+          <span style={{ fontSize: '11px', color: '#a1a1aa', letterSpacing: '0.3px' }}>
+            {qrItems.length > 0 ? `${qrItems.length} variants` : 'No variants'}
           </span>
         </div>
-        <span style={{ fontSize: '10px', color: '#9ca3af' }}>{formatDate(product.created_at)}</span>
+        <span style={{ fontSize: '11px', color: '#8e8e93' }}>{formatDate(product.created_at)}</span>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', width: '100%' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', width: '100%' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: 0 }}>
           <div
             role="button"
             tabIndex={0}
@@ -202,27 +206,27 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
               }
             }}
             style={{
-              width: '40px',
-              height: '40px',
-              borderRadius: '5px',
+              width: '46px',
+              height: '46px',
+              borderRadius: '8px',
               overflow: 'hidden',
               flexShrink: 0,
-              backgroundColor: '#000',
-              border: '1px solid #222',
+              backgroundColor: '#121214',
+              border: '1px solid #26262b',
               cursor: mediaList.length > 0 ? 'zoom-in' : 'default',
             }}
           >
             <ProductMediaViewer media={mediaList} productName={product.name} />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: 0 }}>
             <h4
               style={{
-                fontSize: '13px',
-                color: '#fff',
+                fontSize: '14px',
+                color: '#f4f4f5',
                 margin: 0,
                 fontWeight: 600,
-                lineHeight: '1.3',
+                lineHeight: '1.35',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
@@ -236,15 +240,15 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
             {isHidden && (
               <span
                 style={{
-                  fontSize: '9px',
-                  backgroundColor: 'rgba(239, 68, 68, 0.15)',
-                  color: '#ef4444',
-                  padding: '2px 5px',
-                  borderRadius: '4px',
+                  fontSize: '10px',
+                  backgroundColor: 'rgba(239, 68, 68, 0.14)',
+                  color: '#fca5a5',
+                  padding: '2px 7px',
+                  borderRadius: '999px',
                   flexShrink: 0,
                 }}
               >
-                HIDDEN
+                Hidden
               </span>
             )}
           </div>
@@ -255,11 +259,12 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
           onClick={() => setIsExpanded(!isExpanded)}
           title={isExpanded ? 'Hide Details' : 'Show Details'}
           style={{
-            background: 'transparent',
-            border: 'none',
-            color: '#b8b8b8',
-            width: '26px',
-            height: '26px',
+            background: '#141417',
+            border: '1px solid #26262b',
+            borderRadius: '999px',
+            color: '#d4d4d8',
+            width: '30px',
+            height: '30px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -280,22 +285,22 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', width: '100%' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span style={{ fontSize: '12px', color: '#fff', fontWeight: 700 }}>৳{product.price}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ fontSize: '14px', color: '#ffffff', fontWeight: 600 }}>৳{product.price}</span>
           {!isStockEditing && (
             <span
               style={{
-                fontSize: '10px',
-                fontWeight: 600,
-                padding: '1px 6px',
-                borderRadius: '4px',
-                fontFamily: 'monospace',
-                backgroundColor: product.stock_quantity > 0 ? 'rgba(255, 255, 255, 0.07)' : 'rgba(239, 68, 68, 0.15)',
-                color: product.stock_quantity > 0 ? '#b8b8b8' : '#ef4444',
-                border: `1px solid ${product.stock_quantity > 0 ? '#222' : 'rgba(239, 68, 68, 0.3)'}`,
+                fontSize: '11px',
+                fontWeight: 500,
+                padding: '2px 8px',
+                borderRadius: '999px',
+                fontFamily: FONT_MONO,
+                backgroundColor: product.stock_quantity > 0 ? 'rgba(255, 255, 255, 0.06)' : 'rgba(239, 68, 68, 0.14)',
+                color: product.stock_quantity > 0 ? '#d4d4d8' : '#fca5a5',
+                border: `1px solid ${product.stock_quantity > 0 ? '#27272a' : 'rgba(239, 68, 68, 0.35)'}`,
               }}
             >
-              {product.stock_quantity > 0 ? `STK ${product.stock_quantity}` : 'OUT'}
+              {product.stock_quantity > 0 ? `Stock ${product.stock_quantity}` : 'Out of stock'}
             </span>
           )}
         </div>
@@ -316,13 +321,13 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
         <div
           className="animate-fade-in"
           style={{
-            borderTop: '1px solid #1c1c1c',
-            paddingTop: '8px',
-            fontSize: '12px',
-            color: '#eee',
+            borderTop: '1px solid #1f1f24',
+            paddingTop: '12px',
+            fontSize: '13px',
+            color: '#e4e4e7',
             display: 'flex',
             flexDirection: 'column',
-            gap: '8px',
+            gap: '12px',
           }}
         >
           {qrItems.length > 0 && (
@@ -330,41 +335,23 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
               style={{
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '6px',
-                backgroundColor: '#050505',
-                border: '1px solid #1a1a1a',
-                borderRadius: '5px',
-                padding: '7px 8px',
+                gap: '10px',
+                backgroundColor: '#101012',
+                border: '1px solid #222227',
+                borderRadius: '10px',
+                padding: '10px 12px',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                <span style={{ fontSize: '10px', color: '#9ca3af', fontWeight: 600 }}>
-                  {activeQrItem.label} · {activeQrItem.displaySku || 'NO-SKU'}
+                <span style={{ fontSize: '12px', color: '#d4d4d8', fontWeight: 500 }}>
+                  {activeQrItem.label}
                 </span>
-                {activeQrItem.url ? (
-                  <a
-                    href={activeQrItem.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                      background: '#111',
-                      border: '1px solid #2e2e2e',
-                      borderRadius: '4px',
-                      color: '#e5e7eb',
-                      fontSize: '10px',
-                      fontFamily: 'monospace',
-                      padding: '2px 7px',
-                      textDecoration: 'none',
-                    }}
-                  >
-                    OPEN VERIFY
-                  </a>
-                ) : (
-                  <span style={{ fontSize: '10px', color: '#6b7280', fontFamily: 'monospace' }}>NO LINK</span>
-                )}
+                <span style={{ fontSize: '12px', color: '#a1a1aa', fontFamily: FONT_MONO }}>
+                  {activeQrItem.displaySku || 'No SKU'}
+                </span>
               </div>
 
-              <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '2px' }}>
+              <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '2px' }}>
                 {qrItems.map((item) => {
                   const isSelectedVariant = item.key === activeQrItem.key;
                   return (
@@ -374,33 +361,39 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                       tabIndex={0}
                       aria-label={`Select and preview QR for ${item.displaySku || item.label}`}
                       onClick={() => {
-                        setSelectedKey(item.key);
-                        if (item.url) setQrModalOpen(true);
+                        if (isSelectedVariant && item.url) {
+                          setQrModalOpen(true);
+                        } else {
+                          setSelectedKey(item.key);
+                        }
                       }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
-                          setSelectedKey(item.key);
-                          if (item.url) setQrModalOpen(true);
+                          if (isSelectedVariant && item.url) {
+                            setQrModalOpen(true);
+                          } else {
+                            setSelectedKey(item.key);
+                          }
                         }
                       }}
                       style={{
                         flexShrink: 0,
-                        width: '106px',
+                        width: '116px',
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
-                        gap: '3px',
-                        padding: '5px',
-                        borderRadius: '5px',
-                        backgroundColor: isSelectedVariant ? '#141414' : '#090909',
-                        border: `1px solid ${isSelectedVariant ? '#737373' : '#222'}`,
+                        gap: '5px',
+                        padding: '8px',
+                        borderRadius: '8px',
+                        backgroundColor: isSelectedVariant ? '#18181c' : '#0c0c0e',
+                        border: `1px solid ${isSelectedVariant ? '#e7e2da' : '#242429'}`,
                         cursor: item.url ? 'pointer' : 'default',
                       }}
                     >
                       <BrandQrCode
                         value={item.url}
-                        size={68}
+                        size={72}
                         quietZone={4}
                         color="#000000"
                         backgroundColor="#ffffff"
@@ -408,15 +401,15 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                         fileName={`${(item.sku || item.label).toLowerCase()}-qr.svg`}
                         showDownload={false}
                       />
-                      <span style={{ fontSize: '9px', color: '#fff', fontFamily: 'monospace', fontWeight: 600 }}>
+                      <span style={{ fontSize: '11px', color: '#f4f4f5', fontWeight: 500 }}>
                         {item.label}
                         {typeof item.stock === 'number' ? ` · ${item.stock}` : ''}
                       </span>
                       <span
                         style={{
-                          fontSize: '9px',
+                          fontSize: '10px',
                           color: '#a1a1aa',
-                          fontFamily: 'monospace',
+                          fontFamily: FONT_MONO,
                           width: '100%',
                           textAlign: 'center',
                           overflow: 'hidden',
@@ -425,7 +418,7 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                         }}
                         title={item.displaySku}
                       >
-                        {item.displaySku || 'NO-SKU'}
+                        {item.displaySku || 'No SKU'}
                       </span>
                     </div>
                   );
@@ -435,93 +428,89 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
           )}
 
           {product.description && (
-            <p style={{ margin: 0, lineHeight: '1.45', color: '#d4d4d8', fontSize: '12px' }}>
+            <p style={{ margin: 0, lineHeight: '1.6', color: '#d4d4d8', fontSize: '13px' }}>
               {product.description}
             </p>
           )}
 
-          {(materialText || sizesText || colorsText) && (
+          {(materialText || careText || sizesText || colorsText) && (
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
-                gap: '6px 10px',
-                backgroundColor: '#050505',
-                padding: '8px',
-                borderRadius: '5px',
-                border: '1px solid #1a1a1a',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+                gap: '10px 14px',
+                backgroundColor: '#101012',
+                padding: '12px',
+                borderRadius: '10px',
+                border: '1px solid #222227',
               }}
             >
               {materialText && (
                 <div>
-                  <div style={{ color: '#9ca3af', fontSize: '9px' }}>MATERIAL</div>
-                  <div style={{ color: '#fff', fontSize: '11px' }}>{materialText}</div>
+                  <div style={{ color: '#8e8e93', fontSize: '11px', marginBottom: '2px' }}>Material</div>
+                  <div style={{ color: '#f4f4f5', fontSize: '13px' }}>{materialText}</div>
+                </div>
+              )}
+              {careText && (
+                <div>
+                  <div style={{ color: '#8e8e93', fontSize: '11px', marginBottom: '2px' }}>Care</div>
+                  <div style={{ color: '#f4f4f5', fontSize: '13px' }}>{careText}</div>
                 </div>
               )}
               {sizesText && (
                 <div>
-                  <div style={{ color: '#9ca3af', fontSize: '9px' }}>SIZES</div>
-                  <div style={{ color: '#fff', fontSize: '11px' }}>{sizesText}</div>
+                  <div style={{ color: '#8e8e93', fontSize: '11px', marginBottom: '2px' }}>Sizes</div>
+                  <div style={{ color: '#f4f4f5', fontSize: '13px' }}>{sizesText}</div>
                 </div>
               )}
               {colorsText && (
                 <div>
-                  <div style={{ color: '#9ca3af', fontSize: '9px' }}>COLORS</div>
-                  <div style={{ color: '#fff', fontSize: '11px' }}>{colorsText}</div>
+                  <div style={{ color: '#8e8e93', fontSize: '11px', marginBottom: '2px' }}>Colors</div>
+                  <div style={{ color: '#f4f4f5', fontSize: '13px' }}>{colorsText}</div>
                 </div>
               )}
             </div>
           )}
 
           {chartRows.length > 0 && chartColumns.length > 0 && (
-            <table
-              style={{
-                width: '100%',
-                borderCollapse: 'collapse',
-                fontSize: '10px',
-                color: '#fff',
-                backgroundColor: '#050505',
-                border: '1px solid #1a1a1a',
-              }}
-            >
-              <thead>
-                <tr>
-                  <th style={{ textAlign: 'left', padding: '4px 6px', borderBottom: '1px solid #222' }}>Size</th>
-                  {chartColumns.map((col) => (
-                    <th key={col} style={{ textAlign: 'left', padding: '4px 6px', borderBottom: '1px solid #222', textTransform: 'uppercase' }}>
-                      {col}
+            <div style={{ overflowX: 'auto', borderRadius: '10px', border: '1px solid #222227' }}>
+              <table
+                style={{
+                  width: '100%',
+                  borderCollapse: 'collapse',
+                  fontSize: '12px',
+                  color: '#e4e4e7',
+                  backgroundColor: '#101012',
+                }}
+              >
+                <thead>
+                  <tr>
+                    <th style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid #242429', color: '#a1a1aa', fontWeight: 500 }}>
+                      Size
                     </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {chartRows.map((r, idx) => (
-                  <tr key={`${r.size}-${idx}`}>
-                    <td style={{ padding: '4px 6px', borderBottom: '1px solid #151515' }}>{r.size}</td>
                     {chartColumns.map((col) => (
-                      <td key={col} style={{ padding: '4px 6px', borderBottom: '1px solid #151515' }}>
-                        {r.measurements?.[col] ?? '-'}
-                      </td>
+                      <th
+                        key={col}
+                        style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid #242429', color: '#a1a1aa', fontWeight: 500, textTransform: 'capitalize' }}
+                      >
+                        {col}
+                      </th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-
-          {careText && (
-            <div
-              style={{
-                backgroundColor: '#050505',
-                border: '1px solid #1a1a1a',
-                borderRadius: '5px',
-                padding: '7px 8px',
-                fontSize: '11px',
-                color: '#d4d4d8',
-              }}
-            >
-              <span style={{ color: '#9ca3af', fontSize: '9px', marginRight: '6px' }}>CARE</span>
-              {careText}
+                </thead>
+                <tbody>
+                  {chartRows.map((r, idx) => (
+                    <tr key={`${r.size}-${idx}`}>
+                      <td style={{ padding: '8px 10px', borderBottom: '1px solid #1a1a1f', fontWeight: 500 }}>{r.size}</td>
+                      {chartColumns.map((col) => (
+                        <td key={col} style={{ padding: '8px 10px', borderBottom: '1px solid #1a1a1f', color: '#d4d4d8' }}>
+                          {r.measurements?.[col] ?? '-'}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
