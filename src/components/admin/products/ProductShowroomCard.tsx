@@ -139,8 +139,6 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
   const isHidden = product.status === 'archived' || product.status === 'hidden';
 
   const rawDetails = (product.details || {}) as Record<string, any>;
-  const mergedSpecs: Record<string, any> = { ...rawDetails };
-
   const hasValidValue = (val: any) => {
     if (val === null || val === undefined) return false;
     if (typeof val === 'string' && val.trim() === '') return false;
@@ -148,42 +146,22 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
     return true;
   };
 
-  const sizesData =
-    (product as any).sizes ||
-    (product as any).available_sizes ||
-    rawDetails.sizes ||
-    rawDetails.SIZE ||
-    rawDetails.SIZES;
-  if (hasValidValue(sizesData) && !mergedSpecs.SIZE && !mergedSpecs.SIZES && !mergedSpecs.sizes) {
-    mergedSpecs['SIZES'] = Array.isArray(sizesData) ? sizesData.join(', ') : sizesData;
-  }
+  const getDetailValue = (keys: string[]) => {
+    for (const k of keys) {
+      const found = Object.keys(rawDetails).find((dk) => dk.trim().toUpperCase() === k);
+      if (found && hasValidValue(rawDetails[found])) {
+        const v = rawDetails[found];
+        return Array.isArray(v) ? v.join(', ') : String(v);
+      }
+    }
+    return '';
+  };
 
-  const colorsData =
-    (product as any).colors ||
-    (product as any).available_colors ||
-    rawDetails.colors ||
-    rawDetails.COLOR ||
-    rawDetails.COLORS;
-  if (hasValidValue(colorsData) && !mergedSpecs.COLOR && !mergedSpecs.COLORS && !mergedSpecs.colors) {
-    mergedSpecs['COLORS'] = Array.isArray(colorsData) ? colorsData.join(', ') : colorsData;
-  }
+  const materialText = getDetailValue(['MATERIAL']);
+  const careText = getDetailValue(['CARE']);
 
-  const { details: extraText1, DETAILS: extraText2, ...specsMap } = mergedSpecs;
-  const bottomDetailsValue = hasValidValue(extraText1)
-    ? extraText1
-    : hasValidValue(extraText2)
-    ? extraText2
-    : null;
-
-  const madeInEntry = Object.entries(specsMap).find(
-    ([key, val]) => key.toLowerCase().replace(/_/g, ' ') === 'made in' && hasValidValue(val)
-  );
-  const madeInKey = madeInEntry ? madeInEntry[0] : null;
-  const madeInValue = madeInEntry ? madeInEntry[1] : null;
-
-  const standardSpecs = Object.fromEntries(
-    Object.entries(specsMap).filter(([key, value]) => key !== madeInKey && hasValidValue(value))
-  );
+  const sizesText = Array.isArray(product.sizes) && product.sizes.length > 0 ? product.sizes.join(', ') : '';
+  const colorsText = Array.isArray(product.colors) && product.colors.length > 0 ? product.colors.join(', ') : '';
 
   const chart = (product.size_chart || null) as SizeChartData | null;
   const chartColumns = Array.isArray(chart?.columns) ? chart.columns : [];
@@ -537,69 +515,39 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
           )}
 
           {product.description && (
-            <p style={{ margin: 0, lineHeight: '1.4', color: '#d4d4d8', fontSize: '12px' }}>
+            <p style={{ margin: 0, lineHeight: '1.45', color: '#d4d4d8', fontSize: '12px' }}>
               {product.description}
             </p>
           )}
 
-          {(Object.keys(standardSpecs).length > 0 || madeInValue || bottomDetailsValue) && (
+          {(materialText || sizesText || colorsText) && (
             <div
               style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '6px',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
+                gap: '6px 10px',
                 backgroundColor: '#050505',
                 padding: '8px',
                 borderRadius: '5px',
                 border: '1px solid #1a1a1a',
               }}
             >
-              {Object.keys(standardSpecs).length > 0 && (
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-                    gap: '6px 10px',
-                  }}
-                >
-                  {Object.entries(standardSpecs).map(([key, value]) => {
-                    const valStr = Array.isArray(value) ? value.join(', ') : String(value ?? '');
-                    const isLongText = valStr.length > 24;
-                    return (
-                      <div
-                        key={key}
-                        style={{
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '1px',
-                          gridColumn: isLongText ? 'span 2' : 'auto',
-                        }}
-                      >
-                        <span style={{ color: '#9ca3af', fontSize: '9px', textTransform: 'uppercase' }}>
-                          {key.replace(/_/g, ' ')}
-                        </span>
-                        <span style={{ color: '#fff', fontSize: '11px', wordBreak: 'break-word' }}>
-                          {valStr}
-                        </span>
-                      </div>
-                    );
-                  })}
+              {materialText && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
+                  <span style={{ color: '#9ca3af', fontSize: '9px', textTransform: 'uppercase' }}>MATERIAL</span>
+                  <span style={{ color: '#fff', fontSize: '11px' }}>{materialText}</span>
                 </div>
               )}
-
-              {madeInValue && (
-                <div style={{ fontSize: '11px', color: '#e4e4e7', borderTop: '1px solid #1f1f1f', paddingTop: '5px' }}>
-                  <span style={{ color: '#9ca3af', fontSize: '9px', textTransform: 'uppercase' }}>
-                    {madeInKey ? madeInKey.replace(/_/g, ' ') : 'MADE IN'}:{' '}
-                  </span>
-                  {Array.isArray(madeInValue) ? madeInValue.join(', ') : String(madeInValue)}
+              {sizesText && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
+                  <span style={{ color: '#9ca3af', fontSize: '9px', textTransform: 'uppercase' }}>SIZES</span>
+                  <span style={{ color: '#fff', fontSize: '11px' }}>{sizesText}</span>
                 </div>
               )}
-
-              {bottomDetailsValue && (
-                <div style={{ fontSize: '11px', color: '#e4e4e7', borderTop: '1px solid #1f1f1f', paddingTop: '5px' }}>
-                  <span style={{ color: '#9ca3af', fontSize: '9px', textTransform: 'uppercase' }}>DETAILS: </span>
-                  {Array.isArray(bottomDetailsValue) ? bottomDetailsValue.join(', ') : String(bottomDetailsValue)}
+              {colorsText && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
+                  <span style={{ color: '#9ca3af', fontSize: '9px', textTransform: 'uppercase' }}>COLORS</span>
+                  <span style={{ color: '#fff', fontSize: '11px' }}>{colorsText}</span>
                 </div>
               )}
             </div>
@@ -639,6 +587,24 @@ export const ProductShowroomCard: React.FC<ProductShowroomCardProps> = ({
                 ))}
               </tbody>
             </table>
+          )}
+
+          {careText && (
+            <div
+              style={{
+                backgroundColor: '#050505',
+                border: '1px solid #1a1a1a',
+                borderRadius: '5px',
+                padding: '7px 8px',
+                fontSize: '11px',
+                color: '#d4d4d8',
+              }}
+            >
+              <span style={{ color: '#9ca3af', fontSize: '9px', textTransform: 'uppercase', marginRight: '6px' }}>
+                CARE
+              </span>
+              {careText}
+            </div>
           )}
         </div>
       )}
