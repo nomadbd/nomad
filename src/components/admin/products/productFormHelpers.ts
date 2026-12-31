@@ -23,15 +23,40 @@ export const parseCommaList = (raw: string, upper = false): string[] =>
     )
   );
 
+export const extractDetailValue = (
+  details: Record<string, unknown> | null | undefined,
+  keys: string[]
+): string => {
+  if (!details || typeof details !== 'object') return '';
+  const targets = keys.map((k) => k.trim().toLowerCase());
+  const matchedKey = Object.keys(details).find((k) =>
+    targets.includes(k.trim().toLowerCase())
+  );
+  if (!matchedKey) return '';
+  const val = details[matchedKey];
+  if (val == null) return '';
+  return Array.isArray(val) ? val.map(String).join(', ') : String(val).trim();
+};
+
 export const buildDetailsPayload = (fields: {
   material?: string;
+  gsm?: string;
   care?: string;
+  madeIn?: string;
+  fit?: string;
 }): Record<string, string> => {
   const detailsJson: Record<string, string> = {};
   const material = fields.material?.trim();
+  const gsm = fields.gsm?.trim();
   const care = fields.care?.trim();
+  const madeIn = fields.madeIn?.trim();
+  const fit = fields.fit?.trim();
+
   if (material) detailsJson['MATERIAL'] = material;
+  if (gsm) detailsJson['GSM'] = gsm;
   if (care) detailsJson['CARE'] = care;
+  if (madeIn) detailsJson['MADE IN'] = madeIn;
+  if (fit) detailsJson['FIT'] = fit;
   return detailsJson;
 };
 
