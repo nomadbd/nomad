@@ -502,13 +502,53 @@ export function useAdminProducts(
   };
 
   const handleStockUpdate = async (productId: string | number, currentStock: number, change: number) => {
-    const updated = Math.max(0, currentStock + change);
+    const baseStock = Number.isFinite(Number(currentStock)) ? Number(currentStock) : 0;
+    const delta = Number.isFinite(Number(change)) ? Number(change) : 0;
+    const updated = Math.max(0, baseStock + delta);
     try {
-      setProducts(prev => prev.map(p => p.id === productId ? { ...p, stock_quantity: updated } : p));
-      const { error } = await supabase.from('products').update({ stock_quantity: updated }).eq('id', productId);
+      setProducts(prev =>
+        prev.map(p =>
+          p.id === productId
+            ? {
+                ...p,
+                stock_quantity: updated,
+                variants: Array.isArray(p.variants)
+                  ? p.variants.map((v, index) =>
+                      index === 0 ? { ...v, stock_quantity: updated } : v
+                    )
+                  : p.variants,
+              }
+            : p
+        )
+      );
+
+      const { data: updatedProduct, error } = await supabase
+        .from('products')
+        .update({ stock_quantity: updated })
+        .eq('id', productId)
+        .select('id, stock_quantity')
+        .single();
+
       if (error) throw error;
-    } catch (err) {
+      if (!updatedProduct) {
+        throw new Error('Stock update did not match any product row.');
+      }
+
+      const targetProduct = products.find(p => p.id === productId);
+      const primaryVariant = targetProduct?.variants?.[0];
+      if (primaryVariant?.id !== undefined && primaryVariant?.id !== null) {
+        const { error: variantError } = await supabase
+          .from('product_variants')
+          .update({ stock_quantity: updated })
+          .eq('id', primaryVariant.id);
+
+        if (variantError) throw variantError;
+      }
+
+      showNotification('Stock updated.');
+    } catch (err: any) {
       console.error('Failed to update stock:', err);
+      showNotification(err?.message || 'Failed to update stock.', 'error');
       fetchProducts();
     }
   };
