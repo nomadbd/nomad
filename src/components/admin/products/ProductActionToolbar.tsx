@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Product } from './products.types';
 import { StockIcon, EditIcon, ShareIcon } from '../../icons';
 
 interface ProductActionToolbarProps {
   product: Product;
-  onUpdateStock: (id: string | number, currentStock: number, change: number) => void;
+  onUpdateStock: (id: string | number, currentStock: number, change: number) => void | Promise<void>;
   onEdit: (product: Product) => void;
   onUnhide: (id: string | number) => void;
   onShareToCustomer?: (product: Product) => void;
@@ -21,11 +21,19 @@ export const ProductActionToolbar: React.FC<ProductActionToolbarProps> = ({
 }) => {
   const [showStockInput, setShowStockInput] = useState(false);
   const [inputVal, setInputVal] = useState(String(product.stock_quantity ?? 0));
+  const [isSavingStock, setIsSavingStock] = useState(false);
 
   const isHidden = product.status === 'archived' || product.status === 'hidden';
 
+  useEffect(() => {
+    if (!showStockInput && !isSavingStock) {
+      setInputVal(String(product.stock_quantity ?? 0));
+    }
+  }, [product.stock_quantity, showStockInput, isSavingStock]);
+
   const toggleStockInput = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (isSavingStock) return;
     const nextState = !showStockInput;
     setShowStockInput(nextState);
     if (setIsStockEditing) {
@@ -36,30 +44,35 @@ export const ProductActionToolbar: React.FC<ProductActionToolbarProps> = ({
     }
   };
 
-  const handleStockSubmit = (e: React.MouseEvent) => {
+  const handleStockSubmit = async (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (isSavingStock) return;
     const trimmed = inputVal.trim();
-    if (trimmed === '') {
-      return;
-    }
+    if (trimmed === '') return;
     const parsed = Number(trimmed);
-    if (!Number.isFinite(parsed) || !Number.isInteger(parsed)) {
-      return;
-    }
+    if (!Number.isFinite(parsed) || !Number.isInteger(parsed)) return;
+
     const currentStock = Number(product.stock_quantity ?? 0);
     const nextStock = Math.max(0, parsed);
     const diff = nextStock - currentStock;
-    if (diff !== 0) {
-      onUpdateStock(product.id, currentStock, diff);
-    }
-    setShowStockInput(false);
-    if (setIsStockEditing) {
-      setIsStockEditing(false);
+
+    setIsSavingStock(true);
+    try {
+      if (diff !== 0) {
+        await onUpdateStock(product.id, currentStock, diff);
+      }
+      setShowStockInput(false);
+      if (setIsStockEditing) {
+        setIsStockEditing(false);
+      }
+    } finally {
+      setIsSavingStock(false);
     }
   };
 
   const handleCancel = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (isSavingStock) return;
     setInputVal(String(product.stock_quantity ?? 0));
     setShowStockInput(false);
     if (setIsStockEditing) {
@@ -75,6 +88,7 @@ export const ProductActionToolbar: React.FC<ProductActionToolbarProps> = ({
             type="number"
             min={0}
             step={1}
+            disabled={isSavingStock}
             value={inputVal}
             onChange={(e) => setInputVal(e.target.value)}
             onClick={(e) => e.stopPropagation()}
@@ -93,6 +107,7 @@ export const ProductActionToolbar: React.FC<ProductActionToolbarProps> = ({
           />
           <button
             type="button"
+            disabled={isSavingStock}
             onClick={handleStockSubmit}
             style={{
               background: 'none',
@@ -100,15 +115,17 @@ export const ProductActionToolbar: React.FC<ProductActionToolbarProps> = ({
               color: '#22c55e',
               fontSize: '10px',
               fontWeight: 'bold',
-              cursor: 'pointer',
+              cursor: isSavingStock ? 'not-allowed' : 'pointer',
               padding: '0 4px',
               fontFamily: 'monospace',
+              opacity: isSavingStock ? 0.5 : 1,
             }}
           >
-            DONE
+            {isSavingStock ? '...' : 'DONE'}
           </button>
           <button
             type="button"
+            disabled={isSavingStock}
             onClick={handleCancel}
             style={{
               background: 'none',
@@ -116,9 +133,10 @@ export const ProductActionToolbar: React.FC<ProductActionToolbarProps> = ({
               color: '#ef4444',
               fontSize: '10px',
               fontWeight: 'bold',
-              cursor: 'pointer',
+              cursor: isSavingStock ? 'not-allowed' : 'pointer',
               padding: '0 4px',
               fontFamily: 'monospace',
+              opacity: isSavingStock ? 0.5 : 1,
             }}
           >
             ✕
