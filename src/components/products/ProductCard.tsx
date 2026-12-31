@@ -82,6 +82,8 @@ const ProductCard = ({
             fontWeight: 500,
             letterSpacing: '0.08em',
             lineHeight: 1.35,
+            overflowWrap: 'break-word',
+            wordBreak: 'break-word',
           }}
         >
           {product.name}
@@ -96,6 +98,8 @@ const ProductCard = ({
               fontWeight: 400,
               letterSpacing: '0.09em',
               lineHeight: 1.5,
+              overflowWrap: 'anywhere',
+              wordBreak: 'break-word',
             }}
           >
             {subtitleText}
@@ -111,6 +115,8 @@ const ProductCard = ({
                 margin: 0,
                 lineHeight: 1.72,
                 letterSpacing: '0.015em',
+                overflowWrap: 'break-word',
+                wordBreak: 'break-word',
                 ...(isDetailsExpanded || !isLongDescription
                   ? {}
                   : {
@@ -159,7 +165,7 @@ const ProductCard = ({
           />
         )}
 
-        <div style={{ marginTop: '24px' }}>
+        <div style={{ marginTop: '12px' }}>
           <ProductActionRow
             product={product}
             partnerDiscountPercent={partnerDiscountPercent}
