@@ -1,5 +1,6 @@
 import React from 'react';
 import { SizeChartData } from '@/components/products/productTypes';
+
 export interface ProductVariant {
   id?: string;
   product_id?: string | number;
