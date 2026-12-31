@@ -38,10 +38,19 @@ export const ProductActionToolbar: React.FC<ProductActionToolbarProps> = ({
 
   const handleStockSubmit = (e: React.MouseEvent) => {
     e.stopPropagation();
-    const parsed = parseInt(inputVal, 10);
-    if (!isNaN(parsed)) {
-      const diff = parsed - (product.stock_quantity ?? 0);
-      onUpdateStock(product.id, product.stock_quantity ?? 0, diff);
+    const trimmed = inputVal.trim();
+    if (trimmed === '') {
+      return;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed) || !Number.isInteger(parsed)) {
+      return;
+    }
+    const currentStock = Number(product.stock_quantity ?? 0);
+    const nextStock = Math.max(0, parsed);
+    const diff = nextStock - currentStock;
+    if (diff !== 0) {
+      onUpdateStock(product.id, currentStock, diff);
     }
     setShowStockInput(false);
     if (setIsStockEditing) {
@@ -51,6 +60,7 @@ export const ProductActionToolbar: React.FC<ProductActionToolbarProps> = ({
 
   const handleCancel = (e: React.MouseEvent) => {
     e.stopPropagation();
+    setInputVal(String(product.stock_quantity ?? 0));
     setShowStockInput(false);
     if (setIsStockEditing) {
       setIsStockEditing(false);
@@ -63,6 +73,8 @@ export const ProductActionToolbar: React.FC<ProductActionToolbarProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <input
             type="number"
+            min={0}
+            step={1}
             value={inputVal}
             onChange={(e) => setInputVal(e.target.value)}
             onClick={(e) => e.stopPropagation()}
