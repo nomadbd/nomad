@@ -4,7 +4,7 @@ export const formatPrice = (value: number | string | null | undefined): string =
   const normalized =
     typeof value === 'number'
       ? value
-      : Number(String(value).replace(/[^0-9.-]+/g, ''));
+      : Number(String(value).replace(/[^0-9.]+/g, ''));
 
   if (!Number.isFinite(normalized)) {
     return String(value);
