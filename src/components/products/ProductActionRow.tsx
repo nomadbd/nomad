@@ -1,10 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useCart } from '@/components/cart/CartContext';
 import { Product } from '@/components/products/productTypes';
-import {
-  isProductSoldOut,
-  shareProductLink,
-} from '@/components/products/productActionHelpers';
+import { isProductSoldOut } from '@/components/products/productActionHelpers';
 import { computeDiscountedPrice } from '@/pages/partner-storefront/storefront.types';
 import { formatPrice } from '@/utils/formatPrice';
 
@@ -161,10 +158,6 @@ const ProductActionRow = ({
     }
   };
 
-  const handleShare = async () => {
-    await shareProductLink(product);
-  };
-
   return (
     <div
       ref={rowRef}
@@ -246,45 +239,8 @@ const ProductActionRow = ({
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '14px',
             }}
           >
-            <button
-              type="button"
-              onClick={handleShare}
-              aria-label="Share product"
-              style={{
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                padding: '6px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: '2px',
-                opacity: 0.82,
-                transition: 'opacity 0.22s ease',
-              }}
-              title="Share"
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#e4e4e7"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <circle cx="18" cy="5" r="3" />
-                <circle cx="6" cy="12" r="3" />
-                <circle cx="18" cy="19" r="3" />
-                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-              </svg>
-            </button>
-
             {isSoldOut ? (
               <button
                 type="button"
