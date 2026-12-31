@@ -86,37 +86,35 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
   const headerStatusColor = isArchivedPassport ? '#d6be8a' : '#cfc8ba';
 
   return (
-    <div
+    <section
       style={{
         width: '100%',
-        maxWidth: '430px',
-        backgroundColor: '#151412',
-        border: '1px solid #2b2824',
-        borderRadius: '16px',
-        padding: '28px 24px',
+        maxWidth: '540px',
+        margin: '0 auto',
+        padding: '12px 6px',
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
-        gap: '20px',
+        gap: '24px',
         fontFamily: SANS,
-        boxShadow: '0 24px 60px rgba(0, 0, 0, 0.45)',
       }}
     >
-      <div
+      <header
         style={{
-          borderBottom: '1px solid #26231f',
-          paddingBottom: '16px',
+          borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
+          paddingBottom: '18px',
           display: 'flex',
+          flexWrap: 'wrap',
           alignItems: 'flex-start',
           justifyContent: 'space-between',
-          gap: '14px',
+          gap: '12px 16px',
         }}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
           <span
             style={{
               fontFamily: SERIF,
-              fontSize: '20px',
+              fontSize: 'clamp(22px, 6vw, 26px)',
               fontWeight: 500,
               letterSpacing: '0.24em',
               textTransform: 'uppercase',
@@ -126,7 +124,14 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
           >
             NOMAD
           </span>
-          <span style={{ fontSize: '11px', color: '#8f887d', letterSpacing: '0.06em' }}>
+          <span
+            style={{
+              fontSize: '11px',
+              color: '#8f887d',
+              letterSpacing: '0.08em',
+              whiteSpace: 'nowrap',
+            }}
+          >
             Authenticity Registry
           </span>
         </div>
@@ -138,16 +143,16 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
               flexDirection: 'column',
               alignItems: 'flex-end',
               gap: '4px',
+              marginLeft: 'auto',
             }}
           >
             <span
               style={{
                 fontSize: '11px',
                 fontWeight: 500,
-                letterSpacing: '0.12em',
+                letterSpacing: '0.14em',
                 textTransform: 'uppercase',
                 color: headerStatusColor,
-                whiteSpace: 'nowrap',
               }}
             >
               {headerStatusLabel}
@@ -157,67 +162,94 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
             )}
           </div>
         )}
-      </div>
+      </header>
 
       {loading ? (
         <div
           style={{
-            padding: '36px 12px',
+            padding: '48px 12px',
             textAlign: 'center',
             fontFamily: SERIF,
             fontStyle: 'italic',
-            fontSize: '15px',
+            fontSize: '16px',
             color: '#b5aea2',
           }}
         >
           Consulting the archive…
         </div>
       ) : notFound || !record ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '8px 0' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '12px 0' }}>
           <span
             style={{
               fontSize: '11px',
-              letterSpacing: '0.14em',
+              letterSpacing: '0.16em',
               textTransform: 'uppercase',
               color: '#d89b94',
             }}
           >
             Record Not Found
           </span>
-          <div style={{ fontFamily: SERIF, fontSize: '18px', color: '#f5f2ec', lineHeight: 1.35 }}>
+          <h1
+            style={{
+              margin: 0,
+              fontFamily: SERIF,
+              fontWeight: 500,
+              fontSize: 'clamp(20px, 5vw, 24px)',
+              color: '#f5f2ec',
+              lineHeight: 1.35,
+            }}
+          >
             No official passport entry matched this code.
-          </div>
-          <div style={{ fontSize: '12px', color: '#9c9589' }}>
+          </h1>
+          <div style={{ fontSize: '13px', color: '#9c9589' }}>
             Reference:{' '}
-            <span style={{ fontFamily: MONO, color: '#e5e0d5', letterSpacing: '0.08em' }}>
+            <span
+              style={{
+                fontFamily: MONO,
+                color: '#e5e0d5',
+                letterSpacing: '0.1em',
+                overflowWrap: 'anywhere',
+              }}
+            >
               {displayReference}
             </span>
           </div>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <div style={{ fontFamily: SERIF, fontSize: '19px', color: '#f5f2ec', lineHeight: 1.3 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+            <h1
+              style={{
+                margin: 0,
+                fontFamily: SERIF,
+                fontWeight: 500,
+                fontSize: 'clamp(22px, 5.5vw, 26px)',
+                color: '#f5f2ec',
+                lineHeight: 1.25,
+              }}
+            >
               {record.name}
-            </div>
+            </h1>
             {variantSummary && (
-              <div style={{ fontSize: '12px', color: '#9c9589' }}>{variantSummary}</div>
+              <div style={{ fontSize: '13px', color: '#9c9589', letterSpacing: '0.03em' }}>
+                {variantSummary}
+              </div>
             )}
           </div>
 
           <div
             style={{
-              borderTop: '1px solid #221f1c',
-              paddingTop: '12px',
+              borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+              paddingTop: '14px',
               display: 'flex',
               flexDirection: 'column',
-              gap: '4px',
+              gap: '5px',
             }}
           >
             <span
               style={{
                 fontSize: '10px',
-                letterSpacing: '0.16em',
+                letterSpacing: '0.18em',
                 textTransform: 'uppercase',
                 color: '#8f887d',
               }}
@@ -227,10 +259,11 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
             <span
               style={{
                 fontFamily: MONO,
-                fontSize: '13px',
+                fontSize: 'clamp(13px, 3.8vw, 14px)',
                 fontWeight: 600,
                 color: '#f2efe9',
                 letterSpacing: '0.12em',
+                overflowWrap: 'anywhere',
               }}
             >
               {displayReference}
@@ -240,48 +273,48 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
           {originValue && (
             <div
               style={{
-                borderTop: '1px solid #221f1c',
-                paddingTop: '12px',
+                borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                paddingTop: '14px',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '4px',
+                gap: '5px',
               }}
             >
               <span
                 style={{
                   fontSize: '10px',
-                  letterSpacing: '0.16em',
+                  letterSpacing: '0.18em',
                   textTransform: 'uppercase',
                   color: '#8f887d',
                 }}
               >
                 Origin
               </span>
-              <span style={{ fontSize: '13px', color: '#e5e0d5' }}>{originValue}</span>
+              <span style={{ fontSize: '14px', color: '#e5e0d5' }}>{originValue}</span>
             </div>
           )}
 
           {materialValue && (
             <div
               style={{
-                borderTop: '1px solid #221f1c',
-                paddingTop: '12px',
+                borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                paddingTop: '14px',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '4px',
+                gap: '5px',
               }}
             >
               <span
                 style={{
                   fontSize: '10px',
-                  letterSpacing: '0.16em',
+                  letterSpacing: '0.18em',
                   textTransform: 'uppercase',
                   color: '#8f887d',
                 }}
               >
                 Material
               </span>
-              <span style={{ fontSize: '13px', color: '#e5e0d5', lineHeight: 1.55 }}>
+              <span style={{ fontSize: '14px', color: '#e5e0d5', lineHeight: 1.6 }}>
                 {materialValue}
               </span>
             </div>
@@ -289,24 +322,24 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
 
           <div
             style={{
-              borderTop: '1px solid #221f1c',
-              paddingTop: '12px',
+              borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+              paddingTop: '14px',
               display: 'flex',
               flexDirection: 'column',
-              gap: '4px',
+              gap: '5px',
             }}
           >
             <span
               style={{
                 fontSize: '10px',
-                letterSpacing: '0.16em',
+                letterSpacing: '0.18em',
                 textTransform: 'uppercase',
                 color: '#8f887d',
               }}
             >
               Care
             </span>
-            <span style={{ fontSize: '13px', color: '#d6d1c7', lineHeight: 1.6 }}>
+            <span style={{ fontSize: '14px', color: '#d6d1c7', lineHeight: 1.65 }}>
               {careValue ||
                 'Specialist garment care recommended. Store on contoured support away from direct heat, humidity, and light.'}
             </span>
@@ -315,33 +348,33 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
           {isArchivedPassport && (
             <div
               style={{
-                borderTop: '1px solid #221f1c',
-                paddingTop: '12px',
+                borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                paddingTop: '14px',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '3px',
+                gap: '4px',
               }}
             >
               <span
                 style={{
                   fontSize: '10px',
-                  letterSpacing: '0.16em',
+                  letterSpacing: '0.18em',
                   textTransform: 'uppercase',
                   color: '#d6be8a',
                 }}
               >
                 Archive Record
               </span>
-              <span style={{ fontSize: '12px', color: '#c7c1b6', lineHeight: 1.5 }}>
+              <span style={{ fontSize: '13px', color: '#c7c1b6', lineHeight: 1.55 }}>
                 Authenticated under historical retention policy.
               </span>
               {formattedArchivedAt && (
-                <span style={{ fontSize: '11px', color: '#9c9589' }}>
+                <span style={{ fontSize: '12px', color: '#9c9589' }}>
                   Archived: {formattedArchivedAt}
                 </span>
               )}
               {formattedExpiresAt && (
-                <span style={{ fontSize: '11px', color: '#9c9589' }}>
+                <span style={{ fontSize: '12px', color: '#9c9589' }}>
                   Retention until: {formattedExpiresAt}
                 </span>
               )}
@@ -351,17 +384,17 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
           {isUnitVerified && record.unit_id && (
             <div
               style={{
-                borderTop: '1px solid #221f1c',
-                paddingTop: '12px',
+                borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                paddingTop: '14px',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '3px',
+                gap: '4px',
               }}
             >
               <span
                 style={{
                   fontSize: '10px',
-                  letterSpacing: '0.16em',
+                  letterSpacing: '0.18em',
                   textTransform: 'uppercase',
                   color: '#8f887d',
                 }}
@@ -371,22 +404,22 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
               <span
                 style={{
                   fontFamily: MONO,
-                  fontSize: '11px',
+                  fontSize: '12px',
                   color: unitBadge.color,
-                  wordBreak: 'break-all',
+                  overflowWrap: 'anywhere',
                 }}
               >
                 {record.unit_id}
               </span>
               {formattedSoldAt && (
-                <span style={{ fontSize: '11px', color: '#9c9589' }}>
+                <span style={{ fontSize: '12px', color: '#9c9589' }}>
                   Dispatch / Sold: {formattedSoldAt}
                 </span>
               )}
             </div>
           )}
 
-          <div style={{ paddingTop: '6px', textAlign: 'center' }}>
+          <div style={{ paddingTop: '10px' }}>
             <button
               type="button"
               onClick={onOpenReport}
@@ -395,7 +428,7 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
                 border: 'none',
                 padding: '4px 0',
                 color: '#9c9589',
-                fontSize: '12px',
+                fontSize: '13px',
                 textDecoration: 'underline',
                 textUnderlineOffset: '4px',
                 cursor: 'pointer',
@@ -407,19 +440,21 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
         </div>
       )}
 
-      <div
+      <footer
         style={{
-          borderTop: '1px solid #26231f',
-          paddingTop: '14px',
+          borderTop: '1px solid rgba(255, 255, 255, 0.1)',
+          paddingTop: '16px',
           display: 'flex',
+          flexWrap: 'wrap',
           justifyContent: 'space-between',
           alignItems: 'center',
+          gap: '10px 16px',
         }}
       >
         <a
           href="/"
           style={{
-            fontSize: '12px',
+            fontSize: '13px',
             color: '#cfc8ba',
             textDecoration: 'none',
           }}
@@ -429,14 +464,14 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
         <span
           style={{
             fontSize: '10px',
-            letterSpacing: '0.16em',
+            letterSpacing: '0.18em',
             textTransform: 'uppercase',
             color: '#787268',
           }}
         >
           Archive Registry
         </span>
-      </div>
-    </div>
+      </footer>
+    </section>
   );
 };
