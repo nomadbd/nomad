@@ -6,6 +6,7 @@ import {
   shareProductLink,
 } from '@/components/products/productActionHelpers';
 import { computeDiscountedPrice } from '@/pages/partner-storefront/storefront.types';
+import { formatPrice } from '@/utils/formatPrice';
 
 interface ProductActionRowProps {
   product: Product;
@@ -223,7 +224,7 @@ const ProductActionRow = ({
                 transition: 'color 0.25s ease',
               }}
             >
-              ৳{finalPrice}
+              ৳{formatPrice(finalPrice)}
             </span>
 
             {showStrikePrice && (
@@ -236,7 +237,7 @@ const ProductActionRow = ({
                   lineHeight: 1.2,
                 }}
               >
-                ৳{regularPrice}
+                ৳{formatPrice(regularPrice)}
               </span>
             )}
           </div>
