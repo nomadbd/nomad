@@ -1,8 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ProductSpecRow } from '@/components/products/productSpecHelpers';
-import { SizeChartData } from '@/components/products/productTypes';
+import { Product, SizeChartData } from '@/components/products/productTypes';
+import {
+  shareProductLink,
+  ShareProductResult,
+} from '@/components/products/productActionHelpers';
 
 interface ProductDetailsSectionProps {
+  product: Product;
   isExpanded: boolean;
   rows: ProductSpecRow[];
   extraDetails: string | null;
@@ -12,6 +17,7 @@ interface ProductDetailsSectionProps {
 }
 
 export default function ProductDetailsSection({
+  product,
   isExpanded,
   rows,
   extraDetails,
@@ -20,6 +26,10 @@ export default function ProductDetailsSection({
   onToggleExpand,
 }: ProductDetailsSectionProps) {
   const [isSizeGuideOpen, setIsSizeGuideOpen] = useState(false);
+  const [shareStatus, setShareStatus] = useState<ShareProductResult | null>(
+    null
+  );
+  const shareTimeoutRef = useRef<number | null>(null);
 
   const chart = (sizeChart || null) as SizeChartData | null;
   const chartRows = Array.isArray(chart?.rows) ? chart.rows : [];
@@ -30,6 +40,35 @@ export default function ProductDetailsSection({
   const detailItems = rows.filter(
     (row) => !hiddenSet.has(row.key.trim().toUpperCase())
   );
+
+  useEffect(() => {
+    return () => {
+      if (shareTimeoutRef.current !== null) {
+        window.clearTimeout(shareTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const handleShare = async () => {
+    const result = await shareProductLink(product);
+    if (result === 'failed') return;
+
+    setShareStatus(result);
+    if (shareTimeoutRef.current !== null) {
+      window.clearTimeout(shareTimeoutRef.current);
+    }
+
+    shareTimeoutRef.current = window.setTimeout(() => {
+      setShareStatus(null);
+    }, 1800);
+  };
+
+  const shareLabel =
+    shareStatus === 'copied'
+      ? 'Link copied'
+      : shareStatus === 'shared'
+        ? 'Shared'
+        : 'Share';
 
   return (
     <div
@@ -255,28 +294,55 @@ export default function ProductDetailsSection({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => {
-              setIsSizeGuideOpen(false);
-              onToggleExpand(false);
-            }}
+          <div
             style={{
-              background: 'none',
-              border: 'none',
-              borderBottom: '1px solid rgba(255, 255, 255, 0.25)',
-              padding: '0 0 2px 0',
-              fontSize: '11px',
-              color: '#a1a1aa',
-              fontWeight: 400,
-              cursor: 'pointer',
-              alignSelf: 'flex-start',
-              letterSpacing: '0.12em',
-              textTransform: 'lowercase',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'flex-start',
+              gap: '14px',
             }}
           >
-            see less
-          </button>
+            <button
+              type="button"
+              onClick={handleShare}
+              style={{
+                background: 'none',
+                border: 'none',
+                borderBottom: '1px solid rgba(255, 255, 255, 0.25)',
+                padding: '0 0 2px 0',
+                fontSize: '11px',
+                color: shareStatus ? '#e4e4e7' : '#a1a1aa',
+                fontWeight: 400,
+                cursor: 'pointer',
+                letterSpacing: '0.12em',
+                transition: 'color 0.22s ease',
+              }}
+            >
+              {shareLabel}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setIsSizeGuideOpen(false);
+                onToggleExpand(false);
+              }}
+              style={{
+                background: 'none',
+                border: 'none',
+                borderBottom: '1px solid rgba(255, 255, 255, 0.25)',
+                padding: '0 0 2px 0',
+                fontSize: '11px',
+                color: '#a1a1aa',
+                fontWeight: 400,
+                cursor: 'pointer',
+                letterSpacing: '0.12em',
+                textTransform: 'lowercase',
+              }}
+            >
+              see less
+            </button>
+          </div>
         </div>
       </div>
     </div>
