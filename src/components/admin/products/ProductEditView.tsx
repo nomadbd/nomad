@@ -135,6 +135,7 @@ export const ProductEditView: React.FC<ProductEditViewProps> = ({
   const existingMaterial = detailsObj.MATERIAL || detailsObj.material || '';
   const existingCare = detailsObj.CARE || detailsObj.care || '';
   const existingChart = editingProduct.size_chart as SizeChartData | null | undefined;
+  const existingRows = Array.isArray(existingChart?.rows) ? existingChart.rows : [];
 
   return (
     <div className="atelier-shell animate-fade-in">
@@ -256,7 +257,7 @@ export const ProductEditView: React.FC<ProductEditViewProps> = ({
             <span className="chart-title">SIZE CHART</span>
             <div className="chart-controls">
               <select
-                value={editSizeChart.unit || 'in'}
+                value={editSizeChart.unit || existingChart?.unit || 'in'}
                 onChange={(e) => setEditSizeChart({ ...editSizeChart, unit: e.target.value })}
                 className="chart-unit"
               >
@@ -313,34 +314,37 @@ export const ProductEditView: React.FC<ProductEditViewProps> = ({
                 <span />
               </div>
 
-              {rows.map((r, rIdx) => (
-                <div
-                  key={rIdx}
-                  className="chart-row"
-                  style={{ gridTemplateColumns: `96px repeat(${columns.length}, minmax(92px, 1fr)) 32px` }}
-                >
-                  <input
-                    type="text"
-                    value={r.size}
-                    onChange={(e) => updateRowSize(rIdx, e.target.value)}
-                    placeholder="SIZE"
-                    className="chart-cell"
-                  />
-                  {columns.map((col) => (
+              {rows.map((r, rIdx) => {
+                const prevRow = existingRows[rIdx];
+                return (
+                  <div
+                    key={rIdx}
+                    className="chart-row"
+                    style={{ gridTemplateColumns: `96px repeat(${columns.length}, minmax(92px, 1fr)) 32px` }}
+                  >
                     <input
-                      key={col}
                       type="text"
-                      value={r.measurements?.[col] ?? ''}
-                      onChange={(e) => updateRowMeasurement(rIdx, col, e.target.value)}
-                      placeholder="0.0"
+                      value={r.size}
+                      onChange={(e) => updateRowSize(rIdx, e.target.value)}
+                      placeholder={prevRow?.size || 'SIZE'}
                       className="chart-cell"
                     />
-                  ))}
-                  <button type="button" onClick={() => removeSizeRow(rIdx)} className="row-del" aria-label="Remove row">
-                    ×
-                  </button>
-                </div>
-              ))}
+                    {columns.map((col) => (
+                      <input
+                        key={col}
+                        type="text"
+                        value={r.measurements?.[col] ?? ''}
+                        onChange={(e) => updateRowMeasurement(rIdx, col, e.target.value)}
+                        placeholder={prevRow?.measurements?.[col] ?? '0.0'}
+                        className="chart-cell"
+                      />
+                    ))}
+                    <button type="button" onClick={() => removeSizeRow(rIdx)} className="row-del" aria-label="Remove row">
+                      ×
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
