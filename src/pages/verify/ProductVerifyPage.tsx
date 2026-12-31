@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/supabaseClient';
+import { formatLuxurySku, normalizeSkuForLookup } from '@/utils/skuFormat';
 import {
   VerifyPassportCard,
   VerifiedProductRecord,
@@ -66,7 +67,7 @@ export const ProductVerifyPage: React.FC = () => {
     }
     const params = new URLSearchParams(window.location.search);
     return {
-      sku: (params.get('sku') || '').trim(),
+      sku: normalizeSkuForLookup(params.get('sku')),
       id: (params.get('id') || '').trim(),
       token: (params.get('code') || params.get('ref') || '').trim(),
       fullUrl: window.location.href,
@@ -105,7 +106,7 @@ export const ProductVerifyPage: React.FC = () => {
     };
 
     const verifyProduct = async () => {
-      const lookupSku = query.sku;
+      const lookupSku = normalizeSkuForLookup(query.sku);
       const lookupId = query.id;
       const lookupToken = query.token;
       const lookupUnitId = unitParam;
@@ -136,10 +137,11 @@ export const ProductVerifyPage: React.FC = () => {
           const res = (rpcData || null) as VerifyQrPassportRpcResponse | null;
           if (!rpcError && res) {
             if (res.valid && (res.status === 'VERIFIED' || res.status === 'VERIFIED_ARCHIVED')) {
+              const cleanPassportSku = normalizeSkuForLookup(res.sku || lookupSku || lookupToken);
               data = {
                 id: lookupId || res.passport_code || lookupToken,
                 name: res.product_name || 'NOMAD PASSPORT',
-                sku: res.sku || lookupSku || lookupToken,
+                sku: cleanPassportSku,
                 status: res.status === 'VERIFIED_ARCHIVED' ? 'archived' : 'active',
                 details: null,
                 size: res.size ?? null,
@@ -171,7 +173,7 @@ export const ProductVerifyPage: React.FC = () => {
             data = {
               id: matchedUnit.product_id,
               name: baseProduct?.name || 'NOMAD UNIT',
-              sku: matchedUnit.sku,
+              sku: normalizeSkuForLookup(matchedUnit.sku),
               status: baseProduct?.status || matchedUnit.status,
               details: baseProduct?.details ?? null,
               variant_id: matchedUnit.variant_id,
@@ -200,7 +202,7 @@ export const ProductVerifyPage: React.FC = () => {
             if (baseProduct) {
               data = {
                 ...baseProduct,
-                sku: variant.sku,
+                sku: normalizeSkuForLookup(variant.sku),
                 variant_id: variant.id,
                 size: variant.size ?? null,
                 color: variant.color ?? null,
@@ -226,7 +228,7 @@ export const ProductVerifyPage: React.FC = () => {
             if (baseProduct) {
               data = {
                 ...baseProduct,
-                sku: variant.sku,
+                sku: normalizeSkuForLookup(variant.sku),
                 variant_id: variant.id,
                 size: variant.size ?? null,
                 color: variant.color ?? null,
@@ -254,8 +256,6 @@ export const ProductVerifyPage: React.FC = () => {
               day: '2-digit',
               month: 'short',
               year: 'numeric',
-              hour: '2-digit',
-              minute: '2-digit',
             })
           );
         }
@@ -278,20 +278,21 @@ export const ProductVerifyPage: React.FC = () => {
     };
   }, [query.sku, query.id, query.token, unitParam]);
 
-  const resolvedSku = record?.sku || query.sku || query.token || 'N/A';
+  const rawSku = record?.sku || query.sku || query.token || '';
+  const resolvedSku = rawSku ? formatLuxurySku(rawSku) : 'N/A';
 
   return (
     <div
       style={{
         minHeight: '100dvh',
-        backgroundColor: '#09090b',
-        color: '#f4f4f5',
+        backgroundColor: '#0c0b0a',
+        color: '#f2efe9',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '20px 14px',
+        padding: '28px 16px',
         boxSizing: 'border-box',
-        fontFamily: "'Inter', 'Noto Sans Bengali', sans-serif",
+        fontFamily: "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
       }}
     >
       <VerifyPassportCard
