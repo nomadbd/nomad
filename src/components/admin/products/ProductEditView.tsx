@@ -25,6 +25,8 @@ interface ProductEditViewProps {
   setEditColors: (val: string) => void;
   editMaterial: string;
   setEditMaterial: (val: string) => void;
+  editGsm?: string;
+  setEditGsm?: (val: string) => void;
   editCare?: string;
   setEditCare?: (val: string) => void;
   editSizeChart: SizeChartData;
@@ -60,6 +62,8 @@ export const ProductEditView: React.FC<ProductEditViewProps> = ({
   setEditColors,
   editMaterial,
   setEditMaterial,
+  editGsm = '',
+  setEditGsm,
   editCare = '',
   setEditCare,
   editSizeChart,
@@ -133,6 +137,7 @@ export const ProductEditView: React.FC<ProductEditViewProps> = ({
 
   const detailsObj = (editingProduct.details || {}) as Record<string, string>;
   const existingMaterial = detailsObj.MATERIAL || detailsObj.material || '';
+  const existingGsm = detailsObj.GSM || detailsObj.gsm || '';
   const existingCare = detailsObj.CARE || detailsObj.care || '';
   const existingChart = editingProduct.size_chart as SizeChartData | null | undefined;
   const existingRows = Array.isArray(existingChart?.rows) ? existingChart.rows : [];
@@ -217,13 +222,24 @@ export const ProductEditView: React.FC<ProductEditViewProps> = ({
           className="atelier-textarea"
         />
 
-        <input
-          type="text"
-          value={editMaterial}
-          onChange={(e) => setEditMaterial(e.target.value)}
-          placeholder={existingMaterial || 'MATERIAL'}
-          className="atelier-input"
-        />
+        <div className={setEditGsm ? 'pair-grid' : ''}>
+          <input
+            type="text"
+            value={editMaterial}
+            onChange={(e) => setEditMaterial(e.target.value)}
+            placeholder={existingMaterial || 'MATERIAL'}
+            className="atelier-input"
+          />
+          {setEditGsm && (
+            <input
+              type="text"
+              value={editGsm}
+              onChange={(e) => setEditGsm(e.target.value)}
+              placeholder={existingGsm || 'GSM (E.G. 220)'}
+              className="atelier-input"
+            />
+          )}
+        </div>
 
         <div className="pair-grid">
           <input
