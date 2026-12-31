@@ -49,7 +49,7 @@ export const isTextileCategory = (category?: string | null): boolean => {
 export const formatGsmValue = (raw: string): string => {
   const trimmed = raw.trim();
   if (!trimmed) return '';
-  if (/gsm/i.test(trimmed)) return trimmed;
+  if (/\bgsm\b/i.test(trimmed)) return trimmed;
   return `${trimmed} gsm`;
 };
 
@@ -104,24 +104,4 @@ export const parseProductSpecs = (
     extraDetails,
     hasAnyDetailContent,
   };
-};
-
-export const formatEditorialSpecLine = (row: ProductSpecRow): string => {
-  const value = row.value.trim();
-  const normalizedKey = row.key.trim().toUpperCase();
-
-  switch (normalizedKey) {
-    case 'FIT':
-      return /fit/i.test(value) ? `${value} silhouette` : `${value} fit`;
-    case 'GSM':
-      return `Woven at ${value} for balanced drape`;
-    case 'MATERIAL':
-      return `Composed of ${value}`;
-    case 'CARE':
-      return value;
-    case 'MADE IN':
-      return /^crafted in|^made in/i.test(value) ? value : `Crafted in ${value}`;
-    default:
-      return value;
-  }
 };
