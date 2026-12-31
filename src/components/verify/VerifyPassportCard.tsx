@@ -91,11 +91,11 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
         width: '100%',
         maxWidth: '540px',
         margin: '0 auto',
-        padding: '12px 6px',
+        padding: '14px 8px',
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
-        gap: '24px',
+        gap: '26px',
         fontFamily: SANS,
       }}
     >
@@ -197,18 +197,18 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
               fontSize: 'clamp(20px, 5vw, 24px)',
               color: '#f5f2ec',
               lineHeight: 1.35,
+              overflowWrap: 'anywhere',
             }}
           >
             No official passport entry matched this code.
           </h1>
-          <div style={{ fontSize: '13px', color: '#9c9589' }}>
+          <div style={{ fontSize: '13px', color: '#9c9589', overflowWrap: 'anywhere' }}>
             Reference:{' '}
             <span
               style={{
                 fontFamily: MONO,
                 color: '#e5e0d5',
                 letterSpacing: '0.1em',
-                overflowWrap: 'anywhere',
               }}
             >
               {displayReference}
@@ -216,8 +216,8 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
           </div>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             <h1
               style={{
                 margin: 0,
@@ -225,13 +225,22 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
                 fontWeight: 500,
                 fontSize: 'clamp(22px, 5.5vw, 26px)',
                 color: '#f5f2ec',
-                lineHeight: 1.25,
+                lineHeight: 1.28,
+                overflowWrap: 'anywhere',
               }}
             >
               {record.name}
             </h1>
             {variantSummary && (
-              <div style={{ fontSize: '13px', color: '#9c9589', letterSpacing: '0.03em' }}>
+              <div
+                style={{
+                  fontSize: '13px',
+                  color: '#9c9589',
+                  letterSpacing: '0.03em',
+                  lineHeight: 1.45,
+                  overflowWrap: 'anywhere',
+                }}
+              >
                 {variantSummary}
               </div>
             )}
@@ -240,7 +249,7 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
           <div
             style={{
               borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-              paddingTop: '14px',
+              paddingTop: '16px',
               display: 'flex',
               flexDirection: 'column',
               gap: '5px',
@@ -274,7 +283,7 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
             <div
               style={{
                 borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-                paddingTop: '14px',
+                paddingTop: '16px',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '5px',
@@ -290,7 +299,16 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
               >
                 Origin
               </span>
-              <span style={{ fontSize: '14px', color: '#e5e0d5' }}>{originValue}</span>
+              <span
+                style={{
+                  fontSize: '14px',
+                  color: '#e5e0d5',
+                  lineHeight: 1.5,
+                  overflowWrap: 'anywhere',
+                }}
+              >
+                {originValue}
+              </span>
             </div>
           )}
 
@@ -298,7 +316,7 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
             <div
               style={{
                 borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-                paddingTop: '14px',
+                paddingTop: '16px',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '5px',
@@ -314,7 +332,14 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
               >
                 Material
               </span>
-              <span style={{ fontSize: '14px', color: '#e5e0d5', lineHeight: 1.6 }}>
+              <span
+                style={{
+                  fontSize: '14px',
+                  color: '#e5e0d5',
+                  lineHeight: 1.65,
+                  overflowWrap: 'anywhere',
+                }}
+              >
                 {materialValue}
               </span>
             </div>
@@ -323,7 +348,7 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
           <div
             style={{
               borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-              paddingTop: '14px',
+              paddingTop: '16px',
               display: 'flex',
               flexDirection: 'column',
               gap: '5px',
@@ -339,7 +364,14 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
             >
               Care
             </span>
-            <span style={{ fontSize: '14px', color: '#d6d1c7', lineHeight: 1.65 }}>
+            <span
+              style={{
+                fontSize: '14px',
+                color: '#d6d1c7',
+                lineHeight: 1.68,
+                overflowWrap: 'anywhere',
+              }}
+            >
               {careValue ||
                 'Specialist garment care recommended. Store on contoured support away from direct heat, humidity, and light.'}
             </span>
@@ -349,7 +381,7 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
             <div
               style={{
                 borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-                paddingTop: '14px',
+                paddingTop: '16px',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '4px',
@@ -385,7 +417,7 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
             <div
               style={{
                 borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-                paddingTop: '14px',
+                paddingTop: '16px',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '4px',
@@ -419,7 +451,7 @@ export const VerifyPassportCard: React.FC<VerifyPassportCardProps> = ({
             </div>
           )}
 
-          <div style={{ paddingTop: '10px' }}>
+          <div style={{ paddingTop: '8px' }}>
             <button
               type="button"
               onClick={onOpenReport}
