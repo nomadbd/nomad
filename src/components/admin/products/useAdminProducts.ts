@@ -158,6 +158,15 @@ export function useAdminProducts(
     fetchProducts();
   }, []);
 
+  useEffect(() => {
+    if (typeof externalShowAddModal === 'boolean') {
+      setShowAddPage(externalShowAddModal);
+      if (externalShowAddModal) {
+        setEditingProduct(null);
+      }
+    }
+  }, [externalShowAddModal]);
+
   const handleMediaChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length > 0) {
@@ -209,7 +218,7 @@ export function useAdminProducts(
 
   const handleAddProduct = async (e: React.FormEvent, setShowAddPageFn: (val: boolean) => void) => {
     e.preventDefault();
-    if (!newName || !newPrice) {
+    if (!newName.trim() || !newPrice.trim()) {
       showNotification('Name and price are required.', 'error');
       return;
     }
@@ -232,10 +241,10 @@ export function useAdminProducts(
         .from('products')
         .insert([
           {
-            name: newName,
-            price: priceNum,
-            stock_quantity: stockNum,
-            category: newCategory || 'GENERAL',
+            name: newName.trim(),
+            price: Number.isFinite(priceNum) ? priceNum : 0,
+            stock_quantity: Number.isFinite(stockNum) ? Math.max(0, stockNum) : 0,
+            category: newCategory.trim() || 'GENERAL',
             description: newDescription,
             details: detailsJson,
             size_chart: sizeChartPayload,
@@ -253,8 +262,8 @@ export function useAdminProducts(
           newProd.id,
           sizesArray,
           colorsArray,
-          stockNum,
-          priceNum,
+          Number.isFinite(stockNum) ? Math.max(0, stockNum) : 0,
+          Number.isFinite(priceNum) ? priceNum : 0,
           newProd.sku || null,
           newVariantSkuOverrides
         );
@@ -296,13 +305,16 @@ export function useAdminProducts(
   };
 
   const handleOpenEdit = (product: Product) => {
+    setShowAddPage(false);
+    if (setShowAddModalExternal) setShowAddModalExternal(false);
+
     setEditingProduct(product);
     setRemovedMediaUrls([]);
-    setEditName(product.name || '');
-    setEditPrice(product.price ? String(product.price) : '');
-    setEditStock(product.stock_quantity !== undefined ? String(product.stock_quantity) : '0');
-    setEditCategory(product.category || '');
-    setEditDescription(product.description || '');
+    setEditName('');
+    setEditPrice('');
+    setEditStock('');
+    setEditCategory('');
+    setEditDescription('');
 
     const details = product.details || {};
     const getDetail = (key: string) => {
@@ -382,33 +394,53 @@ export function useAdminProducts(
 
   const handleUpdateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingProduct || !editName || !editPrice) {
-      showNotification('Name and price are required.', 'error');
+    if (!editingProduct) return;
+
+    const finalName = editName.trim() || editingProduct.name;
+    const parsedPrice = editPrice.trim() ? parseFloat(editPrice) : Number(editingProduct.price);
+    const finalPrice = Number.isFinite(parsedPrice) ? parsedPrice : Number(editingProduct.price ?? 0);
+    const parsedStock = editStock.trim() ? parseInt(editStock, 10) : Number(editingProduct.stock_quantity ?? 0);
+    const finalStock = Number.isFinite(parsedStock) ? Math.max(0, parsedStock) : Number(editingProduct.stock_quantity ?? 0);
+    const finalCategory = editCategory.trim() || editingProduct.category || 'GENERAL';
+    const finalDescription = editDescription.trim() || editingProduct.description || '';
+
+    if (!finalName) {
+      showNotification('Name is required.', 'error');
       return;
     }
 
     try {
       setSubmitting(true);
 
+      const existingDetails = (editingProduct.details || {}) as Record<string, string>;
+      const finalMaterial = editMaterial.trim() || existingDetails.MATERIAL || existingDetails.material || '';
+      const finalCare = editCare.trim() || existingDetails.CARE || existingDetails.care || '';
+
       const detailsJson = buildDetailsPayload({
-        material: editMaterial,
-        care: editCare,
+        material: finalMaterial,
+        care: finalCare,
       });
 
-      const sizesArray = parseCommaList(editSizes, false);
-      const colorsArray = parseCommaList(editColors, true);
-      const sizeChartPayload = normalizeSizeChartForSave(editSizeChart);
-      const priceNum = parseFloat(editPrice);
-      const stockNum = parseInt(editStock || '0', 10);
+      const sizesArray = editSizes.trim()
+        ? parseCommaList(editSizes, false)
+        : editingProduct.sizes || [];
+      const colorsArray = editColors.trim()
+        ? parseCommaList(editColors, true)
+        : editingProduct.colors || [];
+
+      const sizeChartPayload =
+        normalizeSizeChartForSave(editSizeChart) ||
+        (editingProduct.size_chart as SizeChartData | null) ||
+        null;
 
       const { error: updateError } = await supabase
         .from('products')
         .update({
-          name: editName,
-          price: priceNum,
-          stock_quantity: stockNum,
-          category: editCategory || 'GENERAL',
-          description: editDescription,
+          name: finalName,
+          price: finalPrice,
+          stock_quantity: finalStock,
+          category: finalCategory,
+          description: finalDescription,
           details: detailsJson,
           size_chart: sizeChartPayload,
           sizes: sizesArray,
@@ -422,8 +454,8 @@ export function useAdminProducts(
         editingProduct.id,
         sizesArray,
         colorsArray,
-        stockNum,
-        priceNum,
+        finalStock,
+        finalPrice,
         editingProduct.sku || null,
         editVariantSkuOverrides,
         editingProduct.variants
