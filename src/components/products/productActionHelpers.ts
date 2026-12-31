@@ -1,6 +1,8 @@
 import { toCategorySlug } from '@/App';
 import { Product } from '@/components/products/productTypes';
 
+export type ShareProductResult = 'shared' | 'copied' | 'failed';
+
 export const isProductSoldOut = (product: Product): boolean => {
   return product.status === 'sold_out' || product.stock_quantity <= 0;
 };
@@ -14,8 +16,10 @@ export const buildProductShareUrl = (
   return `${origin}${basePath}?p=${encodeURIComponent(String(product.id))}`;
 };
 
-export const shareProductLink = async (product: Product): Promise<void> => {
-  if (typeof window === 'undefined') return;
+export const shareProductLink = async (
+  product: Product
+): Promise<ShareProductResult> => {
+  if (typeof window === 'undefined') return 'failed';
 
   const shareUrl = buildProductShareUrl(product, window.location.origin);
 
@@ -23,12 +27,13 @@ export const shareProductLink = async (product: Product): Promise<void> => {
     try {
       await navigator.share({
         title: product.name,
-        text: product.description,
         url: shareUrl,
       });
-      return;
-    } catch {
-      return;
+      return 'shared';
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        return 'failed';
+      }
     }
   }
 
@@ -39,8 +44,11 @@ export const shareProductLink = async (product: Product): Promise<void> => {
   ) {
     try {
       await navigator.clipboard.writeText(shareUrl);
+      return 'copied';
     } catch {
-      return;
+      return 'failed';
     }
   }
+
+  return 'failed';
 };
