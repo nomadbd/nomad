@@ -72,8 +72,6 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
     setNewSizeChart,
     newRetentionYears,
     setNewRetentionYears,
-    newVariantSkuOverrides,
-    setNewVariantSkuOverrides,
     mediaPreviews,
     editCategory,
     setEditCategory,
@@ -96,8 +94,6 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
     setEditSizeChart,
     editRetentionYears,
     setEditRetentionYears,
-    editVariantSkuOverrides,
-    setEditVariantSkuOverrides,
     editExistingMedia,
     editMediaPreviews,
     stockFilter,
@@ -134,10 +130,12 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
   };
 
   useEffect(() => {
-    if (showAddModal || isAddOpen) {
-      setShowAddPage(true);
+    const shouldOpen = Boolean(showAddModal || isAddOpen);
+    setShowAddPage(shouldOpen);
+    if (shouldOpen) {
+      setEditingProduct(null);
     }
-  }, [showAddModal, isAddOpen, setShowAddPage]);
+  }, [showAddModal, isAddOpen, setShowAddPage, setEditingProduct]);
 
   const counts = useMemo(() => {
     let all = 0;
@@ -327,11 +325,6 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
   if (showAddPage) {
     return (
       <ProductCreateView
-        onClose={() => {
-          setShowAddPage(false);
-          setShowAddModal?.(false);
-          onCloseAdd?.();
-        }}
         onSubmit={(e) => {
           void handleAddProduct(e, setShowAddPage);
         }}
@@ -359,8 +352,6 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
         setNewSizeChart={setNewSizeChart}
         newRetentionYears={newRetentionYears}
         setNewRetentionYears={setNewRetentionYears}
-        newVariantSkuOverrides={newVariantSkuOverrides}
-        setNewVariantSkuOverrides={setNewVariantSkuOverrides}
         mediaPreviews={mediaPreviews}
         handleMediaChange={handleMediaChange}
         removeSelectedMedia={removeSelectedMedia}
@@ -372,7 +363,6 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
     return (
       <ProductEditView
         editingProduct={editingProduct}
-        onClose={() => setEditingProduct(null)}
         onSubmit={handleUpdateProduct}
         onOpenDeleteConfirm={(type, id) => {
           setIsConfirmedChecked(false);
@@ -402,8 +392,6 @@ const AdminProducts: React.FC<AdminProductsProps> = ({
         setEditSizeChart={setEditSizeChart}
         editRetentionYears={editRetentionYears}
         setEditRetentionYears={setEditRetentionYears}
-        editVariantSkuOverrides={editVariantSkuOverrides}
-        setEditVariantSkuOverrides={setEditVariantSkuOverrides}
         editExistingMedia={editExistingMedia}
         editMediaPreviews={editMediaPreviews}
         handleEditMediaChange={handleEditMediaChange}
