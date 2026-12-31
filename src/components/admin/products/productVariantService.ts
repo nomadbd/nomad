@@ -23,33 +23,38 @@ export interface PurgeArchivesResult {
   executed_at: string;
 }
 
-const sanitizeCode = (value: string, fallback: string, maxLen = 6): string => {
-  const cleaned = String(value || '')
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, '')
-    .slice(0, maxLen);
-  return cleaned || fallback;
-};
+const LUXURY_SKU_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-const shortProductCode = (productId: string | number): string => {
-  const raw = String(productId || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-  return (raw.slice(-6) || 'PRD').padStart(3, '0');
+export const generateRandomLuxurySku = (length = 9): string => {
+  let out = '';
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint32Array(length);
+    crypto.getRandomValues(bytes);
+    for (let i = 0; i < length; i++) {
+      out += LUXURY_SKU_ALPHABET[bytes[i] % LUXURY_SKU_ALPHABET.length];
+    }
+    return out;
+  }
+  for (let i = 0; i < length; i++) {
+    out += LUXURY_SKU_ALPHABET[Math.floor(Math.random() * LUXURY_SKU_ALPHABET.length)];
+  }
+  return out;
 };
 
 export const makeVariantPairKey = (size: string, color: string): string =>
   `${String(size || 'STD').trim().toUpperCase() || 'STD'}::${String(color || 'STD').trim().toUpperCase() || 'STD'}`;
 
 export const buildVariantSku = (
-  productId: string | number,
-  size: string,
-  color: string,
+  _productId?: string | number,
+  _size?: string,
+  _color?: string,
   baseSku?: string | null
 ): string => {
-  const idPart = shortProductCode(productId);
-  const prefix = baseSku ? sanitizeCode(baseSku, 'NMD', 8) : 'NMD';
-  const sz = sanitizeCode(size || 'STD', 'STD', 4);
-  const clr = sanitizeCode(color || 'STD', 'STD', 5);
-  return `${prefix}-${idPart}-${sz}-${clr}`;
+  const cleanedBase = String(baseSku || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (cleanedBase.length === 9 && !cleanedBase.startsWith('NOMAD') && !cleanedBase.startsWith('NMD')) {
+    return cleanedBase;
+  }
+  return generateRandomLuxurySku(9);
 };
 
 export const fetchVariantsByProductIds = async (
@@ -96,8 +101,8 @@ export const buildVariantMatrix = (
   overrides?: Record<string, string>,
   existingVariants?: ProductVariantRecord[]
 ): ProductVariantRecord[] => {
-  const normSizes = Array.from(new Set((sizes || []).map(s => s.trim()).filter(Boolean)));
-  const normColors = Array.from(new Set((colors || []).map(c => c.trim().toUpperCase()).filter(Boolean)));
+  const normSizes = Array.from(new Set((sizes || []).map((s) => s.trim()).filter(Boolean)));
+  const normColors = Array.from(new Set((colors || []).map((c) => c.trim().toUpperCase()).filter(Boolean)));
   const finalSizes = normSizes.length > 0 ? normSizes : ['STD'];
   const finalColors = normColors.length > 0 ? normColors : ['STD'];
 
@@ -111,21 +116,27 @@ export const buildVariantMatrix = (
   const safeStock = Math.max(0, Number.isFinite(totalStock) ? totalStock : 0);
   const baseShare = Math.floor(safeStock / combos.length);
   let remainder = safeStock % combos.length;
-  const activeExisting = (existingVariants || []).filter(v => v.is_active !== false);
+  const activeExisting = (existingVariants || []).filter((v) => v.is_active !== false);
   const hasExisting = activeExisting.length > 0;
   const usedSkus = new Set<string>();
 
-  return combos.map((combo, idx) => {
+  return combos.map((combo) => {
     const pairKey = makeVariantPairKey(combo.size, combo.color);
     const existing = activeExisting.find(
       (v) => makeVariantPairKey(v.size || 'STD', v.color || 'STD') === pairKey
     );
 
-    const overrideSku = overrides?.[pairKey]?.trim().toUpperCase();
-    let sku = overrideSku || existing?.sku || buildVariantSku(productId, combo.size, combo.color, baseSku);
+    const rawOverride = overrides?.[pairKey]?.toUpperCase().replace(/[^A-Z0-9]/g, '') || '';
+    const existingClean = existing?.sku?.toUpperCase().replace(/[^A-Z0-9]/g, '') || '';
+    const isLegacyNomad = (val: string) => val.startsWith('NOMAD') || val.startsWith('NMD');
 
-    if (usedSkus.has(sku)) {
-      sku = `${sku}-${idx + 1}`;
+    let sku =
+      (rawOverride && !isLegacyNomad(rawOverride) ? rawOverride : '') ||
+      (existingClean && !isLegacyNomad(existingClean) ? existingClean : '') ||
+      buildVariantSku(productId, combo.size, combo.color, baseSku);
+
+    while (usedSkus.has(sku)) {
+      sku = generateRandomLuxurySku(9);
     }
     usedSkus.add(sku);
 
@@ -160,7 +171,7 @@ export const syncProductVariants = async (
     product_id: productId,
     size: v.size,
     color: v.color,
-    sku: v.sku.toUpperCase(),
+    sku: String(v.sku || '').toUpperCase().replace(/[^A-Z0-9]/g, ''),
     stock_quantity: Math.max(0, Number(v.stock_quantity ?? 0)),
     is_active: true,
     archived_at: null,
@@ -182,7 +193,7 @@ export const syncProductVariants = async (
 
   if (fetchError || !existingRows) return;
 
-  const activeKeys = new Set(variants.map(v => makeVariantPairKey(v.size, v.color)));
+  const activeKeys = new Set(variants.map((v) => makeVariantPairKey(v.size, v.color)));
   const staleIds = existingRows
     .filter(
       (row: any) =>
