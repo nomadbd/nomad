@@ -88,6 +88,7 @@ export function useAdminProducts(
   const [mediaPreviews, setMediaPreviews] = useState<{ url: string; type: 'image' | 'video' }[]>([]);
   const [uploadingMedia, setUploadingMedia] = useState<boolean>(false);
 
+  const [updatingStockIds, setUpdatingStockIds] = useState<Record<string, boolean>>({});
   const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [deleteConfirmConfig, setDeleteConfirmConfig] = useState<{ type: 'soft' | 'hard'; productId: string | number } | null>(null);
   const [isConfirmedChecked, setIsConfirmedChecked] = useState<boolean>(false);
@@ -502,27 +503,36 @@ export function useAdminProducts(
   };
 
   const handleStockUpdate = async (productId: string | number, currentStock: number, change: number) => {
+    const key = String(productId);
+    if (updatingStockIds[key]) return;
+
     const baseStock = Number.isFinite(Number(currentStock)) ? Number(currentStock) : 0;
     const delta = Number.isFinite(Number(change)) ? Number(change) : 0;
     const updated = Math.max(0, baseStock + delta);
-    const previousProducts = products;
-    try {
-      setProducts(prev =>
-        prev.map(p =>
-          p.id === productId
-            ? {
-                ...p,
-                stock_quantity: updated,
-                variants: Array.isArray(p.variants)
-                  ? p.variants.map((v, index) =>
-                      index === 0 ? { ...v, stock_quantity: updated } : v
-                    )
-                  : p.variants,
-              }
-            : p
-        )
-      );
 
+    const targetProduct = products.find(p => String(p.id) === key);
+    const prevStock = targetProduct ? Number(targetProduct.stock_quantity ?? 0) : baseStock;
+    const prevVariants = targetProduct?.variants;
+    const primaryVariant = prevVariants?.[0];
+
+    setUpdatingStockIds(prev => ({ ...prev, [key]: true }));
+    setProducts(prev =>
+      prev.map(p =>
+        String(p.id) === key
+          ? {
+              ...p,
+              stock_quantity: updated,
+              variants: Array.isArray(p.variants)
+                ? p.variants.map((v, index) =>
+                    index === 0 ? { ...v, stock_quantity: updated } : v
+                  )
+                : p.variants,
+            }
+          : p
+      )
+    );
+
+    try {
       const { data: updatedProduct, error } = await supabase
         .from('products')
         .update({ stock_quantity: updated })
@@ -535,22 +545,54 @@ export function useAdminProducts(
         throw new Error('Stock update did not match any product row.');
       }
 
-      const targetProduct = previousProducts.find(p => p.id === productId);
-      const primaryVariant = targetProduct?.variants?.[0];
       if (primaryVariant?.id !== undefined && primaryVariant?.id !== null) {
-        const { error: variantError } = await supabase
+        const { data: updatedVariant, error: variantError } = await supabase
           .from('product_variants')
           .update({ stock_quantity: updated })
-          .eq('id', primaryVariant.id);
+          .eq('id', primaryVariant.id)
+          .select('id, stock_quantity')
+          .single();
 
         if (variantError) throw variantError;
+        if (updatedVariant) {
+          setProducts(prev =>
+            prev.map(p =>
+              String(p.id) === key
+                ? {
+                    ...p,
+                    variants: Array.isArray(p.variants)
+                      ? p.variants.map((v, index) =>
+                          index === 0 ? { ...v, stock_quantity: Number(updatedVariant.stock_quantity ?? updated) } : v
+                        )
+                      : p.variants,
+                  }
+                : p
+            )
+          );
+        }
       }
 
       showNotification('Stock updated.');
     } catch (err: any) {
       console.error('Failed to update stock:', err);
-      setProducts(previousProducts);
+      setProducts(prev =>
+        prev.map(p =>
+          String(p.id) === key
+            ? {
+                ...p,
+                stock_quantity: prevStock,
+                variants: prevVariants,
+              }
+            : p
+        )
+      );
       showNotification(err?.message || 'Failed to update stock.', 'error');
+    } finally {
+      setUpdatingStockIds(prev => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
     }
   };
 
@@ -787,6 +829,7 @@ export function useAdminProducts(
     editVariantSkuOverrides, setEditVariantSkuOverrides,
     editExistingMedia, editMediaFiles, editMediaPreviews, handleEditMediaChange, removeExistingMedia,
     removeSelectedEditMedia, handleEditDescriptionChange, handleUpdateProduct, handleStockUpdate,
+    updatingStockIds,
     handleUnhideProduct, handleOpenEdit, handleAddProduct, handleMediaChange, removeSelectedMedia,
     handleDescriptionChange, newName, setNewName, newPrice, setNewPrice, newStock, setNewStock,
     newCategory, setNewCategory, newDescription, setNewDescription, newFit, setNewFit, newGsm,
