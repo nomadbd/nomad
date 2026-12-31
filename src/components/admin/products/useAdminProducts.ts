@@ -315,24 +315,17 @@ export function useAdminProducts(
     setEditStock('');
     setEditCategory('');
     setEditDescription('');
-
-    const details = product.details || {};
-    const getDetail = (key: string) => {
-      const foundKey = Object.keys(details).find(
-        (k) => k.trim().toUpperCase() === key || k.trim().toUpperCase().replace(/\s+/g, '') === key.replace(/\s+/g, '')
-      );
-      return foundKey ? details[foundKey] : '';
-    };
-
-    setEditMaterial(getDetail('MATERIAL'));
-    setEditCare(getDetail('CARE'));
+    setEditMaterial('');
+    setEditCare('');
+    setEditSizes('');
+    setEditColors('');
 
     const existingChart = product.size_chart as SizeChartData | null | undefined;
     setEditSizeChart({
       unit: existingChart?.unit || 'in',
       columns: existingChart?.columns?.length ? existingChart.columns : ['chest', 'length', 'shoulder'],
       rows: Array.isArray(existingChart?.rows) ? existingChart.rows : [],
-      model_info: existingChart?.model_info || '',
+      model_info: '',
     });
 
     const initialRetention = (product.variants?.[0] as any)?.retention_years;
@@ -348,8 +341,6 @@ export function useAdminProducts(
     });
     setEditVariantSkuOverrides(overrides);
 
-    setEditSizes(product.sizes ? product.sizes.join(', ') : '');
-    setEditColors(product.colors ? product.colors.join(', ') : '');
     setEditExistingMedia(product.product_media || []);
     setEditMediaFiles([]);
     setEditMediaPreviews([]);
@@ -428,10 +419,14 @@ export function useAdminProducts(
         ? parseCommaList(editColors, true)
         : editingProduct.colors || [];
 
-      const sizeChartPayload =
-        normalizeSizeChartForSave(editSizeChart) ||
-        (editingProduct.size_chart as SizeChartData | null) ||
-        null;
+      const existingChart = editingProduct.size_chart as SizeChartData | null | undefined;
+      const normalizedChart = normalizeSizeChartForSave(editSizeChart);
+      const sizeChartPayload = normalizedChart
+        ? {
+            ...normalizedChart,
+            model_info: normalizedChart.model_info || existingChart?.model_info || '',
+          }
+        : existingChart || null;
 
       const { error: updateError } = await supabase
         .from('products')
